@@ -9,7 +9,7 @@ import { defineEditScene, RENDER_MODES, type RenderMode } from '../../../../../l
 import type { GpuRenderModes } from '../../../../../lib/editable/gpu/renderModes';
 import { Matrix4, Ray } from '../../../../../lib/math';
 import { deskEditing } from '../../look/deskEditing';
-import type { MainCamera } from '../../cameraLayout';
+import { activeCamera, type MainCamera } from '../../cameraLayout';
 import { HOME_LIGHT_PAGES, TUNED } from '../../tuning';
 
 /** gpu 길 메인 페이지 보기와 그 장면 (실행 틀이 프레임마다 `scene.view()`로 그린다) */
@@ -76,6 +76,7 @@ export function createGpuHandheldView(render: RenderContext, box: HTMLElement, o
       timers.clear();
       stopFollow();
       angleButton.remove();
+      activeCamera.name = 'camera';
       input.dispose();
       editing.dispose();
       canvas.remove();
@@ -98,6 +99,7 @@ function connectAngleButton(scene: HomeGpuScene, box: HTMLElement): HTMLButtonEl
   label();
   button.addEventListener('click', () => {
     scene.camera.setLow(!scene.camera.low);
+    activeCamera.name = scene.camera.low ? 'cameraLow' : 'camera';
     label();
   });
   box.append(button);

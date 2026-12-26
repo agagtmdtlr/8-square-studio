@@ -22,6 +22,9 @@ export interface MainCamera {
 /** 배치 파일의 카메라 이름: 기본 구도 `camera`와 낮은 눈높이 구도 `cameraLow` (2026-12-27 사용자 요청: 구도 하나 추가) */
 export type CameraName = 'camera' | 'cameraLow';
 
+/** 지금 보는 구도 (단추가 바꾼다). 편집기의 카메라 값 읽기·쓰기·"지금 시점을 카메라로"가 이 구도의 값을 다룬다 */
+export const activeCamera: { name: CameraName } = { name: 'camera' };
+
 type Vec3 = readonly [number, number, number];
 
 /** 튜닝 페이지 (값 범위). 기본값은 2026-12-11 구도 규칙이 4:3에서 만든 자리 그대로다 */

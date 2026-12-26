@@ -261,7 +261,9 @@ export async function createLayoutView(container: HTMLElement, content: string, 
   };
   const rigPart = (part: EditableRig['part']): EditableRig => ({
     part,
-    page: view.cameraPage,
+    get page() {
+      return view.cameraPage;
+    },
     get: () => {
       const framed = view.frame();
       return { position: [...framed.position], target: [...framed.target], fovY: framed.fovY };

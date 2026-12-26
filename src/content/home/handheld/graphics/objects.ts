@@ -2,7 +2,7 @@ import type { EditableObject } from '../../../../lib/editable';
 import type { ScenePickTarget } from '../../../../lib/editable/gpu/scenePicker';
 import { InstanceSet, Material, Mesh, type Node } from '../../../../lib/scene';
 import { OUTLINE_MATERIAL, TOON_MATERIAL } from '../../../../lib/shading/wgsl';
-import { roundTo, viewTarget, type MainCamera } from '../cameraLayout';
+import { activeCamera, roundTo, viewTarget, type MainCamera } from '../cameraLayout';
 import { deskEditing } from '../look/deskEditing';
 import { deskSceneNodes } from '../look/deskNodes';
 import type { HomeUnlitSpec } from '../look/homeUnlit';
@@ -204,21 +204,24 @@ export function createLayoutScene(): LayoutSceneView {
     editables: editing.editables,
     pickTargets,
     frame() {
-      const main = TUNED.camera as unknown as MainCamera;
+      const main = TUNED[activeCamera.name] as unknown as MainCamera;
       return { position: main.position, target: main.target, up: deskDirection([0, 0, 1]), fovY: main.fovY };
     },
-    cameraPage: 'camera',
+    get cameraPage() {
+      return activeCamera.name;
+    },
     setFrame(frame) {
-      const main = TUNED.camera as unknown as MainCamera;
+      const page = activeCamera.name;
+      const main = TUNED[page] as unknown as MainCamera;
       const same = (a: readonly number[], b: readonly number[]) => a.every((v, i) => v === b[i]);
-      if (!same(frame.position, main.position)) HOME_TUNING.set('camera', 'position', [...frame.position]);
-      if (!same(frame.target, main.target)) HOME_TUNING.set('camera', 'target', [...frame.target]);
-      if (frame.fovY !== main.fovY) HOME_TUNING.set('camera', 'fovY', frame.fovY);
+      if (!same(frame.position, main.position)) HOME_TUNING.set(page, 'position', [...frame.position]);
+      if (!same(frame.target, main.target)) HOME_TUNING.set(page, 'target', [...frame.target]);
+      if (frame.fovY !== main.fovY) HOME_TUNING.set(page, 'fovY', frame.fovY);
     },
     setCamera(position, forward) {
       // 겨누는 곳은 시선 위에서 모니터 화면 가운데에 가장 가까운 점 (값만 봐도 무엇을 보는지 읽히게)
-      HOME_TUNING.set('camera', 'position', position.map(roundTo));
-      HOME_TUNING.set('camera', 'target', viewTarget(position, forward, screenCenter()));
+      HOME_TUNING.set(activeCamera.name, 'position', position.map(roundTo));
+      HOME_TUNING.set(activeCamera.name, 'target', viewTarget(position, forward, screenCenter()));
     },
     focus() {
       let display: Node | null = null;
@@ -234,7 +237,7 @@ export function createLayoutScene(): LayoutSceneView {
     follow(redraw, reframe) {
       const stopObjects = editing.follow();
       const stopTuning = HOME_TUNING.onChange((change) => {
-        if (change.page === 'camera') reframe();
+        if (change.page === 'camera' || change.page === 'cameraLow') reframe();
         // 디스크 무더기는 다시 쌓으면 새 메시가 생긴다
         paintAll();
         redraw();

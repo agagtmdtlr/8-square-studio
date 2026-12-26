@@ -10,7 +10,7 @@ import { resourceCache } from '../../../../../lib/resourceCache';
 import { debugControls } from '../../../../../lib/profiler/debugControls';
 import type { FrameView } from '../../../../../runtime/frame';
 import { drawSunsetSky } from '../../../sunsetSky';
-import type { MainCamera } from '../../cameraLayout';
+import { activeCamera, type MainCamera } from '../../cameraLayout';
 import { CEILING_LIGHT_AREA, CEILING_LIGHT_CENTER } from '../../look/ceilingLight';
 import { DUSK_SKY_SIZE, reflectionDirection, reflectionStripFrame } from '../../look/duskEnvironment';
 import { deskSceneNodes, type DeskSceneNodes } from '../../look/deskNodes';
@@ -289,7 +289,7 @@ export class HomeGpuScene {
       const rotation = new Matrix4().makeRotationFromQuaternion(pose.orientation);
       const forward = rotation.transformDirection([0, 0, -1]);
       const [px, py, pz] = pose.position;
-      const main = TUNED.camera as unknown as MainCamera;
+      const main = TUNED[activeCamera.name] as unknown as MainCamera;
       camera = { ...camera, position: [px, py, pz], target: [px + forward[0], py + forward[1], pz + forward[2]], up: rotation.transformDirection([0, 1, 0]), fovY: (main.fovY * Math.PI) / 180 };
     }
     this.cameraPosition = camera.position as Vec3;
