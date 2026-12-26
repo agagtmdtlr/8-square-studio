@@ -14,6 +14,9 @@ export interface HandheldCameraParams extends ShakeParams {
 /** 먼 면 */
 const FAR = 400;
 
+/** 구도 오가기 용수철 (느긋하게 도착한다) */
+const BLEND_SPRING = { frequency: 1.2, damping: 1 } as const;
+
 /**
  * gpu 길 메인 카메라: 지금 구도(튜닝 `camera`)에 은은한 손떨림·숨과 포인터 쪽 고개를 더한다.
  * 움직임 줄이기면 흔들지도 키우지도 않는다. 화면은 `overscan`만큼 당겨 흔들려도 가장자리가 비지 않게 한다.
@@ -25,7 +28,21 @@ export class HomeCamera {
   /** 빈 곳을 끌어 돌린 고개 (`../../cameraLook.ts`, 손떨림과 따로 움직임 줄이기에서도 된다) */
   readonly look: CameraLook = createCameraLook();
 
+  /** 구도 섞음: 0은 기본 구도, 1은 낮은 구도. 용수철로 따라가고 움직임 줄이기면 바로 간다 */
+  private readonly blend: Spring = { x: 0, v: 0 };
+  private blendGoal = 0;
+
   constructor(readonly still: boolean = prefersReducedMotion()) {}
+
+  /** 구도 고르기 (2026-12-27: 기본 ↔ 낮은 구도). `low`면 낮은 구도로 부드럽게 간다 */
+  setLow(low: boolean): void {
+    this.blendGoal = low ? 1 : 0;
+    if (this.still) this.blend.x = this.blendGoal;
+  }
+
+  get low(): boolean {
+    return this.blendGoal === 1;
+  }
 
   /** 둘러보기 목표 각 (`yaw` +는 왼쪽, `pitch` +는 위). 움직임 줄이기면 바로 그 각으로 */
   lookAt(goal: { readonly yaw: number; readonly pitch: number }): void {
@@ -34,6 +51,7 @@ export class HomeCamera {
 
   /** 한 프레임 둘러보기 고개를 목표 쪽으로 (초). 아직 도는 중이면 true */
   stepLook(dt: number): boolean {
+    stepSpring(this.blend, this.blendGoal, dt, BLEND_SPRING.frequency, BLEND_SPRING.damping);
     return stepLook(this.look, dt);
   }
 
@@ -53,11 +71,15 @@ export class HomeCamera {
   }
 
   /** 지금 카메라 (위쪽 `up`은 책상 면 법선, three `zoom`은 세로 시야를 tan으로 나눈다) */
-  view(main: MainCamera, up: Vec3, params: HandheldCameraParams): CameraView {
+  view(main: MainCamera, up: Vec3, params: HandheldCameraParams, low?: MainCamera): CameraView {
     const zoom = this.still ? 1 : 1 + params.overscan;
-    const fov = (main.fovY * Math.PI) / 180;
-    const looked = lookCamera([...main.position] as Vec3, [...main.target] as Vec3, up, this.look.yaw.x, this.look.pitch.x);
-    const shaken = shakeCamera([...main.position] as Vec3, looked, up, this.pose);
+    const t = low ? Math.min(1, Math.max(0, this.blend.x)) : 0;
+    const mix = (a: readonly number[], b: readonly number[]) => a.map((v, i) => v + (b[i] - v) * t) as unknown as Vec3;
+    const position = low ? mix(main.position, low.position) : ([...main.position] as Vec3);
+    const target = low ? mix(main.target, low.target) : ([...main.target] as Vec3);
+    const fov = ((low ? main.fovY + (low.fovY - main.fovY) * t : main.fovY) * Math.PI) / 180;
+    const looked = lookCamera(position, target, up, this.look.yaw.x, this.look.pitch.x);
+    const shaken = shakeCamera(position, looked, up, this.pose);
     return { ...shaken, fovY: 2 * Math.atan(Math.tan(fov / 2) / zoom), near: 0.4, far: FAR };
   }
 }

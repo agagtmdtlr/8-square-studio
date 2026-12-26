@@ -19,6 +19,9 @@ export interface MainCamera {
   readonly target: readonly [number, number, number];
 }
 
+/** 배치 파일의 카메라 이름: 기본 구도 `camera`와 낮은 눈높이 구도 `cameraLow` (2026-12-27 사용자 요청: 구도 하나 추가) */
+export type CameraName = 'camera' | 'cameraLow';
+
 type Vec3 = readonly [number, number, number];
 
 /** 튜닝 페이지 (값 범위). 기본값은 2026-12-11 구도 규칙이 4:3에서 만든 자리 그대로다 */
@@ -32,12 +35,12 @@ const KEYS = Object.keys(PARAMS) as (keyof MainCamera)[];
 const SIZE = { number: 1, vec3: 3 } as const;
 
 /** 배치 파일의 `camera`를 읽어 검사한다. 잘못되면 어느 값인지 적어 예외 */
-export function readMainCamera(data: unknown): MainCamera {
-  const camera = (data as { camera?: unknown })?.camera;
-  if (typeof camera !== 'object' || camera === null || Array.isArray(camera)) throw new Error('배치 파일 camera: 객체여야 한다');
+export function readMainCamera(data: unknown, name: CameraName = 'camera'): MainCamera {
+  const camera = (data as Record<string, unknown>)?.[name];
+  if (typeof camera !== 'object' || camera === null || Array.isArray(camera)) throw new Error(`배치 파일 ${name}: 객체여야 한다`);
   const raw = camera as Record<string, unknown>;
   const extra = Object.keys(raw).filter((k) => !(KEYS as string[]).includes(k));
-  if (extra.length > 0) throw new Error(`배치 파일 camera: 모르는 값 (${extra.join(', ')})`);
+  if (extra.length > 0) throw new Error(`배치 파일 ${name}: 모르는 값 (${extra.join(', ')})`);
   const out: Record<string, unknown> = {};
   for (const key of KEYS) {
     const param = PARAMS[key];
@@ -48,29 +51,33 @@ export function readMainCamera(data: unknown): MainCamera {
       Array.isArray(numbers) &&
       numbers.length === size &&
       numbers.every((n) => typeof n === 'number' && Number.isFinite(n) && n >= param.min && n <= param.max);
-    if (!ok) throw new Error(`배치 파일 camera.${key}: ${param.min}~${param.max}의 ${size === 1 ? '수' : `수 ${size}개`}여야 한다`);
+    if (!ok) throw new Error(`배치 파일 ${name}.${key}: ${param.min}~${param.max}의 ${size === 1 ? '수' : `수 ${size}개`}여야 한다`);
     out[key] = value;
   }
   const [px, py, pz] = out.position as Vec3;
   const [tx, ty, tz] = out.target as Vec3;
-  if (px === tx && py === ty && pz === tz) throw new Error('배치 파일 camera: position과 target이 같은 점이다');
+  if (px === tx && py === ty && pz === tz) throw new Error(`배치 파일 ${name}: position과 target이 같은 점이다`);
   return out as unknown as MainCamera;
 }
 
 /** 배치 파일에 적힌 메인 카메라 */
 export const MAIN_CAMERA = readMainCamera(LAYOUT_DATA);
 
+/** 낮은 눈높이 구도: 책상을 넓게 보고 앞에 의자·텔레비전·침대가 걸린다. 값은 `layout.json`의 `cameraLow`, 튜닝 `cameraLow` */
+export const LOW_CAMERA = readMainCamera(LAYOUT_DATA, 'cameraLow');
+
 /** 튜닝 `camera` 페이지: 값은 배치 파일 `camera`에 저장한다 (같은 파일을 쓰는 `objects` 페이지와 한 내용으로) */
-export function cameraPage(): ShaderPage {
+export function cameraPage(name: CameraName = 'camera'): ShaderPage {
+  const initial = name === 'camera' ? MAIN_CAMERA : LOW_CAMERA;
   return {
-    label: '메인 카메라',
+    label: name === 'camera' ? '메인 카메라' : '메인 카메라 (낮은 구도)',
     store: {
       file: DESK_LAYOUT_FILE,
-      saved: { ...MAIN_CAMERA },
+      saved: { ...initial },
       write: (values, base) => {
         const data = (base as LayoutData | undefined) ?? (LAYOUT_DATA as unknown as LayoutData);
-        const out = { ...data, camera: Object.fromEntries(KEYS.map((key) => [key, values[key]])) };
-        readMainCamera(out);
+        const out = { ...data, [name]: Object.fromEntries(KEYS.map((key) => [key, values[key]])) };
+        readMainCamera(out, name);
         return out;
       },
     },

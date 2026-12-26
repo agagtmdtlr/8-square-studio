@@ -5,6 +5,11 @@
     "position": [10.5, -10.009, 20.25],
     "target": [-3.5, 2.462, 2.538]
   },
+  "cameraLow": {
+    "fovY": 60,
+    "position": [8.4, -12.6, 7.0],
+    "target": [0.4, 3.9, 2.9]
+  },
   "objects": [
     {
       "id": "handheld",

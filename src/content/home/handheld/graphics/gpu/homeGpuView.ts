@@ -36,6 +36,7 @@ export function createGpuHandheldView(render: RenderContext, box: HTMLElement, o
   const post = connectHomePost(render, scene.postSource(), options.title, setPasses);
   const editing = connectHomeEditing(render, scene, canvas, (on) => post.setEnabled(on));
   const stopFollow = scene.followPointer(box);
+  const angleButton = connectAngleButton(scene, box);
   const timers = new Set<number>();
   const hero = () => scene.screens.get('monitor');
   let paused = false;
@@ -74,6 +75,7 @@ export function createGpuHandheldView(render: RenderContext, box: HTMLElement, o
       for (const timer of timers) window.clearTimeout(timer);
       timers.clear();
       stopFollow();
+      angleButton.remove();
       input.dispose();
       editing.dispose();
       canvas.remove();
@@ -82,6 +84,24 @@ export function createGpuHandheldView(render: RenderContext, box: HTMLElement, o
     },
   };
   return { view, scene };
+}
+
+/** 구도 바꾸기 단추 (2026-12-27 사용자 요청: 낮은 눈높이 구도 추가). 누르면 기본 ↔ 낮은 구도를 부드럽게 오간다 */
+function connectAngleButton(scene: HomeGpuScene, box: HTMLElement): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'home-angle';
+  const label = () => {
+    button.textContent = scene.camera.low ? '위에서 보기' : '낮게 보기';
+    button.setAttribute('aria-pressed', String(scene.camera.low));
+  };
+  label();
+  button.addEventListener('click', () => {
+    scene.camera.setLow(!scene.camera.low);
+    label();
+  });
+  box.append(button);
+  return button;
 }
 
 /**

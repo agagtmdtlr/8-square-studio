@@ -90,6 +90,8 @@ export const HOME_TUNING = defineTuning(
     // 손에 든 카메라 (2026-12-06 사용자 요청, `cameraShake.ts`). 움직임 줄이기를 켜면 모두 꺼진다.
     // 메인 카메라 (결정 L5): 소품과 따로 선 자리. 값은 배치 파일 `layout.json`의 `camera` (`cameraLayout.ts`).
     camera: cameraPage(),
+    // 낮은 눈높이 구도 (2026-12-27 사용자 요청). 값은 `layout.json`의 `cameraLow`.
+    cameraLow: cameraPage('cameraLow'),
     handheldCamera: {
       label: '손에 든 카메라',
       params: {

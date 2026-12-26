@@ -283,7 +283,7 @@ export class HomeGpuScene {
 
   /** 메인 카메라 (튜닝 `camera`에 손떨림·포인터 쪽 고개, `HomeCamera`) */
   view(): FrameView {
-    let camera = this.camera.view(TUNED.camera as unknown as MainCamera, this.deskUp, TUNED.handheldCamera);
+    let camera = this.camera.view(TUNED.camera as unknown as MainCamera, this.deskUp, TUNED.handheldCamera, TUNED.cameraLow as unknown as MainCamera);
     const pose = this.editorPose;
     if (pose) {
       const rotation = new Matrix4().makeRotationFromQuaternion(pose.orientation);

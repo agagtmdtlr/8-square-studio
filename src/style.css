@@ -261,6 +261,22 @@ kbd {
   height: 100%;
 }
 
+/* 구도 바꾸기 단추 (2026-12-27): 틀 오른쪽 아래 구석, 크림색 종이 */
+.home-angle {
+  position: absolute;
+  right: 12px;
+  bottom: 64px;
+  z-index: 3;
+  padding: 5px 12px 6px;
+  border: 1.5px solid rgb(74 40 58 / 0.85);
+  border-radius: 12px;
+  background: rgb(250 238 214 / 0.94);
+  box-shadow: 0 3px 0 rgb(74 40 58 / 0.25);
+  color: #4a283a;
+  font: inherit;
+  cursor: pointer;
+}
+
 /* 누를 수 있는 소품 위 말풍선 안내 (content/home/handheld/hoverHint.ts, 2026-12-13): 크림색 종이에 자두색 손글씨, 꼬리가 포인터를 가리킨다.
    자리는 코드가 transform으로 옮긴다. 누르기를 막지 않는다. */
 .home-hint {

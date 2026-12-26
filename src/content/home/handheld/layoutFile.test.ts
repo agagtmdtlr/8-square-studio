@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readLayout } from '../../../lib/sceneObjects';
-import { MAIN_CAMERA, readMainCamera, viewTarget } from './cameraLayout';
+import { LOW_CAMERA, MAIN_CAMERA, readMainCamera, viewTarget } from './cameraLayout';
 import { DESK_KIND_SPECS, DESK_LAYOUT, DESK_REGISTRY, WALL_KINDS, WINDOW_WALL_KINDS, type DeskKind } from './deskLayout';
 import { DESK_EDGES } from './look/studentDesk';
 import { ROOM } from './look/room';
@@ -75,6 +75,11 @@ describe('메인 카메라 (layout.json camera)', () => {
     expect(viewTarget([0, 0, 10], [0, 0, -2], [3, 1, 4])).toEqual([0, 0, 4]);
     expect(viewTarget([0, 0, 10], [0, 0, -1], [0, 0, 20])).toEqual([0, 0, 9]);
     expect(viewTarget([0, 0, 0], [1, 0, 0], [1.23456, 5, 5])).toEqual([1.235, 0, 0]);
+  });
+
+  it('낮은 구도(cameraLow)는 기본 구도와 따로 읽힌다', () => {
+    expect(LOW_CAMERA).not.toEqual(MAIN_CAMERA);
+    expect(() => readMainCamera({ camera: MAIN_CAMERA }, 'cameraLow')).toThrow('cameraLow: 객체');
   });
 
   it('잘못된 camera 값은 어느 값인지 적어 거부한다', () => {
