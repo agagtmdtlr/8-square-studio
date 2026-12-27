@@ -63,6 +63,13 @@
       "updated": "2026-12-26T14:50",
       "preview": { "image": "preview/flow-field" },
       "open": { "content": "flow-field" }
+    },
+    {
+      "title": "점토 촬영장",
+      "added": "2026-12-27",
+      "updated": "2026-12-27T14:30",
+      "preview": { "image": "preview/clay-set" },
+      "open": { "content": "clay-set" }
     }
   ]
 }

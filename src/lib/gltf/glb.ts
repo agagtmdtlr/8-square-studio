@@ -5,7 +5,7 @@ import { Material, Mesh, Node, Skeleton, SkinnedMesh } from '../scene';
  * glTF 2.0 바이너리(GLB) 읽기 (docs/lib/gltf.md). three.js의 `GLTFLoader` 없이 scene 데이터(`lib/scene` 노드·`lib/geometry` 지오메트리)를 짓는다.
  * 지금 읽는 것: 노드 나무(행렬 또는 자리·회전·크기), 메시의 삼각형 프리미티브(자리·법선·uv·색, 색인), 스킨(뼈·무게 → `SkinnedMesh`),
  * 모프 타깃(자리·법선 → `MorphTargets`), 금속성·거칠기 재질 값과 그림 번호.
- * 압축(Draco·meshopt)·애니메이션·카메라·확장은 읽지 않는다 (만나면 그 부분을 건너뛰고 `skipped`에 적는다).
+ * 압축(Draco·meshopt)·카메라·확장은 읽지 않는다 (만나면 그 부분을 건너뛰고 `skipped`에 적는다). 동작은 `animation.ts`가 읽는다.
  * 그림은 바이트만 꺼낸다(`imageBytes`): 그림 풀기(`createImageBitmap`)는 DOM이라 부르는 쪽이 한다. DOM과 three.js를 쓰지 않는다.
  */
 
@@ -40,6 +40,11 @@ export interface GltfJson {
   readonly textures?: readonly { readonly source?: number; readonly sampler?: number }[];
   readonly images?: readonly { readonly bufferView?: number; readonly mimeType?: string; readonly uri?: string }[];
   readonly samplers?: readonly { readonly magFilter?: number; readonly minFilter?: number; readonly wrapS?: number; readonly wrapT?: number }[];
+  readonly animations?: readonly {
+    readonly name?: string;
+    readonly channels: readonly { readonly sampler: number; readonly target: { readonly node?: number; readonly path: string } }[];
+    readonly samplers: readonly { readonly input: number; readonly output: number; readonly interpolation?: string }[];
+  }[];
   readonly extensionsRequired?: readonly string[];
 }
 
@@ -147,6 +152,8 @@ export interface GltfMeshPart {
 export interface GltfScene {
   readonly root: Node;
   readonly parts: readonly GltfMeshPart[];
+  /** glTF 노드 번호 → 지은 노드 (동작을 잇는다) */
+  readonly nodes: ReadonlyMap<number, Node>;
   /** 읽지 않고 건너뛴 것 (확인용) */
   readonly skipped: readonly string[];
 }
@@ -394,5 +401,5 @@ export function buildGltfScene(doc: GltfDocument, material: (index: number) => M
     item.node.add(made);
     parts.push({ mesh: made, material: item.material, morphs });
   }
-  return { root, parts, skipped };
+  return { root, parts, nodes, skipped };
 }
