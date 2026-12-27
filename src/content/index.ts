@@ -39,6 +39,7 @@ const BUILT_IN_LOADERS: Readonly<Record<string, ContentLoader>> = {
   overgrown: () => import('./overgrown').then((m) => m.overgrownContent),
   planet: () => import('./planet').then((m) => m.planetContent),
   'flow-field': () => import('./flow-field').then((m) => m.flowFieldContent),
+  'clay-set': () => import('./clay-set').then((m) => m.claySetContent),
   keyboard: () => import('./keyboard').then((m) => m.keyboardContent),
 };
 

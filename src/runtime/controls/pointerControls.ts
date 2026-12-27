@@ -27,7 +27,7 @@ const TAP_SLOP = 5;
  */
 export class PointerControls {
   private frame: PointerFrame = { dragX: 0, dragY: 0, wheel: 0, tap: null };
-  private active: { id: number; x: number; y: number; moved: number } | null = null;
+  private active: { id: number; x: number; y: number; moved: number; start: Tap } | null = null;
   private hover: Tap | null = null;
   private readonly abort = new AbortController();
 
@@ -42,7 +42,7 @@ export class PointerControls {
           this.frame.tap = { x: 0, y: 0 };
           return;
         }
-        this.active = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: 0 };
+        this.active = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: 0, start: place(canvas, event) };
         // 캔버스 밖으로 끌어도 이어 받는다. 이미 사라진 포인터면 던지므로 넘긴다.
         try {
           canvas.setPointerCapture(event.pointerId);
@@ -95,6 +95,11 @@ export class PointerControls {
   /** 포인터가 지금 가리키는 자리 (잠겨 있으면 화면 가운데). 캔버스 밖이거나 아직 움직인 적이 없으면 `null` */
   get position(): Tap | null {
     return document.pointerLockElement === this.ctx.canvas ? { x: 0, y: 0 } : this.hover;
+  }
+
+  /** 왼쪽 단추를 누르고 있으면 누르기 시작한 자리, 아니면 `null` (무엇을 잡고 끄는지 정할 때) */
+  get pressed(): Tap | null {
+    return this.active?.start ?? null;
   }
 
   /** 이번 프레임의 조작. 읽으면 비운다 */

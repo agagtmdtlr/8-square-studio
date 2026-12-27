@@ -1,6 +1,6 @@
 # glTF 읽기 (lib/gltf)
 
-<!-- 색인: glTF 읽기 | `lib/gltf/`, GLB → scene 노드·지오메트리, 재질 값·그림 바이트, `writeGlb`·`withoutTextures` -->
+<!-- 색인: glTF 읽기 | `lib/gltf/`, GLB → scene 노드·지오메트리, 재질 값·그림 바이트, 동작, `writeGlb`·`withoutTextures` -->
 
 glTF 2.0 바이너리(GLB)를 three.js의 `GLTFLoader` 없이 scene 데이터(`lib/scene` 노드, `lib/geometry` 지오메트리)로 짓는 모듈. 포팅 계획 [plans/webgpuPort.md](../plans/webgpuPort.md) 단계 6에서 Sponza([content/sponza.md](../content/sponza.md))의 gpu 길을 옮기며 만들었다.
 
@@ -17,12 +17,22 @@ glTF 2.0 바이너리(GLB)를 three.js의 `GLTFLoader` 없이 scene 데이터(`l
 | `imageBytes(doc, i)` | 그림 하나의 바이트와 종류 (GLB 안 버퍼 보기만) |
 | `buildGltfScene(doc, material)` | 기본 장면의 노드 나무를 짓는다. 메시 노드는 프리미티브마다 `Mesh`를 자식으로 단다 (스킨이 있으면 `SkinnedMesh`, 묶음 행렬은 `GLTFLoader`처럼 단위). 모프 타깃은 `MorphTargets`(이름은 `extras.targetNames`, 처음 무게는 `weights`). 재질은 콘텐츠가 glTF 재질 번호로 짓는다 |
 | `gltfTextures(doc, materials, decode, options)` | 재질이 쓰는 그림을 모두 풀어 `ImageTexture`로 (같은 그림은 한 번, 고른 자리 `slots`만). 그림 번호 → 텍스처 |
+| `readAnimations(doc)`, `bindAnimation(동작, 장면)` | 동작을 읽어 지은 장면에 잇는다 (아래 "동작") |
 | `writeGlb(json, bin)`, `withoutTextures(doc)` | 쓰기: GLB 바이트를 짓는다, 그림을 모두 뺀 GLB (확인 도구) |
 
 - 그림 풀기는 넘겨받는 함수(`ImageDecoder`)다. 브라우저 기본 `decodeImage`(`createImageBitmap`, 없는 곳에서는 `null`)는 `GLTFLoader`의 `ImageBitmapLoader`처럼 알파를 미리 곱하지 않고 색 공간을 바꾸지 않는다. 텍스처는 `colorSpace: 'linear'`, `flipY: false`다 (공용 PBR이 바탕 그림을 셰이더에서 선형으로 푼다). Sponza와 씬 실행기가 쓴다.
 - 같은 접근자를 쓰는 프리미티브는 배열을 나눠 쓴다. 고쳐 쓸 메시(천)는 제 배열로 떼어 낸다.
 - 지오메트리는 한 흐름에 같은 배열 종류만 끼우므로 뼈 번호(`JOINTS_0`)도 실수로 둔다 (셰이더가 정수로 바꾼다).
 - 시험(`gltf.test.ts`)은 작은 GLB를 이 모듈로 읽어 three `GLTFLoader`가 낸 값(WebGPU 포팅 단계 8e부터는 지우기 전 기록값)과 견준다: 메시 수·월드 행렬·꼭짓점·색인·재질 값, 뼈 둘·셰이프 키(성긴 접근자)인 모델을 같은 자세로 두고 옮긴 월드 꼭짓점(three `SkinnedMesh`).
+
+## 동작
+
+`animation.ts`. 뼈로 움직이는 점토 청년 모델을 트느라 만들었다 (2026-12-27).
+
+- `readAnimations`는 동작마다 이름, 길이(초), 채널(노드 번호, 자리·회전·크기·셰이프 키 무게, 열쇠 시각과 값)을 준다. `bindAnimation`은 채널을 `GltfScene.nodes`의 노드와 `parts`의 셰이프 키에 이어 `pose(초, 몫)`을 준다.
+- `pose`는 그 때의 자세를 적기만 한다. 되풀이·차례는 콘텐츠가 시각으로 정한다. 범위 밖 시각은 끝 자세다.
+- `몫`이 1보다 작으면 지금 자세에서 그만큼만 다가간다. 갈아탈 때는 앞 동작의 멈춘 자세를 먼저 적고 뒤 동작을 몫으로 얹는다 (프레임마다 둘 다 적어야 몫이 쌓이지 않는다).
+- 보간은 LINEAR(회전은 짧은 호 정규화 선형)와 STEP이다. CUBICSPLINE 채널은 건너뛰고 `skipped`에 적는다.
 
 ## 쓰기
 
@@ -31,5 +41,5 @@ glTF 2.0 바이너리(GLB)를 three.js의 `GLTFLoader` 없이 scene 데이터(`l
 
 ## 한계
 
-- 읽지 않는 것: Draco·meshopt 압축, 애니메이션·카메라·빛, 확장, 바깥 주소(uri) 버퍼·그림, 두 번째 uv. 삼각형이 아닌 프리미티브는 건너뛰고 `skipped`에 적는다.
+- 읽지 않는 것: Draco·meshopt 압축, 카메라·빛, CUBICSPLINE 동작, 확장, 바깥 주소(uri) 버퍼·그림, 두 번째 uv. 삼각형이 아닌 프리미티브는 건너뛰고 `skipped`에 적는다.
 - 접선(TANGENT)은 읽지 않는다: 공용 PBR이 화면 미분으로 접선 틀을 만든다 (`GLTFLoader`도 접선을 만들지 않는다).

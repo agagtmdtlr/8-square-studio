@@ -7,6 +7,11 @@
       "bytes": 43480,
       "kind": "model"
     },
+    "clay-set/youth": {
+      "file": "efe97e9ccfb839716d5379cb924fc7ac56c1990657f0eaed4aa9f73c07aeaad1.glb",
+      "bytes": 5581824,
+      "kind": "model"
+    },
     "fonts/caveat-semibold": {
       "file": "ac13d184aafddc9713079e5e198ab93a61abbdec55599d30fa8618eb4c2254c0.woff2",
       "bytes": 39880,
@@ -100,6 +105,11 @@
     "handheld/magazine-cover": {
       "file": "35554dca36ad1b12d7d2b52b9c75686a3fa81177a1f73c6619e4d89263893d35.jpg",
       "bytes": 175113,
+      "kind": "texture"
+    },
+    "preview/clay-set": {
+      "file": "52cb0cd7ae320eed537b35f755268c0fa9177cc0b20044599d6567d2bfd4f566.jpg",
+      "bytes": 77686,
       "kind": "texture"
     },
     "preview/flow-field": {
