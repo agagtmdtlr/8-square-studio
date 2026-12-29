@@ -8,9 +8,10 @@ import { SURFACE_KINDS } from '../../../../lib/shading/surfaceKinds';
 import { installShading, PBR_MATERIAL } from '../../../../lib/shading/wgsl';
 import { INTERVIEWER, PAPER, paperLine, ROOM, SUBJECT } from '../../layout';
 import { CAMERA_COLORS, measureSubject, type Subject } from '../../shots';
-import { LIGHTS, PAPERS, TUNED } from '../../tuning';
+import { LAMPS, lampColor, lampPanel, type LampName, type LightSetting } from '../../lighting';
+import { PAPERS, TUNED } from '../../tuning';
 
-const CLAY = { skin: 0xe6b48f, sweater: 0x6f8f86, trousers: 0x4a5568, hair: 0x3a2a24, mouth: 0x9c4a3c, shoe: 0x6b3f2a, stool: 0x8c5a3c, note: 0xf3e9d2, kraft: 0xb98a5b, gear: 0x35322f, steel: 0x8d8880 } as const;
+const CLAY = { skin: 0xe6b48f, sweater: 0xc98b3c, trousers: 0x4a5568, hair: 0x3a2a24, mouth: 0x9c4a3c, shoe: 0x6b3f2a, stool: 0x8c5a3c, note: 0xf3e9d2, kraft: 0xb98a5b, gear: 0x35322f, steel: 0x8d8880 } as const;
 
 /** 나타나고 사라지는 빠르기 (1/초) */
 const POP = 9;
@@ -44,11 +45,12 @@ class Pop {
   }
 }
 
-/** 조명 하나의 모형: 갓이 빛을 내는 쪽(-Z)을 보고, 다리는 바닥까지 곧게 선다 */
+/** 조명 하나의 모형: 갓이 빛을 내는 쪽(-Z)을 보고, 다리는 바닥까지 곧게 선다. 갓은 폭 1로 빚어 등의 크기만큼 줄인다 */
 interface Lamp {
   readonly root: Node;
   readonly head: Node;
   readonly pole: Node;
+  readonly foot: Node;
   readonly face: Material;
 }
 
@@ -60,20 +62,20 @@ interface Rig {
 }
 
 /**
- * 인터뷰 스튜디오의 장면 (docs/content/interviewStudio.md): 둥글게 두른 종이 배경, 앉은 청년, 점토 인터뷰어, 조명 셋과 카메라 모형 8대.
+ * 인터뷰 스튜디오의 장면 (docs/content/interviewStudio.md): 둥글게 두른 종이 배경, 앉은 청년, 점토 인터뷰어, 조명 넷과 카메라 모형 9대.
  * 소품은 모두 코드로 빚고, 리소스는 청년 모델(`clay-set/youth`)만 받는다. 어느 카메라가 켜졌는지는 콘텐츠가 넘긴다.
  */
 export class StudioGpuScene {
   readonly scene = new Scene('interview studio');
   readonly youth: ClayYouth;
   private readonly lights = new SceneLights();
-  // 주광과 뒷빛만 그림자를 드리운다 (보조광은 그늘을 풀어 줄 뿐이다)
-  private readonly shadow = new PanelShadowFeature({ panels: 2, size: 1536, fov: 95, near: 0.2, far: 9 });
+  // 주광과 뒷빛만 그림자를 만든다 (보조광은 그늘을 풀어 줄 뿐이고, 배경등은 인물 뒤에 있다)
+  private readonly shadow = new PanelShadowFeature({ panels: 2, size: 1536, fov: 76, near: 0.2, far: 9 });
   private readonly clays: ClayMaterials;
   private readonly materials = new Map<string, Material>();
   private readonly paper: Material;
   private paperColor: Vec3;
-  private readonly lamps: Readonly<Record<(typeof LIGHTS)[number], Lamp>>;
+  private readonly lamps: Readonly<Record<LampName, Lamp>>;
   private readonly rigs: readonly Rig[];
   private readonly interviewer: Pop;
   private readonly gear: Pop;
@@ -94,10 +96,10 @@ export class StudioGpuScene {
     this.paperColor = this.paperTone(0);
     this.paper = new Material(PBR_MATERIAL.name, { baseColor: this.paperColor, roughness: 0.94, surface: SURFACE_KINDS.paper, metersPerUnit: 1 }, 'studio paper').define('SURFACE', true);
     const interviewer = this.createInterviewer();
-    this.lamps = { key: this.createLamp('key', 0.95, 0.7), fill: this.createLamp('fill', 0.7, 0.7), rim: this.createLamp('rim', 0.26, 0.26) };
+    this.lamps = { key: this.createLamp('key', 1, 0.76), fill: this.createLamp('fill', 1, 1), rim: this.createLamp('rim', 1, 1), back: this.createLamp('back', 1, 1) };
     this.rigs = CAMERA_COLORS.map((color, i) => this.createRig(color, i));
     this.interviewer = new Pop([interviewer]);
-    this.gear = new Pop(LIGHTS.map((name) => this.lamps[name].root));
+    this.gear = new Pop(LAMPS.map((name) => this.lamps[name].root));
     this.cameras = new Pop(this.rigs.map((rig) => rig.root));
     this.scene.add(this.createRoom(), this.createPaper(), this.youth.node, interviewer, ...this.gear.nodes, ...this.cameras.nodes);
     render.addScene(this.scene);
@@ -135,31 +137,37 @@ export class StudioGpuScene {
     legs.setScale(1, position[1] - 0.08, 1);
   }
 
-  /** 튜닝 값대로 빛을 놓는다 (프레임마다) */
-  light(eye: Vec3): void {
+  /** 빛과 등 모형을 놓는다 (프레임마다) */
+  light(setting: LightSetting, eye: Vec3): void {
     const r = TUNED.room;
+    const white = TUNED.lens.whiteBalance;
     this.clays.setPrints(r.prints);
-    const panels = LIGHTS.map((name) => {
-      const t = TUNED[name];
-      const a = (t.angle * Math.PI) / 180;
-      const position: Vec3 = [eye[0] + Math.sin(a) * t.distance, t.height, eye[2] + Math.cos(a) * t.distance];
-      const normal = normalize(sub(eye, position));
+    const panel = (name: LampName) => {
+      const t = setting.lamps[name];
+      const light = lampPanel(name, t, eye, white);
+      const { position, normal } = light;
       const lamp = this.lamps[name];
+      // 끈 등은 치운다
+      const on = Math.min(1, t.power * 8);
       lamp.root.setPosition(position[0], 0, position[2]);
-      lamp.head.setPosition(0, position[1], 0).setQuaternion(quatFromEuler(0, Math.atan2(-normal[0], -normal[2]), 0));
+      lamp.head.setPosition(0, position[1], 0).setQuaternion(quatFromEuler(0, Math.atan2(-normal[0], -normal[2]), 0)).setScale(Math.max(1e-3, t.size * on));
       lamp.head.children[0].setQuaternion(quatFromEuler(Math.asin(normal[1]), 0, 0));
-      lamp.pole.setScale(1, position[1], 1);
-      lamp.face.set('emissive', scale(t.color as Vec3, Math.min(t.strength * 0.3, 3)));
-      return { position, normal, color: scale(t.color as Vec3, t.strength) };
-    });
-    // 그림자를 드리우는 둘이 앞에 온다
-    const [key, fill, rim] = panels;
+      lamp.pole.setScale(Math.max(1e-3, on), position[1], Math.max(1e-3, on));
+      lamp.foot.setScale(Math.max(1e-3, on * Math.min(1, position[1] / 0.6)));
+      lamp.face.set('emissive', scale(lampColor(t.kelvin, white), Math.min(1.2 + t.power, 3.5) * on));
+      return light;
+    };
+    // 그림자를 만드는 주광과 뒷빛이 앞에 온다
+    const panels = [panel('key'), panel('rim'), panel('fill'), panel('back')];
+    const sky = scale(lampColor(setting.ambientKelvin, white), setting.ambient);
     this.lights
       .setSun([0, 1, 0], [0, 0, 0])
-      .setAmbient(scale(r.sky as Vec3, r.ambient), scale(r.ground as Vec3, r.ambient))
-      .setPanels([key, rim, fill], 0.35);
+      .setAmbient(sky, [sky[0] * r.bounce[0], sky[1] * r.bounce[1], sky[2] * r.bounce[2]])
+      .setPanels(panels);
     this.shadow.setReading(0.00006, r.shadowBias);
-    [key, rim].forEach(({ position }, i) => this.shadow.setPanel(i, { eye: position, target: [eye[0], eye[1] - 0.3, eye[2]], up: [0, 1, 0] }));
+    (['key', 'rim'] as const).forEach((name, i) =>
+      this.shadow.setPanel(i, { eye: panels[i].position, target: [eye[0], eye[1] - 0.3, eye[2]], up: [0, 1, 0] }).setDiameter(i, setting.lamps[name].size),
+    );
   }
 
   dispose(): void {
@@ -256,17 +264,18 @@ export class StudioGpuScene {
     // 빛나는 면이 -Z를 보게 뒤로 돌린 판. 상자는 그 뒤에 선다
     head.add(
       new Node('lamp tilt').add(
-        this.mesh(clayBox(width + 0.05, height + 0.05, 0.12, 0.03, 300, 0.004), dark, 'lamp box', 0, 0, 0.075),
+        this.mesh(clayBox(width + 0.05, height + 0.05, 0.14, 0.04, 300, 0.004), dark, 'lamp box', 0, 0, 0.085),
         this.mesh(planeGeometry({ width: width * 0.94, height: height * 0.94 }).rotateY(Math.PI), face, 'lamp face', 0, 0, 0.006),
       ),
     );
-    const pole = new Node('lamp pole').add(this.mesh(rod(0.016), this.clays.get(CLAY.steel), 'pole', 0, 0, 0.17));
-    const foot = mergeGeometries([0, 1, 2].map((i) => {
+    const pole = new Node('lamp pole').add(this.mesh(rod(0.016), this.clays.get(CLAY.steel), 'pole', 0, 0, 0.13));
+    const legs = mergeGeometries([0, 1, 2].map((i) => {
       const a = (i / 3) * Math.PI * 2;
-      return clayRoll([[0, 0.24, 0.17], [Math.sin(a) * 0.3, 0.015, 0.17 + Math.cos(a) * 0.3]], 0.012, 310 + i);
+      return clayRoll([[0, 0.24, 0.13], [Math.sin(a) * 0.3, 0.015, 0.13 + Math.cos(a) * 0.3]], 0.012, 310 + i);
     }));
-    root.add(head, pole, this.mesh(foot, this.clays.get(CLAY.steel), 'lamp foot'));
-    return { root, head, pole, face };
+    const foot = this.mesh(legs, this.clays.get(CLAY.steel), 'lamp foot');
+    root.add(head, pole, foot);
+    return { root, head, pole, foot, face };
   }
 
   private createRig(color: number, index: number): Rig {

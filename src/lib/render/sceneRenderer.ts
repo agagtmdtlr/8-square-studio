@@ -458,7 +458,6 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
     block.set('tone', [tone.kind, tone.exposure ?? 1, tone.saturation ?? 1, tone.contrast ?? 1]);
     const panels = lights.panels;
     block.set('panelCount', panels.length);
-    block.set('panelSize', lights.panelExtent);
     const position = new Array<number>(MAX_PANEL_LIGHTS * 4).fill(0);
     const normal = new Array<number>(MAX_PANEL_LIGHTS * 4).fill(0);
     const color = new Array<number>(MAX_PANEL_LIGHTS * 4).fill(0);
@@ -469,6 +468,8 @@ export class SceneRenderer implements SceneDrawer, ViewDrawer, ScenePassInputs {
         normal[i * 4 + c] = n[c];
         color[i * 4 + c] = panel.color[c];
       }
+      position[i * 4 + 3] = panel.size ?? lights.panelExtent;
+      normal[i * 4 + 3] = panel.beam ?? 1;
     });
     block.set('panelPosition', position);
     block.set('panelNormal', normal);

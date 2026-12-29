@@ -17,7 +17,7 @@
 | 해 | `setSun(방향, 색)`, 그림자 둘레 `setShadow` | 직사광, 해 그림자 기능 |
 | 앰비언트 | `setAmbient(하늘, 땅, 위쪽?)` | 반구 앰비언트 |
 | 방 빛 | `setRoom(세기)` | 환경 큐브 맵 세기 |
-| 판 광원 | `setPanels([{ position, normal, color }], 크기)` (최대 3, 모니터 화면·천장 등) | `pbrPanels`, 판 광원 그림자 기능 |
+| 판 광원 | `setPanels([{ position, normal, color }], 크기)` (최대 4, 모니터 화면·천장 등·촬영 조명. 판마다 `size`·`beam`) | `pbrPanels`, 판 광원 그림자 기능 |
 
 - 값이 바뀔 때만 `version`이 오른다. 묶음이 없으면 render 층이 실행 틀의 `Environment`로 채운다 (`SceneLights.fromEnvironment`).
 - 해 가림 그림·환경 맵 세기 배율처럼 재질마다 다른 것은 재질 값·이름표로 넣는다 ([shading/wgsl.md](shading/wgsl.md) "옛 TSL판과 다른 곳").

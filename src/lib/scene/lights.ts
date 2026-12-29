@@ -1,8 +1,8 @@
 import type { Vec3 } from '../math/math';
 import type { Environment } from '../../runtime/frame';
 
-/** 판 광원 최대 수 (three 길 `PBR_SCREEN_LIGHTS`와 같다). render 층 프레임 uniform 배열 크기가 이것이다 */
-export const MAX_PANEL_LIGHTS = 3;
+/** 판 광원 최대 수. render 층 프레임 uniform 배열 크기가 이것이다. 셰이더는 놓은 만큼만 돈다 */
+export const MAX_PANEL_LIGHTS = 4;
 
 /** 판 광원 하나: 앞쪽으로 퍼지는 빛 (스스로 빛나는 화면·천장) */
 export interface PanelLight {
@@ -12,6 +12,10 @@ export interface PanelLight {
   readonly normal: Vec3;
   /** 빛 색과 세기 (선형 RGB). 판 가운데에서 거리 1일 때 앞을 보는 면이 받는 세기 */
   readonly color: Vec3;
+  /** 이 판의 크기 (월드). 없으면 묶음의 크기(`setPanels`의 `size`) */
+  readonly size?: number;
+  /** 빛을 앞으로 모으는 정도: 앞쪽을 향한 몫(코사인)에 이만큼 거듭제곱한다. 1(기본)은 넓게 퍼지는 판, 크면 좁은 스포트라이트 */
+  readonly beam?: number;
 }
 
 /** 해 그림자 설정 (그림자 기능 `ShadowFeature`가 읽는다) */
@@ -79,7 +83,7 @@ export class SceneLights {
     return this.panelList;
   }
 
-  /** 판 크기 (월드). 가까운 곳의 감쇠 1 / (거리² + 크기²)가 끝없이 커지지 않게 한다 */
+  /** 제 크기를 밝히지 않은 판의 크기 (월드). 가까운 곳의 감쇠 1 / (거리² + 크기²)가 끝없이 커지지 않게 한다 */
   get panelExtent(): number {
     return this.panelSize;
   }
@@ -110,7 +114,7 @@ export class SceneLights {
   /** 판 광원을 바꾼다 (최대 `MAX_PANEL_LIGHTS`, 넘으면 예외) */
   setPanels(panels: readonly PanelLight[], size = this.panelSize): this {
     if (panels.length > MAX_PANEL_LIGHTS) throw new Error(`판 광원은 ${MAX_PANEL_LIGHTS}개까지입니다 (${panels.length}개)`);
-    this.panelList = panels.map((p) => ({ position: copy(p.position), normal: copy(p.normal), color: copy(p.color) }));
+    this.panelList = panels.map((p) => ({ position: copy(p.position), normal: copy(p.normal), color: copy(p.color), size: p.size, beam: p.beam }));
     this.panelSize = size;
     this.version++;
     return this;

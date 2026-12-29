@@ -51,5 +51,6 @@
 4. 메인 패스: 그룹 1 자리 7(`PANEL_SHADOW_LAYOUT`: 판별 행렬, `params` = 판 수·깊이 치우침·법선 밀기·칸 크기)과 자리 8(`texture_depth_2d_array`)에 꽂는다. 기능이 없으면 판 수 0이라 1이다.
 
 - 재질: 머리의 `panelShadow(i, world, normal)`이 판 i의 그림 자리에서 1.5칸 간격 네 점을 비교해 평균한다. 그림 밖(가장자리 1.5칸 안쪽 밖, 시야 뒤, 깊이 1 넘음)과 그림자를 쓰지 않는 판은 1이다. 공용 PBR의 `pbrPanels`가 판마다 빛에 곱한다 (요철 없는 면 법선으로 민다, 반투명의 반사도 같이).
+- 부드러운 그림자: `setDiameter(i, 지름)`을 주면 그 판만 막는 것까지의 거리를 먼저 재고(16점) 그만큼 넓게 비교한다(32점). 가까이 막으면 또렷하고 멀수록 번진다. 기본 0이면 위의 네 점 길 그대로라 메인 페이지는 비용도 그림도 같다. 넓은 화면에서 무거우니 그림자가 주인공인 등에만 준다 (처음 쓴 곳: [content/interviewStudio.md](../../content/interviewStudio.md)). uniform은 `PANEL_SHADOW_LAYOUT`의 `lens`.
 - 옛 three 길은 가로 칸 아틀라스 한 장에 그렸다. 지금은 층 묶음이라 칸 경계를 넘어 읽지 않는다 (1.5칸 안쪽만 읽어 화면은 같았다).
 - 견주기는 `tools/gpu/panelShadow.gpucheck.ts`: 판과 바닥 사이 상자가 바닥에 그림자를 드리우고, 그 밖은 기능이 없을 때와 같다. 메인 페이지 카메라 값은 `content/home/handheld/look/screenShadow.ts`에 있다 (`screenShadow.test.ts`가 같은 점이 같은 그림 자리에 맺히는지 본다).

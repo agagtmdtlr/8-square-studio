@@ -66,9 +66,9 @@ export interface ShotInfo {
   readonly shot: Shot;
 }
 
-export type ShotName = 'quarter' | 'side' | 'direct' | 'profile' | 'wide' | 'shoulder' | 'closeUp' | 'detail';
+export type ShotName = 'quarter' | 'side' | 'direct' | 'profile' | 'wide' | 'shoulder' | 'closeUp' | 'detail' | 'full';
 
-/** 카메라 8대. 단추 1~8 차례다 (계획서의 카메라 목록) */
+/** 카메라 9대. 단추 1~9 차례다 (계획서의 카메라 목록) */
 export const SHOTS: readonly ShotInfo[] = [
   { key: 'quarter', title: '비스듬한 정면', note: '다큐 인터뷰의 기본. 렌즈 옆 사람과 이야기해요', anchor: 'eye', headFit: 0.6, shot: { angle: 15, lens: 50, distance: 2.3, rise: 0, x: 0.28, y: 0.33 } },
   { key: 'side', title: '옆에서 당겨 찍기', note: '두 번째 카메라. 말을 이어 붙일 때 바꿔요', anchor: 'eye', headFit: 0.6, shot: { angle: 45, lens: 85, distance: 2.6, rise: 0, x: 0.33, y: 0.33 } },
@@ -78,15 +78,16 @@ export const SHOTS: readonly ShotInfo[] = [
   { key: 'shoulder', title: '어깨 너머', note: '묻는 사람을 걸쳐 둘의 거리를 보여 줘요', anchor: 'eye', interviewer: true, headFit: 0.3, shot: { angle: 22, lens: 40, distance: 2.75, rise: 0.18, x: 0.34, y: 0.3 } },
   { key: 'closeUp', title: '얼굴 클로즈업', note: '감정이 북받치는 때에만 아껴 써요', anchor: 'eye', headFit: 1, shot: { angle: 15, lens: 100, distance: 1.9, rise: -0.03, x: 0.14, y: 0.26 } },
   { key: 'detail', title: '손과 소품', note: '말 사이를 덮는 그림. 손이 마음을 말해요', anchor: 'hands', headFit: 0.2, shot: { angle: 35, lens: 100, distance: 2, rise: 0.2, x: 0, y: 0 } },
+  { key: 'full', title: '온몸 보기', note: '머리부터 발끝까지. 앉은 자세와 옷차림이 사람을 말해요', anchor: 'eye', headFit: 0, shot: { angle: 20, lens: 50, distance: 4.5, rise: -0.25, x: 0.2, y: 0.57 } },
 ];
 
 /** 카메라 모형·단추·지도에 함께 쓰는 색 (sRGB) */
-export const CAMERA_COLORS = [0xe2725b, 0xe9a23b, 0xf0cf5d, 0x8fb96a, 0x5fae9f, 0x6a9bd1, 0x9a83c9, 0xd987a8] as const;
+export const CAMERA_COLORS = [0xe2725b, 0xe9a23b, 0xf0cf5d, 0x8fb96a, 0x5fae9f, 0x6a9bd1, 0x9a83c9, 0xd987a8, 0xb5876a] as const;
 
-/** 8대가 다 보이는 자리 */
+/** 9대가 다 보이는 자리 */
 export const OVERVIEW: ShotInfo = {
-  key: 'overview', title: '스튜디오 전체', note: '카메라 8대가 어디 서 있는지 봐요. 번호를 누르면 그 카메라로 가요', anchor: 'eye', interviewer: true, gear: true, headFit: 0,
-  shot: { angle: 68, lens: 22, distance: 5.2, rise: 2.5, x: 0.16, y: 0.3 },
+  key: 'overview', title: '스튜디오 전체', note: '카메라 9대가 어디 서 있는지 봐요. 번호를 누르면 그 카메라로 가요', anchor: 'eye', interviewer: true, gear: true, headFit: 0,
+  shot: { angle: 68, lens: 20, distance: 5.2, rise: 2.5, x: 0.22, y: 0.3 },
 };
 
 export const LIMITS = { lens: [18, 135], rise: [-0.8, 2.6], angle: [-75, 125], distance: [0.9, 5.5], place: 0.75 } as const;

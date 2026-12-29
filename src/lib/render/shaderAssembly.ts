@@ -163,9 +163,55 @@ const SKY_OCCLUSION_HELPERS = /* wgsl */ `fn skyVisibility(world: vec3f, normal:
 /**
  * 머리에 늘 드는 판 광원 그림자 읽기 (그룹 1 자리 7·8, docs/lib/render/sceneReads.md "판 광원 그림자", three 길 PBR `screenShadowFactors`와 같은 식):
  * 판 i(앞 `params.x`개)의 원근 깊이 그림(층 i)으로 받는 몫 (1 = 다 받음). 그림 밖(시야 밖·뒤)과 그림자를 쓰지 않는 판은 1이다.
- * 판 광원은 넓어 그림자가 무르므로 네 점을 1.5칸 간격으로 읽어 평균한다.
+ * 판 광원은 넓어 그림자가 무르므로 네 점을 1.5칸 간격으로 읽어 평균한다. 판에 빛 지름(`lens.x`)을 주면 `panelShadowWide`가
+ * 막는 것까지의 거리를 먼저 재어, 맞닿은 곳은 또렷하고 멀수록 넓게 번지는 그림자를 낸다 (PCSS).
  */
-const PANEL_SHADOW_HELPERS = /* wgsl */ `fn panelShadow(i: u32, world: vec3f, normal: vec3f) -> f32 {
+const PANEL_SHADOW_HELPERS = /* wgsl */ `const PANEL_BLOCKERS = 16;
+const PANEL_TAPS = 32;
+const PANEL_REACH = 0.12;
+
+/// 원판에 고르게 흩은 k번째 점 (보겔 나선)
+fn panelDisc(k: i32, count: i32) -> vec2f {
+  let a = f32(k) * 2.39996323;
+  return sqrt((f32(k) + 0.5) / f32(count)) * vec2f(cos(a), sin(a));
+}
+
+/// 지름이 있는 빛의 그림자. away는 판에서 받는 곳까지 시선 방향 거리
+fn panelShadowWide(i: u32, uv: vec2f, away: f32) -> f32 {
+  let lens = panelShadowData.lens[i];
+  let cell = panelShadowData.params.w;
+  let span = lens.z - lens.y;
+  let extent = lens.x * 0.5 * lens.w;
+  let look = min(extent / away, PANEL_REACH);
+  var sum = 0.0;
+  var found = 0.0;
+  for (var k = 0; k < PANEL_BLOCKERS; k++) {
+    let at = clamp(uv + panelDisc(k, PANEL_BLOCKERS) * look, vec2f(0.0), vec2f(0.9999));
+    let d = textureLoad(panelShadowMap, vec2i(at / cell), i32(i), 0);
+    let z = lens.y * lens.z / (lens.z - d * span);
+    if (z < away - 0.015) {
+      sum += z;
+      found += 1.0;
+    }
+  }
+  if (found < 0.5) {
+    return 1.0;
+  }
+  let blocker = sum / found;
+  // 제 몸이 가리는 경계(밝은 쪽과 어두운 쪽 사이)는 막는 것이 바로 앞이라 폭이 0에 가깝다. 삼각형 모서리가 드러나지 않게 조금은 번진다
+  let least = clamp(look * 0.1, cell * 1.5, cell * 7.0);
+  let radius = clamp(extent * (away - blocker) / (blocker * away), least, PANEL_REACH);
+  // 넓게 읽을수록 비스듬한 면이 스스로를 가리므로 그만큼 앞에서 견준다
+  let z = away - 0.01 - radius * away / lens.w * 0.35;
+  let depth = lens.z / span * (1.0 - lens.y / max(z, lens.y));
+  var lit = 0.0;
+  for (var k = 0; k < PANEL_TAPS; k++) {
+    lit += textureSampleCompareLevel(panelShadowMap, shadowSampler, uv + panelDisc(k, PANEL_TAPS) * radius, i, depth);
+  }
+  return lit / f32(PANEL_TAPS);
+}
+
+fn panelShadow(i: u32, world: vec3f, normal: vec3f) -> f32 {
   let params = panelShadowData.params;
   if (f32(i) + 0.5 > params.x || i >= ${PANEL_SHADOW_VIEWS}u) {
     return 1.0;
@@ -179,6 +225,9 @@ const PANEL_SHADOW_HELPERS = /* wgsl */ `fn panelShadow(i: u32, world: vec3f, no
   let spread = params.w * 1.5;
   if (any(uv <= vec2f(spread)) || any(uv >= vec2f(1.0 - spread)) || ndc.z >= 1.0) {
     return 1.0;
+  }
+  if (panelShadowData.lens[i].x > 0.0) {
+    return panelShadowWide(i, uv, clip.w);
   }
   let depth = ndc.z - params.y;
   var lit = 0.0;

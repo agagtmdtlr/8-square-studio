@@ -6,7 +6,7 @@ const SENSITIVITY = { angle: 0.2, rise: 0.003, wheel: 0.0009, place: 0.45 } as c
 /** 끈 만큼 따라가는 빠르기 (1/초) */
 const FOLLOW = 12;
 
-/** 전체 보기의 번호 (카메라는 0~7) */
+/** 전체 보기의 번호 (카메라는 0~8) */
 export const WHOLE = -1;
 
 const ease = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
@@ -16,7 +16,7 @@ const ease = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
  * 카메라를 바꾸면 그 자리로 옮겨 가거나(`glide`) 바로 자른다. 손본 구도는 다른 카메라에 다녀와도 남고 `reset`이 처음으로 되돌린다.
  */
 export class Director {
-  /** 지금 카메라 (0~7, 전체 보기는 `WHOLE`) */
+  /** 지금 카메라 (0~8, 전체 보기는 `WHOLE`) */
   index = WHOLE;
   /** 렌즈를 바꿀 때 거리도 함께 바꿔 얼굴 크기를 지킨다 (배경만 다가오고 물러난다) */
   keepFace = true;

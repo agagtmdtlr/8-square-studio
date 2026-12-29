@@ -86,8 +86,13 @@ fn panelHit(i: u32, world: vec3f) -> PanelHit {
   let d2 = dot(toLight, toLight);
   var hit: PanelHit;
   hit.l = toLight * inverseSqrt(max(d2, 1e-6));
-  let facing = max(dot(-hit.l, normalize(frame.panelNormal[i].xyz)), 0.0);
-  hit.color = frame.panelColor[i].rgb * facing / (d2 + frame.panelSize * frame.panelSize);
+  var facing = max(dot(-hit.l, normalize(frame.panelNormal[i].xyz)), 0.0);
+  let beam = frame.panelNormal[i].w;
+  if (beam > 1.0) {
+    facing = pow(facing, beam);
+  }
+  let size = frame.panelPosition[i].w;
+  hit.color = frame.panelColor[i].rgb * facing / (d2 + size * size);
   return hit;
 }
 
