@@ -1,4 +1,5 @@
 import type { Vec3 } from '../../lib/math/math';
+import { CAMERA_AREA, type CameraArea } from './layout';
 import { anchorOf, fitShot, limitShot, mixShots, OVERVIEW, SHOTS, shotPosition, type Shot, type ShotInfo, type ShotName, type Subject } from './shots';
 
 /** 끈 픽셀·바퀴 양(100이 한 칸)마다 바뀌는 양 */
@@ -31,6 +32,8 @@ export class Director {
   constructor(
     private readonly base: (name: ShotName) => Shot,
     private readonly subject: () => Subject,
+    /** 카메라가 설 수 있는 곳 (배경을 옮기면 바뀐다) */
+    private readonly area: () => CameraArea = () => CAMERA_AREA,
   ) {
     this.now = this.goal();
   }
@@ -62,7 +65,7 @@ export class Director {
   goal(index = this.index): Shot {
     const info = index === WHOLE ? OVERVIEW : SHOTS[index];
     const start = info.key === 'overview' ? info.shot : this.base(info.key);
-    return limitShot(this.edits.get(index) ?? fitShot(info, start, this.subject()), this.anchorFor(info));
+    return limitShot(this.edits.get(index) ?? fitShot(info, start, this.subject()), this.anchorFor(info), this.area());
   }
 
   /** 카메라 `index`가 서 있는 자리 (전체 보기의 번호표와 카메라 모형) */
@@ -98,10 +101,10 @@ export class Director {
   zoom(wheel: number): void {
     if (!wheel) return;
     const s = this.goal();
-    const next = limitShot({ ...s, lens: s.lens * Math.exp(-wheel * SENSITIVITY.wheel) }, this.anchorFor(this.info));
+    const next = limitShot({ ...s, lens: s.lens * Math.exp(-wheel * SENSITIVITY.wheel) }, this.anchorFor(this.info), this.area());
     if (!this.keepFace) return this.edit(next);
     // 더 물러설 곳이 없으면 렌즈도 거기서 멈춰 얼굴 크기를 지킨다
-    const moved = limitShot({ ...next, distance: (s.distance * next.lens) / s.lens }, this.anchorFor(this.info));
+    const moved = limitShot({ ...next, distance: (s.distance * next.lens) / s.lens }, this.anchorFor(this.info), this.area());
     this.edit({ ...moved, lens: (s.lens * moved.distance) / s.distance });
   }
 
@@ -110,6 +113,17 @@ export class Director {
     if (!x && !y) return;
     const s = this.goal();
     this.edit({ ...s, x: s.x + x * SENSITIVITY.place * seconds, y: s.y + y * SENSITIVITY.place * seconds });
+  }
+
+  /** 조작 판의 막대: 값 몇 개를 바로 정한다 */
+  set(values: Partial<Shot>): void {
+    this.edit({ ...this.goal(), ...values });
+  }
+
+  /** 바닥의 (x, z)로 옮긴다 (평면도에서 끌기). 겨누는 곳과 렌즈는 그대로다 */
+  moveTo(x: number, z: number): void {
+    const [ax, , az] = this.anchorFor(this.info);
+    this.set({ angle: (Math.atan2(x - ax, z - az) * 180) / Math.PI, distance: Math.hypot(x - ax, z - az) });
   }
 
   /** 지금 카메라를 처음 구도로 */
@@ -138,7 +152,7 @@ export class Director {
   }
 
   private edit(shot: Shot): void {
-    this.edits.set(this.index, limitShot(shot, this.anchorFor(this.info)));
+    this.edits.set(this.index, limitShot(shot, this.anchorFor(this.info), this.area()));
   }
 
   private anchorFor(info: ShotInfo): Vec3 {

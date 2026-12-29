@@ -10,9 +10,12 @@ import { PlayScreen, type PlayScreenText } from '../../runtime/ui/playScreen';
 import type { ControlHint } from '../../runtime/ui/screenCard';
 import { Director, WHOLE } from './director';
 import type { StudioGpuScene } from './graphics/gpu/studioGpuScene';
-import { colored, GELS, MOODS, Palette, PAPERS } from './color';
-import { contrastOf, LightDesk, LIGHT_MODES, lampSpots, type ModeName } from './lighting';
-import { blurPerDioptre, frameShare, SHOTS, shotView, type ShotName } from './shots';
+import { Bench, lampOnRay, lampSpot, onLevel, pieceAt, type LampEdit, type Piece } from './bench';
+import { BenchPanel, type BenchHost } from './benchPanel';
+import { cameraArea } from './layout';
+import { colored, type GelColors, GELS, MOODS, Palette, PAPERS } from './color';
+import { contrastOf, LAMPS, LightDesk, LIGHT_MODES, lampPosition, lampSpots, type LampName, type LampSetting, type ModeName } from './lighting';
+import { blurPerDioptre, frameShare, rayThrough, SHOTS, shotView, type Shot, type ShotName } from './shots';
 import { STUDIO_PASS_OPTIONS, STUDIO_TUNING, TUNED, tunedGel, tunedLight } from './tuning';
 import { Viewfinder } from './viewfinder';
 
@@ -32,15 +35,16 @@ const CONTROLS: readonly ControlHint[] = [
   [['L'], '조명 바꾸기 (Shift는 거꾸로)'],
   [['M'], '색 무드 바꾸기'],
   [['B', 'K'], '배경 색만, 조명 색만 바꾸기'],
+  [['E'], '조명, 배경, 카메라 직접 옮기기'],
   [['G', 'H'], '안내선, 글자 숨기기'],
-  [['R'], '처음 구도로'],
+  [['R'], '모두 프리셋으로'],
   [['Esc'], '일시 정지'],
 ];
 const NEAR = 0.1;
 const FAR = 30;
 
-type Tool = 'light' | 'keepFace' | 'cut' | 'paper' | 'gel' | 'mood' | 'guides' | 'text' | 'reset';
-const KEYS: Readonly<Record<string, Tool>> = { KeyF: 'keepFace', KeyC: 'cut', KeyL: 'light', KeyB: 'paper', KeyK: 'gel', KeyM: 'mood', KeyG: 'guides', KeyH: 'text', KeyR: 'reset' };
+type Tool = 'light' | 'keepFace' | 'cut' | 'paper' | 'gel' | 'mood' | 'bench' | 'guides' | 'text' | 'reset';
+const KEYS: Readonly<Record<string, Tool>> = { KeyF: 'keepFace', KeyC: 'cut', KeyL: 'light', KeyB: 'paper', KeyK: 'gel', KeyM: 'mood', KeyE: 'bench', KeyG: 'guides', KeyH: 'text', KeyR: 'reset' };
 
 let gpuGraphics: { scene: typeof import('./graphics/gpu/studioGpuScene'); post: typeof import('../../lib/shading/post/gpu') } | null = null;
 
@@ -64,8 +68,17 @@ class InterviewStudio implements ContentInstance {
   private readonly layer: StudioGpuScene;
   private readonly director: Director;
   private readonly palette = new Palette();
-  private readonly desk = new LightDesk((name: ModeName) => tunedLight(name), (s) => colored(s, this.palette.gel < 0 ? null : tunedGel(GELS[this.palette.gel].key)));
+  private readonly bench = new Bench();
+  private readonly desk = new LightDesk((name: ModeName) => tunedLight(name), (s, mode) => this.bench.dress(mode, colored(s, this.gelColors)));
   private readonly finder: Viewfinder;
+  private readonly panel: BenchPanel;
+  /** 조작 판이 열려 있다 */
+  private benchOpen = false;
+  private picked: Piece = 'key';
+  /** 화면에서 잡고 끄는 등과, 잡은 자리에서 등까지 */
+  private grab: { readonly name: LampName; readonly dx: number; readonly dz: number } | null = null;
+  private wasPressed = false;
+  private view: FrameView['camera'] | null = null;
   private readonly passes: ScreenPassList<ScreenPass>;
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
   private cut = false;
@@ -86,8 +99,9 @@ class InterviewStudio implements ContentInstance {
     const layer = new scene.StudioGpuScene(ctx.graphics.renderContext, fetchClayYouth, ctx.onError);
     this.layer = layer;
     ctx.own({ dispose: () => layer.dispose() });
-    this.director = new Director((name: ShotName) => TUNED[name], () => layer.subject);
-    this.finder = ctx.own(new Viewfinder(ctx.session, { camera: (index) => this.select(index), light: () => this.use('light'), paper: () => this.use('paper'), gel: () => this.use('gel'), mood: () => this.use('mood') }));
+    this.director = new Director((name: ShotName) => TUNED[name], () => layer.subject, () => cameraArea(this.bench.backdrop));
+    this.finder = ctx.own(new Viewfinder(ctx.session, { camera: (index) => this.select(index), light: () => this.use('light'), paper: () => this.use('paper'), gel: () => this.use('gel'), mood: () => this.use('mood'), bench: () => this.use('bench') }));
+    this.panel = ctx.own(new BenchPanel(ctx.session, this.finder.map, this.host()));
     const abort = new AbortController();
     ctx.own({ dispose: () => abort.abort() });
     window.addEventListener(
@@ -147,18 +161,120 @@ class InterviewStudio implements ContentInstance {
     if (tool === 'keepFace') this.director.keepFace = !this.director.keepFace;
     else if (tool === 'light') this.desk.next(step);
     else if (tool === 'cut') this.cut = !this.cut;
-    else if (tool === 'paper') this.palette.nextPaper(step);
-    else if (tool === 'gel') this.palette.nextGel(step);
-    else if (tool === 'mood') this.palette.nextMood(step);
+    else if (tool === 'paper' || tool === 'gel' || tool === 'mood') this.recolor(tool, step);
+    else if (tool === 'bench') this.openBench(!this.benchOpen);
     else if (tool === 'guides') this.guides = !this.guides;
-    else if (tool === 'text') this.text = !this.text;
-    else this.director.reset();
+    else if (tool === 'text') {
+      this.text = !this.text;
+      this.panel.show(this.benchOpen, this.text);
+    } else this.resetAll();
+  }
+
+  /** 색을 새로 고르면 손으로 고른 같은 색은 비킨다 */
+  private recolor(tool: 'paper' | 'gel' | 'mood', step: number): void {
+    if (tool === 'paper') this.palette.nextPaper(step);
+    else if (tool === 'gel') this.palette.nextGel(step);
+    else this.palette.nextMood(step);
+    if (tool !== 'gel') this.bench.paper = null;
+    if (tool !== 'paper') this.bench.clearColors(this.desk.mode.key);
+  }
+
+  private openBench(open: boolean): void {
+    this.benchOpen = open;
+    if (open) this.text = true;
+    this.panel.show(open);
+  }
+
+  /** 손본 것을 모두 버리고 고른 프리셋으로 */
+  private resetAll(): void {
+    this.director.reset();
+    this.bench.reset(this.desk.mode.key);
+  }
+
+  private get gelColors(): GelColors | null {
+    return this.palette.gel < 0 ? null : tunedGel(GELS[this.palette.gel].key);
+  }
+
+  private get paperColor(): Vec3 {
+    return this.bench.paper ?? (TUNED.room[PAPERS[this.palette.paper]] as unknown as Vec3);
+  }
+
+  private editLamp(name: LampName, edit: LampEdit): void {
+    this.desk.hold();
+    this.bench.editLamp(this.desk.mode.key, name, edit);
+  }
+
+  /** 조작 판이 값을 읽고 바꾸는 창구 */
+  private host(): BenchHost {
+    const { bench, desk, director, layer } = this;
+    const isLamp = (piece: Piece): piece is LampName => (LAMPS as readonly string[]).includes(piece);
+    const camera = () => director.place(director.index).position;
+    return {
+      number: (piece, key) => (isLamp(piece) ? desk.target.lamps[piece][key as keyof LampSetting] : piece === 'backdrop' ? bench.backdrop[key as keyof typeof bench.backdrop] : director.goal()[key as keyof Shot]),
+      setNumber: (piece, key, value) => {
+        if (isLamp(piece)) this.editLamp(piece, { [key]: value });
+        else if (piece === 'backdrop') bench.editBackdrop({ [key]: value });
+        else director.set({ [key]: value });
+      },
+      color: (piece) => {
+        if (!isLamp(piece)) return this.paperColor;
+        const gel = this.gelColors;
+        return bench.lampColor(desk.mode.key, piece) ?? (gel ? { key: gel.face, fill: gel.shade, rim: gel.rim, back: gel.back }[piece] : [1, 1, 1]);
+      },
+      setColor: (piece, color) => {
+        if (isLamp(piece)) this.editLamp(piece, { color });
+        else bench.paper = color;
+      },
+      pieceAt: (x, z) => pieceAt(x, z, desk.target, layer.subject.eye, director.index === WHOLE ? null : camera(), bench.backdrop),
+      spot: (piece) => {
+        if (piece === 'backdrop') return [bench.backdrop.x, bench.backdrop.z];
+        const p = isLamp(piece) ? lampPosition(desk.target.lamps[piece], layer.subject.eye) : camera();
+        return [p[0], p[2]];
+      },
+      move: (piece, x, z) => {
+        if (piece === 'backdrop') bench.editBackdrop({ x, z });
+        else if (isLamp(piece)) this.editLamp(piece, lampSpot(x, z, layer.subject.eye));
+        else director.moveTo(x, z);
+      },
+      hasCamera: () => director.index !== WHOLE,
+      pick: (piece) => (this.picked = piece),
+      reset: () => this.resetAll(),
+      close: () => this.openBench(false),
+    };
+  }
+
+  /** 조작 판이 열렸을 때 화면에 보이는 등을 바로 끈다. 등을 잡은 동안은 참 (카메라는 돌지 않는다) */
+  private dragLamp(): boolean {
+    const { pressed, position } = this.pointer;
+    const started = pressed !== null && !this.wasPressed;
+    this.wasPressed = pressed !== null;
+    if (!pressed || !this.view || !this.benchOpen) {
+      this.grab = null;
+      return false;
+    }
+    const { eye } = this.layer.subject;
+    const lamps = this.desk.target.lamps;
+    const origin = this.view.position;
+    const floor = (at: { x: number; y: number }, name: LampName) => onLevel(origin, rayThrough(this.view!, this.aspect, at.x, at.y), lamps[name].height);
+    if (started && this.director.info.gear) {
+      const name = lampOnRay(origin, rayThrough(this.view, this.aspect, pressed.x, pressed.y), this.desk.target, eye);
+      const at = name && floor(pressed, name);
+      if (name && at) {
+        const lamp = lampPosition(lamps[name], eye);
+        this.grab = { name, dx: lamp[0] - at[0], dz: lamp[2] - at[2] };
+        this.picked = name;
+      }
+    }
+    if (!this.grab) return false;
+    const at = position && floor(position, this.grab.name);
+    if (at) this.editLamp(this.grab.name, lampSpot(at[0] + this.grab.dx, at[2] + this.grab.dz, eye));
+    return true;
   }
 
   beforeStep(seconds: number): void {
     const { dragX, dragY, wheel } = this.pointer.read();
     const held = (code: string) => (this.input.isDown(code) ? 1 : 0);
-    this.director.drag(dragX, dragY);
+    if (!this.dragLamp()) this.director.drag(dragX, dragY);
     if (this.input.isDown('ShiftLeft', 'ShiftRight')) this.director.zoom(wheel);
     else this.director.dolly(wheel);
     this.director.shift(held('ArrowRight') - held('ArrowLeft'), held('ArrowUp') - held('ArrowDown'), Math.min(seconds, 0.1));
@@ -173,7 +289,7 @@ class InterviewStudio implements ContentInstance {
     director.update(seconds, TUNED.lens.glide);
     if (!this.calm.matches) layer.stepYouth(seconds);
     const { info, index } = director;
-    layer.stage({ interviewer: info.interviewer === true, gear: info.gear === true, cameras: index === WHOLE }, this.palette.paper, seconds, this.justCut);
+    layer.stage({ interviewer: info.interviewer === true, gear: info.gear === true, cameras: index === WHOLE }, this.paperColor, seconds, this.justCut);
     this.desk.update(seconds, TUNED.lens.fade, this.justCut || this.calm.matches);
     this.justCut = false;
   }
@@ -182,18 +298,21 @@ class InterviewStudio implements ContentInstance {
     const { director, layer } = this;
     const { eye } = layer.subject;
     const { shot, anchor, index } = director;
-    layer.light(this.desk.now, eye);
+    layer.light(this.desk.now, eye, this.bench.backdrop);
     const spots = SHOTS.map((_, i) => director.place(i));
     if (layer.camerasShown) spots.forEach(({ position, anchor: at }, i) => layer.placeRig(i, position, at));
     const camera = shotView(shot, anchor, eye[1], this.aspect, NEAR, FAR);
+    this.view = camera;
     this.focus(camera.position, camera.target, anchor, shot.lens);
     this.finder.update({
       index, info: director.info, shot, anchor, position: camera.position,
       edited: director.edited, keepFace: director.keepFace, aspect: this.aspect, guides: this.guides, text: this.text,
       spots: spots.map((s) => s.position), light: { mode: this.desk.mode, contrast: contrastOf(this.desk.now), lamps: lampSpots(this.desk.now, eye) },
-      palette: this.palette,
+      palette: this.palette, backdrop: this.bench.backdrop, picked: this.benchOpen ? this.picked : null,
+      benchEdited: this.bench.backdropEdited || this.bench.lampsEdited(this.desk.mode.key),
       tags: index === WHOLE && !director.gliding ? this.tagPlaces(camera, spots.map((s) => s.position)) : null,
     });
+    this.panel.update(this.picked);
     const r = TUNED.room;
     return { camera, environment: { lightDirection: [0, 1, 0], lightColor: [0, 0, 0], skyColor: [0, 0, 0], groundColor: [0, 0, 0], background: r.background } };
   }

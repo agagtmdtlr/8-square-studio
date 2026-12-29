@@ -1,6 +1,6 @@
-import { add, clamp, lerp, normalize, scale, sub, type Vec3 } from '../../lib/math/math';
+import { add, clamp, cross, lerp, normalize, scale, sub, type Vec3 } from '../../lib/math/math';
 import type { CameraView } from '../../runtime/frame';
-import { CAMERA_AREA, SUBJECT, SUBJECT_GUESS } from './layout';
+import { CAMERA_AREA, SUBJECT, SUBJECT_GUESS, type CameraArea } from './layout';
 
 /** 풀프레임 센서에 담은 16:9 화면 (미터) */
 export const SENSOR = { width: 0.036, height: 0.02025 } as const;
@@ -95,20 +95,20 @@ export const LIMITS = { lens: [18, 135], rise: [-0.8, 2.6], angle: [-75, 125], d
 const RAD = Math.PI / 180;
 
 /** 이 각도로 물러설 수 있는 가장 먼 거리 (배경 종이·벽 앞까지) */
-export function farthest(angle: number, from: Vec3): number {
+export function farthest(angle: number, from: Vec3, area: CameraArea = CAMERA_AREA): number {
   const [s, c] = [Math.sin(angle * RAD), Math.cos(angle * RAD)];
-  const x = s > 1e-6 ? (CAMERA_AREA.maxX - from[0]) / s : s < -1e-6 ? (CAMERA_AREA.minX - from[0]) / s : Infinity;
-  const z = c > 1e-6 ? (CAMERA_AREA.maxZ - from[2]) / c : c < -1e-6 ? (CAMERA_AREA.minZ - from[2]) / c : Infinity;
+  const x = s > 1e-6 ? (area.maxX - from[0]) / s : s < -1e-6 ? (area.minX - from[0]) / s : Infinity;
+  const z = c > 1e-6 ? (area.maxZ - from[2]) / c : c < -1e-6 ? (area.minZ - from[2]) / c : Infinity;
   return Math.min(x, z);
 }
 
 /** 범위 안으로 */
-export function limitShot(shot: Shot, from: Vec3): Shot {
+export function limitShot(shot: Shot, from: Vec3, area: CameraArea = CAMERA_AREA): Shot {
   const angle = clamp(shot.angle, ...LIMITS.angle);
   return {
     angle,
     lens: clamp(shot.lens, ...LIMITS.lens),
-    distance: clamp(shot.distance, LIMITS.distance[0], Math.min(LIMITS.distance[1], farthest(angle, from))),
+    distance: clamp(shot.distance, LIMITS.distance[0], Math.min(LIMITS.distance[1], farthest(angle, from, area))),
     rise: clamp(shot.rise, ...LIMITS.rise),
     x: clamp(shot.x, -LIMITS.place, LIMITS.place),
     y: clamp(shot.y, -LIMITS.place, LIMITS.place),
@@ -160,6 +160,14 @@ export function aimAt(eye: Vec3, at: Vec3, lens: number, x: number, y: number): 
 /** 화면 비율이 16:9보다 좁으면 가로를, 넓으면 세로를 채운다. 그때 16:9 틀이 화면에서 차지하는 몫 */
 export function frameShare(aspect: number): { readonly width: number; readonly height: number } {
   return aspect >= FRAME_ASPECT ? { width: FRAME_ASPECT / aspect, height: 1 } : { width: 1, height: aspect / FRAME_ASPECT };
+}
+
+/** 화면 자리(왼쪽 아래 -1, 오른쪽 위 1)를 지나는 시선 */
+export function rayThrough(view: CameraView, aspect: number, x: number, y: number): Vec3 {
+  const f = normalize(sub(view.target, view.position));
+  const r = normalize(cross(f, view.up));
+  const half = Math.tan(view.fovY / 2);
+  return normalize(add(f, add(scale(r, x * half * aspect), scale(cross(r, f), y * half))));
 }
 
 /** 구도 → 화면 카메라. 16:9 틀 안이 렌즈가 담는 그림이고, 틀 밖은 화면이 남는 만큼 더 보인다 */

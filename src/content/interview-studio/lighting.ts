@@ -1,5 +1,6 @@
 import { length, lerp, normalize, scale, sub, type Vec3 } from '../../lib/math/math';
 import type { PanelLight } from '../../lib/scene';
+import { backdropPoint, STILL, type Backdrop } from './layout';
 
 /** 등 넷: 주광, 보조광, 뒷빛, 배경등. 앞의 둘 자리(주광·뒷빛)만 그림자를 만든다 */
 export const LAMPS = ['key', 'fill', 'rim', 'back'] as const;
@@ -122,9 +123,9 @@ export function lampPosition(l: LampSetting, eye: Vec3): Vec3 {
 }
 
 /** 등 → 판 광원. 비추는 곳에 닿는 밝기가 `power`가 되게 세기를 거꾸로 푼다 (거리 제곱으로 어두워진다) */
-export function lampPanel(name: LampName, l: LampSetting, eye: Vec3, whiteBalance: number, tint: Vec3 = WHITE_TINT.key): PanelLight {
+export function lampPanel(name: LampName, l: LampSetting, eye: Vec3, whiteBalance: number, tint: Vec3 = WHITE_TINT.key, backdrop: Backdrop = STILL): PanelLight {
   const position = lampPosition(l, eye);
-  const to = sub(name === 'back' ? BACKDROP : eye, position);
+  const to = sub(name === 'back' ? backdropPoint(BACKDROP, backdrop) : eye, position);
   // 감쇠를 누르는 크기는 지름의 반쯤이다 (넓은 면은 가까이 가도 끝없이 밝아지지 않는다)
   const size = l.size * 0.4;
   const reach = length(to) ** 2 + size ** 2;
@@ -134,13 +135,16 @@ export function lampPanel(name: LampName, l: LampSetting, eye: Vec3, whiteBalanc
 /** 얼굴의 밝은 쪽 : 어두운 쪽 (주광·보조광·둘레 빛만 센 어림). 얼굴을 비추는 등이 없으면 0 */
 export const contrastOf = ({ lamps, ambient }: LightSetting): number => (lamps.key.power + lamps.fill.power < 0.05 ? 0 : (lamps.key.power + lamps.fill.power + ambient * 0.5) / Math.max(1e-3, lamps.fill.power + ambient * 0.5));
 
+const turnBetween = (from: number, to: number): number => ((((to - from + 180) % 360) + 360) % 360) - 180;
+
 const mixLamp = (a: LampSetting, b: LampSetting, t: number): LampSetting => {
   const mix = (p: number, q: number) => p + (q - p) * t;
   return {
     power: mix(a.power, b.power),
     // 색온도는 역수(미레드)로 섞어야 고르게 바뀌어 보인다
     kelvin: 1 / mix(1 / a.kelvin, 1 / b.kelvin),
-    angle: mix(a.angle, b.angle),
+    // 가까운 쪽으로 돈다
+    angle: a.angle + turnBetween(a.angle, b.angle) * t,
     height: mix(a.height, b.height),
     distance: mix(a.distance, b.distance),
     size: mix(a.size, b.size),
@@ -159,15 +163,20 @@ export const mixLights = (a: LightSetting, b: LightSetting, t: number): LightSet
   ...(a.tint || b.tint ? { tint: mixTints(a.tint, b.tint, t) } : {}),
 });
 
+/** 손으로 옮길 때 등이 따라오는 시간 (초) */
+const HELD_FADE = 0.15;
+
 /** 켜 둔 조명 모드. 바꾸면 등이 새 자리로 미끄러지며 밝기와 색이 함께 바뀐다. GPU와 DOM을 모른다 */
 export class LightDesk {
   index = 0;
+  /** 손으로 옮기는 중이면 0보다 크다 (초). 그동안은 손을 바로 따라간다 */
+  private held = 0;
   private shown: LightSetting;
 
   /** `dress`는 모드의 조명에 색을 입힌다 (`color.ts`의 `colored`) */
   constructor(
     private readonly setting: (name: ModeName) => LightSetting,
-    private readonly dress: (setting: LightSetting) => LightSetting = (s) => s,
+    private readonly dress: (setting: LightSetting, mode: ModeName) => LightSetting = (s) => s,
   ) {
     this.shown = this.goal;
   }
@@ -182,15 +191,28 @@ export class LightDesk {
 
   /** 다음 모드 (`step`이 -1이면 앞 모드) */
   next(step = 1): void {
+    this.held = 0;
     this.index = (this.index + step + LIGHT_MODES.length) % LIGHT_MODES.length;
   }
 
+  /** 등을 손으로 바꿨다 */
+  hold(): void {
+    this.held = 0.6;
+  }
+
+  /** 가려는 조명 (조작 판이 보이는 값) */
+  get target(): LightSetting {
+    return this.goal;
+  }
+
   update(seconds: number, fade: number, now: boolean): void {
-    this.shown = now ? this.goal : mixLights(this.shown, this.goal, 1 - Math.exp((-4 * seconds) / Math.max(fade, 1e-3)));
+    const slow = this.held > 0 ? Math.min(fade, HELD_FADE) : fade;
+    this.held = Math.max(0, this.held - seconds);
+    this.shown = now ? this.goal : mixLights(this.shown, this.goal, 1 - Math.exp((-4 * seconds) / Math.max(slow, 1e-3)));
   }
 
   private get goal(): LightSetting {
-    return this.dress(this.setting(this.mode.key));
+    return this.dress(this.setting(this.mode.key), this.mode.key);
   }
 }
 
