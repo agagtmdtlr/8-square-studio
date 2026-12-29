@@ -1,4 +1,4 @@
-import { length, normalize, scale, sub, type Vec3 } from '../../lib/math/math';
+import { length, lerp, normalize, scale, sub, type Vec3 } from '../../lib/math/math';
 import type { PanelLight } from '../../lib/scene';
 
 /** 등 넷: 주광, 보조광, 뒷빛, 배경등. 앞의 둘 자리(주광·뒷빛)만 그림자를 만든다 */
@@ -31,7 +31,13 @@ export interface LightSetting {
   readonly ambient: number;
   /** 둘레 빛의 색온도 (K) */
   readonly ambientKelvin: number;
+  /** 등마다 끼운 색 젤 (선형 RGB를 빛에 곱한다). 없으면 희다 */
+  readonly tint?: LightTint;
 }
+
+export type LightTint = Readonly<Record<LampName | 'ambient', Vec3>>;
+
+export const WHITE_TINT: LightTint = { key: [1, 1, 1], fill: [1, 1, 1], rim: [1, 1, 1], back: [1, 1, 1], ambient: [1, 1, 1] };
 
 export type ModeName = 'classic' | 'bright' | 'window' | 'evening' | 'rembrandt' | 'overhead' | 'silhouette';
 
@@ -107,6 +113,8 @@ export function lampColor(kelvin: number, whiteBalance: number): Vec3 {
   return [seen[0] / bright, seen[1] / bright, seen[2] / bright];
 }
 
+export const tinted = (c: Vec3, tint: Vec3): Vec3 => [c[0] * tint[0], c[1] * tint[1], c[2] * tint[2]];
+
 /** 등이 선 자리 */
 export function lampPosition(l: LampSetting, eye: Vec3): Vec3 {
   const a = (l.angle * Math.PI) / 180;
@@ -114,13 +122,13 @@ export function lampPosition(l: LampSetting, eye: Vec3): Vec3 {
 }
 
 /** 등 → 판 광원. 비추는 곳에 닿는 밝기가 `power`가 되게 세기를 거꾸로 푼다 (거리 제곱으로 어두워진다) */
-export function lampPanel(name: LampName, l: LampSetting, eye: Vec3, whiteBalance: number): PanelLight {
+export function lampPanel(name: LampName, l: LampSetting, eye: Vec3, whiteBalance: number, tint: Vec3 = WHITE_TINT.key): PanelLight {
   const position = lampPosition(l, eye);
   const to = sub(name === 'back' ? BACKDROP : eye, position);
   // 감쇠를 누르는 크기는 지름의 반쯤이다 (넓은 면은 가까이 가도 끝없이 밝아지지 않는다)
   const size = l.size * 0.4;
   const reach = length(to) ** 2 + size ** 2;
-  return { position, normal: normalize(to), color: scale(lampColor(l.kelvin, whiteBalance), l.power * reach), size, beam: l.beam };
+  return { position, normal: normalize(to), color: scale(tinted(lampColor(l.kelvin, whiteBalance), tint), l.power * reach), size, beam: l.beam };
 }
 
 /** 얼굴의 밝은 쪽 : 어두운 쪽 (주광·보조광·둘레 빛만 센 어림). 얼굴을 비추는 등이 없으면 0 */
@@ -140,10 +148,15 @@ const mixLamp = (a: LampSetting, b: LampSetting, t: number): LampSetting => {
   };
 };
 
+const mixTints = (a: LightTint = WHITE_TINT, b: LightTint = WHITE_TINT, t: number): LightTint => ({
+  key: lerp(a.key, b.key, t), fill: lerp(a.fill, b.fill, t), rim: lerp(a.rim, b.rim, t), back: lerp(a.back, b.back, t), ambient: lerp(a.ambient, b.ambient, t),
+});
+
 export const mixLights = (a: LightSetting, b: LightSetting, t: number): LightSetting => ({
   lamps: { key: mixLamp(a.lamps.key, b.lamps.key, t), fill: mixLamp(a.lamps.fill, b.lamps.fill, t), rim: mixLamp(a.lamps.rim, b.lamps.rim, t), back: mixLamp(a.lamps.back, b.lamps.back, t) },
   ambient: a.ambient + (b.ambient - a.ambient) * t,
   ambientKelvin: 1 / (1 / a.ambientKelvin + (1 / b.ambientKelvin - 1 / a.ambientKelvin) * t),
+  ...(a.tint || b.tint ? { tint: mixTints(a.tint, b.tint, t) } : {}),
 });
 
 /** 켜 둔 조명 모드. 바꾸면 등이 새 자리로 미끄러지며 밝기와 색이 함께 바뀐다. GPU와 DOM을 모른다 */
@@ -151,7 +164,11 @@ export class LightDesk {
   index = 0;
   private shown: LightSetting;
 
-  constructor(private readonly setting: (name: ModeName) => LightSetting) {
+  /** `dress`는 모드의 조명에 색을 입힌다 (`color.ts`의 `colored`) */
+  constructor(
+    private readonly setting: (name: ModeName) => LightSetting,
+    private readonly dress: (setting: LightSetting) => LightSetting = (s) => s,
+  ) {
     this.shown = this.goal;
   }
 
@@ -173,7 +190,7 @@ export class LightDesk {
   }
 
   private get goal(): LightSetting {
-    return this.setting(this.mode.key);
+    return this.dress(this.setting(this.mode.key));
   }
 }
 
