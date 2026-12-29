@@ -84,11 +84,23 @@ export const BUILDERS = {
   },
   // 점토 촬영장의 세트와 소품: 저장소의 빚는 코드가 만든 모양을 GLB로 (docs/content/claySet.md "세트 파일")
   'clay-set/set': {
-    inputs: ['src/content/clay-set/setParts.ts', 'src/content/clay-set/layout.ts', 'src/lib/clay/shapes.ts', 'tools/clay-set/buildSet.mjs', 'tools/clay-set/packScene.ts'],
+    inputs: ['src/content/clay-set/setParts.ts', 'src/content/clay-set/layout.ts', 'src/lib/clay/shapes.ts', 'tools/clay-set/buildSet.mjs', 'tools/clay/bake.mjs', 'tools/clay/packScene.ts'],
     sources: [],
     ext: 'glb',
     command: (out) => [process.execPath, ['tools/clay-set/buildSet.mjs', '--out', out]],
   },
+  // 인터뷰 스튜디오의 방·장비와 배경 넷 (docs/content/interviewStudio.md "스튜디오 파일")
+  ...Object.fromEntries(
+    ['base', 'set-black', 'set-study', 'set-window', 'set-bare'].map((part) => [
+      `interview-studio/${part}`,
+      {
+        inputs: ['src/content/interview-studio/studioParts.ts', 'src/content/interview-studio/setPieces.ts', 'src/content/interview-studio/layout.ts', 'src/lib/clay/shapes.ts', 'tools/interview-studio/buildStudio.mjs', 'tools/clay/bake.mjs', 'tools/clay/packScene.ts'],
+        sources: [],
+        ext: 'glb',
+        command: (out) => [process.execPath, ['tools/interview-studio/buildStudio.mjs', part, '--out', out]],
+      },
+    ]),
+  ),
   // Sponza 씬 모델: Khronos glTF Sponza 폴더 묶음(zip)의 그림을 줄여 GLB 하나로 (docs/content/sponza.md)
   'sponza/model': {
     inputs: ['tools/sponza/pack_sponza.py'],

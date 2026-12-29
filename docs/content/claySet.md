@@ -39,7 +39,7 @@
 
 세트, 책상, 작업등, 촬영 카메라, 남은 점토의 모양을 미리 구워 리소스 `clay-set/set`(GLB, 2.5MB)으로 받는다 (2026-12-29 사용자 요청: "리소스를 미리 생성하고 r2에 올릴수 있어, 그리고 나서, 코드 생성로직은 제거하는거야").
 
-- **만드는 길:** `setParts.ts`가 빚고 `tools/clay-set/packScene.ts`가 GLB로 굽는다. 이 둘은 사이트에 들어가지 않는다.
+- **만드는 길:** `setParts.ts`가 빚고 `tools/clay/packScene.ts`가 GLB로 굽는다. 이 둘은 사이트에 들어가지 않는다.
 - **고치는 법:** `setParts.ts`를 고친 뒤 `npm run assets:build -- clay-set/set`으로 개발 화면에서 보고, `npm run assets:promote -- clay-set/set`으로 확정한다 (키가 있는 로컬에서만). 다시 굽지 않으면 화면이 바뀌지 않고, 테스트도 이것을 알려 주지 않는다.
 - **파일에 든 것:** 노드 이름과 자리, 꼭짓점 자리·법선, 재질 이름. 색은 `setLook.ts`가 이름으로 입히므로 색만 바꿀 때는 굽지 않는다.
 - **이름 약속:** 씬은 `LAMP_NODES`로 작업등의 팔과 갓을 찾고 `SHADOWLESS`로 그림자를 끈다. 이름을 바꾸면 양쪽을 함께 고친다 (`tools/clay-set/packScene.test.mjs`가 본다).

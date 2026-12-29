@@ -3,7 +3,7 @@ import type { Geometry } from '../../lib/geometry';
 import { cross, dot, length, normalize, sub, type Vec3 } from '../../lib/math/math';
 import { FRAME_ASPECT, rayThrough, SHOTS, shotView, type ShotName, type Subject } from './shots';
 import { Director } from './director';
-import * as pieces from './graphics/gpu/setPieces';
+import * as pieces from './setPieces';
 import { backdropPoint, FLOOR_LAMP, PAPER, ROOM, STILL, SUBJECT_GUESS } from './layout';
 import { LIGHT_MODES, lampPosition } from './lighting';
 import { lampLit, PRACTICALS, SETS, Stage } from './sets';
@@ -36,6 +36,19 @@ describe('인터뷰 스튜디오 배경', () => {
     expect(stage.lamp).toBe(true);
     stage.props = false;
     expect(stage.lamp).toBe(false);
+  });
+
+  it('고른 배경이 오기 전에는 앞의 배경이 그대로 서 있고, 아무것도 서지 않았으면 고른 것을 기다린다', () => {
+    const stage = new Stage();
+    stage.next();
+    stage.settle(false);
+    expect(stage.standing.key).toBe('black');
+    stage.settle(true);
+    stage.next();
+    stage.settle(false);
+    expect([stage.set.key, stage.standing.key, stage.lamp]).toEqual(['study', 'black', false]);
+    stage.settle(true);
+    expect([stage.standing.key, stage.lamp]).toEqual(['study', true]);
   });
 
   it('배경마다 무겁지 않고, 방 밖으로 나가지 않는다', () => {
