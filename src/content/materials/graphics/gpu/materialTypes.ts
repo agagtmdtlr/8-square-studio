@@ -1,7 +1,5 @@
 import type { MaterialType } from '../../../../lib/render';
-import { CATHODE_PIXEL } from '../../shaders/constants';
 import { TITANIUM } from '../../shaders/constants';
-import { CUSHION_WGSL } from '../../shaders/cushionWgsl';
 
 /**
  * 재질 격자의 gpu 길 재질 타입 (docs/content/materials.md, 포팅 단계 6).
@@ -35,7 +33,7 @@ fn squashNormal(n: vec3f, axis: vec3f, s: f32) -> vec3f {
 }
 
 fn deformed(v: VertexIn) -> array<vec3f, 2> {
-  var p = v.position * material.shellScale;
+  var p = v.position;
   var n = vertexNormal(v);
   if (JELLY) {
     let up = vec3f(0.0, 1.0, 0.0);
@@ -99,8 +97,6 @@ const VERTEX_PARAMS = [
   { name: 'jellyAxis', type: 'vec3f', default: [0, 1, 0] },
   { name: 'jellyIdle', type: 'f32', default: 0 },
   { name: 'jellyAmount', type: 'f32', default: 0 },
-  /** 몸을 키워 그리는 배율 (Cathode 겉면) */
-  { name: 'shellScale', type: 'f32', default: 1 },
 ] as const;
 
 const body = (name: string, fragment: string, extra: Partial<MaterialType> = {}): MaterialType => ({
@@ -199,33 +195,67 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   { state: { bucket: 'transparent', blend: 'alpha', depthWrite: true, readsScene: true } },
 );
 
-/** Quicksand Glow: 남색 몸, 흐르는 노이즈가 흔드는 노랑~주황 가장자리 */
+/** Quicksand Glow: 두꺼운 속은 남색, 얇아질수록 보라를 거쳐 호박색. 고운 모래알이 몸을 따라 흘러내린다 */
 export const QUICKSAND_MATERIAL = body(
   'quicksand',
-  /* wgsl */ `@fragment
+  /* wgsl */ `${INSIDE}
+// 칸마다 하나씩 놓인 둥근 모래알 (0~1). 칸의 일부만 밝다
+fn sandGrain(p: vec3f, share: f32) -> f32 {
+  let cell = floor(p);
+  let seed = hash3(cell);
+  let center = vec3f(0.3) + 0.4 * vec3f(hash3(cell + 17.0), hash3(cell + 31.0), hash3(cell + 53.0));
+  return smoothstep(0.42, 0.12, length(fract(p) - center)) * step(1.0 - share, seed);
+}
+
+@fragment
 fn fs(input: VertexOut) -> @location(0) vec4f {
-  let f = rim(input, 1.5);
-  let flow = fbm3(input.local * 1.8 + vec3f(0.0, frame.time * 0.25, frame.time * 0.12));
-  let sand = mix(srgbToLinear(vec3f(1.0, 0.42, 0.05)), srgbToLinear(vec3f(1.0, 0.85, 0.25)), smoothstep(0.3, 0.75, flow));
-  let edge = smoothstep(0.08, 0.75, f + (flow - 0.5) * 0.4);
-  let base = srgbToLinear(vec3f(0.05, 0.04, 0.2));
-  return vec4f(outputFromLinear(mix(base, sand * 1.25, edge)), 1.0);
+  // 무늬가 아래로 흐르고 옆으로 조금 휘돈다
+  let drift = vec3f(sin(input.local.y * 3.0 + frame.time * 0.3) * 0.06, frame.time * 0.1, 0.0);
+  let flow = fbm3(input.local * vec3f(2.4, 1.7, 2.4) + drift * 2.0) - 0.5;
+  let fine = (input.local + drift) * 44.0;
+  let fade = clamp(1.6 - length(fwidth(fine)), 0.0, 1.0);
+  let dust = (valueNoise3(fine) - 0.5) * fade;
+  // 0 얇은 가장자리 ~ 1 깊은 속. 알갱이가 경계를 흩뜨린다
+  let deep = clamp(input.uv.x + flow * 0.42 + dust * 0.22, 0.0, 1.0);
+  let amber = srgbToLinear(vec3f(1.0, 0.7, 0.24));
+  let ember = srgbToLinear(vec3f(0.93, 0.42, 0.26));
+  let violet = srgbToLinear(vec3f(0.42, 0.25, 0.62));
+  let navy = srgbToLinear(vec3f(0.08, 0.06, 0.22));
+  var color = mix(amber, ember, smoothstep(0.02, 0.24, deep));
+  color = mix(color, violet, smoothstep(0.16, 0.46, deep));
+  color = mix(color, navy, smoothstep(0.4, 0.85, deep));
+  color *= mix(0.72, 1.12, softLight(input)) * (1.0 + dust * 0.5);
+  // 반짝이는 알: 가장자리에 많고 속으로 갈수록 드물다
+  let spark = sandGrain((input.local + drift) * 26.0, mix(0.2, 0.05, deep));
+  color += spark * mix(amber, vec3f(1.0, 0.86, 0.6), 0.5) * mix(0.75, 0.3, deep) * clamp(1.6 - length(fwidth(input.local)) * 26.0, 0.0, 1.0);
+  color += pow(1.0 - facing(input), 3.0) * amber * 0.45 + highlight(input, 18.0) * vec3f(0.03, 0.02, 0.06) + amber * seam(input, 0.05) * 0.35;
+  return vec4f(outputFromLinear(color), 1.0);
 }`,
 );
 
-/** Aurora Edge: 검은 몸의 가장자리가 파랑 → 보라 → 분홍 */
+/** Aurora Edge: 은은한 광택이 도는 검은 몸. 얇은 가장자리와 이음선에 파랑~보라 빛이 모이고, 색 띠가 몸을 따라 흐른다 */
 export const AURORA_MATERIAL = body(
   'aurora',
-  /* wgsl */ `@fragment
+  /* wgsl */ `${INSIDE}
+@fragment
 fn fs(input: VertexOut) -> @location(0) vec4f {
-  let f = rim(input, 1.8);
-  let t = clamp(smoothstep(0.2, 1.0, f) + sin(frame.time * 0.15) * 0.12, 0.0, 1.0);
-  let blue = vec3f(0.15, 0.45, 1.0);
-  let violet = vec3f(0.55, 0.3, 1.0);
-  let pink = vec3f(1.0, 0.4, 0.8);
-  let palette = mix(mix(blue, violet, smoothstep(0.0, 0.5, t)), pink, smoothstep(0.5, 1.0, t));
-  let glow = smoothstep(0.15, 1.0, f);
-  return vec4f(outputFromLinear(mix(srgbToLinear(vec3f(0.01, 0.01, 0.04)), srgbToLinear(palette) * 1.15, glow)), 1.0);
+  // 몸을 비스듬히 가로지르는 색 띠: 파랑 → 보라 → 분홍
+  let wave = 0.5 + 0.5 * sin(input.local.x * 1.9 + input.local.y * 2.3 + input.local.z * 1.5 + frame.time * 0.35);
+  let blue = srgbToLinear(vec3f(0.12, 0.5, 1.0));
+  let violet = srgbToLinear(vec3f(0.52, 0.3, 1.0));
+  let pink = srgbToLinear(vec3f(1.0, 0.36, 0.86));
+  let tint = mix(mix(blue, violet, smoothstep(0.0, 0.6, wave)), pink, smoothstep(0.6, 1.0, wave));
+  // 가장자리에서 안쪽으로 옅어지는 커튼. 결이 고르지 않아 일렁인다
+  let curtain = 0.75 + 0.5 * fbm3(input.local * vec3f(3.2, 3.2, 3.2) + vec3f(0.0, 0.0, frame.time * 0.12));
+  // 계단 줄이기(MSAA)에서는 윤곽 픽셀의 값이 삼각형 밖으로 넘칠 수 있어 0에서 자른다. 자르지 않으면 exp가 터져 흰 점이 번진다
+  let near = exp(-max(input.uv.x, 0.0) / (0.16 * curtain));
+  let graze = pow(1.0 - facing(input), 3.0);
+  var color = srgbToLinear(vec3f(0.05, 0.05, 0.09)) * mix(0.35, 1.3, softLight(input));
+  color += tint * (near * 0.85 + graze * 0.55);
+  color += mix(tint, vec3f(0.75, 0.9, 1.0), 0.55) * seam(input, 0.03) * 1.1;
+  // 검은 몸의 굴곡은 광택으로 읽힌다
+  color += highlight(input, 9.0) * vec3f(0.026, 0.03, 0.055) + highlight(input, 60.0) * 0.16;
+  return vec4f(outputFromLinear(color), 1.0);
 }`,
 );
 
@@ -252,65 +282,33 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
 }`,
 );
 
-/**
- * Cathode Tube: 겉면(`shellScale`)을 그려 화면 화소 칸마다 칸 가운데 광선을 쿠션 거리장으로 따라가고, 닿지 않은 칸은 버린다.
- * 닿은 점의 깊이를 쓴다 (docs/content/materials.md "Cathode 계단 윤곽").
- */
+/** Cathode Tube: 볼록한 초록 화면. 주사선이 몸에 붙어 굴곡을 따라 휘고, 가운데는 연두, 가장자리는 짙은 초록이다 */
 export const CATHODE_MATERIAL = body(
   'cathode',
-  /* wgsl */ `const MARCH_STEPS = 40;
-const HIT_DISTANCE = 0.016;
-${CUSHION_WGSL}
-
-fn cushionNormal(p: vec3f) -> vec3f {
-  let e = vec2f(0.006, -0.006);
-  return normalize(e.xyy * cushionDistance(p + e.xyy) + e.yyx * cushionDistance(p + e.yyx) + e.yxy * cushionDistance(p + e.yxy) + e.xxx * cushionDistance(p + e.xxx));
-}
-
-struct CathodeOut {
-  @location(0) color: vec4f,
-  @builtin(frag_depth) depth: f32,
-}
+  /* wgsl */ `${INSIDE}
+const SCAN_LINES = 17.0;
 
 @fragment
-fn fs(input: VertexOut) -> CathodeOut {
-  // 물체 좌표의 눈: 월드 역행렬 = 법선 행렬(역전치)의 전치와 옮김
-  let inverseLinear = transpose(mat3x3f(object.normalMatrix[0].xyz, object.normalMatrix[1].xyz, object.normalMatrix[2].xyz));
-  let eye = inverseLinear * (frame.cameraPosition - object.world[3].xyz);
-  let pixel = max(round(material.devicePixelRatio * ${CATHODE_PIXEL}.0), 1.0);
-  let coord = input.clip.xy;
-  let shell = input.local;
-  let dx = dpdx(shell);
-  let dy = dpdy(shell);
-  let offset = (floor(coord / pixel) + 0.5) * pixel - coord;
-  var p = shell + dx * offset.x + dy * offset.y;
-  let dir = normalize(p - eye);
-  for (var i = 0; i < MARCH_STEPS; i++) {
-    p += dir * cushionDistance(p) * CUSHION_MARCH;
-  }
-  if (cushionDistance(p) > HIT_DISTANCE) {
-    discard;
-  }
-  let normal = cushionNormal(p);
-  let face = clamp(dot(normal, normalize(eye - p)), 0.0, 1.0);
-  let edge = pow(1.0 - face, 2.5);
-  let cell = fract(coord / pixel);
-  let scan = mix(0.35, 1.0, step(0.25, cell.y));
-  let gap = mix(0.85, 1.0, step(0.25, cell.x));
-  let flicker = sin(frame.time * 41.0) * 0.04 + 0.96;
-  let lit = face * 0.45 + 0.55;
-  let phosphor = mix(srgbToLinear(vec3f(0.3, 0.95, 0.1)), srgbToLinear(vec3f(0.75, 1.0, 0.45)), edge * 0.7);
-  var out: CathodeOut;
-  out.color = vec4f(outputFromLinear(phosphor * scan * gap * lit * flicker), 1.0);
-  let clip = frame.viewProjection * object.world * vec4f(p, 1.0);
-  out.depth = clip.z / clip.w;
-  return out;
+fn fs(input: VertexOut) -> @location(0) vec4f {
+  // 두께만큼 줄을 밀어 올려 볼록한 화면처럼 휜다
+  let scan = (input.local.y + input.uv.y * 0.16) * SCAN_LINES;
+  // 줄이 픽셀보다 가늘어지면 고른 밝기로 옅어진다
+  let width = fwidth(scan);
+  let wave = 0.5 + 0.5 * cos(scan * 6.2831853);
+  let line = mix(0.62, mix(0.3, 1.0, smoothstep(0.12, 0.62, wave)), clamp(1.5 - width * 2.5, 0.0, 1.0));
+  let core = srgbToLinear(vec3f(0.7, 0.98, 0.32));
+  let phosphor = srgbToLinear(vec3f(0.2, 0.82, 0.28));
+  let dark = srgbToLinear(vec3f(0.1, 0.58, 0.26));
+  let center = smoothstep(0.05, 1.0, input.uv.x) * mix(0.35, 1.0, facing(input));
+  var color = mix(mix(dark, phosphor, smoothstep(0.0, 0.35, input.uv.x)), core, center);
+  // 화면을 천천히 훑어 내리는 밝은 띠와 아주 옅은 깜박임
+  let sweep = (fract(input.local.y * 0.45 + frame.time * 0.16) - 0.5) / 0.09;
+  color *= line * (1.0 + 0.28 * exp(-sweep * sweep)) * (0.98 + 0.02 * sin(frame.time * 41.0));
+  color *= mix(0.68, 1.1, softLight(input)) * (1.0 - 0.35 * seam(input, 0.014));
+  // 유리 겉: 비스듬한 곳의 초록 빛과 둥근 광택
+  color += pow(1.0 - facing(input), 3.0) * srgbToLinear(vec3f(0.4, 1.0, 0.5)) * 0.4 + highlight(input, 70.0) * srgbToLinear(vec3f(0.8, 1.0, 0.8)) * 0.3;
+  return vec4f(outputFromLinear(color), 1.0);
 }`,
-  {
-    params: [
-      { name: 'devicePixelRatio', type: 'f32', default: 1 },
-    ],
-  },
 );
 
 /**

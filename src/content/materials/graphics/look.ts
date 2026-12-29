@@ -8,7 +8,7 @@ export type Rgb = readonly [number, number, number];
 export const EYES: Record<MaterialStyleId, Rgb> = {
   frosted: [0.9, 0.97, 1],
   quicksand: [1, 0.95, 0.85],
-  cathode: [0.9, 1, 0.78],
+  cathode: [0.97, 1, 0.9],
   titanium: [0.13, 0.13, 0.15],
   clay: [0.46, 0.45, 0.44],
   aurora: [0.6, 0.82, 1],

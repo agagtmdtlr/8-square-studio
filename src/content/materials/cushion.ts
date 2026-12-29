@@ -2,7 +2,7 @@ import { GeometryWriter, type Geometry } from '../../lib/geometry';
 
 /**
  * 샘플의 몸 "뭉게 쿠션" (docs/content/materials.md "몸"): 원 다섯을 부드럽게 이은 윤곽을 앞뒤로 부풀리고, 둘레에 납작한 이음선 띠를 두른다.
- * 가운데는 도톰하고 가장자리로 갈수록 얇다. 메시·누른 자리 찾기(CPU)와 Cathode의 광선(WGSL, `shaders/cushionWgsl.ts`)이 이 파일의 값을 같이 쓴다.
+ * 가운데는 도톰하고 가장자리로 갈수록 얇다. 메시와 누른 자리 찾기가 이 파일의 값을 같이 쓴다.
  */
 
 type Vec3 = readonly [number, number, number];
@@ -99,7 +99,7 @@ export function cushionDistance(p: Vec3): number {
   return Math.min(body, lip);
 }
 
-export const MARCH_SCALE = 0.7;
+const MARCH_SCALE = 0.7;
 const HIT = 0.004;
 
 /** 몸 좌표의 광선(`dir`은 단위 벡터)이 몸에 처음 닿는 점. 안 닿으면 null */

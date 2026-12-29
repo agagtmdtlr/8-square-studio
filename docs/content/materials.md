@@ -4,7 +4,7 @@
 
 한 몸(뭉게 쿠션 + 눈 둘)에 입힌 스타일 재질 아홉 가지를 나란히 보는 고정 카메라 씬이다 (2026-12-16 사용자 요청). 끌면 샘플이 제자리에서 돌고, 젤리는 눌러 볼 수 있다. 재질마다의 원리와 계산 차례는 [materials/howItWorks.md](materials/howItWorks.md), 검토와 용어집은 [plans/materialStyles.md](../plans/materialStyles.md).
 
-- **기준:** main `168d025` + 속이 비치는 재질 (2026-12-29)
+- **기준:** main `168d025` + 속이 비치는·스스로 빛나는 재질 (2026-12-29)
 - **규칙:** [rules.md](../rules.md)의 "공용 셰이더"
 - **관련:** [lib/shading.md](../lib/shading.md), [lib/screenPass.md](../lib/screenPass.md) (블룸), gpu 길은 [lib/render/sceneReads.md](../lib/render/sceneReads.md)·[lib/shading/wgsl.md](../lib/shading/wgsl.md)
 
@@ -21,13 +21,13 @@
 | 젤리 눌림 스프링·누른 점 찾기 | `jelly.ts` (GPU 없음, `jelly.test.ts`), 포인터·재질 값 잇기는 `graphics/gpu/materialsGpuScene.ts` |
 | 이름표(그림·판) | 그림 `graphics/labelArt.ts`, 판 `graphics/gpu/materialsGpuScene.ts`(`labelGeometry`), 자리·크기는 `styles.ts`(`LABEL_DROP`, `LABEL_SIZE`, `labelScale`) |
 | 빛 방향·배경·블룸 | `tuning.ts`·`tuning.json` |
-| 눈 색 / Cathode·티타늄 값 | `graphics/look.ts` / `shaders/constants.ts` (`TITANIUM`) |
+| 눈 색 / 티타늄 값 | `graphics/look.ts` / `shaders/constants.ts` (`TITANIUM`) |
 
 ## 그리기 길
 
 순수 WebGPU 길(`MaterialsGpuScene`, WGSL)로 그린다. 그림 코드는 `preload`로 받는다. three 길은 WebGPU 포팅 단계 8b에서 지웠다 ([plans/webgpuPort/finishPort.md](../plans/webgpuPort/finishPort.md)). `tools/gpu/content.gpucheck.ts`가 gpu 길을 그려 three 길을 지우기 전에 잰 기준값(`tools/gpu/content.reference.json`)과 견준다 (시계를 멈추고 이름표는 빼고).
 
-- 재질 타입은 `materials.<이름>`(Frosted·Jelly·Quicksand·Aurora·Sunset·Cathode·티타늄·이름표). 젤리 눌림은 정점 단계 변형 `JELLY`(몸)와 속 물체 노드의 지역 행렬(`setLocalMatrix`)로 같다. Cathode 겉면 배율은 재질 값 `shellScale`.
+- 재질 타입은 `materials.<이름>`(Frosted·Jelly·Quicksand·Aurora·Sunset·Cathode·티타늄·이름표). 젤리 눌림은 정점 단계 변형 `JELLY`(몸)와 속 물체 노드의 지역 행렬(`setLocalMatrix`)로 같다.
 - 반투명 몸(Jelly)은 재질 상태 `readsScene`으로 뒷배경을 밉으로 흐려 읽는다 (`sceneColorAt`, [lib/render/sceneReads.md](../lib/render/sceneReads.md)). 티타늄 반사는 `enableRoomEnvironment`가 구운 방 환경 큐브 맵을 큐브 자리 `env`로 읽는다.
 - 진흙(공용 PBR)의 빛(세기 1.2·하늘·땅)은 프레임 빛으로 넘긴다 (`CLAY_LIGHT`, 다른 재질은 빛 방향만 읽는다). 툰 윤곽은 공용 `outline`.
 - 블룸은 gpu판 모듈(`standaloneGpuPassFactories`)이 튜닝 값을 읽는다. 몸 밖의 둘레 빛은 블룸이 만든다. 문턱(0.72)이 흰 점토·만화 칠의 밝기보다 높아 빛을 받는 재질은 번지지 않는다.
@@ -39,9 +39,9 @@
 | 서리 막 | Frosted Membrane | 몸 속 아래쪽에 청록 빛을 두고 시선이 그 곁을 지나는 만큼 밝힘(`innerGlow`) + 얇은 곳은 뿌연 겉, 몸에 붙은 서리 알갱이, 어두운 이음선 |
 | 노을 | Sunset Neon | 몸 좌표 높이로 위 노랑·아래 주황(비스듬한 경계, 경계에서 가장 진함) + 물 속의 해, 가장자리 안쪽 빛 테두리, 노란 이음선 |
 | 젤리 | Jelly Squish | 두께만큼 분홍에서 자두색으로 진해지는 몸 + 뒷배경 읽기로 비치는 속의 노란 덩어리, 빛 쪽 광택, 쉴 때 위아래 출렁임 + 누르면 눌렸다 되튐 (아래 "젤리 누르기") |
-| 흐르는 모래 | Quicksand Glow | 어두운 남색 몸, 프레넬 가장자리를 `fbm3` 노이즈가 흔드는 노랑~주황으로 채움 |
-| 브라운관 | Cathode Tube | 몸을 굵은 화소 칸(4 CSS 픽셀)으로 나눠 칸마다 한 색, 윤곽은 계단처럼 깎임. 칸마다 가로 줄·세로 틈, 밝기 깜박임 (아래 "Cathode 계단 윤곽") |
-| 오로라 | Aurora Edge | 거의 검은 몸, 프레넬 값으로 파랑 → 보라 → 분홍 |
+| 흐르는 모래 | Quicksand Glow | 얇은 가장자리는 호박색, 들어갈수록 보라를 거쳐 남색. `fbm3`와 고운 알갱이가 경계를 흩뜨리고, 반짝이는 모래알이 아래로 흐른다 |
+| 브라운관 | Cathode Tube | 몸에 붙어 굴곡을 따라 휘는 가로 줄, 가운데 연두·가장자리 초록, 천천히 훑는 밝은 띠와 옅은 깜박임 (아래 "Cathode 주사선") |
+| 오로라 | Aurora Edge | 은은한 광택이 도는 검은 몸, 얇은 가장자리와 이음선에 모인 빛. 몸을 가로지르는 색 띠가 파랑 → 보라 → 분홍으로 흐른다 |
 | 솔질 금속 | Brushed Titanium | 결 방향으로 늘어나는 금속 반사 + 방 환경 맵, 가는 결 줄 (아래 "티타늄 결") |
 | 흰 점토 | Clay Blank | 공용 PBR 거친 점토 무늬(`clay`) |
 | 만화 칠 | Toon Shade | 공용 `toon`(3단 음영) + `outline`(뒤집은 껍데기) |
@@ -58,7 +58,7 @@
 - **이음선:** 앞뒤가 만나는 둘레에 납작한 띠가 나와 있다. 재질의 `rim`은 이 띠(uv.x = 0)를 정면에서도 가장자리로 친다.
 - **uv:** 그림 자리가 아니라 `x` = 가장자리 정도(윤곽 0 → 안쪽 1), `y` = 두께(0~1)다. 재질이 가장자리 빛과 속 깊이에 쓴다.
 - **눈:** 앞면에 눌린 자국(`eyeDent`)이 있고 바닥에 납작한 점이 앉는다.
-- **값 하나로 셋:** 메시, 누른 자리 찾기(`cushionHit`), Cathode의 광선이 `CUSHION` 값을 같이 쓴다. 아홉 샘플이 메시 하나(삼각형 1만 4천 개 안쪽)를 나눠 쓴다.
+- **값 하나로 둘:** 메시와 누른 자리 찾기(`cushionHit`)가 `CUSHION` 값을 같이 쓴다. 누른 자리는 어림 거리(`cushionDistance`)를 따라가 찾아서 `MARCH_SCALE`을 곱해 걷는다. 아홉 샘플이 메시 하나(삼각형 1만 4천 개 안쪽)를 나눠 쓴다.
 
 ## 돌려 보기
 
@@ -80,14 +80,12 @@
 - **스프링:** `JellySpring`, 덜 감쇠한 스프링 하나(눌림 양 `amount`, 축 `axis`)를 1/120초 걸음으로 푼다. 출렁이는 중(|눌림| ≥ 0.15)에 또 누르면 축은 그대로 두고 속도만 더한다. 값은 `JELLY_SPRING`, 한도는 `SQUISH_LIMIT`.
 - **변형:** 축 방향 1 − s배, 옆 1 + s/2배의 선형 눌림을 쉴 때 출렁임(y 축) 다음에 겹친다. 몸은 정점 변형 `JELLY`(`squashPosition`)가 정점을 옮기고 법선은 역전치로 고친다 (`squashNormal`, 가장자리 빛·굴절이 눌린 모양을 따른다). 속 물체·눈은 같은 행렬(`squashMatrix`)을 CPU에서 노드 하나에 건다 (`setLocalMatrix`). CPU 일은 값 몇 개뿐이다.
 
-## Cathode 계단 윤곽
+## Cathode 주사선
 
-2026-12-17 사용자 선택. 낮은 해상도 화면처럼, 몸의 윤곽이 화소 칸 단위 계단으로 깎이고 칸 안은 한 색이다.
+2026-12-29 사용자 선택: 윤곽을 매끈하게 하고 줄이 몸을 따라 휜다. 2026-12-17에 고른 계단 윤곽(화면 4픽셀 칸마다 광선을 쏘아 깎던 것)을 대신한다.
 
-- **칸:** `CATHODE_PIXEL`(4) × 화면 배율(`screenDPR`, 최대 2) 실제 픽셀. 칸 안 아래 1/4 줄이 어두운 주사선, 왼 1/4 줄이 옅은 틈이다.
-- **겉면:** 몸 정점을 `CATHODE_SHELL`(1.2)배 키워 그린다. 칸이 몸 윤곽 밖까지 차려면 몸 밖 여유가 칸 반 대각선보다 넓어야 한다 (`materials.test.ts`가 가로 320 CSS 픽셀 폰으로 확인).
-- **칸 가운데 광선:** 조각마다 겉면 위치를 화면 미분(`dpdx`·`dpdy`)으로 칸 가운데까지 옮기고, 눈에서 그 점으로 가는 광선을 쿠션 거리장(`shaders/cushionWgsl.ts`, `cushion.ts`의 `cushionDistance`와 같은 식)으로 40번 따라간다. 닿지 않으면 `discard`.
-- **색·깊이:** 닿은 점의 법선(거리장 기울기)으로 정면·림을 정하고, 깊이도 그 점으로 쓴다(`frag_depth`). 겉면 깊이를 쓰면 몸 앞의 눈이 가려진다. 거리장에는 눈 자국이 없어 이 샘플의 눈만 겉에 붙는다.
+- **줄:** 몸 좌표의 높이에 두께(uv.y)를 조금 더한 값을 `SCAN_LINES`(17)로 나눈다. 두께만큼 밀려 올라가 볼록한 화면처럼 휘고, 몸을 돌리면 함께 돈다.
+- **가는 줄:** 줄이 픽셀보다 가늘어지면(`fwidth`) 고른 밝기로 옅어져 물결무늬가 생기지 않는다.
 
 ## 티타늄 결
 
@@ -104,9 +102,9 @@
 - 반투명 몸은 그리기 순서가 정한다: 불투명 몸(1) → 반투명 몸(2) → 이름표(3). 젤리는 깊이를 쓴다: 쓰지 않으면 뒤쪽 이음선이 앞면 위로 겹쳐 보인다.
 - 뒷배경을 읽는 어긋남에는 두께를 곱한다. 얇은 가장자리까지 똑같이 당기면 속 덩어리가 아래로 늘어나 보인다.
 - 뒷배경을 읽는 어긋남과 흐림은 월드 길이로 준다 (`backdropThrough`). 화면 크기로 주면 창 비율에 따라 속 물체가 막대처럼 늘어나고, 해상도에 따라 흐림이 달라진다.
+- 윤곽 픽셀의 uv는 0 아래로 넘칠 수 있다 (MSAA가 삼각형 밖 값을 읽는다). `exp(-uv.x …)`처럼 음수에서 터지는 식은 0에서 자른다. 안 자르면 픽셀 하나가 터지고 블룸이 큰 흰 점으로 번진다.
 - 뒷배경 읽기는 첫 반투명 몸 앞에서 메인 패스를 나눠 화면을 한 번 복사하고 밉을 만든다. 반투명 몸끼리는 서로 비치지 않는다.
 - 젤리 누르기는 몸 전체를 한 축으로 누르는 선형 변형이라, 누른 자리만 오목하게 패지는 않는다. 누른 자리는 변형 전 쿠션으로 찾는다 (`cushionHit`).
-- Cathode는 깊이를 조각에서 써서 이른 깊이 검사가 꺼지고, 칸 가장자리 조각마다 광선 40걸음을 걷는다. 몸 하나라 작지만 큰 몸이 늘면 비용이다. 쿠션의 거리는 어림이라 `MARCH_SCALE`을 곱해 걷는다. `CUSHION` 값을 바꾸면 메시·거리장·누른 자리가 함께 따라간다.
 - 티타늄 톤 매핑은 공용 PBR 출력부를 따라 쓴 것이라, 공용 톤 매핑이 바뀌면 `materialTypes.ts`의 `materials.titanium`도 같이 고친다.
 - 이름표는 기기 글꼴이라 기기마다 글자 모양이 조금 다르다.
 - 실제 브라우저의 WebGPU 화면은 로컬에서 확인이 필요하다.

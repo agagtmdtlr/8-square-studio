@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { BODY_RADIUS } from './cushion';
-import { CATHODE_PIXEL, CATHODE_SHELL } from './shaders/constants';
 import { cameraView, LABEL_DROP, LABEL_SIZE, LABEL_TEXT, labelRowV, labelScale, layoutFor, MATERIAL_STYLES, SPACING } from './styles';
 
 const ASPECTS = [0.46, 0.75, 1, 1.5, 1.78, 2.4];
@@ -54,10 +53,5 @@ describe('재질 격자의 자리', () => {
     expect(rows[0][1]).toBe(1);
     expect(rows[rows.length - 1][0]).toBeCloseTo(0);
     for (let i = 1; i < rows.length; i++) expect(rows[i][1]).toBeCloseTo(rows[i - 1][0]);
-  });
-
-  it('Cathode 겉면은 좁은 폰 화면에서도 화소 칸 반 대각선보다 넓게 몸 밖으로 나온다', () => {
-    // 윤곽이 가운데에서 가장 가까운 곳(반지름 0.7 안팎)이 가장 좁다
-    expect((CATHODE_SHELL - 1) * 0.7 * perUnit(320, 700)).toBeGreaterThan((CATHODE_PIXEL * Math.SQRT2) / 2);
   });
 });

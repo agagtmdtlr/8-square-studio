@@ -10,7 +10,6 @@ import type { CameraView } from '../../../../runtime/frame';
 import { cushionGeometry, cushionHeight, cushionHit, EYE } from '../../cushion';
 import { jellyIdle, JellySpring, pickRay, squashMatrix } from '../../jelly';
 import { SampleControls, type SampleTarget } from '../../sampleControls';
-import { CATHODE_SHELL } from '../../shaders/constants';
 import { LABEL_DROP, LABEL_SIZE, labelRowV, labelScale, layoutFor, MATERIAL_STYLES, type MaterialStyleId } from '../../styles';
 import { SampleTurns, TURN } from '../../turn';
 import { LABEL_ART_SIZE, paintMaterialLabels } from '../labelArt';
@@ -38,7 +37,6 @@ export class MaterialsGpuScene implements SampleTarget {
   private readonly jellyMaterials: Material[] = [];
   private readonly jellyInner = new Node('jelly inner');
   private readonly jelly = new JellySpring();
-  private readonly cathode: Material;
   private camera: CameraView | null = null;
   private lastTime = performance.now() / 1000;
   /** 젤리가 도는 중 (도는 힘에 출렁인다) */
@@ -59,11 +57,10 @@ export class MaterialsGpuScene implements SampleTarget {
     const environment = enableRoomEnvironment(render, { size: 128 });
     const body = cushionGeometry();
     const eye = sphereGeometry({ radius: 1, widthSegments: 24, heightSegments: 14 });
-    this.cathode = new Material('materials.cathode', { shellScale: CATHODE_SHELL }, 'cathode');
     const bodies: Record<MaterialStyleId, () => Material> = {
       frosted: () => new Material('materials.frosted', {}, 'frosted'),
       quicksand: () => new Material('materials.quicksand', {}, 'quicksand'),
-      cathode: () => this.cathode,
+      cathode: () => new Material('materials.cathode', {}, 'cathode'),
       aurora: () => new Material('materials.aurora', {}, 'aurora'),
       sunset: () => new Material('materials.sunset', {}, 'sunset'),
       jelly: () => this.jellyMaterial(new Material('materials.jelly', {}, 'jelly')),
@@ -100,8 +97,6 @@ export class MaterialsGpuScene implements SampleTarget {
     const t = performance.now() / 1000;
     this.turns.advance(Math.min(Math.max(t - this.lastTime, 0), MAX_FRAME), (i) => idlePose(i, this.calm.matches ? 0 : t));
     this.cells.forEach((cell, i) => cell.setQuaternion(this.turns.pose(i)).setScale(this.turns.size(i)));
-    const width = this.canvas.clientWidth;
-    this.cathode.set('devicePixelRatio', width > 0 ? this.canvas.width / width : 1);
     this.updateJelly(t - this.lastTime, t);
     this.lastTime = t;
   }
@@ -171,8 +166,7 @@ export class MaterialsGpuScene implements SampleTarget {
 
     // 눈: 눌린 자국 바닥에 납작하게 앉는다. 젤리의 눈은 몸과 함께 눌린다
     const eyeMaterial = glowColor(EYES[id], `${id} eyes`);
-    // Cathode는 거리장으로 그려 자국이 없으니 겉에 붙인다
-    const front = cushionHeight(EYE.x, EYE.y) - (id === 'cathode' ? 0 : EYE.depth);
+    const front = cushionHeight(EYE.x, EYE.y) - EYE.depth;
     for (const x of [-EYE.x, EYE.x]) inner.add(new Mesh(eye, eyeMaterial, `${id} eye`).setPosition(x, EYE.y, front).setScale(0.08, 0.095, 0.022));
 
     if (id === 'jelly') {
