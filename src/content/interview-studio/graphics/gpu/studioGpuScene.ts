@@ -6,9 +6,8 @@ import { PanelShadowFeature, type RenderContext } from '../../../../lib/render';
 import { Material, Mesh, Node, Scene, SceneLights } from '../../../../lib/scene';
 import { SURFACE_KINDS } from '../../../../lib/shading/surfaceKinds';
 import { installShading, PBR_MATERIAL } from '../../../../lib/shading/wgsl';
-import { INTERVIEWER, PAPER, paperLine, ROOM, SUBJECT } from '../../layout';
+import { INTERVIEWER, PAPER, paperLine, ROOM, SUBJECT, type Backdrop } from '../../layout';
 import { CAMERA_COLORS, measureSubject, type Subject } from '../../shots';
-import { PAPERS } from '../../color';
 import { LAMPS, lampColor, lampPanel, tinted, WHITE_TINT, type LampName, type LightSetting } from '../../lighting';
 import { TUNED } from '../../tuning';
 
@@ -62,6 +61,8 @@ interface Rig {
   readonly legs: Node;
 }
 
+const linearOf = (c: readonly number[]): Vec3 => [srgbToLinear(c[0]), srgbToLinear(c[1]), srgbToLinear(c[2])];
+
 /**
  * 인터뷰 스튜디오의 장면 (docs/content/interviewStudio.md): 둥글게 두른 종이 배경, 앉은 청년, 점토 인터뷰어, 조명 넷과 카메라 모형 9대.
  * 소품은 모두 코드로 빚고, 리소스는 청년 모델(`clay-set/youth`)만 받는다. 어느 카메라가 켜졌는지는 콘텐츠가 넘긴다.
@@ -76,6 +77,7 @@ export class StudioGpuScene {
   private readonly materials = new Map<string, Material>();
   private readonly paper: Material;
   private paperColor: Vec3;
+  private readonly backdrop: Node;
   private readonly lamps: Readonly<Record<LampName, Lamp>>;
   private readonly rigs: readonly Rig[];
   private readonly interviewer: Pop;
@@ -94,7 +96,7 @@ export class StudioGpuScene {
     this.shadow.setCount(2);
     this.youth = new ClayYouth(model, onError, () => this.shadow.invalidate());
     this.youth.node.setPosition(...SUBJECT);
-    this.paperColor = this.paperTone(0);
+    this.paperColor = linearOf(TUNED.room.stone);
     this.paper = new Material(PBR_MATERIAL.name, { baseColor: this.paperColor, roughness: 0.94, surface: SURFACE_KINDS.paper, metersPerUnit: 1 }, 'studio paper').define('SURFACE', true);
     const interviewer = this.createInterviewer();
     this.lamps = { key: this.createLamp('key', 1, 0.76), fill: this.createLamp('fill', 1, 1), rim: this.createLamp('rim', 1, 1), back: this.createLamp('back', 1, 1) };
@@ -102,7 +104,8 @@ export class StudioGpuScene {
     this.interviewer = new Pop([interviewer]);
     this.gear = new Pop(LAMPS.map((name) => this.lamps[name].root));
     this.cameras = new Pop(this.rigs.map((rig) => rig.root));
-    this.scene.add(this.createRoom(), this.createPaper(), this.youth.node, interviewer, ...this.gear.nodes, ...this.cameras.nodes);
+    this.backdrop = this.createPaper();
+    this.scene.add(this.createRoom(), this.backdrop, this.youth.node, interviewer, ...this.gear.nodes, ...this.cameras.nodes);
     render.addScene(this.scene);
   }
 
@@ -121,11 +124,11 @@ export class StudioGpuScene {
   }
 
   /** 무엇을 보일지. `now`면 바로 (자르기) */
-  stage(show: { readonly interviewer: boolean; readonly gear: boolean; readonly cameras: boolean }, paper: number, seconds: number, now: boolean): void {
+  stage(show: { readonly interviewer: boolean; readonly gear: boolean; readonly cameras: boolean }, paper: Vec3, seconds: number, now: boolean): void {
     this.interviewer.step(show.interviewer, seconds, now);
     this.gear.step(show.gear, seconds, now);
     this.cameras.step(show.cameras, seconds, now);
-    this.paperColor = lerp(this.paperColor, this.paperTone(paper), 1 - Math.exp(-PAPER_FADE * seconds));
+    this.paperColor = lerp(this.paperColor, linearOf(paper), 1 - Math.exp(-PAPER_FADE * seconds));
     this.paper.set('baseColor', this.paperColor);
   }
 
@@ -138,15 +141,16 @@ export class StudioGpuScene {
     legs.setScale(1, position[1] - 0.08, 1);
   }
 
-  /** 빛과 등 모형을 놓는다 (프레임마다) */
-  light(setting: LightSetting, eye: Vec3): void {
+  /** 빛과 등 모형, 옮긴 배경을 놓는다 (프레임마다) */
+  light(setting: LightSetting, eye: Vec3, backdrop: Backdrop): void {
+    this.backdrop.setPosition(backdrop.x, 0, backdrop.z).setQuaternion(quatFromEuler(0, (backdrop.turn * Math.PI) / 180, 0));
     const r = TUNED.room;
     const white = TUNED.lens.whiteBalance;
     this.clays.setPrints(r.prints);
     const tint = setting.tint ?? WHITE_TINT;
     const panel = (name: LampName) => {
       const t = setting.lamps[name];
-      const light = lampPanel(name, t, eye, white, tint[name]);
+      const light = lampPanel(name, t, eye, white, tint[name], backdrop);
       const { position, normal } = light;
       const lamp = this.lamps[name];
       // 끈 등은 치운다
@@ -176,11 +180,6 @@ export class StudioGpuScene {
     this.youth.dispose();
     this.render.removeScene(this.scene);
     this.render.disable(this.shadow.name);
-  }
-
-  private paperTone(index: number): Vec3 {
-    const [r, g, b] = TUNED.room[PAPERS[index]];
-    return [srgbToLinear(r), srgbToLinear(g), srgbToLinear(b)];
   }
 
   private material(key: string, values: Record<string, number | readonly number[]>, surface = -1): Material {

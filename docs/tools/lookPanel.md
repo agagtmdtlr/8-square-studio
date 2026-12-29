@@ -25,6 +25,7 @@
 | `src/lib/tuning/look.ts` | 룩 목록(`LookEntry`: `ref`·`group`·`label`), 무리, 10개 상한(`LOOK_MAX`), 참조 검사(`lookProblems`) |
 | `src/lib/lookPanel/index.ts` | `restoreLook`(기억한 값 넣기), `installLookPanel`(디버그 패널 `look` 단추, `?look`, 패널 늦게 내려받기). `main.ts`가 배포 빌드에서만 콘텐츠와 함께 받는다 (왕복을 더하지 않는다) |
 | `src/lib/lookPanel/overrides.ts` | DOM 없는 값 다루기: 기억 읽기, 룩 값 넣기, 바뀐 값, 복사 글 만들기·읽기, 편집기로 보내는 주소(`editorLookHref`)와 받기(`lookValuesOf`·`withoutLookValues`), 색 고르개 색 바꾸기(색공간) |
+| `src/lib/lookPanel/fields.ts` | 단추와 수 막대 (`button`, `numberControl`). 인터뷰 스튜디오의 조작 판도 쓴다 |
 | `src/lib/lookPanel/panel.ts`, `lookPanel.css` | 패널 화면. lil-gui 없이 DOM만 (편집기 코드는 배포에 들지 않는다, D2). 수는 막대와 숫자, 색은 색 고르개(1을 넘는 밝은 색은 성분 막대), 벡터는 성분 막대. 열린 동안 씬이 마우스를 잡지 않는다 (`setEditorOpen`) |
 
 - 배포 번들: 처음 받는 것은 `lookPanel` 조각(약 1.2KB), 패널 화면은 처음 열 때 받는다.

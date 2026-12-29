@@ -22,6 +22,25 @@ export const ROOM = { back: -3, side: -3.1, right: 5.5, front: 5.5, height: 4.2 
 /** 카메라가 설 수 있는 곳. 배경 종이와 벽에 닿지 않게 한다 */
 export const CAMERA_AREA = { minX: PAPER.side + PAPER.floor, minZ: PAPER.back + PAPER.floor, maxX: 5, maxZ: 5 } as const;
 
+/** 옮긴 배경: 인물을 가운데로 `turn`도 돌린 뒤 (x, z)만큼 민다 */
+export interface Backdrop {
+  readonly x: number;
+  readonly z: number;
+  readonly turn: number;
+}
+export const STILL: Backdrop = { x: 0, z: 0, turn: 0 };
+
+/** 배경에 붙은 점이 옮긴 배경에서 가는 자리 */
+export function backdropPoint(p: Vec3, { x, z, turn }: Backdrop): Vec3 {
+  const [s, c] = [Math.sin((turn * Math.PI) / 180), Math.cos((turn * Math.PI) / 180)];
+  return [p[0] * c + p[2] * s + x, p[1], p[2] * c - p[0] * s + z];
+}
+
+export type CameraArea = Readonly<Record<keyof typeof CAMERA_AREA, number>>;
+
+/** 배경을 옮기면 카메라가 설 수 있는 곳도 함께 옮겨 간다 */
+export const cameraArea = ({ x, z }: Backdrop): CameraArea => ({ ...CAMERA_AREA, minX: CAMERA_AREA.minX + x, minZ: CAMERA_AREA.minZ + z });
+
 /** 종이 한 줄(0~1)의 자리와 안쪽(인물 쪽)을 보는 방향 [x, z, 안쪽 x, 안쪽 z] */
 export function paperLine(t: number): readonly [x: number, z: number, nx: number, nz: number] {
   const { back, side, right, front, corner } = PAPER;

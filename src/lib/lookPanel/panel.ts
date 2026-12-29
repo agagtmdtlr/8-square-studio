@@ -7,22 +7,8 @@ import { setEditorOpen } from '../editable';
 import { currentVersion, versionName } from '../profiler/version';
 import { applyOf, lookByGroup, splitLookRef, type Param, type Tuning, type Value } from '../tuning';
 import { changedLookValues, colorToHex, editorLookHref, formatLookCopy, hexToColor, lookStoreKey } from './overrides';
+import { button, el, numberControl } from './fields';
 import './lookPanel.css';
-
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] => {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-};
-
-const button = (text: string, title: string, onClick: () => void): HTMLButtonElement => {
-  const item = el('button', 'look-button', text);
-  item.type = 'button';
-  item.title = title;
-  item.addEventListener('click', onClick);
-  return item;
-};
 
 /** 수 칸의 걸음: 범위의 1/200쯤을 보기 좋은 수로 */
 const stepOf = (param: Param): number => {
@@ -35,37 +21,10 @@ const stepOf = (param: Param): number => {
   return 0.01;
 };
 
-const shown = (value: number, step: number): string => {
-  const digits = Math.max(0, Math.min(4, Math.ceil(-Math.log10(step))));
-  return value.toFixed(digits);
-};
-
 interface Row {
   readonly page: string;
   readonly key: string;
   refresh(): void;
-}
-
-/** 수 하나의 막대와 숫자 */
-function numberControl(min: number, max: number, step: number, read: () => number, write: (value: number) => void): { root: HTMLElement; refresh(): void } {
-  const root = el('span', 'look-number');
-  const range = el('input');
-  range.type = 'range';
-  range.min = String(min);
-  range.max = String(max);
-  range.step = String(step);
-  const out = el('output');
-  const refresh = () => {
-    range.value = String(read());
-    out.textContent = shown(read(), step);
-  };
-  range.addEventListener('input', () => {
-    write(Number(range.value));
-    out.textContent = shown(read(), step);
-  });
-  root.append(range, out);
-  refresh();
-  return { root, refresh };
 }
 
 /** 값 하나의 칸 */
