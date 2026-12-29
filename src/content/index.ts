@@ -40,6 +40,7 @@ const BUILT_IN_LOADERS: Readonly<Record<string, ContentLoader>> = {
   planet: () => import('./planet').then((m) => m.planetContent),
   'flow-field': () => import('./flow-field').then((m) => m.flowFieldContent),
   'clay-set': () => import('./clay-set').then((m) => m.claySetContent),
+  'interview-studio': () => import('./interview-studio').then((m) => m.interviewStudioContent),
   keyboard: () => import('./keyboard').then((m) => m.keyboardContent),
 };
 
