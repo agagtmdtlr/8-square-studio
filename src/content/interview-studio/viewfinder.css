@@ -48,6 +48,12 @@
   word-break: keep-all;
 }
 
+.studio-label .studio-combo {
+  margin-top: 4px;
+  color: #ffd0a8;
+  font-weight: 700;
+}
+
 .studio-label .studio-set {
   margin-top: 4px;
   color: #d5e6c4;
@@ -79,12 +85,18 @@
   left: 50%;
   bottom: calc(env(safe-area-inset-bottom) + 46px);
   translate: -50% 0;
+  display: grid;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+}
+
+/* 위는 카메라, 아래는 바꾸는 것들 */
+.studio-bar div {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 6px;
-  width: max-content;
-  max-width: calc(100vw - 24px);
 }
 
 .studio-bar button,
@@ -142,7 +154,7 @@
 @media (max-width: 1100px) {
   .studio-label,
   .studio-map {
-    bottom: calc(env(safe-area-inset-bottom) + 92px);
+    bottom: calc(env(safe-area-inset-bottom) + 54px + var(--studio-bar, 76px));
   }
 
   .studio-label {

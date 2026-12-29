@@ -49,6 +49,11 @@ export class Bench {
     return this.lamps.has(mode);
   }
 
+  /** 이 모드의 등에 손본 값. 바꿀 때마다 새 것이다 */
+  lampEdits(mode: ModeName): unknown {
+    return this.lamps.get(mode);
+  }
+
   editLamp(mode: ModeName, name: LampName, edit: LampEdit): void {
     const before = this.lamps.get(mode) ?? {};
     const next: Record<string, unknown> = { ...before[name] };

@@ -102,15 +102,26 @@
   background: none;
 }
 
+/* 견본 판: 넓은 화면에서는 오른쪽 아래의 지도를 가리지 않는다 */
+.studio-samples {
+  max-height: max(45vh, calc(100vh - 260px));
+}
+
+.studio-samples-title {
+  margin-top: 4px;
+  color: #ffd0a8;
+  font-weight: 700;
+}
+
 /* 세로로 든 휴대폰: 아래쪽 단추 줄 위에 낮게 펼친다. 그림은 위에 남는다 */
 @media (max-aspect-ratio: 4 / 5) {
   .studio-bench {
     top: auto;
     left: 8px;
     right: 8px;
-    bottom: calc(env(safe-area-inset-bottom) + 132px);
+    bottom: calc(env(safe-area-inset-bottom) + 54px + var(--studio-bar, 160px));
     width: auto;
-    max-height: 42vh;
+    max-height: 38vh;
   }
 
   .studio-bench-map .studio-map {

@@ -61,6 +61,11 @@ export class Director {
     return this.edits.has(this.index);
   }
 
+  /** 지금 카메라의 손본 구도. 바꿀 때마다 새 것이다 */
+  get hand(): Shot | null {
+    return this.edits.get(this.index) ?? null;
+  }
+
   /** 카메라 `index`가 가려는 구도 */
   goal(index = this.index): Shot {
     const info = index === WHOLE ? OVERVIEW : SHOTS[index];

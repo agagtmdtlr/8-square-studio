@@ -1,0 +1,140 @@
+/* 인터뷰 스튜디오의 컷 견주기 (docs/content/interviewStudio.md "조합과 견주기"): 위쪽에 늘어놓은 작은 컷과, 나란히 크게 보는 판 */
+.studio-strip {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + 12px);
+  left: 50%;
+  z-index: 11;
+  translate: -50% 0;
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  border: 0;
+  border-radius: 14px 16px 13px 17px;
+  background: rgb(52 37 30 / 0.72);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.studio-strip img {
+  width: clamp(56px, 7vw, 104px);
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.studio-board {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  padding: calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 14px);
+  overflow-y: auto;
+  background: rgb(36 26 21 / 0.96);
+  color: #fff4e0;
+  font: 13px/1.4 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+}
+
+.studio-strip[hidden],
+.studio-board[hidden] {
+  display: none;
+}
+
+.studio-board-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.studio-board-head strong {
+  flex: 1;
+  font-size: 18px;
+}
+
+.studio-board-button {
+  flex: none;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px 14px 11px 15px;
+  background: rgb(255 244 224 / 0.16);
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.studio-strip:focus-visible,
+.studio-board-button:focus-visible {
+  outline: 2px solid #fff4e0;
+  outline-offset: 2px;
+}
+
+/* 두 칸씩 놓고, 두 줄이면 한 줄이 화면 높이의 반을 넘지 않게 폭을 줄인다 */
+.studio-board-grid {
+  --rows: 1;
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  place-content: center;
+  gap: 12px;
+  width: 100%;
+  max-width: calc(((100vh - 80px) / var(--rows) - 60px) * 32 / 9);
+  margin: 0 auto;
+}
+
+.studio-board-grid[data-count='3'],
+.studio-board-grid[data-count='4'] {
+  --rows: 2;
+}
+
+.studio-board-grid[data-count='1'] {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: calc((100vh - 140px) * 16 / 9);
+}
+
+.studio-cut {
+  margin: 0;
+}
+
+.studio-cut img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+}
+
+.studio-cut figcaption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.studio-cut-words {
+  flex: 1;
+  min-width: 0;
+}
+
+.studio-cut-words strong {
+  display: block;
+  font-size: 14px;
+}
+
+.studio-cut-words span {
+  display: block;
+  word-break: keep-all;
+  opacity: 0.8;
+}
+
+/* 세로로 든 휴대폰: 한 줄로 쌓고 넘겨 본다 */
+@media (max-aspect-ratio: 4 / 5) {
+  .studio-board .studio-board-grid {
+    grid-template-columns: minmax(0, 1fr);
+    place-content: start center;
+    max-width: none;
+  }
+}
