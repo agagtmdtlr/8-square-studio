@@ -16,6 +16,9 @@ export const SUBJECT_GUESS = { eye: [0, 1.15, 0.1] as Vec3, head: 0.25, hands: [
 /** 종이 배경: 뒤(z)와 옆(x)을 둥근 모서리로 이어 두른다. 어느 카메라에서도 뒤가 비지 않는다 */
 export const PAPER = { back: -2, side: -2.15, right: 2.1, front: 1.95, corner: 1.15, height: 2.75, sweep: 0.5, floor: 0.95 } as const;
 
+/** 서재의 스탠드가 서는 자리와 갓의 위아래. 어느 카메라에서도 머리 뒤에 겹치지 않는다 */
+export const FLOOR_LAMP = { x: -1.8, z: -0.86, low: 1.32, high: 1.62 } as const;
+
 /** 배경 뒤의 스튜디오 벽 */
 export const ROOM = { back: -3, side: -3.1, right: 5.5, front: 5.5, height: 4.2 } as const;
 

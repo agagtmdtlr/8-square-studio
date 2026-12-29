@@ -99,7 +99,7 @@
 | 메인 페이지 방 장면 | `handheld/look/deskRoom.ts`, 누르기 입력, 4:3 틀, 창·노을빛·그림자, 제목 카드, 스크린 패스, 카메라·둘러보기, 바닥 재질 | [content/home/room.md](content/home/room.md) |
 | 작은 행성 위의 것 | `content/planet/`, 손으로 놓는 소품 `layout.json`, 저절로 자라는 숲 `forest.ts`, 누르면 서는 집 `village.ts`, 떠도는 배 `boats.ts` | [content/planet/objects.md](content/planet/objects.md) |
 | 점토 촬영장 | `content/clay-set/`, `?content=clay-set`, 점토 청년·커피, 끄는 작업등과 그림자, 손자국 점토 재질, 스톱모션 | [content/claySet.md](content/claySet.md) |
-| 인터뷰 스튜디오 | `content/interview-studio/`, `?content=interview-studio`, 카메라 9대 구도, 조명 7가지, 색 무드 6가지, 렌즈·180도 선, 뷰파인더, 종이 배경 | [content/interviewStudio.md](content/interviewStudio.md) |
+| 인터뷰 스튜디오 | `content/interview-studio/`, `?content=interview-studio`, 카메라 9대 구도, 배경 5가지, 조명 7가지, 색 무드 6가지, 180도 선, 뷰파인더 | [content/interviewStudio.md](content/interviewStudio.md) |
 | 재질 격자의 재질 원리 | `materialTypes.ts` 읽는 법, 프레넬·뒷배경 읽기·이방성 반사·툰 음영을 재질마다 풀어 쓴 설명 | [content/materials/howItWorks.md](content/materials/howItWorks.md) |
 
 ## 결정 번호

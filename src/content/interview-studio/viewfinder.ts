@@ -7,6 +7,7 @@ import type { Backdrop } from './layout';
 import type { LightMode, lampSpots } from './lighting';
 import { CAMERA_COLORS, crossedLine, frameShare, SHOTS, type Shot, type ShotInfo } from './shots';
 import { WHOLE } from './director';
+import type { Stage } from './sets';
 import './viewfinder.css';
 
 
@@ -26,6 +27,7 @@ export interface FinderView {
   readonly spots: readonly Vec3[];
   readonly light: { readonly mode: LightMode; readonly contrast: number; readonly lamps: ReturnType<typeof lampSpots> };
   readonly palette: Palette;
+  readonly stage: Stage;
   /** 옮긴 배경 */
   readonly backdrop: Backdrop;
   /** 조명이나 배경을 손으로 바꿨다 */
@@ -55,6 +57,7 @@ export function colorText(palette: Palette): string {
 
 export interface FinderActions {
   camera(index: number): void;
+  set(): void;
   light(): void;
   bench(): void;
   paper(): void;
@@ -71,6 +74,7 @@ export class Viewfinder {
   private readonly title = document.createElement('strong');
   private readonly note = document.createElement('span');
   private readonly spec = document.createElement('span');
+  private readonly set = document.createElement('span');
   private readonly light = document.createElement('span');
   private readonly color = document.createElement('span');
   private readonly bar = document.createElement('div');
@@ -87,9 +91,10 @@ export class Viewfinder {
     this.label.className = 'studio-label';
     this.spec.className = 'studio-spec';
     this.bar.className = 'studio-bar';
+    this.set.className = 'studio-set';
     this.light.className = 'studio-light';
     this.color.className = 'studio-color';
-    this.label.append(this.title, this.note, this.spec, this.light, this.color);
+    this.label.append(this.title, this.note, this.spec, this.set, this.light, this.color);
     this.frame.append(this.guides, this.label, this.map.root);
     const button = (text: string, label: string, press: () => void, className = '') => {
       const element = document.createElement('button');
@@ -112,7 +117,7 @@ export class Viewfinder {
     };
     this.buttons.push(button('전체', '스튜디오 전체 (0)', () => actions.camera(WHOLE)), ...SHOTS.map((_, i) => camera(i)));
     this.tags = SHOTS.map((_, i) => camera(i, 'studio-tag'));
-    this.bar.append(...this.buttons, button('조명', '조명 바꾸기 (L)', () => actions.light()), button('무드', '색 무드 바꾸기 (M)', () => actions.mood()), button('배경색', '배경 종이 색만 바꾸기 (B)', () => actions.paper()), button('빛색', '조명 색만 바꾸기 (K)', () => actions.gel()), button('직접', '조명, 배경, 카메라를 직접 옮기기 (E)', () => actions.bench()));
+    this.bar.append(...this.buttons, button('배경', '배경 바꾸기 (S)', () => actions.set()), button('조명', '조명 바꾸기 (L)', () => actions.light()), button('무드', '색 무드 바꾸기 (M)', () => actions.mood()), button('배경색', '배경 색만 바꾸기 (B)', () => actions.paper()), button('빛색', '조명 색만 바꾸기 (K)', () => actions.gel()), button('직접', '조명, 배경, 카메라를 직접 옮기기 (E)', () => actions.bench()));
     this.root.append(this.frame, ...this.tags, this.bar);
     document.body.append(this.root);
     this.stop = session.subscribe(() => (this.root.hidden = !session.playing));
@@ -137,6 +142,8 @@ export class Viewfinder {
     write(this.note, crossedLine(shot) && !whole ? '180도 선을 넘었어요. 보는 쪽이 뒤집혀 보여요' : info.note);
     this.spec.hidden = whole;
     write(this.spec, `${specOf(shot)}${view.keepFace ? ' · 얼굴 크기 지킴' : ''}${view.edited ? ' · 손본 구도' : ''}`);
+    const { set, props, gear } = view.stage;
+    write(this.set, `배경: ${set.title}. ${set.note}${props ? '' : ' · 소품 치움'}${gear ? '' : ' · 장비 치움'}`);
     const { mode, contrast } = view.light;
     write(this.light, `조명: ${mode.title}. ${mode.note} (${contrastText(contrast)})${view.benchEdited ? ' · 손본 스튜디오' : ''}`);
     const color = colorText(view.palette);

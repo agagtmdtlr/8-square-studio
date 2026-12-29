@@ -360,6 +360,14 @@
     "shadowBias": 0.022,
     "prints": 0.8
   },
+  "sets": {
+    "black": [0.06, 0.055, 0.06],
+    "study": [0.42, 0.5, 0.45],
+    "window": [0.8, 0.71, 0.6],
+    "bare": [0.66, 0.42, 0.33],
+    "lamp": 1,
+    "sky": 1
+  },
   "post": {
     "chain": ["ssao", "depthOfField", "bloom"]
   },

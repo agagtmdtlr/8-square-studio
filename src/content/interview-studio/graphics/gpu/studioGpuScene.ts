@@ -1,7 +1,7 @@
 import { clayBall, clayBox, ClayMaterials, clayRoll, clayTurned, ClayYouth, knead, rod } from '../../../../lib/clay';
 import { cylinderGeometry, type Geometry, mergeGeometries, planeGeometry, sphereGeometry } from '../../../../lib/geometry';
-import { linearHex, srgbToLinear } from '../../../../lib/math';
-import { lerp, normalize, quatFromEuler, scale, sub, type Vec3 } from '../../../../lib/math/math';
+import { linearHex } from '../../../../lib/math';
+import { normalize, quatFromEuler, scale, sub, type Vec3 } from '../../../../lib/math/math';
 import { PanelShadowFeature, type RenderContext } from '../../../../lib/render';
 import { Material, Mesh, Node, Scene, SceneLights } from '../../../../lib/scene';
 import { SURFACE_KINDS } from '../../../../lib/shading/surfaceKinds';
@@ -10,13 +10,12 @@ import { INTERVIEWER, PAPER, paperLine, ROOM, SUBJECT, type Backdrop } from '../
 import { CAMERA_COLORS, measureSubject, type Subject } from '../../shots';
 import { LAMPS, lampColor, lampPanel, tinted, WHITE_TINT, type LampName, type LightSetting } from '../../lighting';
 import { TUNED } from '../../tuning';
+import { StudioSets, type SetView } from './studioSets';
 
 const CLAY = { skin: 0xe6b48f, sweater: 0xc98b3c, trousers: 0x4a5568, hair: 0x3a2a24, mouth: 0x9c4a3c, shoe: 0x6b3f2a, stool: 0x8c5a3c, note: 0xf3e9d2, kraft: 0xb98a5b, gear: 0x35322f, steel: 0x8d8880 } as const;
 
 /** 나타나고 사라지는 빠르기 (1/초) */
 const POP = 9;
-/** 종이 색이 바뀌는 빠르기 (1/초) */
-const PAPER_FADE = 5;
 
 /** 점토처럼 부풀며 나타나고 오므라들며 사라지는 무리 */
 class Pop {
@@ -61,10 +60,8 @@ interface Rig {
   readonly legs: Node;
 }
 
-const linearOf = (c: readonly number[]): Vec3 => [srgbToLinear(c[0]), srgbToLinear(c[1]), srgbToLinear(c[2])];
-
 /**
- * 인터뷰 스튜디오의 장면 (docs/content/interviewStudio.md): 둥글게 두른 종이 배경, 앉은 청년, 점토 인터뷰어, 조명 넷과 카메라 모형 9대.
+ * 인터뷰 스튜디오의 장면 (docs/content/interviewStudio.md): 둥글게 두른 종이 배경, 나머지 배경 넷(`StudioSets`), 앉은 청년, 점토 인터뷰어, 조명 넷과 카메라 모형 9대.
  * 소품은 모두 코드로 빚고, 리소스는 청년 모델(`clay-set/youth`)만 받는다. 어느 카메라가 켜졌는지는 콘텐츠가 넘긴다.
  */
 export class StudioGpuScene {
@@ -76,8 +73,7 @@ export class StudioGpuScene {
   private readonly clays: ClayMaterials;
   private readonly materials = new Map<string, Material>();
   private readonly paper: Material;
-  private paperColor: Vec3;
-  private readonly backdrop: Node;
+  private readonly sets: StudioSets;
   private readonly lamps: Readonly<Record<LampName, Lamp>>;
   private readonly rigs: readonly Rig[];
   private readonly interviewer: Pop;
@@ -96,16 +92,15 @@ export class StudioGpuScene {
     this.shadow.setCount(2);
     this.youth = new ClayYouth(model, onError, () => this.shadow.invalidate());
     this.youth.node.setPosition(...SUBJECT);
-    this.paperColor = linearOf(TUNED.room.stone);
-    this.paper = new Material(PBR_MATERIAL.name, { baseColor: this.paperColor, roughness: 0.94, surface: SURFACE_KINDS.paper, metersPerUnit: 1 }, 'studio paper').define('SURFACE', true);
+    this.paper = new Material(PBR_MATERIAL.name, { roughness: 0.94, surface: SURFACE_KINDS.paper, metersPerUnit: 1 }, 'studio paper').define('SURFACE', true);
     const interviewer = this.createInterviewer();
     this.lamps = { key: this.createLamp('key', 1, 0.76), fill: this.createLamp('fill', 1, 1), rim: this.createLamp('rim', 1, 1), back: this.createLamp('back', 1, 1) };
     this.rigs = CAMERA_COLORS.map((color, i) => this.createRig(color, i));
     this.interviewer = new Pop([interviewer]);
     this.gear = new Pop(LAMPS.map((name) => this.lamps[name].root));
     this.cameras = new Pop(this.rigs.map((rig) => rig.root));
-    this.backdrop = this.createPaper();
-    this.scene.add(this.createRoom(), this.backdrop, this.youth.node, interviewer, ...this.gear.nodes, ...this.cameras.nodes);
+    this.sets = new StudioSets(this.clays, { node: this.createPaper(), material: this.paper });
+    this.scene.add(this.createRoom(), this.sets.fixed, this.sets.moving, this.youth.node, interviewer, ...this.gear.nodes, ...this.cameras.nodes);
     render.addScene(this.scene);
   }
 
@@ -124,12 +119,11 @@ export class StudioGpuScene {
   }
 
   /** 무엇을 보일지. `now`면 바로 (자르기) */
-  stage(show: { readonly interviewer: boolean; readonly gear: boolean; readonly cameras: boolean }, paper: Vec3, seconds: number, now: boolean): void {
+  stage(show: { readonly interviewer: boolean; readonly gear: boolean; readonly cameras: boolean }, set: SetView, seconds: number, now: boolean): void {
     this.interviewer.step(show.interviewer, seconds, now);
     this.gear.step(show.gear, seconds, now);
     this.cameras.step(show.cameras, seconds, now);
-    this.paperColor = lerp(this.paperColor, linearOf(paper), 1 - Math.exp(-PAPER_FADE * seconds));
-    this.paper.set('baseColor', this.paperColor);
+    this.sets.step(set, seconds, now);
   }
 
   /** 카메라 모형 `index`를 놓는다 */
@@ -141,9 +135,9 @@ export class StudioGpuScene {
     legs.setScale(1, position[1] - 0.08, 1);
   }
 
-  /** 빛과 등 모형, 옮긴 배경을 놓는다 (프레임마다) */
-  light(setting: LightSetting, eye: Vec3, backdrop: Backdrop): void {
-    this.backdrop.setPosition(backdrop.x, 0, backdrop.z).setQuaternion(quatFromEuler(0, (backdrop.turn * Math.PI) / 180, 0));
+  /** 빛과 등 모형, 옮긴 배경을 놓는다 (프레임마다). `inShade`면 배경등이 서재의 스탠드 갓 안에 있어 모형을 감춘다 */
+  light(setting: LightSetting, eye: Vec3, backdrop: Backdrop, inShade = false): void {
+    this.sets.moving.setPosition(backdrop.x, 0, backdrop.z).setQuaternion(quatFromEuler(0, (backdrop.turn * Math.PI) / 180, 0));
     const r = TUNED.room;
     const white = TUNED.lens.whiteBalance;
     this.clays.setPrints(r.prints);
@@ -154,7 +148,7 @@ export class StudioGpuScene {
       const { position, normal } = light;
       const lamp = this.lamps[name];
       // 끈 등은 치운다
-      const on = Math.min(1, t.power * 8);
+      const on = name === 'back' && inShade ? 0 : Math.min(1, t.power * 8);
       lamp.root.setPosition(position[0], 0, position[2]);
       lamp.head.setPosition(0, position[1], 0).setQuaternion(quatFromEuler(0, Math.atan2(-normal[0], -normal[2]), 0)).setScale(Math.max(1e-3, t.size * on));
       lamp.head.children[0].setQuaternion(quatFromEuler(Math.asin(normal[1]), 0, 0));

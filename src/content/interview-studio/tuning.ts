@@ -126,6 +126,18 @@ export const STUDIO_TUNING = defineTuning(
         prints: { type: 'number', default: 0.8, min: 0, max: 4, step: 0.05, label: '점토 손자국 깊이' },
       },
     },
+    sets: {
+      label: '배경: 검은 천, 서재, 창가 방, 빈 스튜디오',
+      files: ['sets.ts', 'graphics/gpu/studioSets.ts'],
+      params: {
+        black: { type: 'color', default: [0.06, 0.055, 0.06], space: 'srgb', label: '검은 천' },
+        study: { type: 'color', default: [0.42, 0.5, 0.45], space: 'srgb', label: '서재 벽', help: '종이 색을 바꾸면 벽도 그 색이 된다' },
+        window: { type: 'color', default: [0.8, 0.71, 0.6], space: 'srgb', label: '창가 방 벽' },
+        bare: { type: 'color', default: [0.66, 0.42, 0.33], space: 'srgb', label: '벽돌' },
+        lamp: { type: 'number', default: 1, min: 0, max: 4, step: 0.05, label: '스탠드 갓 밝기', help: '조명 모드마다 정한 밝기에 곱한다' },
+        sky: { type: 'number', default: 1, min: 0, max: 4, step: 0.05, label: '창밖 밝기' },
+      },
+    },
     post: { label: '후처리 순서 (스크린 패스)', params: { chain: passChainParam(STUDIO_PASS_OPTIONS, ['ssao', 'depthOfField', 'bloom']) } },
     ssao: { label: '둘레 빛 가림 (스크린 패스)', files: ['../../lib/shading/post/gpu/ssao.ts'], params: SSAO_PARAMS },
     depthOfField: { label: '피사계 심도 (스크린 패스)', files: ['../../lib/shading/post/gpu/depthOfFieldSoft.ts'], params: DEPTH_OF_FIELD },
