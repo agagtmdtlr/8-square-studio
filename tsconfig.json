@@ -15,5 +15,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src"]
+  "include": ["src", "tools/clay/shapes.ts", "tools/clay-set/setParts.ts", "tools/interview-studio/*.ts"]
 }

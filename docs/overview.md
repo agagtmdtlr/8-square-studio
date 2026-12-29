@@ -61,14 +61,14 @@ npm run task:start -- <feature|fix|docs>/<주제>  # 로컬 작업 시작 (dev/w
 | `src/runtime/` | 실행 틀: 프레임 고리, 놀이 상태, 원시 입력, 고정 간격, 렌더러, 조작·화면 모듈. 어떤 콘텐츠가 있는지 모른다 ([engine/architecture.md](engine/architecture.md)) |
 | `src/content/` | 콘텐츠: `home/`(방 씬과 콘텐츠 목록, `home/studio/`가 메인 페이지), `meadow/`, `spheres/`, `holo/`, `sponza/`, `box-stack/`, `sausage/`, `materials/`, `overgrown/`, `planet/`, `flow-field/`, `ripple-pond/`, `winter-window/`, `rainforest/`, `tropical-shore/`, `keyboard/`, `clay-set/`, `interview-studio/`, `scenes/`(편집기에서 만든 씬 파일과 씬 실행기). 등록부 `index.ts` |
 | `src/lib/` | 공용 모듈: `shading/`, `tuning/`, `editable/`, `sceneObjects/`, `heightField/`, `vectorField/`, `particles/`, `profiler/`, `culling/`, `cloth/`, `assets/`, `save/`, `storage/`, `resourceCache/`, `ransomText/`, `titleCard/`, `character/`, `camera/`, `physics/`, `rapier/`, `math/`, `tv/`, `linkMap/`, `contentFrame/`, `handheld/`, `gpu/`(gpu 층), `render/`(render 층), `scene/`·`geometry/`·`texture/`·`gltf/`(scene 데이터) |
-| `src/lib/props/`, `clay/`, `sceneFile/`, `lookPanel/` | 그 밖의 공용 모듈: 공용 소품 ([lib/props.md](lib/props.md)), 점토 모양·재질·청년 ([lib/clay.md](lib/clay.md)), 편집기 씬 파일 읽기 ([content/scenes.md](content/scenes.md)), 배포 룩 패널 ([tools/lookPanel.md](tools/lookPanel.md)) |
+| `src/lib/props/`, `clay/`, `sceneFile/`, `lookPanel/` | 그 밖의 공용 모듈: 공용 소품 ([lib/props.md](lib/props.md)), 점토 재질·청년 ([lib/clay.md](lib/clay.md)), 편집기 씬 파일 읽기 ([content/scenes.md](content/scenes.md)), 배포 룩 패널 ([tools/lookPanel.md](tools/lookPanel.md)) |
 | `src/editorMain.ts`, `editor.html` | 편집기 시작 화면(씬 목록)의 입구, 개발 전용 ([tools/editor/sceneList.md](tools/editor/sceneList.md)) |
 | `src/editor/` | 셰이더·오브젝트 편집기, 개발 전용 ([tools/editor.md](tools/editor.md)) |
 | `src/layout/` | 편집기의 추상화 보기, 개발 전용 ([tools/abstractView.md](tools/abstractView.md)) |
 | `src/layers.test.ts` | 계층 가져오기 규칙 검사 ([rules.md](rules.md)의 "구조") |
 | `src/measured.test.ts` | 공용 지표를 비켜 WebGPU를 바로 부르는 곳이 없는지 검사 ([lib/profiler/coverage.md](lib/profiler/coverage.md)) |
 | `assets/` | 리소스 목록 `manifest.json`과 명령 안내 ([assets/README.md](../assets/README.md)) |
-| `tools/` | `assets/`(리소스 명령), `git/`(작업 흐름 `task:*`, PR, 훅), `dev/`(edit 메뉴, 원클릭 실행기, PR 보기, 빌드 보기, 미리 보기 자리), `docs/`(문서 절 읽기·코드 지도·색인 표 만들기·크기 알림), `test/`(테스트 프로젝트), `tuning/`(튜닝 저장·main에 반영), `version/`(사이트 버전명), `gpu/`(실제 GPU 시험 `test:gpu`, 사진 도구 `shot`, 번들 크기 표), `textures/`(그림 리소스를 그리는 스크립트), `blender/`, `sponza/` |
+| `tools/` | `assets/`(리소스 명령), `git/`(작업 흐름 `task:*`, PR, 훅), `dev/`(edit 메뉴, 원클릭 실행기, PR 보기, 빌드 보기, 미리 보기 자리), `docs/`(문서 절 읽기·코드 지도·색인 표 만들기·크기 알림), `test/`(테스트 프로젝트), `tuning/`(튜닝 저장·main에 반영), `version/`(사이트 버전명), `gpu/`(실제 GPU 시험 `test:gpu`, 사진 도구 `shot`, 번들 크기 표), `textures/`(그림 리소스를 그리는 스크립트), `blender/`, `sponza/`, `clay/`·`clay-set/`·`interview-studio/`(점토 모양을 빚어 리소스로 굽기) |
 | `.github/workflows/` | `deploy.yml`(main 검사·빌드·배포), `pr.yml`(PR 검사·색인 표 만들기·병합·배포 부르기) |
 | `.claude/` | Claude Code 설정: 가드 훅(`settings.json`), 미리 보기 서버 설정(`launch.json`), 스킬 `land`·`pr`·`new-content`·`perf`·`tuning-page` ([dev/reading.md](dev/reading.md)) |
 | `docs/` | 문서. [README.md](README.md) 색인부터 본다 |

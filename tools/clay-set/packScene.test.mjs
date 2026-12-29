@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSetParts } from '../../src/content/clay-set/setParts.ts';
+import { buildSetParts } from './setParts.ts';
 import { LAMP_NODES, SET_MATERIALS, SHADOWLESS } from '../../src/content/clay-set/setLook.ts';
 import { buildGltfScene, parseGlb, readMaterials } from '../../src/lib/gltf/index.ts';
 import { packScene } from '../clay/packScene.ts';

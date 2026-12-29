@@ -1,21 +1,22 @@
-# 점토 만들기 (`lib/clay/`)
+# 점토 (`lib/clay/`, `tools/clay/`)
 
-<!-- 색인: 점토 만들기 | `lib/clay/`, `clayBox`·`clayRoll` 등 모양, 손자국 재질 `ClayMaterials`, 앉은 청년 `ClayYouth` -->
+<!-- 색인: 점토 | `lib/clay/`, 손자국 재질 `ClayMaterials`, 앉은 청년 `ClayYouth`, 모양 빚기(`clayBox`·`clayRoll` 등)와 굽기 `tools/clay/` -->
 
-손으로 빚은 점토 모양, 손자국이 남은 재질, 의자에 앉아 커피를 마시는 청년을 여러 콘텐츠가 함께 쓰게 모은 모듈이다. 점토 촬영장([content/claySet.md](../content/claySet.md))에서 올렸다 (2026-12-29: 인터뷰 스튜디오 씬이 같은 청년과 소품을 쓴다).
+손자국이 남은 재질, 의자에 앉아 커피를 마시는 청년을 여러 콘텐츠가 함께 쓰게 모은 모듈이다. 점토 모양을 빚는 코드는 사이트에 들지 않는 `tools/clay/`에 있고, 콘텐츠는 구운 파일을 받는다 (2026-12-29 사용자 요청: "코드 생성로직은 제거하는거야", 도구로 남긴다). 점토 촬영장([content/claySet.md](../content/claySet.md))에서 올렸다 (2026-12-29: 인터뷰 스튜디오 씬이 같은 청년과 소품을 쓴다).
 
 - **기준:** main `7e34eb4` + 이 문서를 더한 변경 (2026-12-29)
 - **규칙:** [rules.md](../rules.md)의 "구조", "공용 셰이더", "리소스"
 
 | 바꿀 것 | 자리 (`src/lib/clay/`) |
 |---|---|
-| 모양 (판, 공, 가락, 그릇, 깔개, 잎, 도넛, 고양이, 벽 방울) | `shapes.ts` |
+| 모양 (판, 공, 가락, 그릇, 깔개, 잎, 도넛, 고양이, 벽 방울) | `tools/clay/shapes.ts` (고치면 그것을 쓰는 파일을 다시 굽는다) |
+| 노드 나무를 GLB로 굽기 | `tools/clay/packScene.ts`, `bake.mjs` |
 | 손자국 크기·결, 색마다 재질 | `clayMaterial.ts` (`CLAY_MATERIAL`, `ClayMaterials`) |
 | 청년 모델 받기·달기, 옷 광택 | `clayYouth.ts` (`ClayYouth`, `fetchClayYouth`) |
 | 머리·손이 실제로 어디 있는지 재기 | `boneBounds.ts` (`boneBounds`) |
 | 동작 차례 (쉬는 수, 갈아타는 시간) | `youthActs.ts` (`YOUTH_ACTS`) |
 
-테스트: `shapes.test.ts`, `youthActs.test.ts`, `boneBounds.test.ts` (테스트 프로젝트 `shared`).
+테스트: `youthActs.test.ts`, `boneBounds.test.ts`, `tools/clay/shapes.test.mjs` (테스트 프로젝트 `shared`).
 
 ## 모양
 

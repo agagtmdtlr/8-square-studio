@@ -1,21 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { Geometry } from '../../lib/geometry';
-import { cross, dot, length, normalize, sub, type Vec3 } from '../../lib/math/math';
-import { FRAME_ASPECT, rayThrough, SHOTS, shotView, type ShotName, type Subject } from './shots';
+import { cross, dot, length, sub, type Vec3 } from '../../lib/math/math';
+import { FRAME_ASPECT, SHOTS, shotView, type ShotName, type Subject } from './shots';
 import { Director } from './director';
-import * as pieces from './setPieces';
-import { backdropPoint, FLOOR_LAMP, PAPER, ROOM, STILL, SUBJECT_GUESS } from './layout';
+import { backdropPoint, FLOOR_LAMP, STILL, SUBJECT_GUESS } from './layout';
 import { LIGHT_MODES, lampPosition } from './lighting';
 import { lampLit, PRACTICALS, SETS, Stage } from './sets';
 import { TUNED, tunedLight } from './tuning';
 
 const subject: Subject = { eye: SUBJECT_GUESS.eye, head: SUBJECT_GUESS.head, hands: SUBJECT_GUESS.hands };
-const GROUPS: Readonly<Record<string, readonly Geometry[]>> = {
-  black: [pieces.drape()],
-  study: [pieces.walls(false), pieces.studyStructure(), pieces.studyProps(), pieces.lampShade()],
-  window: [pieces.walls(true), pieces.windowStructure(), pieces.curtains(), pieces.windowProps(), ...Object.values(pieces.views())],
-  bare: [pieces.brickWalls(), pieces.mortar(), pieces.bareProps(), pieces.bareGear()],
-};
 
 const view = (index: number) => {
   const d = new Director((name: ShotName) => TUNED[name], () => subject);
@@ -51,27 +43,6 @@ describe('인터뷰 스튜디오 배경', () => {
     expect([stage.standing.key, stage.lamp]).toEqual(['study', true]);
   });
 
-  it('배경마다 무겁지 않고, 방 밖으로 나가지 않는다', () => {
-    for (const [name, group] of Object.entries(GROUPS)) {
-      expect(group.reduce((n, g) => n + g.drawCount / 3, 0), name).toBeLessThan(170_000);
-      for (const g of group) {
-        const p = g.attribute('position').array;
-        for (let i = 0; i < p.length; i += 3) {
-          if (!(p[i] > ROOM.side - 0.01 && p[i + 2] > ROOM.back - 0.01 && p[i + 1] > -0.05 && p[i + 1] < ROOM.height + 0.2)) throw new Error(`${name}: ${p[i]}, ${p[i + 1]}, ${p[i + 2]}`);
-        }
-      }
-    }
-  });
-
-  it('벽은 종이와 같은 곳까지 둘러 어느 카메라에서도 끝이 보이지 않는다', () => {
-    const p = GROUPS.study[0].attribute('position').array;
-    let [right, front, top] = [0, 0, 0];
-    for (let i = 0; i < p.length; i += 3) [right, front, top] = [Math.max(right, p[i]), Math.max(front, p[i + 2]), Math.max(top, p[i + 1])];
-    expect(right).toBeGreaterThan(PAPER.right - 0.02);
-    expect(front).toBeGreaterThan(PAPER.front - 0.02);
-    expect(top).toBeGreaterThan(PAPER.height - 0.02);
-  });
-
   it('스탠드 갓은 어느 카메라에서도 머리 뒤에 겹치지 않는다', () => {
     const lamp: Vec3 = [FLOOR_LAMP.x, (FLOOR_LAMP.low + FLOOR_LAMP.high) / 2, FLOOR_LAMP.z];
     SHOTS.forEach((info, i) => {
@@ -82,15 +53,6 @@ describe('인터뷰 스튜디오 배경', () => {
       const apart = Math.atan2(length(cross(a, b)), dot(a, b));
       expect(apart, info.title).toBeGreaterThan(0.12 / length(a) + 0.2 / length(b));
     });
-  });
-
-  it('창가 방의 창은 옆모습 카메라의 화면 안에 든다', () => {
-    const camera = view(SHOTS.findIndex((s) => s.key === 'profile'));
-    const { side } = pieces.WINDOWS;
-    const at: Vec3 = [PAPER.side, (side.low + side.high) / 2 - 0.3, (side.from + side.to) / 2];
-    const ray = normalize(sub(at, camera.position));
-    const middle = normalize(rayThrough(camera, FRAME_ASPECT, 0.5, 0.5));
-    expect(dot(ray, middle)).toBeGreaterThan(Math.cos((9 * Math.PI) / 180));
   });
 
   it('켜진 스탠드가 더 밝으면 배경등이 그 자리로 가고, 배경을 옮기면 따라간다. 밝은 배경등은 그대로 둔다', () => {

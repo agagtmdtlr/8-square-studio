@@ -26,7 +26,7 @@ interface LampRig {
 
 /**
  * 점토 촬영장의 장면 (docs/content/claySet.md): 책상 위 점토 세트, 앉아서 커피를 마시는 청년, 손으로 끄는 작업등과 그 그림자.
- * 세트와 소품의 모양은 파일로 받고(`setParts.ts`가 빚어 구운 것), 색은 `setLook.ts`에서 입힌다.
+ * 세트와 소품의 모양은 파일로 받고(`tools/clay-set/setParts.ts`가 빚어 구운 것), 색은 `setLook.ts`에서 입힌다.
  * 작업등은 판 광원 하나와 그 원근 그림자(`PanelShadowFeature`)다. 등·카메라의 자리와 동작 차례는 콘텐츠가 넘긴다.
  */
 export class ClaySetGpuScene {

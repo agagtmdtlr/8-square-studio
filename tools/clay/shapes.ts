@@ -1,8 +1,8 @@
 import {
   boxGeometry, CatmullRomCurve3, cylinderGeometry, type Geometry, latheGeometry, mergeGeometries, sphereGeometry, torusGeometry, tubeGeometry,
-} from '../geometry';
-import { createRandom } from '../math/random';
-import { Vector3 } from '../math/vector';
+} from '../../src/lib/geometry';
+import { createRandom } from '../../src/lib/math/random';
+import { Vector3 } from '../../src/lib/math/vector';
 
 /** 손으로 빚은 점토 모양 (docs/lib/clay.md "모양"): 기본 도형을 손자국처럼 울퉁불퉁하게 밀고 법선을 다시 낸다. GPU·DOM을 모른다 */
 

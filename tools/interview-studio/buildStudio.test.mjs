@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SETS } from '../../src/content/interview-studio/sets.ts';
 import { StudioModel } from '../../src/content/interview-studio/graphics/gpu/studioModel.ts';
 import { BASE_GROUPS, CLAYS, SET_GROUPS, VIEW_COLORS } from '../../src/content/interview-studio/studioLook.ts';
-import { buildStudioBase, buildStudioSet } from '../../src/content/interview-studio/studioParts.ts';
+import { buildStudioBase, buildStudioSet } from './studioParts.ts';
 import { packScene } from '../clay/packScene.ts';
 
 const FILES = { base: buildStudioBase(), ...Object.fromEntries(SETS.filter((s) => s.key !== 'paper').map((s) => [s.key, buildStudioSet(s.key)])) };

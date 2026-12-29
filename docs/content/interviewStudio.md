@@ -6,7 +6,7 @@
 
 - **기준:** main `daed4fc` + 이 문서를 더한 변경 (2026-12-29)
 - **규칙:** [rules.md](../rules.md)의 "컨셉", "공용 셰이더", "리소스"
-- **관련:** 점토 모양·재질·청년 [lib/clay.md](../lib/clay.md), 점토 촬영장 [claySet.md](claySet.md), 조명 그림자 [lib/render/sceneReads.md](../lib/render/sceneReads.md) "판 광원 그림자"
+- **관련:** 점토 재질·청년 [lib/clay.md](../lib/clay.md), 점토 촬영장 [claySet.md](claySet.md), 조명 그림자 [lib/render/sceneReads.md](../lib/render/sceneReads.md) "판 광원 그림자"
 - **단계:** 카메라, 배경과 소품, 조명 모드, 색 무드, 직접 옮기는 조작 판, 추천 조합과 컷 견주기, 견본 모아 보기까지 있다. 여러 카메라를 한꺼번에 띄우는 실시간 모니터는 없다.
 
 ## 놀이
@@ -37,8 +37,8 @@
 | 견본의 묶음과 값 | `samples.ts` |
 | 견본 판 | `samplePanel.ts`, `benchPanel.css` |
 | 컷 남기기와 나란히 보기 | `cuts.ts`, `cuts.css` |
-| 벽·책장·창·벽돌·소품의 모양과 자리, 소품의 색 | `setPieces.ts` (다시 굽는다) |
-| 방·종이 배경·인터뷰어·등·카메라 모형의 모양 | `studioParts.ts` (다시 굽는다) |
+| 벽·책장·창·벽돌·소품의 모양과 자리, 소품의 색 | `tools/interview-studio/setPieces.ts` (다시 굽는다) |
+| 방·종이 배경·인터뷰어·등·카메라 모형의 모양 | `tools/interview-studio/studioParts.ts` (다시 굽는다) |
 | 파일에 적힌 재질·무리의 이름, 점토와 창밖의 색 | `studioLook.ts` |
 | 배경 파일을 받는 차례 | `setFiles.ts` |
 | 배경의 재질, 세우고 눕히기 | `graphics/gpu/studioSets.ts` |
@@ -90,7 +90,7 @@
 | `interview-studio/set-window` | 창가 방 | 3.0MB |
 | `interview-studio/set-bare` | 빈 스튜디오 | 1.9MB |
 
-- **만드는 길:** `studioParts.ts`와 `setPieces.ts`가 빚고 `tools/interview-studio/buildStudio.mjs`가 굽는다. 사이트에는 들어가지 않는다.
+- **만드는 길:** `tools/interview-studio/`의 `studioParts.ts`와 `setPieces.ts`가 빚고 `buildStudio.mjs`가 굽는다. 모양의 테스트도 그 폴더에 있다 (`npm run test:only shared`). 사이트에는 들어가지 않는다.
 - **고치는 법:** 모양이나 배경 소품의 색을 고친 뒤 `npm run assets:build -- interview-studio/set-study`처럼 바뀐 것을 굽고, 개발 화면에서 본 다음 `npm run assets:promote -- <이름>`으로 확정한다 (키가 있는 로컬에서만). 다시 굽지 않으면 화면이 바뀌지 않는다.
 - **굽지 않아도 되는 것:** 점토와 창밖의 색(`studioLook.ts`), 벽과 종이 색, 조명, 등 크기와 다리 길이, 카메라 색. 등과 카메라는 하나씩 받아 코드가 여러 번 놓는다.
 - **받는 차례(`SetFiles`):** `base`는 그림 코드와 함께, 고른 배경은 바로, 나머지는 시작하기를 누른 뒤 하나씩 받는다. 고른 배경이 오기 전에는 앞의 배경이 그대로 서 있고(`Stage.standing`, 벽 색과 스탠드 빛도 이것을 따른다) 도착하면 일어난다.

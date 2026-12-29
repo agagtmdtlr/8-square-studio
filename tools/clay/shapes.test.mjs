@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clayBall, clayBox, clayLeaf, clayRoll, clayTurned, donut, rugCoil, sleepingCat } from './shapes';
+import { clayBall, clayBox, clayLeaf, clayRoll, clayTurned, donut, rugCoil, sleepingCat } from './shapes.ts';
 
 describe('점토 모양', () => {
   it('점토 모양은 모두 유한하고 법선 길이가 1이다', () => {
