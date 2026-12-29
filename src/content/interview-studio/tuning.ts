@@ -3,7 +3,8 @@ import { BLOOM_PARAMS } from '../../lib/shading/post/passes/bloom/params';
 import { passChainParam, type PassModuleName } from '../../lib/shading/post/passes/modules';
 import { SSAO_PARAMS } from '../../lib/shading/post/passes/ssao/params';
 import { defineTuning } from '../../lib/tuning';
-import type { NumberParam } from '../../lib/tuning/schema';
+import type { ColorParam, NumberParam } from '../../lib/tuning/schema';
+import { GELS, type GelColors, type GelName } from './color';
 import { LAMP_TITLES, LAMPS, LIGHT_MODES, type LampName, type LampSetting, type LightSetting, type ModeName } from './lighting';
 import { LIMITS, SHOTS, type ShotName } from './shots';
 import saved from './tuning.json';
@@ -62,6 +63,16 @@ const LAMP_RANGES: Readonly<Record<keyof LampSetting, Omit<NumberParam, 'type' |
   beam: { min: 1, max: 20, step: 0.5, label: '모으기', help: '1은 넓게 퍼지고, 크면 좁은 스포트라이트' },
 };
 
+/** 조명 색(젤)의 페이지: 젤마다 색 넷 (`amberFace`, `amberShade`…) */
+const GEL_PARTS: Readonly<Record<keyof GelColors, string>> = { face: '얼굴 (주광)', shade: '그늘 (보조광·둘레 빛)', rim: '가장자리 (뒷빛)', back: '배경 (배경등)' };
+const gelParam = (name: GelName, part: keyof GelColors): string => `${name}${part[0].toUpperCase()}${part.slice(1)}`;
+const gelParams = (): Record<string, ColorParam> => {
+  const params: Record<string, ColorParam> = {};
+  for (const { key, title, colors } of GELS)
+    for (const [part, label] of Object.entries(GEL_PARTS) as [keyof GelColors, string][]) params[gelParam(key, part)] = { type: 'color', default: colors[part].map((v) => +v.toFixed(3)) as [number, number, number], space: 'srgb', label, group: title };
+  return params;
+};
+
 /** 인터뷰 스튜디오의 튜닝 값 (docs/content/interviewStudio.md). GPU와 DOM에 의존하지 않는다 */
 export const STUDIO_TUNING = defineTuning(
   'interview-studio',
@@ -94,6 +105,7 @@ export const STUDIO_TUNING = defineTuning(
     rembrandt: lightPage('rembrandt'),
     overhead: lightPage('overhead'),
     silhouette: lightPage('silhouette'),
+    gels: { label: '조명 색 (젤)', files: ['color.ts'], params: gelParams() },
     room: {
       label: '배경 종이와 방',
       files: ['graphics/gpu/studioGpuScene.ts'],
@@ -103,6 +115,11 @@ export const STUDIO_TUNING = defineTuning(
         sage: { type: 'color', default: [0.54, 0.64, 0.54], space: 'srgb', label: '종이 3: 세이지' },
         navy: { type: 'color', default: [0.21, 0.26, 0.36], space: 'srgb', label: '종이 4: 먹 남색' },
         brick: { type: 'color', default: [0.68, 0.36, 0.27], space: 'srgb', label: '종이 5: 벽돌' },
+        teal: { type: 'color', default: [0.2, 0.33, 0.34], space: 'srgb', label: '종이 6: 청록' },
+        blush: { type: 'color', default: [0.87, 0.64, 0.62], space: 'srgb', label: '종이 7: 연분홍' },
+        plum: { type: 'color', default: [0.31, 0.23, 0.35], space: 'srgb', label: '종이 8: 자두' },
+        forest: { type: 'color', default: [0.25, 0.32, 0.25], space: 'srgb', label: '종이 9: 숲' },
+        clay: { type: 'color', default: [0.6, 0.39, 0.34], space: 'srgb', label: '종이 10: 흙빛 분홍' },
         bounce: { type: 'color', default: [0.62, 0.48, 0.37], space: 'linear', label: '바닥이 되비치는 색', help: '둘레 빛이 바닥에 튕겨 아래에서 올라오는 몫' },
         background: { type: 'color', default: [0.09, 0.075, 0.07], space: 'srgb', label: '벽 너머 색' },
         shadowBias: { type: 'number', default: 0.022, min: 0, max: 0.1, step: 0.001, label: '그림자 밀어 읽기' },
@@ -132,11 +149,16 @@ export const STUDIO_TUNING = defineTuning(
 
 export const TUNED = STUDIO_TUNING.values;
 
-export const PAPERS = ['stone', 'cream', 'sage', 'navy', 'brick'] as const;
-
 /** 조명 모드의 저장된 값 */
 export function tunedLight(name: ModeName): LightSetting {
   const t: Readonly<Record<string, number>> = TUNED[name];
   const lamp = (l: LampName) => Object.fromEntries((Object.keys(LAMP_RANGES) as (keyof LampSetting)[]).map((key) => [key, t[lampParam(l, key)]])) as unknown as LampSetting;
   return { lamps: { key: lamp('key'), fill: lamp('fill'), rim: lamp('rim'), back: lamp('back') }, ambient: t.ambient, ambientKelvin: t.ambientKelvin };
+}
+
+/** 젤의 저장된 색 */
+export function tunedGel(name: GelName): GelColors {
+  const t = TUNED.gels as Readonly<Record<string, readonly number[]>>;
+  const part = (p: keyof GelColors) => t[gelParam(name, p)] as unknown as GelColors['face'];
+  return { face: part('face'), shade: part('shade'), rim: part('rim'), back: part('back') };
 }

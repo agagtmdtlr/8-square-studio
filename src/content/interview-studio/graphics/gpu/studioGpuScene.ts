@@ -8,8 +8,9 @@ import { SURFACE_KINDS } from '../../../../lib/shading/surfaceKinds';
 import { installShading, PBR_MATERIAL } from '../../../../lib/shading/wgsl';
 import { INTERVIEWER, PAPER, paperLine, ROOM, SUBJECT } from '../../layout';
 import { CAMERA_COLORS, measureSubject, type Subject } from '../../shots';
-import { LAMPS, lampColor, lampPanel, type LampName, type LightSetting } from '../../lighting';
-import { PAPERS, TUNED } from '../../tuning';
+import { PAPERS } from '../../color';
+import { LAMPS, lampColor, lampPanel, tinted, WHITE_TINT, type LampName, type LightSetting } from '../../lighting';
+import { TUNED } from '../../tuning';
 
 const CLAY = { skin: 0xe6b48f, sweater: 0xc98b3c, trousers: 0x4a5568, hair: 0x3a2a24, mouth: 0x9c4a3c, shoe: 0x6b3f2a, stool: 0x8c5a3c, note: 0xf3e9d2, kraft: 0xb98a5b, gear: 0x35322f, steel: 0x8d8880 } as const;
 
@@ -142,9 +143,10 @@ export class StudioGpuScene {
     const r = TUNED.room;
     const white = TUNED.lens.whiteBalance;
     this.clays.setPrints(r.prints);
+    const tint = setting.tint ?? WHITE_TINT;
     const panel = (name: LampName) => {
       const t = setting.lamps[name];
-      const light = lampPanel(name, t, eye, white);
+      const light = lampPanel(name, t, eye, white, tint[name]);
       const { position, normal } = light;
       const lamp = this.lamps[name];
       // 끈 등은 치운다
@@ -154,12 +156,12 @@ export class StudioGpuScene {
       lamp.head.children[0].setQuaternion(quatFromEuler(Math.asin(normal[1]), 0, 0));
       lamp.pole.setScale(Math.max(1e-3, on), position[1], Math.max(1e-3, on));
       lamp.foot.setScale(Math.max(1e-3, on * Math.min(1, position[1] / 0.6)));
-      lamp.face.set('emissive', scale(lampColor(t.kelvin, white), Math.min(1.2 + t.power, 3.5) * on));
+      lamp.face.set('emissive', scale(tinted(lampColor(t.kelvin, white), tint[name]), Math.min(1.2 + t.power, 3.5) * on));
       return light;
     };
     // 그림자를 만드는 주광과 뒷빛이 앞에 온다
     const panels = [panel('key'), panel('rim'), panel('fill'), panel('back')];
-    const sky = scale(lampColor(setting.ambientKelvin, white), setting.ambient);
+    const sky = scale(tinted(lampColor(setting.ambientKelvin, white), tint.ambient), setting.ambient);
     this.lights
       .setSun([0, 1, 0], [0, 0, 0])
       .setAmbient(sky, [sky[0] * r.bounce[0], sky[1] * r.bounce[1], sky[2] * r.bounce[2]])

@@ -10,13 +10,14 @@ import { PlayScreen, type PlayScreenText } from '../../runtime/ui/playScreen';
 import type { ControlHint } from '../../runtime/ui/screenCard';
 import { Director, WHOLE } from './director';
 import type { StudioGpuScene } from './graphics/gpu/studioGpuScene';
+import { colored, GELS, MOODS, Palette, PAPERS } from './color';
 import { contrastOf, LightDesk, LIGHT_MODES, lampSpots, type ModeName } from './lighting';
 import { blurPerDioptre, frameShare, SHOTS, shotView, type ShotName } from './shots';
-import { PAPERS, STUDIO_PASS_OPTIONS, STUDIO_TUNING, TUNED, tunedLight } from './tuning';
+import { STUDIO_PASS_OPTIONS, STUDIO_TUNING, TUNED, tunedGel, tunedLight } from './tuning';
 import { Viewfinder } from './viewfinder';
 
 const SCREEN_TEXT: PlayScreenText = {
-  ready: ['인터뷰 스튜디오', '한 사람을 카메라 9대와 조명 7가지로 찍어 보며 달라지는 분위기를 견줘 보세요.', '시작하기'],
+  ready: ['인터뷰 스튜디오', '한 사람을 카메라 9대와 조명 7가지, 색 무드 6가지로 찍어 보며 달라지는 분위기를 견줘 보세요.', '시작하기'],
   paused: ['일시 정지', '버튼을 누르면 이어서 찍습니다.', '계속하기'],
   over: ['끝났습니다', '버튼을 누르면 처음부터 다시 합니다.', '다시 하기'],
 };
@@ -28,7 +29,9 @@ const CONTROLS: readonly ControlHint[] = [
   [['↑', '↓', '←', '→'], '화면에서 인물 자리'],
   [['F'], '렌즈를 바꿔도 얼굴 크기 지키기'],
   [['C'], '옮겨 가기, 바로 자르기'],
-  [['L', 'B'], '조명, 종이 색 바꾸기 (Shift는 거꾸로)'],
+  [['L'], '조명 바꾸기 (Shift는 거꾸로)'],
+  [['M'], '색 무드 바꾸기'],
+  [['B', 'K'], '배경 색만, 조명 색만 바꾸기'],
   [['G', 'H'], '안내선, 글자 숨기기'],
   [['R'], '처음 구도로'],
   [['Esc'], '일시 정지'],
@@ -36,8 +39,8 @@ const CONTROLS: readonly ControlHint[] = [
 const NEAR = 0.1;
 const FAR = 30;
 
-type Tool = 'light' | 'keepFace' | 'cut' | 'paper' | 'guides' | 'text' | 'reset';
-const KEYS: Readonly<Record<string, Tool>> = { KeyF: 'keepFace', KeyC: 'cut', KeyL: 'light', KeyB: 'paper', KeyG: 'guides', KeyH: 'text', KeyR: 'reset' };
+type Tool = 'light' | 'keepFace' | 'cut' | 'paper' | 'gel' | 'mood' | 'guides' | 'text' | 'reset';
+const KEYS: Readonly<Record<string, Tool>> = { KeyF: 'keepFace', KeyC: 'cut', KeyL: 'light', KeyB: 'paper', KeyK: 'gel', KeyM: 'mood', KeyG: 'guides', KeyH: 'text', KeyR: 'reset' };
 
 let gpuGraphics: { scene: typeof import('./graphics/gpu/studioGpuScene'); post: typeof import('../../lib/shading/post/gpu') } | null = null;
 
@@ -60,12 +63,12 @@ class InterviewStudio implements ContentInstance {
   private readonly canvas: HTMLCanvasElement;
   private readonly layer: StudioGpuScene;
   private readonly director: Director;
-  private readonly desk = new LightDesk((name: ModeName) => tunedLight(name));
+  private readonly palette = new Palette();
+  private readonly desk = new LightDesk((name: ModeName) => tunedLight(name), (s) => colored(s, this.palette.gel < 0 ? null : tunedGel(GELS[this.palette.gel].key)));
   private readonly finder: Viewfinder;
   private readonly passes: ScreenPassList<ScreenPass>;
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
   private cut = false;
-  private paper = 0;
   private guides = true;
   private text = true;
   /** 이번 프레임에 바로 잘랐다 (소품도 바로 바뀐다) */
@@ -84,7 +87,7 @@ class InterviewStudio implements ContentInstance {
     this.layer = layer;
     ctx.own({ dispose: () => layer.dispose() });
     this.director = new Director((name: ShotName) => TUNED[name], () => layer.subject);
-    this.finder = ctx.own(new Viewfinder(ctx.session, { camera: (index) => this.select(index), light: () => this.use('light'), paper: () => this.use('paper') }));
+    this.finder = ctx.own(new Viewfinder(ctx.session, { camera: (index) => this.select(index), light: () => this.use('light'), paper: () => this.use('paper'), gel: () => this.use('gel'), mood: () => this.use('mood') }));
     const abort = new AbortController();
     ctx.own({ dispose: () => abort.abort() });
     window.addEventListener(
@@ -104,7 +107,9 @@ class InterviewStudio implements ContentInstance {
       return Number.isInteger(n) && n >= 1 && n <= count ? n - 1 : null;
     };
     this.desk.index = pick('light', LIGHT_MODES.length) ?? 0;
-    this.paper = pick('paper', PAPERS.length) ?? 0;
+    this.palette.setMood(pick('mood', MOODS.length) ?? -1);
+    this.palette.paper = pick('paper', PAPERS.length) ?? this.palette.paper;
+    this.palette.gel = pick('gel', GELS.length) ?? this.palette.gel;
     const camera = pick('camera', SHOTS.length);
     if (camera !== null || query.get('camera') === '0') {
       if (camera !== null) this.director.select(camera, false);
@@ -137,12 +142,14 @@ class InterviewStudio implements ContentInstance {
     this.director.select(index, glide);
   }
 
-  /** `step`이 -1이면 앞의 조명이나 종이로 (Shift) */
+  /** `step`이 -1이면 앞의 것으로 (Shift) */
   private use(tool: Tool, step = 1): void {
     if (tool === 'keepFace') this.director.keepFace = !this.director.keepFace;
     else if (tool === 'light') this.desk.next(step);
     else if (tool === 'cut') this.cut = !this.cut;
-    else if (tool === 'paper') this.paper = (this.paper + step + PAPERS.length) % PAPERS.length;
+    else if (tool === 'paper') this.palette.nextPaper(step);
+    else if (tool === 'gel') this.palette.nextGel(step);
+    else if (tool === 'mood') this.palette.nextMood(step);
     else if (tool === 'guides') this.guides = !this.guides;
     else if (tool === 'text') this.text = !this.text;
     else this.director.reset();
@@ -166,7 +173,7 @@ class InterviewStudio implements ContentInstance {
     director.update(seconds, TUNED.lens.glide);
     if (!this.calm.matches) layer.stepYouth(seconds);
     const { info, index } = director;
-    layer.stage({ interviewer: info.interviewer === true, gear: info.gear === true, cameras: index === WHOLE }, this.paper, seconds, this.justCut);
+    layer.stage({ interviewer: info.interviewer === true, gear: info.gear === true, cameras: index === WHOLE }, this.palette.paper, seconds, this.justCut);
     this.desk.update(seconds, TUNED.lens.fade, this.justCut || this.calm.matches);
     this.justCut = false;
   }
@@ -184,6 +191,7 @@ class InterviewStudio implements ContentInstance {
       index, info: director.info, shot, anchor, position: camera.position,
       edited: director.edited, keepFace: director.keepFace, aspect: this.aspect, guides: this.guides, text: this.text,
       spots: spots.map((s) => s.position), light: { mode: this.desk.mode, contrast: contrastOf(this.desk.now), lamps: lampSpots(this.desk.now, eye) },
+      palette: this.palette,
       tags: index === WHOLE && !director.gliding ? this.tagPlaces(camera, spots.map((s) => s.position)) : null,
     });
     const r = TUNED.room;

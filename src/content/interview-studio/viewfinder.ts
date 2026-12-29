@@ -1,6 +1,7 @@
 import type { Vec3 } from '../../lib/math/math';
 import type { PlaySession } from '../../runtime/session';
 import { INTERVIEWER, PAPER, paperLine } from './layout';
+import { GELS, MOODS, PAPER_TITLES, PAPERS, type Palette } from './color';
 import type { LightMode, lampSpots } from './lighting';
 import { CAMERA_COLORS, crossedLine, frameShare, lensFov, FRAME_ASPECT, SHOTS, type Shot, type ShotInfo } from './shots';
 import { WHOLE } from './director';
@@ -27,6 +28,7 @@ export interface FinderView {
   /** 카메라마다 서 있는 자리 */
   readonly spots: readonly Vec3[];
   readonly light: { readonly mode: LightMode; readonly contrast: number; readonly lamps: ReturnType<typeof lampSpots> };
+  readonly palette: Palette;
   /** 전체 보기에서 카메라 머리 위의 화면 자리 (0~1, 왼쪽 위에서). 없으면 숨긴다 */
   readonly tags: readonly (readonly [number, number] | null)[] | null;
 }
@@ -40,10 +42,20 @@ export const specOf = (shot: Shot): string => `${Math.round(shot.lens)}mm · ${s
 /** 명암비를 말로 */
 const contrastText = (contrast: number): string => (contrast === 0 ? '얼굴을 비추는 등 없음' : contrast > 12 ? '명암 아주 셈' : `명암 ${contrast < 3 ? contrast.toFixed(1) : Math.round(contrast)}:1`);
 
+/** 배경 색과 조명 색을 한 줄로. 처음 색이면 비운다 */
+export function colorText(palette: Palette): string {
+  if (palette.plain) return '';
+  const mood = MOODS[palette.mood];
+  const parts = `배경 ${PAPER_TITLES[PAPERS[palette.paper]]}, 빛 ${GELS[palette.gel]?.title ?? '흰색'}`;
+  return mood ? `색 무드: ${mood.title}. ${mood.note} (${parts})` : `색: ${parts}`;
+}
+
 export interface FinderActions {
   camera(index: number): void;
   light(): void;
   paper(): void;
+  gel(): void;
+  mood(): void;
 }
 
 /** 뷰파인더 겹판 (HTML). 플레이 중에만 보인다 */
@@ -56,6 +68,7 @@ export class Viewfinder {
   private readonly note = document.createElement('span');
   private readonly spec = document.createElement('span');
   private readonly light = document.createElement('span');
+  private readonly color = document.createElement('span');
   private readonly bar = document.createElement('div');
   private readonly buttons: HTMLButtonElement[] = [];
   private readonly tags: HTMLButtonElement[];
@@ -70,7 +83,8 @@ export class Viewfinder {
     this.spec.className = 'studio-spec';
     this.bar.className = 'studio-bar';
     this.light.className = 'studio-light';
-    this.label.append(this.title, this.note, this.spec, this.light);
+    this.color.className = 'studio-color';
+    this.label.append(this.title, this.note, this.spec, this.light, this.color);
     this.frame.append(this.guides, this.label, this.map.root);
     const button = (text: string, label: string, press: () => void, className = '') => {
       const element = document.createElement('button');
@@ -93,7 +107,7 @@ export class Viewfinder {
     };
     this.buttons.push(button('전체', '스튜디오 전체 (0)', () => actions.camera(WHOLE)), ...SHOTS.map((_, i) => camera(i)));
     this.tags = SHOTS.map((_, i) => camera(i, 'studio-tag'));
-    this.bar.append(...this.buttons, button('조명', '조명 바꾸기 (L)', () => actions.light()), button('종이', '배경 종이 색 바꾸기 (B)', () => actions.paper()));
+    this.bar.append(...this.buttons, button('조명', '조명 바꾸기 (L)', () => actions.light()), button('무드', '색 무드 바꾸기 (M)', () => actions.mood()), button('배경색', '배경 종이 색만 바꾸기 (B)', () => actions.paper()), button('빛색', '조명 색만 바꾸기 (K)', () => actions.gel()));
     this.root.append(this.frame, ...this.tags, this.bar);
     document.body.append(this.root);
     this.stop = session.subscribe(() => (this.root.hidden = !session.playing));
@@ -117,6 +131,9 @@ export class Viewfinder {
     write(this.spec, `${specOf(shot)}${view.keepFace ? ' · 얼굴 크기 지킴' : ''}${view.edited ? ' · 손본 구도' : ''}`);
     const { mode, contrast } = view.light;
     write(this.light, `조명: ${mode.title}. ${mode.note} (${contrastText(contrast)})`);
+    const color = colorText(view.palette);
+    this.color.hidden = color === '';
+    write(this.color, color);
     this.buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(i - 1 === index)));
     this.tags.forEach((tag, i) => {
       const at = view.text ? view.tags?.[i] : null;
