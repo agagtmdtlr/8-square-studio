@@ -18,6 +18,8 @@ import { cameraArea } from './layout';
 import { colored, type GelColors, GELS, MOODS, Palette, PAPERS } from './color';
 import { contrastOf, LAMPS, LightDesk, LIGHT_MODES, lampPosition, lampSpots, WHITE_TINT, type LampName, type LampSetting, type LightSetting, type ModeName } from './lighting';
 import { blurPerDioptre, frameShare, rayThrough, SHOTS, shotView, type Shot, type ShotName } from './shots';
+import { nextSample, type Look, type Placed, SAMPLES, untouched } from './samples';
+import { SamplePanel } from './samplePanel';
 import { lampLit, PRACTICALS, SETS, Stage, type Practicals } from './sets';
 import { STUDIO_PASS_OPTIONS, STUDIO_TUNING, TUNED, tunedGel, tunedLight } from './tuning';
 import { Viewfinder } from './viewfinder';
@@ -35,6 +37,7 @@ const CONTROLS: readonly ControlHint[] = [
   [['↑', '↓', '←', '→'], '화면에서 인물 자리'],
   [['F'], '렌즈를 바꿔도 얼굴 크기 지키기'],
   [['C'], '옮겨 가기, 바로 자르기'],
+  [['A'], '견본 모아 보기'],
   [['Q'], '추천 조합 바꾸기 (Shift는 거꾸로)'],
   [['S'], '배경 바꾸기'],
   [['L'], '조명 바꾸기'],
@@ -51,8 +54,8 @@ const CONTROLS: readonly ControlHint[] = [
 const NEAR = 0.1;
 const FAR = 30;
 
-type Tool = 'combo' | 'cut' | 'compare' | 'pose' | 'set' | 'props' | 'gear' | 'light' | 'keepFace' | 'jump' | 'paper' | 'gel' | 'mood' | 'bench' | 'guides' | 'text' | 'reset';
-const KEYS: Readonly<Record<string, Tool>> = { KeyQ: 'combo', KeyV: 'cut', KeyX: 'compare', Space: 'pose', KeyS: 'set', KeyP: 'props', KeyT: 'gear', KeyF: 'keepFace', KeyC: 'jump', KeyL: 'light', KeyB: 'paper', KeyK: 'gel', KeyM: 'mood', KeyE: 'bench', KeyG: 'guides', KeyH: 'text', KeyR: 'reset' };
+type Tool = 'samples' | 'combo' | 'cut' | 'compare' | 'pose' | 'set' | 'props' | 'gear' | 'light' | 'keepFace' | 'jump' | 'paper' | 'gel' | 'mood' | 'bench' | 'guides' | 'text' | 'reset';
+const KEYS: Readonly<Record<string, Tool>> = { KeyA: 'samples', KeyQ: 'combo', KeyV: 'cut', KeyX: 'compare', Space: 'pose', KeyS: 'set', KeyP: 'props', KeyT: 'gear', KeyF: 'keepFace', KeyC: 'jump', KeyL: 'light', KeyB: 'paper', KeyK: 'gel', KeyM: 'mood', KeyE: 'bench', KeyG: 'guides', KeyH: 'text', KeyR: 'reset' };
 
 let gpuGraphics: { scene: typeof import('./graphics/gpu/studioGpuScene'); post: typeof import('../../lib/shading/post/gpu') } | null = null;
 
@@ -82,6 +85,10 @@ class InterviewStudio implements ContentInstance {
   private readonly finder: Viewfinder;
   private readonly panel: BenchPanel;
   private readonly cuts: CutBoard;
+  private readonly samples: SamplePanel;
+  private samplesOpen = false;
+  /** 마지막으로 놓은 견본과 그때 놓인 것 */
+  private worn: { readonly index: number; readonly placed: Placed } | null = null;
   /** 조작 판이 열려 있다 */
   private benchOpen = false;
   private picked: Piece = 'key';
@@ -112,8 +119,9 @@ class InterviewStudio implements ContentInstance {
     this.layer = layer;
     ctx.own({ dispose: () => layer.dispose() });
     this.director = new Director((name: ShotName) => TUNED[name], () => layer.subject, () => cameraArea(this.bench.backdrop));
-    this.finder = ctx.own(new Viewfinder(ctx.session, { camera: (index) => this.select(index), combo: () => this.use('combo'), cut: () => this.use('cut'), pose: () => this.use('pose'), set: () => this.use('set'), light: () => this.use('light'), paper: () => this.use('paper'), gel: () => this.use('gel'), mood: () => this.use('mood'), bench: () => this.use('bench') }));
+    this.finder = ctx.own(new Viewfinder(ctx.session, { camera: (index) => this.select(index), samples: () => this.use('samples'), combo: () => this.use('combo'), cut: () => this.use('cut'), pose: () => this.use('pose'), set: () => this.use('set'), light: () => this.use('light'), paper: () => this.use('paper'), gel: () => this.use('gel'), mood: () => this.use('mood'), bench: () => this.use('bench') }));
     this.panel = ctx.own(new BenchPanel(ctx.session, this.finder.map, this.host()));
+    this.samples = ctx.own(new SamplePanel(ctx.session, { pick: (index) => this.wearSample(index), step: (step) => this.wearSample(nextSample(this.sample, step)), close: () => this.openSamples(false) }));
     this.cuts = ctx.own(new CutBoard(ctx.session, ctx.canvas));
     const abort = new AbortController();
     ctx.own({ dispose: () => abort.abort() });
@@ -142,12 +150,12 @@ class InterviewStudio implements ContentInstance {
     this.palette.paper = pick('paper', PAPERS.length) ?? this.palette.paper;
     this.palette.gel = pick('gel', GELS.length) ?? this.palette.gel;
     const combo = pick('combo', COMBOS.length);
-    if (combo !== null) this.dress(combo);
-    const camera = pick('camera', SHOTS.length) ?? (combo === null ? null : COMBOS[combo].camera);
-    if (camera !== null || query.get('camera') === '0') {
-      if (camera !== null) this.director.select(camera, false);
-      this.started = true;
-    }
+    const sample = pick('sample', SAMPLES.length);
+    if (combo !== null) this.wear(COMBOS[combo]);
+    if (sample !== null) this.wearSample(sample, false);
+    const camera = pick('camera', SHOTS.length);
+    if (camera !== null) this.director.select(camera, false);
+    if (camera !== null || combo !== null || sample !== null || query.get('camera') === '0') this.started = true;
     // 시작하면 전체 보기에서 첫 카메라로 옮겨 간다
     ctx.own(
       ctx.session.subscribe((phase) => {
@@ -175,19 +183,41 @@ class InterviewStudio implements ContentInstance {
     this.director.select(index, glide);
   }
 
-  /** 추천 조합의 배경과 조명으로. 색과 손본 것은 처음으로 돌린다 */
-  private dress(index: number): void {
-    const { set, light } = COMBOS[index];
-    this.stage.index = set;
-    this.stage.props = this.stage.gear = true;
-    this.desk.index = light;
-    this.palette.setMood(-1);
-    this.bench.reset(this.desk.mode.key);
+  /** 조합이나 견본의 배경, 조명, 카메라, 색을 놓는다. 손본 것은 처음으로 돌리고 견본이 든 것만 얹는다 */
+  private wear(look: Pick<Look, 'set' | 'light' | 'camera'> & Partial<Look>, glide = true): void {
+    const { stage, desk, palette, bench, director } = this;
+    stage.index = look.set;
+    stage.props = stage.gear = true;
+    desk.index = look.light;
+    palette.paper = look.paper ?? 0;
+    palette.gel = look.gel ?? -1;
+    bench.reset(desk.mode.key);
+    for (const name of LAMPS) if (look.lamps?.[name]) bench.editLamp(desk.mode.key, name, look.lamps[name]);
+    if (look.backdrop) bench.editBackdrop(look.backdrop);
+    if (glide) this.select(look.camera);
+    else director.select(look.camera, false);
+    director.reset();
+    if (look.shot) director.set(look.shot);
+  }
+
+  private wearSample(index: number, glide = true): void {
+    this.wear(SAMPLES[index], glide);
+    this.worn = { index, placed: this.placed };
+  }
+
+  private get placed(): Placed {
+    const { stage, desk, palette, bench, director } = this;
+    return { set: stage.index, light: desk.index, camera: director.index, paper: palette.paper, gel: palette.gel, props: stage.props, lamps: bench.lampEdits(desk.mode.key), backdrop: bench.backdrop, wall: bench.paper, shot: director.hand };
+  }
+
+  /** 놓은 견본의 번호. 그 뒤로 무엇이든 바꿨으면 -1 */
+  private get sample(): number {
+    return this.worn && untouched(this.worn.placed, this.placed) ? this.worn.index : -1;
   }
 
   /** 지금 고른 것과 맞는 추천 조합의 번호 (손본 것이 있으면 -1) */
   private get combo(): number {
-    const plain = this.palette.plain && this.stage.props && !this.bench.backdropEdited && !this.bench.lampsEdited(this.desk.mode.key);
+    const plain = this.palette.plain && this.stage.props && !this.director.hand && !this.bench.backdropEdited && !this.bench.lampsEdited(this.desk.mode.key);
     return comboOf({ set: this.stage.index, light: this.desk.index, camera: this.director.index }, plain);
   }
 
@@ -196,17 +226,15 @@ class InterviewStudio implements ContentInstance {
     const { director, stage, desk, palette } = this;
     const mood = MOODS[palette.mood]?.title;
     const color = mood ? `, ${mood}` : palette.plain ? '' : ', 고른 색';
-    return { title: COMBOS[this.combo]?.title ?? director.info.title, note: `${director.info.title} ${Math.round(director.shot.lens)}mm, ${stage.set.title}, ${desk.mode.title}${color}` };
+    return { title: COMBOS[this.combo]?.title ?? SAMPLES[this.sample]?.title ?? director.info.title, note: `${director.info.title} ${Math.round(director.shot.lens)}mm, ${stage.set.title}, ${desk.mode.title}${color}` };
   }
 
   /** `step`이 -1이면 앞의 것으로 (Shift) */
   private use(tool: Tool, step = 1): void {
     if (tool === 'combo') {
-      const index = nextCombo(this.combo, step);
-      this.dress(index);
-      this.select(COMBOS[index].camera);
-      this.director.reset();
-    } else if (tool === 'cut') this.cuts.take(this.cutInfo);
+      this.wear(COMBOS[nextCombo(this.combo, step)]);
+    } else if (tool === 'samples') this.openSamples(!this.samplesOpen);
+    else if (tool === 'cut') this.cuts.take(this.cutInfo);
     else if (tool === 'compare') this.cuts.open(!this.cuts.isOpen);
     else if (tool === 'pose') this.still = !this.still;
     else if (tool === 'keepFace') this.director.keepFace = !this.director.keepFace;
@@ -223,6 +251,7 @@ class InterviewStudio implements ContentInstance {
     else if (tool === 'text') {
       this.text = !this.text;
       this.panel.show(this.benchOpen, this.text);
+      this.samples.show(this.samplesOpen, this.text);
       this.cuts.show(this.text);
     } else this.resetAll();
   }
@@ -236,11 +265,22 @@ class InterviewStudio implements ContentInstance {
     if (tool !== 'paper') this.bench.clearColors(this.desk.mode.key);
   }
 
+  /** 조작 판과 견본 판은 같은 자리에 뜨므로 하나만 연다 */
   private openBench(open: boolean): void {
-    this.benchOpen = open;
-    if (open) this.text = true;
+    this.openPanels(open, false);
+  }
+
+  private openSamples(open: boolean): void {
+    this.openPanels(false, open);
+  }
+
+  private openPanels(bench: boolean, samples: boolean): void {
+    this.benchOpen = bench;
+    this.samplesOpen = samples;
+    if (bench || samples) this.text = true;
     this.cuts.show(this.text);
-    this.panel.show(open);
+    this.panel.show(bench, this.text);
+    this.samples.show(samples, this.text);
   }
 
   /** 손본 것을 모두 버리고 고른 프리셋으로 */
@@ -390,11 +430,12 @@ class InterviewStudio implements ContentInstance {
       index, info: director.info, shot, anchor, position: camera.position,
       edited: director.edited, keepFace: director.keepFace, aspect: this.aspect, guides: this.guides, text: this.text,
       spots: spots.map((s) => s.position), light: { mode: this.desk.mode, contrast: contrastOf(this.desk.now), lamps: lampSpots(this.desk.now, eye) },
-      palette: this.palette, stage: this.stage, combo: COMBOS[this.combo] ?? null, still: this.still, backdrop: this.bench.backdrop, picked: this.benchOpen ? this.picked : null,
+      palette: this.palette, stage: this.stage, combo: COMBOS[this.combo] ?? null, sample: SAMPLES[this.sample]?.title ?? null, still: this.still, backdrop: this.bench.backdrop, picked: this.benchOpen ? this.picked : null,
       benchEdited: this.bench.backdropEdited || this.bench.lampsEdited(this.desk.mode.key),
       tags: index === WHOLE && !director.gliding ? this.tagPlaces(camera, spots.map((s) => s.position)) : null,
     });
     this.panel.update(this.picked);
+    this.samples.update(this.sample);
     const r = TUNED.room;
     return { camera, environment: { lightDirection: [0, 1, 0], lightColor: [0, 0, 0], skyColor: [0, 0, 0], groundColor: [0, 0, 0], background: r.background } };
   }
