@@ -73,6 +73,25 @@ fn viewNormal(input: VertexOut) -> vec3f {
 }
 `;
 
+/**
+ * 반투명 몸(Frosted·Jelly)의 뒷배경 읽기. 어긋남과 흐림을 월드 길이로 받아, 몸이 화면에서 크든 작든·창 비율이 어떻든 같은 모습이 된다.
+ * 볼록한 몸은 뒤를 가운데 쪽으로 당겨 읽는다. 화면 좌표는 아래가 +라 보기 법선의 y를 뒤집는다.
+ */
+const BACKDROP = /* wgsl */ `
+fn backdropThrough(input: VertexOut, bend: f32, blur: f32) -> vec3f {
+  let depth = max(-(frame.view * vec4f(input.world, 1.0)).z, 1e-3);
+  // 월드 길이 1이 화면에서 차지하는 몫 (가로, 세로)
+  let unit = vec2f(frame.projection[0][0], frame.projection[1][1]) * 0.5 / depth;
+  let n = viewNormal(input).xy;
+  let uv = screenUv(input.clip) + vec2f(-n.x, n.y) * unit * bend;
+  let level = max(log2(blur * unit.y * frame.resolution.y) - 0.5, 0.0);
+  // 밉 한 칸 안에서 네 번 읽어 네모 칸 자국을 지운다
+  let step = exp2(level) * 0.75 / frame.resolution;
+  return (sceneColorAt(uv + step * vec2f(1.0, 0.35), level) + sceneColorAt(uv + step * vec2f(-0.35, 1.0), level)
+    + sceneColorAt(uv + step * vec2f(-1.0, -0.35), level) + sceneColorAt(uv + step * vec2f(0.35, -1.0), level)) * 0.25;
+}
+`;
+
 /** 정점 단계가 읽는 값 (모든 타입이 같이 갖는다) */
 const VERTEX_PARAMS = [
   { name: 'jellyAxis', type: 'vec3f', default: [0, 1, 0] },
@@ -111,14 +130,14 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   },
 );
 
-/** Frosted Membrane: 뒷배경을 밉 5로 흐려 읽고 푸른 색, 가장자리 밝게 */
+/** Frosted Membrane: 뒷배경을 많이 흐려 읽고 푸른 색, 가장자리 밝게 */
 export const FROSTED_MATERIAL = body(
   'frosted',
-  /* wgsl */ `@fragment
+  /* wgsl */ `${BACKDROP}
+@fragment
 fn fs(input: VertexOut) -> @location(0) vec4f {
   let f = rim(input, 2.0);
-  let uv = screenUv(input.clip) + viewNormal(input).xy * 0.03;
-  let back = sceneColorAt(uv, 5.0);
+  let back = backdropThrough(input, 0.15, 0.3);
   let tint = srgbToLinear(vec3f(0.2, 0.55, 1.0));
   let base = mix(back * 0.55 + tint * 0.55, tint * 1.1, 0.25);
   let edge = srgbToLinear(vec3f(0.75, 0.9, 1.0));
@@ -130,16 +149,18 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
 /** Jelly Squish: 덜 흐린 뒷배경 + 보라, 가장자리·광택. 정점은 `JELLY`로 누른다 */
 export const JELLY_MATERIAL = body(
   'jelly',
-  /* wgsl */ `@fragment
+  /* wgsl */ `${BACKDROP}
+@fragment
 fn fs(input: VertexOut) -> @location(0) vec4f {
   let f = rim(input, 2.4);
-  let n = viewNormal(input);
-  let uv = screenUv(input.clip) + n.xy * 0.05;
-  let back = sceneColorAt(uv, 2.5);
+  let back = backdropThrough(input, 0.22, 0.06);
   let purple = srgbToLinear(vec3f(0.72, 0.3, 0.92));
   let base = mix(back * 1.1, purple, 0.42);
   let edge = srgbToLinear(vec3f(1.0, 0.8, 1.0));
-  let gloss = smoothstep(0.75, 0.9, dot(n.xy, vec2f(-0.45, 0.8)) + 0.1) * 0.5;
+  // 빛 쪽의 둥근 광택
+  let toCamera = normalize(frame.cameraPosition - input.world);
+  let half = normalize(normalize(frame.lightDirection) + toCamera);
+  let gloss = smoothstep(0.98, 0.999, dot(normalize(input.normal), half)) * 0.5;
   return vec4f(outputFromLinear(mix(base, edge, f * 0.7) + gloss), 1.0);
 }`,
   { state: { bucket: 'transparent', blend: 'alpha', depthWrite: false, readsScene: true } },

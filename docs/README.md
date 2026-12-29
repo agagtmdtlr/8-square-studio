@@ -88,7 +88,7 @@
 | Sponza | `content/sponza/`, 빌더 `tools/sponza/`, PBR, 자유 카메라, HDR 카메라(자동 노출·AgX), `?post=off` | [content/sponza.md](content/sponza.md) |
 | 상자 쌓기 | `content/box-stack/`, `?content=box-stack`, Rapier 시험, 공 던지기·다시 쌓기, 인스턴싱 | [content/boxStack.md](content/boxStack.md) |
 | 소시지 | `content/sausage/`, `?content=sausage`, 캐릭터 돌려 보기·찌르기·몸짓·표정, Blender 원본 | [content/sausage.md](content/sausage.md) |
-| 재질 격자 | `content/materials/`, `?content=materials`, 반투명·네온·CRT·툰 재질 아홉 가지 3×3, 뒷배경 흐림, 프레넬 림, 둘레 빛 | [content/materials.md](content/materials.md) |
+| 재질 격자 | `content/materials/`, `?content=materials`, 반투명·네온·CRT·툰 재질 아홉 가지, 끌어서 샘플 돌리기(`turn.ts`), 뒷배경 읽기, 프레넬 림 | [content/materials.md](content/materials.md) |
 | 이끼 낀 게임기 | `content/overgrown/`, `?content=overgrown`, 풀밭 섬, 돌·통나무·덩굴·버섯, 이끼·바람, 액정 화분 놀이 | [content/overgrown.md](content/overgrown.md) |
 | 작은 행성 | `content/planet/`, `?content=planet`, 구 행성 디오라마, 지형 도구 붓, 높이 띠 색, 바다, 배, 도는 해, 누르면 서는 집, 단계 계획 | [content/planet.md](content/planet.md) |
 | 벡터 필드 파티클 씬 | `content/flow-field/`, `?content=flow-field`, 흐름 모양 넷 바꾸기, 필드 화살표 | [content/flowField.md](content/flowField.md) |
@@ -100,6 +100,7 @@
 | 작은 행성 위의 것 | `content/planet/`, 손으로 놓는 소품 `layout.json`, 저절로 자라는 숲 `forest.ts`, 누르면 서는 집 `village.ts`, 떠도는 배 `boats.ts` | [content/planet/objects.md](content/planet/objects.md) |
 | 점토 촬영장 | `content/clay-set/`, `?content=clay-set`, 점토 청년·커피, 끄는 작업등과 그림자, 손자국 점토 재질, 스톱모션 | [content/claySet.md](content/claySet.md) |
 | 인터뷰 스튜디오 | `content/interview-studio/`, `?content=interview-studio`, 카메라 9대 구도, 조명 7가지, 색 무드 6가지, 렌즈·180도 선, 뷰파인더, 종이 배경 | [content/interviewStudio.md](content/interviewStudio.md) |
+| 재질 격자의 재질 원리 | `materialTypes.ts` 읽는 법, 프레넬·뒷배경 읽기·이방성 반사·툰 음영을 재질마다 풀어 쓴 설명 | [content/materials/howItWorks.md](content/materials/howItWorks.md) |
 
 ## 결정 번호
 
