@@ -71,8 +71,8 @@ export interface HandheldView {
    */
   warmUp(): Promise<void>;
   /**
-   * 점진 공개의 2단: `warmUp`이 건너뛴 작은 소품을 하나씩 컴파일해 나타낸다 (docs/plans/progressiveLoad.md). 그리기는 멈추지 않는다.
-   * 끝나면 풀린다. 주소 `?progressive=off`면 처음부터 다 보이고 `warmUp`이 다 컴파일하므로 바로 풀린다.
+   * 점진 공개를 넣을 자리. 구현은 WebGPU 포팅 때 three 길과 함께 지워 지금은 없고, gpu 보기는 아무 일도 하지 않고 바로 풀린다
+   * (docs/plans/progressiveLoad.md).
    */
   revealRest(): Promise<void>;
   /** 프레임마다 실행 틀이 부른다 (`now`: ms). 움직일 것이 있을 때만 그린다 */

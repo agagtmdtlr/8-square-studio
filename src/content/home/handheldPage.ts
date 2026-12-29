@@ -628,7 +628,7 @@ export function showHandheld(root: HTMLElement, makeView: HandheldViewFactory): 
       viewSettled = true;
       loadTrace.mark('home:view-ready');
       bootStep();
-      // 점진 공개의 2단: 막이 걷히는 동안·걷힌 뒤 작은 소품을 하나씩 컴파일해 나타낸다 (docs/plans/progressiveLoad.md)
+      // 점진 공개를 넣을 자리: 지금은 구현이 없어 아무 일도 하지 않고 바로 풀린다 (docs/plans/progressiveLoad.md)
       void view.revealRest();
     })
     .catch((error: unknown) => {
