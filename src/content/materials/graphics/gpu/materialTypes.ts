@@ -76,7 +76,7 @@ fn viewNormal(input: VertexOut) -> vec3f {
 `;
 
 /**
- * 반투명 몸(Frosted·Jelly)의 뒷배경 읽기. 어긋남과 흐림을 월드 길이로 받아, 몸이 화면에서 크든 작든·창 비율이 어떻든 같은 모습이 된다.
+ * 반투명 몸(Jelly)의 뒷배경 읽기. 어긋남과 흐림을 월드 길이로 받아, 몸이 화면에서 크든 작든·창 비율이 어떻든 같은 모습이 된다.
  * 볼록한 몸은 뒤를 가운데 쪽으로 당겨 읽는다. 화면 좌표는 아래가 +라 보기 법선의 y를 뒤집는다.
  */
 const BACKDROP = /* wgsl */ `
@@ -113,40 +113,90 @@ const body = (name: string, fragment: string, extra: Partial<MaterialType> = {})
   shader: `#import color, noise\n${VERTEX}\n${fragment}`,
 });
 
-/** Frosted Membrane: 뒷배경을 많이 흐려 읽고 푸른 색, 가장자리 밝게 */
+/**
+ * 몸 속의 빛과 두께. 뒷배경 없이 시선이 몸을 얼마나, 어디를 지나는지로 구해 어느 각도에서도 몸에 붙어 돈다.
+ */
+const INSIDE = /* wgsl */ `
+// 시선이 몸 속 점 \`center\` 곁을 가까이 지날수록 1 (몸 좌표). \`spread\`는 빛이 퍼지는 반지름
+fn innerGlow(input: VertexOut, center: vec3f, spread: f32) -> f32 {
+  // 월드 역행렬 = 법선 행렬(역전치)의 전치
+  let inverseLinear = transpose(mat3x3f(object.normalMatrix[0].xyz, object.normalMatrix[1].xyz, object.normalMatrix[2].xyz));
+  let ray = normalize(inverseLinear * (input.world - frame.cameraPosition));
+  let to = center - input.local;
+  let miss = to - ray * max(dot(to, ray), 0.0);
+  return exp(-dot(miss, miss) / (spread * spread));
+}
+
+// 시선이 지나는 두께 (얇은 가장자리 0, 도톰한 가운데 1). 비스듬히 보면 길어진다
+fn pathThrough(input: VertexOut) -> f32 {
+  return clamp(input.uv.y / max(facing(input), 0.35), 0.0, 1.4);
+}
+
+// 속에서 흩어져 그늘까지 도는 부드러운 명암 (빛 쪽 1, 반대쪽 0)
+fn softLight(input: VertexOut) -> f32 {
+  return dot(normalize(input.normal), normalize(frame.lightDirection)) * 0.5 + 0.5;
+}
+
+// 둥근 광택. \`power\`가 클수록 작고 또렷하다
+fn highlight(input: VertexOut, power: f32) -> f32 {
+  let toCamera = normalize(frame.cameraPosition - input.world);
+  return pow(max(dot(normalize(input.normal), normalize(normalize(frame.lightDirection) + toCamera)), 0.0), power);
+}
+
+// 둘레를 따라 난 이음선 (가운데 1)
+fn seam(input: VertexOut, width: f32) -> f32 {
+  return exp(-abs(input.local.z) / width) * smoothstep(0.35, 0.0, input.uv.x);
+}
+`;
+
+/** Frosted Membrane: 속 아래쪽의 청록 빛이 두께만큼 퍼지는 파란 막, 겉은 고운 서리 알갱이 */
 export const FROSTED_MATERIAL = body(
   'frosted',
-  /* wgsl */ `${BACKDROP}
+  /* wgsl */ `${INSIDE}
 @fragment
 fn fs(input: VertexOut) -> @location(0) vec4f {
-  let f = rim(input, 2.0);
-  let back = backdropThrough(input, 0.15, 0.3);
-  let tint = srgbToLinear(vec3f(0.2, 0.55, 1.0));
-  let base = mix(back * 0.55 + tint * 0.55, tint * 1.1, 0.25);
-  let edge = srgbToLinear(vec3f(0.75, 0.9, 1.0));
-  return vec4f(outputFromLinear(mix(base, edge, f * 0.85)), 1.0);
+  let deep = srgbToLinear(vec3f(0.17, 0.38, 0.86));
+  let core = srgbToLinear(vec3f(0.36, 0.86, 1.0));
+  let ice = srgbToLinear(vec3f(0.58, 0.82, 1.0));
+  let light = softLight(input);
+  let glow = innerGlow(input, vec3f(0.1, -0.26, 0.0), 0.56);
+  var color = mix(deep, core, clamp(glow * 1.1, 0.0, 1.0)) * mix(0.6, 1.05, light);
+  // 얇은 가장자리는 속빛 대신 뿌연 겉이 보인다
+  color = mix(color, ice * mix(0.55, 1.05, light), smoothstep(0.7, 0.0, pathThrough(input)) * 0.6);
+  color += pow(1.0 - facing(input), 3.0) * ice * 0.5 + highlight(input, 14.0) * 0.16;
+  color *= 1.0 - 0.45 * seam(input, 0.014);
+  // 서리 알갱이: 몸에 붙은 고운 밝기 흔들림. 픽셀보다 잘면 지운다
+  let grain = input.local * 60.0;
+  let fade = clamp(1.5 - length(fwidth(grain)), 0.0, 1.0);
+  color *= 1.0 + (valueNoise3(grain) - 0.5) * 0.22 * fade;
+  return vec4f(outputFromLinear(color), 1.0);
 }`,
-  { state: { bucket: 'transparent', blend: 'alpha', depthWrite: false, readsScene: true } },
 );
 
-/** Jelly Squish: 덜 흐린 뒷배경 + 보라, 가장자리·광택. 정점은 `JELLY`로 누른다 */
+/**
+ * Jelly Squish: 두께만큼 진해지는 분홍~자두색 몸에 속 물체가 흐릿하게 비친다. 정점은 `JELLY`로 누른다.
+ * 깊이를 써서 뒤쪽 이음선이 앞면 위로 겹쳐 그려지지 않게 한다 (뒤는 복사해 둔 화면에서 읽으니 가려도 된다).
+ */
 export const JELLY_MATERIAL = body(
   'jelly',
   /* wgsl */ `${BACKDROP}
+${INSIDE}
 @fragment
 fn fs(input: VertexOut) -> @location(0) vec4f {
-  let f = rim(input, 2.4);
-  let back = backdropThrough(input, 0.22, 0.06);
-  let purple = srgbToLinear(vec3f(0.72, 0.3, 0.92));
-  let base = mix(back * 1.1, purple, 0.42);
-  let edge = srgbToLinear(vec3f(1.0, 0.8, 1.0));
-  // 빛 쪽의 둥근 광택
-  let toCamera = normalize(frame.cameraPosition - input.world);
-  let half = normalize(normalize(frame.lightDirection) + toCamera);
-  let gloss = smoothstep(0.98, 0.999, dot(normalize(input.normal), half)) * 0.5;
-  return vec4f(outputFromLinear(mix(base, edge, f * 0.7) + gloss), 1.0);
+  let pink = srgbToLinear(vec3f(0.95, 0.45, 0.82));
+  let plum = srgbToLinear(vec3f(0.5, 0.24, 0.68));
+  let depth = pathThrough(input);
+  var color = mix(pink, plum, clamp(depth * 0.9, 0.0, 1.0)) * mix(0.6, 1.05, softLight(input));
+  // 얇은 곳은 덜 꺾인다: 가장자리에서 속 물체가 늘어나 보이지 않는다
+  let back = backdropThrough(input, 0.09 * input.uv.y, 0.13);
+  color = color * 0.62 + back * vec3f(0.85, 0.62, 0.5) * mix(0.3, 0.75, smoothstep(0.1, 0.6, depth));
+  // 속 덩어리의 빛이 둘레 젤리로 번진다
+  color += srgbToLinear(vec3f(1.0, 0.6, 0.3)) * innerGlow(input, vec3f(0.0, -0.14, 0.0), 0.5) * 0.12;
+  color += pow(1.0 - facing(input), 2.4) * srgbToLinear(vec3f(1.0, 0.68, 0.94)) * 0.7;
+  color += highlight(input, 90.0) * 0.6 + highlight(input, 10.0) * 0.06;
+  return vec4f(outputFromLinear(color), 1.0);
 }`,
-  { state: { bucket: 'transparent', blend: 'alpha', depthWrite: false, readsScene: true } },
+  { state: { bucket: 'transparent', blend: 'alpha', depthWrite: true, readsScene: true } },
 );
 
 /** Quicksand Glow: 남색 몸, 흐르는 노이즈가 흔드는 노랑~주황 가장자리 */
@@ -179,16 +229,26 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
 }`,
 );
 
-/** Sunset Neon: 물체 높이로 위 노랑·아래 주황, 휜 경계, 흰 테두리 */
+/** Sunset Neon: 몸 높이로 나눈 하늘과 바다. 경계에서 가장 진하고, 가장자리 안쪽에 빛 테두리, 이음선은 노랗게 빛난다 */
 export const SUNSET_MATERIAL = body(
   'sunset',
-  /* wgsl */ `@fragment
+  /* wgsl */ `${INSIDE}
+@fragment
 fn fs(input: VertexOut) -> @location(0) vec4f {
-  let horizon = -0.12 - input.localNormal.x * input.localNormal.x * 0.12;
-  let t = smoothstep(horizon - 0.025, horizon + 0.025, input.local.y);
-  let base = mix(srgbToLinear(vec3f(1.0, 0.5, 0.04)), srgbToLinear(vec3f(1.0, 0.88, 0.3)), t);
-  let border = rim(input, 3.2) * 0.7;
-  return vec4f(outputFromLinear(mix(base * 0.95, srgbToLinear(vec3f(1.0, 1.0, 0.85)), border)), 1.0);
+  // 경계는 몸을 비스듬히 가른다: 앞뒤와 옆에서 끊기지 않고 이어진다
+  let height = input.local.y + 0.14 - input.local.x * 0.12;
+  let sky = mix(srgbToLinear(vec3f(1.0, 0.74, 0.26)), srgbToLinear(vec3f(1.0, 0.94, 0.62)), smoothstep(0.0, 0.8, height));
+  let sea = mix(srgbToLinear(vec3f(1.0, 0.38, 0.08)), srgbToLinear(vec3f(1.0, 0.66, 0.2)), smoothstep(0.0, -0.6, height));
+  let soft = max(fwidth(height), 0.006);
+  let above = smoothstep(-soft, soft, height);
+  var color = mix(sea, sky, above) * mix(0.72, 1.06, softLight(input));
+  // 물 속에 잠긴 해
+  color += srgbToLinear(vec3f(1.0, 0.5, 0.12)) * innerGlow(input, vec3f(0.0, -0.36, 0.0), 0.5) * 0.25 * (1.0 - above);
+  let inset = (input.uv.x - 0.14) / 0.055;
+  color = mix(color, srgbToLinear(vec3f(1.0, 0.93, 0.66)), exp(-inset * inset) * 0.45);
+  color = mix(color, srgbToLinear(vec3f(1.0, 0.78, 0.26)) * 1.2, smoothstep(0.1, 0.0, input.uv.x) * 0.8);
+  color += highlight(input, 40.0) * 0.4 + srgbToLinear(vec3f(1.0, 0.9, 0.5)) * seam(input, 0.03) * 0.4;
+  return vec4f(outputFromLinear(color * 0.95), 1.0);
 }`,
 );
 
