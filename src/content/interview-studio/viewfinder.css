@@ -48,8 +48,12 @@
   word-break: keep-all;
 }
 
-.studio-label .studio-light {
+.studio-label .studio-set {
   margin-top: 4px;
+  color: #d5e6c4;
+}
+
+.studio-label .studio-light {
   color: #ffe2a0;
 }
 
