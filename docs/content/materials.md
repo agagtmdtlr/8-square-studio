@@ -4,7 +4,7 @@
 
 한 몸(뭉게 쿠션 + 눈 둘)에 입힌 스타일 재질 아홉 가지를 나란히 보는 고정 카메라 씬이다 (2026-12-16 사용자 요청). 끌면 샘플이 제자리에서 돌고, 젤리는 눌러 볼 수 있다. 재질마다의 원리와 계산 차례는 [materials/howItWorks.md](materials/howItWorks.md), 검토와 용어집은 [plans/materialStyles.md](../plans/materialStyles.md).
 
-- **기준:** main `ed5b72e` + 뭉게 쿠션 (2026-12-29)
+- **기준:** main `168d025` + 속이 비치는 재질 (2026-12-29)
 - **규칙:** [rules.md](../rules.md)의 "공용 셰이더"
 - **관련:** [lib/shading.md](../lib/shading.md), [lib/screenPass.md](../lib/screenPass.md) (블룸), gpu 길은 [lib/render/sceneReads.md](../lib/render/sceneReads.md)·[lib/shading/wgsl.md](../lib/shading/wgsl.md)
 
@@ -15,7 +15,7 @@
 | 아홉 스타일 목록·이름, 화면 비율에 맞춘 자리(`layoutFor`)·카메라 | `styles.ts` (GPU 없음, `materials.test.ts`) |
 | 몸 모양·두께·이음선·눈 자국, 광선이 몸에 닿는 점 | `cushion.ts` (GPU 없음, 값은 `CUSHION`·`EYE`, `cushion.test.ts`) |
 | 샘플 조립(몸·눈·속 물체), 점토·툰 재질, 눈(공용 `unlit`) | `graphics/gpu/materialsGpuScene.ts` |
-| 재질 WGSL: 프레넬 림(`rim`), 반투명(Frosted, Jelly), 자체 발광(Quicksand, Aurora, Sunset, Cathode), 티타늄 결, 이름표 | `graphics/gpu/materialTypes.ts` (재질 타입 `materials.<이름>`) |
+| 재질 WGSL: 프레넬 림(`rim`), 몸 속의 빛과 두께(`INSIDE`), 반투명(Jelly), 자체 발광(Quicksand, Aurora, Sunset, Cathode), 티타늄 결, 이름표 | `graphics/gpu/materialTypes.ts` (재질 타입 `materials.<이름>`) |
 | 젤리 정점·법선 눌림 | `graphics/gpu/materialTypes.ts` (정점 변형 `JELLY`) |
 | 돌려 보기: 관성·머무름·돌아오기, 함께 돌리기 / 포인터(끌기·누르기·두 번 누르기) | `turn.ts` (값은 `TURN`, `turn.test.ts`) / `sampleControls.ts` (`sampleControls.test.ts`) |
 | 젤리 눌림 스프링·누른 점 찾기 | `jelly.ts` (GPU 없음, `jelly.test.ts`), 포인터·재질 값 잇기는 `graphics/gpu/materialsGpuScene.ts` |
@@ -28,7 +28,7 @@
 순수 WebGPU 길(`MaterialsGpuScene`, WGSL)로 그린다. 그림 코드는 `preload`로 받는다. three 길은 WebGPU 포팅 단계 8b에서 지웠다 ([plans/webgpuPort/finishPort.md](../plans/webgpuPort/finishPort.md)). `tools/gpu/content.gpucheck.ts`가 gpu 길을 그려 three 길을 지우기 전에 잰 기준값(`tools/gpu/content.reference.json`)과 견준다 (시계를 멈추고 이름표는 빼고).
 
 - 재질 타입은 `materials.<이름>`(Frosted·Jelly·Quicksand·Aurora·Sunset·Cathode·티타늄·이름표). 젤리 눌림은 정점 단계 변형 `JELLY`(몸)와 속 물체 노드의 지역 행렬(`setLocalMatrix`)로 같다. Cathode 겉면 배율은 재질 값 `shellScale`.
-- 반투명 몸(Frosted·Jelly)은 재질 상태 `readsScene`으로 뒷배경을 밉으로 흐려 읽는다 (`sceneColorAt`, [lib/render/sceneReads.md](../lib/render/sceneReads.md)). 티타늄 반사는 `enableRoomEnvironment`가 구운 방 환경 큐브 맵을 큐브 자리 `env`로 읽는다.
+- 반투명 몸(Jelly)은 재질 상태 `readsScene`으로 뒷배경을 밉으로 흐려 읽는다 (`sceneColorAt`, [lib/render/sceneReads.md](../lib/render/sceneReads.md)). 티타늄 반사는 `enableRoomEnvironment`가 구운 방 환경 큐브 맵을 큐브 자리 `env`로 읽는다.
 - 진흙(공용 PBR)의 빛(세기 1.2·하늘·땅)은 프레임 빛으로 넘긴다 (`CLAY_LIGHT`, 다른 재질은 빛 방향만 읽는다). 툰 윤곽은 공용 `outline`.
 - 블룸은 gpu판 모듈(`standaloneGpuPassFactories`)이 튜닝 값을 읽는다. 몸 밖의 둘레 빛은 블룸이 만든다. 문턱(0.72)이 흰 점토·만화 칠의 밝기보다 높아 빛을 받는 재질은 번지지 않는다.
 
@@ -36,9 +36,9 @@
 
 | 이름표 | 스타일 | 만든 법 |
 |---|---|---|
-| 서리 막 | Frosted Membrane | 뒷배경을 많이 흐려 읽고 푸른 색을 입힘 + 프레넬 림. 몸 속에 색 막대를 세워 어느 각도에서도 흐림이 보이게 한다 |
-| 노을 | Sunset Neon | 몸 좌표 y로 위 노랑·아래 주황(휜 경계) + 안쪽 흰 테두리 |
-| 젤리 | Jelly Squish | 반투명 보라 + 덜 흐린 뒷배경 읽기, 속에 노란 덩어리·눈, 빛 쪽 광택, 쉴 때 위아래 출렁임 + 누르면 눌렸다 되튐 (아래 "젤리 누르기") |
+| 서리 막 | Frosted Membrane | 몸 속 아래쪽에 청록 빛을 두고 시선이 그 곁을 지나는 만큼 밝힘(`innerGlow`) + 얇은 곳은 뿌연 겉, 몸에 붙은 서리 알갱이, 어두운 이음선 |
+| 노을 | Sunset Neon | 몸 좌표 높이로 위 노랑·아래 주황(비스듬한 경계, 경계에서 가장 진함) + 물 속의 해, 가장자리 안쪽 빛 테두리, 노란 이음선 |
+| 젤리 | Jelly Squish | 두께만큼 분홍에서 자두색으로 진해지는 몸 + 뒷배경 읽기로 비치는 속의 노란 덩어리, 빛 쪽 광택, 쉴 때 위아래 출렁임 + 누르면 눌렸다 되튐 (아래 "젤리 누르기") |
 | 흐르는 모래 | Quicksand Glow | 어두운 남색 몸, 프레넬 가장자리를 `fbm3` 노이즈가 흔드는 노랑~주황으로 채움 |
 | 브라운관 | Cathode Tube | 몸을 굵은 화소 칸(4 CSS 픽셀)으로 나눠 칸마다 한 색, 윤곽은 계단처럼 깎임. 칸마다 가로 줄·세로 틈, 밝기 깜박임 (아래 "Cathode 계단 윤곽") |
 | 오로라 | Aurora Edge | 거의 검은 몸, 프레넬 값으로 파랑 → 보라 → 분홍 |
@@ -101,7 +101,8 @@
 
 ## 함정·남은 일
 
-- 반투명 몸은 그리기 순서가 정한다: 불투명 몸(1) → 반투명 몸(2) → 이름표(3).
+- 반투명 몸은 그리기 순서가 정한다: 불투명 몸(1) → 반투명 몸(2) → 이름표(3). 젤리는 깊이를 쓴다: 쓰지 않으면 뒤쪽 이음선이 앞면 위로 겹쳐 보인다.
+- 뒷배경을 읽는 어긋남에는 두께를 곱한다. 얇은 가장자리까지 똑같이 당기면 속 덩어리가 아래로 늘어나 보인다.
 - 뒷배경을 읽는 어긋남과 흐림은 월드 길이로 준다 (`backdropThrough`). 화면 크기로 주면 창 비율에 따라 속 물체가 막대처럼 늘어나고, 해상도에 따라 흐림이 달라진다.
 - 뒷배경 읽기는 첫 반투명 몸 앞에서 메인 패스를 나눠 화면을 한 번 복사하고 밉을 만든다. 반투명 몸끼리는 서로 비치지 않는다.
 - 젤리 누르기는 몸 전체를 한 축으로 누르는 선형 변형이라, 누른 자리만 오목하게 패지는 않는다. 누른 자리는 변형 전 쿠션으로 찾는다 (`cushionHit`).

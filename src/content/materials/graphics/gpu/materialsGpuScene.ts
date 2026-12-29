@@ -1,4 +1,4 @@
-import { boxGeometry, planeGeometry, sphereGeometry, type Geometry } from '../../../../lib/geometry';
+import { planeGeometry, sphereGeometry, type Geometry } from '../../../../lib/geometry';
 import { quatFromEuler, quatRotateVec3, type Quat, type Vec3 } from '../../../../lib/math/math';
 import { UNLIT_MATERIAL, type RenderContext } from '../../../../lib/render';
 import { Material, Mesh, Node, Scene } from '../../../../lib/scene';
@@ -27,7 +27,7 @@ export const CLAY_LIGHT: { readonly lightColor: Vec3; readonly skyColor: Vec3; r
 /**
  * 재질 격자를 순수 WebGPU 길(docs/plans/webgpuPort.md 단계 6)의 scene 데이터로 둔다.
  * 샘플 노드 아래에 몸(뭉게 쿠션)·눈·장식을 달고, 샘플이 돈다. 재질 식은 `materialTypes.ts`(WGSL), 공용 툰·윤곽·PBR은 `lib/shading/wgsl`.
- * 반투명 몸(Frosted·Jelly)은 뒷배경 읽기(`readsScene`), 티타늄 반사는 방 환경 큐브 맵(`enableRoomEnvironment`)을 쓴다.
+ * 반투명 몸(Jelly)은 뒷배경 읽기(`readsScene`), 티타늄 반사는 방 환경 큐브 맵(`enableRoomEnvironment`)을 쓴다.
  * 끌면 샘플이 제자리에서 돈다 (`SampleControls` → `SampleTurns`). 젤리는 누르는 순간 눌린다.
  * 그리는 차례(`renderOrder`): 몸 1, 반투명 몸 2, 이름표 3.
  */
@@ -160,7 +160,7 @@ export class MaterialsGpuScene implements SampleTarget {
 
   private build(cell: Node, id: MaterialStyleId, body: Geometry, eye: Geometry, material: Material): void {
     const mesh = new Mesh(body, material, `${id} body`);
-    mesh.renderOrder = id === 'frosted' || id === 'jelly' ? 2 : 1;
+    mesh.renderOrder = id === 'jelly' ? 2 : 1;
     cell.add(mesh);
     if (id === 'toon') {
       cell.add(new Mesh(body, new Material(OUTLINE_MATERIAL.name, { thickness: 6, ink: [0.36, 0.14, 0.72], recede: 0.12 }, 'toon ink').define('RECEDE', true), 'toon ink'));
@@ -169,26 +169,15 @@ export class MaterialsGpuScene implements SampleTarget {
     const inner = id === 'jelly' ? this.jellyInner : cell;
     if (id === 'jelly') cell.add(this.jellyInner);
 
-    // 눈: 눌린 자국 바닥에 납작하게 앉는다. 젤리의 눈은 몸 속에 있다
+    // 눈: 눌린 자국 바닥에 납작하게 앉는다. 젤리의 눈은 몸과 함께 눌린다
     const eyeMaterial = glowColor(EYES[id], `${id} eyes`);
     // Cathode는 거리장으로 그려 자국이 없으니 겉에 붙인다
-    const front = cushionHeight(EYE.x, EYE.y) - (id === 'jelly' ? 0.16 : id === 'cathode' ? 0 : EYE.depth);
+    const front = cushionHeight(EYE.x, EYE.y) - (id === 'cathode' ? 0 : EYE.depth);
     for (const x of [-EYE.x, EYE.x]) inner.add(new Mesh(eye, eyeMaterial, `${id} eye`).setPosition(x, EYE.y, front).setScale(0.08, 0.095, 0.022));
 
-    if (id === 'frosted') {
-      // 몸 속에 세워 어느 각도에서도 몸 밖으로 나오지 않고 흐리게 비친다
-      const bar = boxGeometry({ width: 0.2, height: 0.62, depth: 0.1 });
-      const colors: Rgb[] = [
-        [1, 0.45, 0.6],
-        [1, 0.9, 0.35],
-        [0.4, 0.9, 0.7],
-        [0.95, 0.95, 1],
-      ];
-      colors.forEach((color, i) => cell.add(new Mesh(bar, glowColor(color, 'frosted bar'), 'frosted bar').setPosition((i - (colors.length - 1) / 2) * 0.36, -0.2, -0.05)));
-    }
     if (id === 'jelly') {
-      const core = new Mesh(sphereGeometry({ radius: 0.36, widthSegments: 32, heightSegments: 20 }), glowColor([1, 0.8, 0.25], 'jelly core'), 'jelly core');
-      inner.add(core.setPosition(0, -0.14, 0).setScale(1, 0.92, 0.6));
+      const core = new Mesh(sphereGeometry({ radius: 0.32, widthSegments: 32, heightSegments: 20 }), glowColor([1, 0.76, 0.28], 'jelly core'), 'jelly core');
+      inner.add(core.setPosition(0, -0.14, 0).setScale(1.1, 0.9, 0.7));
     }
   }
 
