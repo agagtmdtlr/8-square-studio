@@ -6,8 +6,8 @@ import { PanelShadowFeature, type RenderContext } from '../../../../lib/render';
 import { Material, Mesh, Node, Scene, SceneLights } from '../../../../lib/scene';
 import { SURFACE_KINDS } from '../../../../lib/shading/surfaceKinds';
 import { installShading, PBR_MATERIAL } from '../../../../lib/shading/wgsl';
-import { INTERVIEWER, PAPER, paperLine, ROOM, SUBJECT, SUBJECT_GUESS } from '../../layout';
-import { CAMERA_COLORS, type Subject } from '../../shots';
+import { INTERVIEWER, PAPER, paperLine, ROOM, SUBJECT } from '../../layout';
+import { CAMERA_COLORS, measureSubject, type Subject } from '../../shots';
 import { LIGHTS, PAPERS, TUNED } from '../../tuning';
 
 const CLAY = { skin: 0xe6b48f, sweater: 0x6f8f86, trousers: 0x4a5568, hair: 0x3a2a24, mouth: 0x9c4a3c, shoe: 0x6b3f2a, stool: 0x8c5a3c, note: 0xf3e9d2, kraft: 0xb98a5b, gear: 0x35322f, steel: 0x8d8880 } as const;
@@ -105,16 +105,7 @@ export class StudioGpuScene {
 
   /** 모델에서 잰 인물 (받기 전이면 어림) */
   get subject(): Subject {
-    const { head, hands } = this.youth;
-    const { eye } = SUBJECT_GUESS;
-    if (!head) return { eye, head: SUBJECT_GUESS.head, hands: SUBJECT_GUESS.hands };
-    const tall = head.max[1] - head.min[1];
-    return {
-      // 눈은 머리(머리카락 포함) 가운데보다 조금 아래, 앞쪽이다
-      eye: [(head.min[0] + head.max[0]) / 2 + SUBJECT[0], head.min[1] + tall * 0.47 + SUBJECT[1], head.max[2] - (head.max[2] - head.min[2]) * 0.2 + SUBJECT[2]],
-      head: tall,
-      hands: hands ? (lerp(hands.min, hands.max, 0.5).map((v, k) => v + SUBJECT[k]) as unknown as Vec3) : SUBJECT_GUESS.hands,
-    };
+    return measureSubject(this.youth);
   }
 
   /** 청년이 `dt`초 나아간다 */

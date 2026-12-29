@@ -1,10 +1,13 @@
 import { add, clamp, lerp, normalize, scale, sub, type Vec3 } from '../../lib/math/math';
 import type { CameraView } from '../../runtime/frame';
-import { CAMERA_AREA, SUBJECT_GUESS } from './layout';
+import { CAMERA_AREA, SUBJECT, SUBJECT_GUESS } from './layout';
 
 /** 풀프레임 센서에 담은 16:9 화면 (미터) */
 export const SENSOR = { width: 0.036, height: 0.02025 } as const;
 export const FRAME_ASPECT = SENSOR.width / SENSOR.height;
+
+/** 턱에서 정수리까지 가운데 눈이 있는 높이의 몫 */
+const EYE_LINE = 0.47;
 
 /** 화면에 자리를 맞출 곳 */
 export type Anchor = 'eye' | 'hands';
@@ -30,6 +33,22 @@ export interface Subject {
   /** 머리 높이 (m) */
   readonly head: number;
   readonly hands: Vec3;
+}
+
+interface Bounds {
+  readonly min: Vec3;
+  readonly max: Vec3;
+}
+
+/** 모델에서 잰 상자로 눈·머리·손의 자리를 정한다. 머리를 못 찾으면 정수리(온몸의 꼭대기)에서 어림한 만큼 내려온다 */
+export function measureSubject({ body, head, hands }: { readonly body: Bounds | null; readonly head: Bounds | null; readonly hands: Bounds | null }): Subject {
+  const { eye, head: tall } = SUBJECT_GUESS;
+  const middle = hands ? add(lerp(hands.min, hands.max, 0.5), SUBJECT) : SUBJECT_GUESS.hands;
+  if (!head) return { eye: body ? [eye[0], body.max[1] - tall * (1 - EYE_LINE) + SUBJECT[1], eye[2]] : eye, head: tall, hands: middle };
+  const height = head.max[1] - head.min[1];
+  // 눈은 머리(머리카락 포함) 가운데보다 조금 아래, 앞쪽이다
+  const at: Vec3 = [(head.min[0] + head.max[0]) / 2, head.min[1] + height * EYE_LINE, head.max[2] - (head.max[2] - head.min[2]) * 0.2];
+  return { eye: add(at, SUBJECT), head: height, hands: middle };
 }
 
 export interface ShotInfo {

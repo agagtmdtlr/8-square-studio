@@ -3,7 +3,7 @@ import { cross, dot, normalize, scale, add, sub, type Vec3 } from '../../lib/mat
 import type { CameraView } from '../../runtime/frame';
 import { Director, WHOLE } from './director';
 import { CAMERA_AREA, hitsPaper, INTERVIEWER, PAPER, paperLine, SUBJECT_GUESS } from './layout';
-import { aimAt, blurPerDioptre, crossedLine, farthest, FRAME_ASPECT, frameShare, lensFov, SHOTS, shotView, type ShotName, type Subject } from './shots';
+import { aimAt, blurPerDioptre, crossedLine, farthest, FRAME_ASPECT, frameShare, lensFov, measureSubject, SHOTS, shotView, type ShotName, type Subject } from './shots';
 import { STUDIO_TUNING, TUNED } from './tuning';
 
 const subject: Subject = { eye: SUBJECT_GUESS.eye, head: SUBJECT_GUESS.head, hands: SUBJECT_GUESS.hands };
@@ -66,6 +66,22 @@ describe('인터뷰 스튜디오', () => {
     expect(x).toBeLessThan(-0.25);
     expect(x).toBeGreaterThan(-1);
     expect(Math.abs(y)).toBeLessThan(1);
+  });
+
+  it('머리 크기가 달라도 얼굴 클로즈업 말고는 정수리가 틀 안에 든다', () => {
+    for (const tall of [0.2, 0.25, 0.32, 0.42]) {
+      const box = (min: Vec3, max: Vec3) => ({ min, max });
+      const who = measureSubject({ body: null, head: box([-0.1, 1.05, -0.1], [0.1, 1.05 + tall, 0.1]), hands: null });
+      SHOTS.forEach((info, i) => {
+        if (info.key === 'closeUp' || info.anchor === 'hands') return;
+        const d = director(who);
+        d.select(i, false);
+        const view = shotView(d.shot, d.anchor, who.eye[1], FRAME_ASPECT, 0.1, 30);
+        expect(project(view, FRAME_ASPECT, [0, 1.05 + tall, 0])[1], `${info.title} ${tall}`).toBeLessThan(0.97);
+      });
+    }
+    // 머리 뼈를 못 찾으면 온몸의 꼭대기에서 센다
+    expect(measureSubject({ body: { min: [0, 0, 0], max: [0, 1.4, 0] }, head: null, hands: null }).eye[1]).toBeCloseTo(1.2675, 4);
   });
 
   it('기울이지 않고 겨눈다', () => {

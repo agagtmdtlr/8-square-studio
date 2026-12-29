@@ -27,7 +27,8 @@ export class ClayYouth {
   private idle: GltfClip | null = null;
   private drink: GltfClip | null = null;
   private disposed = false;
-  /** 쉬는 자세의 머리·두 손이 있는 상자 (`node` 기준, 미터). 모델을 받기 전이거나 뼈 이름으로 찾지 못하면 `null` */
+  /** 쉬는 자세의 온몸·머리·두 손이 있는 상자 (`node` 기준, 미터). 모델을 받기 전이거나 뼈 이름으로 찾지 못하면 `null` */
+  body: BoneBounds | null = null;
   head: BoneBounds | null = null;
   hands: BoneBounds | null = null;
 
@@ -85,6 +86,7 @@ export class ClayYouth {
     this.idle.pose(0);
     model.root.updateWorld(true);
     const meshes = model.parts.map((part) => part.mesh);
+    this.body = boneBounds(meshes, /^/);
     this.head = boneBounds(meshes, /head/i);
     this.hands = boneBounds(meshes, /hand/i);
     this.acts = createYouthActs(this.idle.duration, this.drink.duration);
