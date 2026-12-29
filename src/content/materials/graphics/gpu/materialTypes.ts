@@ -1,9 +1,8 @@
 import type { MaterialType } from '../../../../lib/render';
-import { TITANIUM } from '../../shaders/constants';
 
 /**
  * 재질 격자의 gpu 길 재질 타입 (docs/content/materials.md, 포팅 단계 6).
- * 이름은 `materials.<이름>`. 공용 조각(`color`·`noise`·`pbr`)은 `installShading`이 넣는다.
+ * 이름은 `materials.<이름>`. 공용 조각(`color`·`noise`)은 `installShading`이 넣는다.
  * 정점 단계는 모두 같은 꼴: 월드 자리·월드 법선(지오메트리 법선 그대로, three `normalWorldGeometry`)·보기 법선·물체 자리·물체 법선을 넘긴다.
  * 젤리 몸은 `JELLY` 변형으로 물체 자리·법선을 누른다 (`jelly.ts` `squashMatrix`와 같은 식).
  */
@@ -312,72 +311,78 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
 );
 
 /**
- * Brushed Titanium: 결 방향으로 늘어나는 GGX 직사광과 방 환경 반사, 결 줄 (docs/content/materials.md "티타늄 결").
- * 환경은 큐브 자리 `env`(방 환경 이름표). 톤 매핑은 프레임 `tone`.
+ * Brushed Titanium: 가로 결이 난 금속. 창문이 비치는 방 대신 넓고 부드러운 조명 셋을 비추고, 반사를 결에 수직으로 길게 흐린다
+ * (docs/content/materials.md "티타늄 결").
  */
 export const TITANIUM_MATERIAL = body(
   'titanium',
-  /* wgsl */ `#import pbr
-const PI = 3.14159265;
+  /* wgsl */ `${INSIDE}
+const BLUR_TAPS = 5;
 
-fn brushedDirect(n: vec3f, v: vec3f, l: vec3f, t: vec3f, b: vec3f, base: vec3f, roughness: f32, grain: f32, lightColor: vec3f) -> vec3f {
-  let h = normalize(l + v);
-  let NoL = max(dot(n, l), 0.0);
-  let NoV = max(dot(n, v), 1e-4);
-  let NoH = max(dot(n, h), 0.0);
-  let VoH = max(dot(v, h), 0.0);
-  let rough = clamp(roughness, 0.04, 1.0);
-  let a = rough * rough;
-  let along = max(a * (1.0 - grain), 0.002);
-  let across = max(a * (grain + 1.0), 0.002);
-  let th = dot(t, h) / along;
-  let bh = dot(b, h) / across;
-  let s = th * th + bh * bh + NoH * NoH;
-  let D = 1.0 / (along * across * s * s * PI);
-  let k = (rough + 1.0) * (rough + 1.0) / 8.0;
-  let G = NoV / (NoV * (1.0 - k) + k) * (NoL / (NoL * (1.0 - k) + k));
-  let Fr = base + (1.0 - base) * pow(1.0 - VoH, 5.0);
-  return Fr * (D * G) / (NoV * 4.0 * max(NoL, 1e-4)) * lightColor * NoL * PI;
+// 넓은 조명만 있는 스튜디오: 왼쪽 위의 큰 면, 오른쪽의 좁은 면, 바닥에서 되비친 빛
+fn studio(r: vec3f) -> vec3f {
+  let key = smoothstep(0.05, 1.0, dot(r, normalize(vec3f(-0.5, 0.75, 0.55))));
+  let side = smoothstep(0.4, 1.0, dot(r, normalize(vec3f(0.92, 0.1, 0.3))));
+  let floor = smoothstep(0.1, 1.0, -r.y);
+  return vec3f(0.13, 0.135, 0.15) + vec3f(1.5, 1.46, 1.38) * key + vec3f(0.5, 0.54, 0.62) * side + vec3f(0.26, 0.23, 0.2) * floor;
 }
 
-fn lineHash(x: f32) -> f32 {
-  return fract(sin(x * 12.9898) * 43758.5453);
+// 결 한 겹: 높이로 가는 줄을 긋고, 결을 따라서는 천천히 바뀌어 줄이 길게 이어지다 끊긴다. 픽셀보다 가늘면 지운다
+fn brushed(p: vec3f, lines: f32) -> f32 {
+  let fade = clamp(1.5 - fwidth(p.y * lines) * 1.6, 0.0, 1.0);
+  return (valueNoise3(vec3f(p.x * 2.2, p.y * lines, p.z * 2.2)) - 0.5) * fade;
 }
 
 @fragment
 fn fs(input: VertexOut) -> @location(0) vec4f {
   let n = normalize(input.normal);
   let v = normalize(frame.cameraPosition - input.world);
-  let axis = normalize((object.world * vec4f(0.0, 1.0, 0.0, 0.0)).xyz);
-  let ring = cross(axis, n);
-  let t = normalize(select(ring, cross(vec3f(1.0, 0.0, 0.0), n), length(ring) < 1e-3));
-  let b = cross(n, t);
-  let y = input.localNormal.y * ${TITANIUM.lines}.0;
-  let id = floor(y);
-  let line = mix(lineHash(id), lineHash(id + 1.0), smoothstep(0.0, 1.0, fract(y)));
-  let fade = clamp(1.0 - fwidth(y) * 0.8, 0.0, 1.0);
-  let streak = (line - 0.5) * ${TITANIUM.lineContrast * 2} * fade + 1.0;
-  let base = vec3f(${TITANIUM.baseColor.join(', ')});
-  let roughness = ${TITANIUM.roughness} + (line - 0.5) * 0.08 * fade;
-  let direct = brushedDirect(n, v, normalize(frame.lightDirection), t, b, base, roughness, ${TITANIUM.grain}, vec3f(${TITANIUM.lightColor.join(', ')}));
-  let bentTangent = cross(t, v);
-  let bentNormal = cross(bentTangent, t);
-  let bent = normalize(mix(n, bentNormal, ${TITANIUM.envStretch} * (1.0 - roughness)));
-  let rough = clamp(roughness, 0.04, 1.0);
-  let r = reflect(-v, bent);
-  let specularLight = textureSampleLevel(envTexture, envSampler, vec3f(-r.x, r.y, r.z), sqrt(rough) * material.envMaxLod).rgb * ${TITANIUM.envIntensity}.0;
-  let ambient = pbrAmbientLit(n, v, base, 1.0, roughness, vec3f(0.0), specularLight);
-  let color = (direct + ambient) * streak;
-  var mapped = acesFilm(color);
-  if (frame.tone.x > 0.5) {
-    mapped = agxFilm(color * frame.tone.y, frame.tone.z, frame.tone.w);
+  // 결은 몸을 가로로 감는 고리다. 맨 위와 맨 아래(고리가 한 점이 되는 곳)만 몸의 가로 축으로 이어 준다
+  let up = normalize((object.world * vec4f(0.0, 1.0, 0.0, 0.0)).xyz);
+  let axis = normalize((object.world * vec4f(1.0, 0.0, 0.0, 0.0)).xyz);
+  let ring = cross(up, n);
+  let along = normalize(ring + (axis - n * dot(axis, n)) * smoothstep(0.3, 0.0, length(ring)));
+  let across = cross(n, along);
+  let grain = brushed(input.local, 34.0) * 0.7 + brushed(input.local, 78.0) * 0.5;
+  // 홈마다 면이 조금씩 기울어 결에 수직으로 반사가 번진다
+  var light = vec3f(0.0);
+  for (var i = 0; i < BLUR_TAPS; i++) {
+    let tilt = (f32(i) / f32(BLUR_TAPS - 1) - 0.5) * 0.8 + grain * 0.35;
+    light += studio(reflect(-v, normalize(n + across * tilt)));
   }
-  return vec4f(outputFromLinear(mapped), 1.0);
+  light /= f32(BLUR_TAPS);
+  let base = vec3f(0.6, 0.61, 0.64);
+  let fresnel = base + (1.0 - base) * pow(1.0 - max(dot(n, v), 0.0), 5.0) * 0.6;
+  var color = fresnel * light * (1.0 + grain * 0.55);
+  // 이음선은 두 판이 맞물린 홈이다
+  color *= 1.0 - 0.6 * seam(input, 0.012);
+  return vec4f(outputFromLinear(color), 1.0);
 }`,
-  {
-    params: [{ name: 'envMaxLod', type: 'f32', default: 0 }],
-    textures: [{ name: 'env', dimension: 'cube', sampler: { filter: 'linear', mipmapFilter: 'linear' } }],
-  },
+);
+
+/** Toon Shade: 또렷하게 끊긴 세 단계 색과 작은 광택, 이음선을 따라 두른 잉크 띠. 외곽선은 공용 `outline`이 그린다 */
+export const TOON_SHADE_MATERIAL = body(
+  'toon',
+  /* wgsl */ `// 경계를 한 픽셀 폭으로만 풀어 계단 자국을 없앤다
+fn toonStep(edge: f32, x: f32) -> f32 {
+  let soft = max(fwidth(x), 1e-4);
+  return smoothstep(edge - soft, edge + soft, x);
+}
+
+@fragment
+fn fs(input: VertexOut) -> @location(0) vec4f {
+  let n = normalize(input.normal);
+  let l = normalize(frame.lightDirection);
+  let lit = dot(n, l);
+  var color = mix(vec3f(0.3, 0.55, 0.36), vec3f(0.49, 0.74, 0.3), toonStep(0.12, lit));
+  color = mix(color, vec3f(0.65, 0.86, 0.3), toonStep(0.52, lit));
+  let half = normalize(l + normalize(frame.cameraPosition - input.world));
+  color = mix(color, vec3f(0.95, 1.0, 0.8), toonStep(0.988, dot(n, half)));
+  // 이음선은 외곽선과 같은 잉크로 두른 띠다
+  color = mix(color, material.ink, (1.0 - toonStep(0.022, abs(input.local.z))) * step(input.uv.x, 0.3));
+  return vec4f(outputFromSrgb(color), 1.0);
+}`,
+  { params: [{ name: 'ink', type: 'vec3f', default: [0.36, 0.14, 0.72] }] },
 );
 
 /** 이름표: 캔버스 그림(sRGB)을 그대로, 알파 섞기 */
@@ -415,5 +420,6 @@ export const MATERIALS_TYPES: readonly MaterialType[] = [
   SUNSET_MATERIAL,
   CATHODE_MATERIAL,
   TITANIUM_MATERIAL,
+  TOON_SHADE_MATERIAL,
   LABEL_MATERIAL,
 ];
