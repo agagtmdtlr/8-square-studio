@@ -108,9 +108,9 @@
     top: auto;
     left: 8px;
     right: 8px;
-    bottom: calc(env(safe-area-inset-bottom) + 132px);
+    bottom: calc(env(safe-area-inset-bottom) + 54px + var(--studio-bar, 160px));
     width: auto;
-    max-height: 42vh;
+    max-height: 38vh;
   }
 
   .studio-bench-map .studio-map {
