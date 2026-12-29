@@ -1,3 +1,4 @@
+import { assetUrl } from '../../lib/assets/assetUrl';
 import { OrbitCamera } from '../../lib/camera/orbitCamera';
 import { fetchClayYouth } from '../../lib/clay';
 import { clamp, lerp, mat4LookAt, mat4Multiply, mat4PerspectiveZO, normalize, scale, type Vec3 } from '../../lib/math/math';
@@ -41,12 +42,21 @@ const BULB_FADE = 6;
 
 let gpuGraphics: { scene: typeof import('./graphics/gpu/claySetGpuScene'); post: typeof import('../../lib/shading/post/gpu') } | null = null;
 
+/** 세트와 소품 모델(리소스 `clay-set/set`)을 받는다 */
+const fetchSet = (): Promise<ArrayBuffer> =>
+  fetch(assetUrl('clay-set/set')).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`clay-set/set: ${r.status}`))));
+/** 그림 코드와 함께 미리 받기 시작한 세트. 한 번 쓰고 비운다 */
+let earlySet: Promise<ArrayBuffer> | null = null;
+
 type Target = 'lamp' | 'youth' | 'camera';
 
 /** 책상 위 점토 세트에 앉은 청년을 작업등으로 비춰 보는 촬영장 (docs/content/claySet.md) */
 export const claySetContent: ContentDefinition = {
   id: 'clay-set',
   async preload() {
+    earlySet = fetchSet();
+    // 실패는 씬이 받아 알린다. 씬을 만들기 전에 실패해도 처리 안 된 오류로 남지 않게 한다
+    earlySet.catch(() => {});
     if (gpuGraphics) return;
     const [scene, post] = await Promise.all([import('./graphics/gpu/claySetGpuScene'), import('../../lib/shading/post/gpu')]);
     gpuGraphics = { scene, post };
@@ -80,7 +90,9 @@ class ClaySetContent implements ContentInstance {
     this.canvas = ctx.canvas;
     if (!gpuGraphics || !ctx.graphics.renderContext) throw new Error('clay-set: 그림 코드를 먼저 받아야 한다 (preload)');
     const { scene, post } = gpuGraphics;
-    const layer = new scene.ClaySetGpuScene(ctx.graphics.renderContext, fetchClayYouth, ctx.onError);
+    const set = earlySet;
+    earlySet = null;
+    const layer = new scene.ClaySetGpuScene(ctx.graphics.renderContext, { set: () => set ?? fetchSet(), youth: fetchClayYouth }, ctx.onError);
     this.layer = layer;
     ctx.own({ dispose: () => layer.dispose() });
     ctx.own({ dispose: () => (this.canvas.style.cursor = '') });

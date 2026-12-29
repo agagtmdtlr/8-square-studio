@@ -82,6 +82,13 @@ export const BUILDERS = {
     ext: 'glb',
     command: (out) => [blenderPath(), ['--background', '--factory-startup', '--python-exit-code', '1', '--python', 'tools/blender/gamingChair.py', '--', '--out', out]],
   },
+  // 점토 촬영장의 세트와 소품: 저장소의 빚는 코드가 만든 모양을 GLB로 (docs/content/claySet.md "세트 파일")
+  'clay-set/set': {
+    inputs: ['src/content/clay-set/setParts.ts', 'src/content/clay-set/layout.ts', 'src/lib/clay/shapes.ts', 'tools/clay-set/buildSet.mjs', 'tools/clay-set/packScene.ts'],
+    sources: [],
+    ext: 'glb',
+    command: (out) => [process.execPath, ['tools/clay-set/buildSet.mjs', '--out', out]],
+  },
   // Sponza 씬 모델: Khronos glTF Sponza 폴더 묶음(zip)의 그림을 줄여 GLB 하나로 (docs/content/sponza.md)
   'sponza/model': {
     inputs: ['tools/sponza/pack_sponza.py'],
