@@ -1,0 +1,151 @@
+/* 인터뷰 스튜디오의 뷰파인더 (docs/content/interviewStudio.md "뷰파인더"): 16:9 틀, 삼분할 선, 구도 이름, 위에서 본 지도, 카메라 단추 */
+.studio-finder {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  color: #fff4e0;
+  font: 13px/1.45 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+  text-shadow: 0 1px 3px rgb(40 24 16 / 0.7);
+}
+
+.studio-frame {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  border-radius: 10px;
+  box-shadow: 0 0 0 100vmax rgb(24 17 14 / 0.62);
+}
+
+.studio-guides {
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid rgb(255 244 224 / 0.35);
+  border-radius: 10px;
+  background:
+    linear-gradient(to right, transparent calc(33.333% - 0.5px), rgb(255 244 224 / 0.3) 0 calc(33.333% + 0.5px), transparent 0 calc(66.667% - 0.5px), rgb(255 244 224 / 0.3) 0 calc(66.667% + 0.5px), transparent 0),
+    linear-gradient(to bottom, transparent calc(33.333% - 0.5px), rgb(255 244 224 / 0.3) 0 calc(33.333% + 0.5px), transparent 0 calc(66.667% - 0.5px), rgb(255 244 224 / 0.3) 0 calc(66.667% + 0.5px), transparent 0);
+}
+
+.studio-label {
+  position: absolute;
+  left: 18px;
+  max-width: min(60%, 360px);
+}
+
+.studio-label strong {
+  display: block;
+  font-size: 18px;
+  line-height: 1.3;
+}
+
+.studio-label span {
+  display: block;
+  word-break: keep-all;
+}
+
+.studio-label .studio-spec {
+  opacity: 0.8;
+  font-variant-numeric: tabular-nums;
+}
+
+.studio-map {
+  position: absolute;
+  right: 14px;
+  width: clamp(104px, 17vw, 172px);
+  border-radius: 14px;
+  background: rgb(52 37 30 / 0.66);
+}
+
+.studio-bar {
+  position: absolute;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 46px);
+  translate: -50% 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+}
+
+.studio-bar button,
+.studio-tag {
+  min-width: 34px;
+  height: 34px;
+  padding: 0 10px;
+  border: 2px solid rgb(52 37 30 / 0.75);
+  border-radius: 13px 15px 12px 16px;
+  background: var(--clay, #f3e3c6);
+  color: #35251d;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  text-shadow: none;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  transition: translate 0.15s;
+}
+
+.studio-bar button:hover {
+  translate: 0 -2px;
+}
+
+.studio-bar button[aria-pressed='true'] {
+  border-color: #fff4e0;
+  translate: 0 -5px;
+}
+
+.studio-bar button:focus-visible,
+.studio-tag:focus-visible {
+  outline: 2px solid #fff4e0;
+  outline-offset: 2px;
+}
+
+.studio-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  transition: none;
+}
+
+/* 글과 지도는 틀 안 아래쪽, "메인으로" 단추 위 */
+.studio-label,
+.studio-map {
+  bottom: calc(env(safe-area-inset-bottom) + 46px);
+}
+
+/* 좁으면 가운데 단추 줄과 겹치므로 그 위로 올린다 */
+@media (max-width: 1100px) {
+  .studio-label,
+  .studio-map {
+    bottom: calc(env(safe-area-inset-bottom) + 92px);
+  }
+
+  .studio-label {
+    font-size: 12px;
+  }
+
+  .studio-label strong {
+    font-size: 15px;
+  }
+}
+
+/* 세로로 든 휴대폰: 틀이 작으니 글과 지도를 틀 아래에 둔다 */
+@media (max-aspect-ratio: 4 / 5) {
+  .studio-label,
+  .studio-map {
+    top: calc(100% + 12px);
+    bottom: auto;
+  }
+}

@@ -86,7 +86,9 @@ export class PointerControls {
       'wheel',
       (event) => {
         event.preventDefault();
-        if (session.playing) this.frame.wheel += event.deltaY * (event.deltaMode === 1 ? 33 : 1);
+        // Shift를 누르고 굴리면 크롬은 가로로 굴린 것으로 준다
+        const delta = event.deltaY || (event.shiftKey ? event.deltaX : 0);
+        if (session.playing) this.frame.wheel += delta * (event.deltaMode === 1 ? 33 : 1);
       },
       { signal, passive: false },
     );
