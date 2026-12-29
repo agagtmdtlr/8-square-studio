@@ -48,6 +48,11 @@
   word-break: keep-all;
 }
 
+.studio-label .studio-light {
+  margin-top: 4px;
+  color: #ffe2a0;
+}
+
 .studio-label .studio-spec {
   opacity: 0.8;
   font-variant-numeric: tabular-nums;

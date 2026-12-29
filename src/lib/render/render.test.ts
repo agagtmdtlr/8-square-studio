@@ -437,18 +437,22 @@ describe('빛 묶음 (SceneLights)', () => {
 
     const lights = new SceneLights()
       .setSun([1, 0, 0], [2, 2, 2])
-      .setPanels([{ position: [0, 1, 0], normal: [0, 0, 3], color: [4, 5, 6] }], 0.3);
+      .setPanels([{ position: [0, 1, 0], normal: [0, 0, 3], color: [4, 5, 6] }, { position: [0, 2, 0], normal: [0, 1, 0], color: [1, 1, 1], size: 0.8, beam: 3 }], 0.3);
     render.lights = lights;
     render.tone = { kind: 1, exposure: 1.5, saturation: 0.9, contrast: 1.1 };
     render.render(VIEW);
     expect(frame()[at('lightDirection')]).toBeCloseTo(1);
     expect(frame()[at('lightColor')]).toBe(2);
-    expect(frame()[at('panelCount')]).toBe(1);
-    expect(frame()[at('panelSize')]).toBeCloseTo(0.3);
+    expect(frame()[at('panelCount')]).toBe(2);
+    // 크기와 모으는 정도: 밝히지 않은 판은 묶음의 크기와 1
+    expect(frame()[at('panelPosition') + 3]).toBeCloseTo(0.3);
+    expect(frame()[at('panelNormal') + 3]).toBe(1);
+    expect(frame()[at('panelPosition') + 7]).toBeCloseTo(0.8);
+    expect(frame()[at('panelNormal') + 7]).toBe(3);
     expect([...frame().subarray(at('panelNormal'), at('panelNormal') + 3)]).toEqual([0, 0, 1]);
     expect([...frame().subarray(at('panelColor'), at('panelColor') + 3)]).toEqual([4, 5, 6]);
     expect([...frame().subarray(at('tone'), at('tone') + 4)].map((x) => +x.toFixed(2))).toEqual([1, 1.5, 0.9, 1.1]);
-    expect(() => lights.setPanels(new Array(4).fill({ position: [0, 0, 0], normal: [0, 1, 0], color: [1, 1, 1] }))).toThrow(/3개까지/);
+    expect(() => lights.setPanels(new Array(5).fill({ position: [0, 0, 0], normal: [0, 1, 0], color: [1, 1, 1] }))).toThrow(/4개까지/);
   });
 });
 
@@ -787,6 +791,15 @@ describe('판 광원 그림자 기능 (PanelShadowFeature)', () => {
     const data = fake.buffer('panel shadow uniforms')!;
     const params = PANEL_SHADOW_LAYOUT.slot('params').offset / 4;
     expect(Array.from(data.slice(params, params + 4)).map((v) => +v.toFixed(4))).toEqual([2, 0.001, 0.05, 0.0156]);
+    // 빛 지름은 주기 전까지 0이고, 바꿔도 깊이 그림은 다시 그리지 않는다
+    const lens = PANEL_SHADOW_LAYOUT.slot('lens').offset / 4;
+    expect(data[lens]).toBe(0);
+    render.render(VIEW);
+    layers();
+    panels.setDiameter(1, 0.5);
+    render.render(VIEW);
+    expect(layers()).toBe(0);
+    expect(Array.from(fake.buffer('panel shadow uniforms')!.slice(lens + 4, lens + 7)).map((v) => +v.toFixed(2))).toEqual([0.5, 0.1, 40]);
     // 판 0 카메라는 원점을 그림 가운데(자르기 공간 x·y 0)로 본다
     const m = Array.from(data.slice(0, 16));
     expect(m[12]).toBeCloseTo(0);

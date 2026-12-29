@@ -11,7 +11,7 @@ export const TONE_MAPPINGS = { aces: 0, agx: 1, none: 2 } as const;
 export const PBR_OCCLUSION_VIEWS = 16;
 
 /** 화면 빛(판 광원)의 가장 많은 수 (셰이더의 배열 길이, `lib/scene`의 `MAX_PANEL_LIGHTS`와 같다). 메인 페이지는 모니터 둘과 천장 등 하나를 넣는다 */
-export const PBR_SCREEN_LIGHTS = 3;
+export const PBR_SCREEN_LIGHTS = 4;
 
 /** 그림자를 쓰는 화면 빛의 가장 많은 수 (앞쪽 화면 빛부터). 메인 페이지는 모니터 둘 (2026-12-17) */
 export const PBR_SCREEN_SHADOWS = 2;

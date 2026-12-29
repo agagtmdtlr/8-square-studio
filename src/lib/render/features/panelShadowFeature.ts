@@ -45,6 +45,8 @@ export class PanelShadowFeature implements RenderFeature {
   private readonly viewMatrices: Float32Array[];
   private readonly projection = new Float32Array(16);
   private readonly matrices: number[][];
+  /** 판마다 빛 지름 (월드). 0이면 가장자리 폭이 고른 그림자 */
+  private readonly diameters = new Array<number>(PANEL_SHADOW_VIEWS).fill(0);
   private readonly near: number;
   private readonly far: number;
   private count = 0;
@@ -86,6 +88,18 @@ export class PanelShadowFeature implements RenderFeature {
     if (next !== this.count) {
       this.count = next;
       this.dirty = true;
+      this.uniformsDirty = true;
+    }
+    return this;
+  }
+
+  /**
+   * 판 `i`의 빛 지름 (월드). 0보다 크면 막는 것에 가까운 곳은 또렷하고 멀수록 넓게 번진다 (표본이 많아 넓은 화면에서 더 무겁다).
+   * 0(기본)이면 네 점만 읽는다. 다시 그리지 않는다
+   */
+  setDiameter(i: number, diameter: number): this {
+    if (i < this.panels && diameter !== this.diameters[i]) {
+      this.diameters[i] = diameter;
       this.uniformsDirty = true;
     }
     return this;
@@ -134,6 +148,7 @@ export class PanelShadowFeature implements RenderFeature {
     if (this.uniformsDirty) {
       this.block.set('matrices', this.matrices.flat());
       this.block.set('params', [active, this.bias, this.normalBias, 1 / this.size]);
+      this.block.set('lens', this.diameters.flatMap((d) => [d, this.near, this.far, this.projection[0] / 2]));
       this.block.flush(this.buffer);
       this.uniformsDirty = false;
     }

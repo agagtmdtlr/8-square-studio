@@ -10,12 +10,13 @@ import { PlayScreen, type PlayScreenText } from '../../runtime/ui/playScreen';
 import type { ControlHint } from '../../runtime/ui/screenCard';
 import { Director, WHOLE } from './director';
 import type { StudioGpuScene } from './graphics/gpu/studioGpuScene';
+import { contrastOf, LightDesk, LIGHT_MODES, lampSpots, type ModeName } from './lighting';
 import { blurPerDioptre, frameShare, SHOTS, shotView, type ShotName } from './shots';
-import { PAPERS, STUDIO_PASS_OPTIONS, STUDIO_TUNING, TUNED } from './tuning';
+import { PAPERS, STUDIO_PASS_OPTIONS, STUDIO_TUNING, TUNED, tunedLight } from './tuning';
 import { Viewfinder } from './viewfinder';
 
 const SCREEN_TEXT: PlayScreenText = {
-  ready: ['인터뷰 스튜디오', '한 사람을 카메라 8대로 찍어 보며 구도가 바꾸는 분위기를 견줘 보세요.', '시작하기'],
+  ready: ['인터뷰 스튜디오', '한 사람을 카메라 8대와 조명 7가지로 찍어 보며 달라지는 분위기를 견줘 보세요.', '시작하기'],
   paused: ['일시 정지', '버튼을 누르면 이어서 찍습니다.', '계속하기'],
   over: ['끝났습니다', '버튼을 누르면 처음부터 다시 합니다.', '다시 하기'],
 };
@@ -27,7 +28,7 @@ const CONTROLS: readonly ControlHint[] = [
   [['↑', '↓', '←', '→'], '화면에서 인물 자리'],
   [['F'], '렌즈를 바꿔도 얼굴 크기 지키기'],
   [['C'], '옮겨 가기, 바로 자르기'],
-  [['B'], '배경 종이 색'],
+  [['L', 'B'], '조명, 종이 색 바꾸기 (Shift는 거꾸로)'],
   [['G', 'H'], '안내선, 글자 숨기기'],
   [['R'], '처음 구도로'],
   [['Esc'], '일시 정지'],
@@ -35,8 +36,8 @@ const CONTROLS: readonly ControlHint[] = [
 const NEAR = 0.1;
 const FAR = 30;
 
-type Tool = 'keepFace' | 'cut' | 'paper' | 'guides' | 'text' | 'reset';
-const KEYS: Readonly<Record<string, Tool>> = { KeyF: 'keepFace', KeyC: 'cut', KeyB: 'paper', KeyG: 'guides', KeyH: 'text', KeyR: 'reset' };
+type Tool = 'light' | 'keepFace' | 'cut' | 'paper' | 'guides' | 'text' | 'reset';
+const KEYS: Readonly<Record<string, Tool>> = { KeyF: 'keepFace', KeyC: 'cut', KeyL: 'light', KeyB: 'paper', KeyG: 'guides', KeyH: 'text', KeyR: 'reset' };
 
 let gpuGraphics: { scene: typeof import('./graphics/gpu/studioGpuScene'); post: typeof import('../../lib/shading/post/gpu') } | null = null;
 
@@ -59,6 +60,7 @@ class InterviewStudio implements ContentInstance {
   private readonly canvas: HTMLCanvasElement;
   private readonly layer: StudioGpuScene;
   private readonly director: Director;
+  private readonly desk = new LightDesk((name: ModeName) => tunedLight(name));
   private readonly finder: Viewfinder;
   private readonly passes: ScreenPassList<ScreenPass>;
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -82,7 +84,7 @@ class InterviewStudio implements ContentInstance {
     this.layer = layer;
     ctx.own({ dispose: () => layer.dispose() });
     this.director = new Director((name: ShotName) => TUNED[name], () => layer.subject);
-    this.finder = ctx.own(new Viewfinder(ctx.session, (index) => this.select(index)));
+    this.finder = ctx.own(new Viewfinder(ctx.session, { camera: (index) => this.select(index), light: () => this.use('light'), paper: () => this.use('paper') }));
     const abort = new AbortController();
     ctx.own({ dispose: () => abort.abort() });
     window.addEventListener(
@@ -91,10 +93,23 @@ class InterviewStudio implements ContentInstance {
         if (!ctx.session.playing || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
         const digit = /^(?:Digit|Numpad)([0-8])$/.exec(event.code);
         if (digit) this.select(Number(digit[1]) - 1);
-        else if (KEYS[event.code]) this.use(KEYS[event.code]);
+        else if (KEYS[event.code]) this.use(KEYS[event.code], event.shiftKey ? -1 : 1);
       },
       { signal: abort.signal },
     );
+    // 주소로 고른 조명과 종이, 카메라 (`&light=5&paper=4&camera=7`): 고른 화면을 그대로 열거나 사진 도구로 찍을 때
+    const query = new URLSearchParams(window.location.search);
+    const pick = (name: string, count: number) => {
+      const n = Number(query.get(name));
+      return Number.isInteger(n) && n >= 1 && n <= count ? n - 1 : null;
+    };
+    this.desk.index = pick('light', LIGHT_MODES.length) ?? 0;
+    this.paper = pick('paper', PAPERS.length) ?? 0;
+    const camera = pick('camera', SHOTS.length);
+    if (camera !== null || query.get('camera') === '0') {
+      if (camera !== null) this.director.select(camera, false);
+      this.started = true;
+    }
     // 시작하면 전체 보기에서 첫 카메라로 옮겨 간다
     ctx.own(
       ctx.session.subscribe((phase) => {
@@ -113,7 +128,7 @@ class InterviewStudio implements ContentInstance {
     };
     ctx.graphics.setScreenPasses(chain());
     ctx.own(STUDIO_TUNING.onChange(() => ctx.graphics.setScreenPasses(chain()), 'post', 'chain'));
-    this.debug = { director: this.director, layer };
+    this.debug = { director: this.director, desk: this.desk, layer };
   }
 
   private select(index: number): void {
@@ -122,10 +137,12 @@ class InterviewStudio implements ContentInstance {
     this.director.select(index, glide);
   }
 
-  private use(tool: Tool): void {
+  /** `step`이 -1이면 앞의 조명이나 종이로 (Shift) */
+  private use(tool: Tool, step = 1): void {
     if (tool === 'keepFace') this.director.keepFace = !this.director.keepFace;
+    else if (tool === 'light') this.desk.next(step);
     else if (tool === 'cut') this.cut = !this.cut;
-    else if (tool === 'paper') this.paper = (this.paper + 1) % PAPERS.length;
+    else if (tool === 'paper') this.paper = (this.paper + step + PAPERS.length) % PAPERS.length;
     else if (tool === 'guides') this.guides = !this.guides;
     else if (tool === 'text') this.text = !this.text;
     else this.director.reset();
@@ -150,6 +167,7 @@ class InterviewStudio implements ContentInstance {
     if (!this.calm.matches) layer.stepYouth(seconds);
     const { info, index } = director;
     layer.stage({ interviewer: info.interviewer === true, gear: info.gear === true, cameras: index === WHOLE }, this.paper, seconds, this.justCut);
+    this.desk.update(seconds, TUNED.lens.fade, this.justCut || this.calm.matches);
     this.justCut = false;
   }
 
@@ -157,7 +175,7 @@ class InterviewStudio implements ContentInstance {
     const { director, layer } = this;
     const { eye } = layer.subject;
     const { shot, anchor, index } = director;
-    layer.light(eye);
+    layer.light(this.desk.now, eye);
     const spots = SHOTS.map((_, i) => director.place(i));
     if (layer.camerasShown) spots.forEach(({ position, anchor: at }, i) => layer.placeRig(i, position, at));
     const camera = shotView(shot, anchor, eye[1], this.aspect, NEAR, FAR);
@@ -165,11 +183,11 @@ class InterviewStudio implements ContentInstance {
     this.finder.update({
       index, info: director.info, shot, anchor, position: camera.position,
       edited: director.edited, keepFace: director.keepFace, aspect: this.aspect, guides: this.guides, text: this.text,
-      spots: spots.map((s) => s.position),
+      spots: spots.map((s) => s.position), light: { mode: this.desk.mode, contrast: contrastOf(this.desk.now), lamps: lampSpots(this.desk.now, eye) },
       tags: index === WHOLE && !director.gliding ? this.tagPlaces(camera, spots.map((s) => s.position)) : null,
     });
     const r = TUNED.room;
-    return { camera, environment: { lightDirection: [0, 1, 0], lightColor: [0, 0, 0], skyColor: r.sky, groundColor: r.ground, background: r.background } };
+    return { camera, environment: { lightDirection: [0, 1, 0], lightColor: [0, 0, 0], skyColor: [0, 0, 0], groundColor: [0, 0, 0], background: r.background } };
   }
 
   /** 초점은 늘 자리를 맞춘 곳(눈이나 손)에 둔다. 흐림은 렌즈와 조리개에서 나온다 */

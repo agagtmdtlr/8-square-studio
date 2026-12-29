@@ -41,7 +41,7 @@
 
 - 해: `setSun(방향, 색)` (방향은 표면에서 빛 쪽, 길이 상관없음, 색은 선형 RGB), 그림자 둘레 `setShadow({ center, radius, bias?, normalBias? })`.
 - 앰비언트: `setAmbient(하늘, 땅, 위쪽?)`. 방 빛 세기 `setRoom(n)` (환경 큐브 맵을 옮기는 단계 6에서 쓴다).
-- 판 광원: `setPanels([{ position, normal, color }], 크기)`, 최대 `MAX_PANEL_LIGHTS`(3, `PBR_SCREEN_LIGHTS`와 같다). 넘으면 예외.
+- 판 광원: `setPanels([{ position, normal, color }], 크기)`, 최대 `MAX_PANEL_LIGHTS`(4, `PBR_SCREEN_LIGHTS`와 같다). 넘으면 예외. 판마다 크기(`size`, 없으면 묶음의 크기)와 빛을 모으는 정도(`beam`, 1이 넓게 퍼지는 판, 크면 스포트라이트)를 따로 줄 수 있다.
 - `SceneLights.fromEnvironment(environment)`: 실행 틀의 `Environment`에서 해·하늘·땅을 옮겨 담는다. 묶음이 없으면 render 층이 이것으로 채운다.
 - 값이 바뀔 때만 `version`이 오른다. three 길의 `lib/shading/sceneLights.ts`(텍스처·공유 uniform이 three 객체)는 단계 8e에 지웠다 ([sceneLights.md](sceneLights.md)).
 

@@ -1,6 +1,7 @@
 import type { Vec3 } from '../../lib/math/math';
 import type { PlaySession } from '../../runtime/session';
 import { INTERVIEWER, PAPER, paperLine } from './layout';
+import type { LightMode, lampSpots } from './lighting';
 import { CAMERA_COLORS, crossedLine, frameShare, lensFov, FRAME_ASPECT, SHOTS, type Shot, type ShotInfo } from './shots';
 import { WHOLE } from './director';
 import './viewfinder.css';
@@ -25,6 +26,7 @@ export interface FinderView {
   readonly text: boolean;
   /** 카메라마다 서 있는 자리 */
   readonly spots: readonly Vec3[];
+  readonly light: { readonly mode: LightMode; readonly contrast: number; readonly lamps: ReturnType<typeof lampSpots> };
   /** 전체 보기에서 카메라 머리 위의 화면 자리 (0~1, 왼쪽 위에서). 없으면 숨긴다 */
   readonly tags: readonly (readonly [number, number] | null)[] | null;
 }
@@ -35,6 +37,15 @@ const heightWord = (rise: number): string => (rise > 0.12 ? '눈보다 높게' :
 /** 화면에 적는 렌즈·거리·각도 */
 export const specOf = (shot: Shot): string => `${Math.round(shot.lens)}mm · ${shot.distance.toFixed(1)}m · ${Math.abs(Math.round(shot.angle))}도 · ${heightWord(shot.rise)}`;
 
+/** 명암비를 말로 */
+const contrastText = (contrast: number): string => (contrast === 0 ? '얼굴을 비추는 등 없음' : contrast > 12 ? '명암 아주 셈' : `명암 ${contrast < 3 ? contrast.toFixed(1) : Math.round(contrast)}:1`);
+
+export interface FinderActions {
+  camera(index: number): void;
+  light(): void;
+  paper(): void;
+}
+
 /** 뷰파인더 겹판 (HTML). 플레이 중에만 보인다 */
 export class Viewfinder {
   private readonly root = document.createElement('div');
@@ -44,39 +55,45 @@ export class Viewfinder {
   private readonly title = document.createElement('strong');
   private readonly note = document.createElement('span');
   private readonly spec = document.createElement('span');
+  private readonly light = document.createElement('span');
   private readonly bar = document.createElement('div');
   private readonly buttons: HTMLButtonElement[] = [];
   private readonly tags: HTMLButtonElement[];
   private readonly map = new FloorMap();
   private readonly stop: () => void;
 
-  constructor(session: PlaySession, select: (index: number) => void) {
+  constructor(session: PlaySession, actions: FinderActions) {
     this.root.className = 'studio-finder';
     this.frame.className = 'studio-frame';
     this.guides.className = 'studio-guides';
     this.label.className = 'studio-label';
     this.spec.className = 'studio-spec';
     this.bar.className = 'studio-bar';
-    this.label.append(this.title, this.note, this.spec);
+    this.light.className = 'studio-light';
+    this.label.append(this.title, this.note, this.spec, this.light);
     this.frame.append(this.guides, this.label, this.map.root);
-    const button = (index: number, text: string, label: string, className = '') => {
+    const button = (text: string, label: string, press: () => void, className = '') => {
       const element = document.createElement('button');
       element.type = 'button';
       element.textContent = text;
       element.title = label;
       element.setAttribute('aria-label', label);
       if (className) element.className = className;
-      if (index !== WHOLE) element.style.setProperty('--clay', hex(CAMERA_COLORS[index]));
       element.addEventListener('click', () => {
-        select(index);
+        press();
         // 단추가 초점을 잡고 있으면 키가 단추로 간다
         element.blur();
       });
       return element;
     };
-    this.buttons.push(button(WHOLE, '전체', '스튜디오 전체 (0)'), ...SHOTS.map((s, i) => button(i, `${i + 1}`, `${s.title} (${i + 1})`)));
-    this.tags = SHOTS.map((s, i) => button(i, `${i + 1}`, s.title, 'studio-tag'));
-    this.bar.append(...this.buttons);
+    const camera = (index: number, className = '') => {
+      const element = button(`${index + 1}`, `${SHOTS[index].title} (${index + 1})`, () => actions.camera(index), className);
+      element.style.setProperty('--clay', hex(CAMERA_COLORS[index]));
+      return element;
+    };
+    this.buttons.push(button('전체', '스튜디오 전체 (0)', () => actions.camera(WHOLE)), ...SHOTS.map((_, i) => camera(i)));
+    this.tags = SHOTS.map((_, i) => camera(i, 'studio-tag'));
+    this.bar.append(...this.buttons, button('조명', '조명 바꾸기 (L)', () => actions.light()), button('종이', '배경 종이 색 바꾸기 (B)', () => actions.paper()));
     this.root.append(this.frame, ...this.tags, this.bar);
     document.body.append(this.root);
     this.stop = session.subscribe(() => (this.root.hidden = !session.playing));
@@ -98,13 +115,15 @@ export class Viewfinder {
     write(this.note, crossedLine(shot) && !whole ? '180도 선을 넘었어요. 보는 쪽이 뒤집혀 보여요' : info.note);
     this.spec.hidden = whole;
     write(this.spec, `${specOf(shot)}${view.keepFace ? ' · 얼굴 크기 지킴' : ''}${view.edited ? ' · 손본 구도' : ''}`);
+    const { mode, contrast } = view.light;
+    write(this.light, `조명: ${mode.title}. ${mode.note} (${contrastText(contrast)})`);
     this.buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(i - 1 === index)));
     this.tags.forEach((tag, i) => {
       const at = view.text ? view.tags?.[i] : null;
       tag.hidden = !at;
       if (at) tag.style.transform = `translate(${(at[0] * 100).toFixed(2)}vw, ${(at[1] * 100).toFixed(2)}vh) translate(-50%, -100%)`;
     });
-    if (!whole && view.guides) this.map.draw(index, shot, view.position, view.anchor, view.spots);
+    if (!whole && view.guides) this.map.draw(view);
   }
 
   dispose(): void {
@@ -122,6 +141,8 @@ class FloorMap {
   readonly root = document.createElementNS(SVG, 'svg');
   private readonly line = shape('line', { 'stroke-width': 0.05, 'stroke-dasharray': '0.16 0.12' });
   private readonly cone = shape('path', { 'fill-opacity': 0.42 });
+  /** 조명: 밝을수록 큰 마름모 */
+  private readonly lamps = Array.from({ length: 4 }, () => shape('path', { fill: '#ffd76a' }));
   private readonly dots = SHOTS.map((_, i) => shape('circle', { fill: hex(CAMERA_COLORS[i]) }));
 
   constructor() {
@@ -137,15 +158,20 @@ class FloorMap {
       shape('path', { d: paper, fill: 'none', stroke: '#f3e3c6', 'stroke-width': 0.12, 'stroke-linecap': 'round' }),
       this.line,
       this.cone,
-      shape('circle', { cx: sx, cy: sz, r: 0.2, fill: '#6f8f86' }),
+      shape('circle', { cx: sx, cy: sz, r: 0.2, fill: '#c98b3c' }),
       shape('circle', { cx: 0, cy: 0, r: 0.24, fill: '#fff4e0' }),
       // 코: 보는 쪽
       shape('path', { d: 'M-0.1 0.2L0.1 0.2L0 0.4Z', fill: '#fff4e0' }),
+      ...this.lamps,
       ...this.dots,
     );
   }
 
-  draw(index: number, shot: Shot, position: Vec3, anchor: Vec3, spots: readonly Vec3[]): void {
+  draw({ index, shot, position, anchor, spots, light }: FinderView): void {
+    light.lamps.forEach(({ at, power }, i) => {
+      const size = power > 0.02 ? 0.12 + 0.1 * Math.min(1, power / 3) : 0;
+      this.lamps[i].setAttribute('d', `M${(at[0] - size).toFixed(3)} ${at[2].toFixed(3)}L${at[0].toFixed(3)} ${(at[2] - size).toFixed(3)}L${(at[0] + size).toFixed(3)} ${at[2].toFixed(3)}L${at[0].toFixed(3)} ${(at[2] + size).toFixed(3)}Z`);
+    });
     this.line.setAttribute('stroke', crossedLine(shot) ? '#ff5a4a' : '#fff4e0');
     const [x, , z] = position;
     const toward = Math.atan2(anchor[0] - x, anchor[2] - z);

@@ -119,9 +119,9 @@ RenderContext ─ 창구 (장치가 바뀌어도 남는다): materials(MaterialR
 
 모든 재질이 같은 프레임 묶음(`frame`)으로 빛을 읽는다. 재질마다 빛을 넣지 않는다.
 
-- `RenderContext.lights`(scene 층 `SceneLights`, [scene.md](scene.md) "빛 묶음")가 있으면 그 해·하늘·땅·위쪽·판 광원(최대 3)·방 빛 세기를, 없으면 `FrameView.environment`의 해·하늘·땅을 쓴다.
+- `RenderContext.lights`(scene 층 `SceneLights`, [scene.md](scene.md) "빛 묶음")가 있으면 그 해·하늘·땅·위쪽·판 광원(최대 4)·방 빛 세기를, 없으면 `FrameView.environment`의 해·하늘·땅을 쓴다.
 - `RenderContext.tone`: 톤 매핑 `{ kind: 0 ACES | 1 AgX | 2 없음, exposure, saturation, contrast }` (옛 three 길 `PBR_TONE`·`PBR_TONE_CONTRAST`). 공용 PBR의 `toneMap`이 읽는다.
-- 판 광원은 uniform 배열(`array<vec4f, 3>`, gpu 층 `UniformField.count`)이다.
+- 판 광원은 uniform 배열(`array<vec4f, 4>`, gpu 층 `UniformField.count`)이다. 자리의 w가 판 크기, 법선의 w가 빛을 모으는 정도다.
 
 ## 그리는 차례
 

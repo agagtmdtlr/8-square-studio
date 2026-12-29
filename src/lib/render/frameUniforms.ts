@@ -22,8 +22,6 @@ export const FRAME_LAYOUT = new UniformLayout('Frame', [
   /** 판 광원 수 (0~`MAX_PANEL_LIGHTS`) */
   { name: 'panelCount', type: 'f32' },
   { name: 'groundColor', type: 'vec3f' },
-  /** 판 크기 (월드, 가까운 곳 감쇠를 누른다) */
-  { name: 'panelSize', type: 'f32' },
   /** 반구 앰비언트의 위쪽 (단위 벡터) */
   { name: 'up', type: 'vec3f' },
   /** 방 빛 세기 (환경 큐브 맵이 있는 재질이 곱한다) */
@@ -40,7 +38,7 @@ export const FRAME_LAYOUT = new UniformLayout('Frame', [
   { name: 'clay', type: 'f32' },
   /** 톤 매핑: x 종류(0 ACES 근사식, 1 AgX, 2 없음), y AgX 노출, z AgX 채도, w AgX 대비 (three 길 `PBR_TONE`·`PBR_TONE_CONTRAST`) */
   { name: 'tone', type: 'vec4f', default: [0, 1, 1, 1] },
-  /** 판 광원: 자리(xyz), 법선(xyz), 색(rgb). w는 비워 둔다 */
+  /** 판 광원: 자리(xyz)와 크기(w, 가까운 곳 감쇠를 누른다), 법선(xyz)과 빛을 모으는 정도(w, 1이 보통), 색(rgb) */
   { name: 'panelPosition', type: 'vec4f', count: MAX_PANEL_LIGHTS },
   { name: 'panelNormal', type: 'vec4f', count: MAX_PANEL_LIGHTS },
   { name: 'panelColor', type: 'vec4f', count: MAX_PANEL_LIGHTS },
@@ -87,10 +85,12 @@ export const PANEL_SHADOW_VIEWS = 4;
 /**
  * 판 광원 그림자 uniform (그룹 1 자리 7, docs/lib/render/sceneReads.md "판 광원 그림자"): 판 광원 i마다 월드 → 깊이 그림 자르기 공간 행렬,
  * `params` = (그림자를 쓰는 판 수, 깊이 치우침, 법선 쪽으로 밀어 읽는 거리(월드), 칸 크기 1/그림 크기). 판 수가 0이면 `panelShadow`가 1(다 받음)을 낸다.
+ * `lens` = 판마다 (빛 지름(월드), near, far, 거리 1에서 월드 1이 그림에서 차지하는 몫). 지름이 0이면 가장자리 폭이 고른 그림자다.
  */
 export const PANEL_SHADOW_LAYOUT = new UniformLayout('PanelShadowData', [
   { name: 'matrices', type: 'mat4x4f', count: PANEL_SHADOW_VIEWS },
   { name: 'params', type: 'vec4f' },
+  { name: 'lens', type: 'vec4f', count: PANEL_SHADOW_VIEWS },
 ]);
 
 /**

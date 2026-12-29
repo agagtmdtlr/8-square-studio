@@ -3,6 +3,8 @@ import { BLOOM_PARAMS } from '../../lib/shading/post/passes/bloom/params';
 import { passChainParam, type PassModuleName } from '../../lib/shading/post/passes/modules';
 import { SSAO_PARAMS } from '../../lib/shading/post/passes/ssao/params';
 import { defineTuning } from '../../lib/tuning';
+import type { NumberParam } from '../../lib/tuning/schema';
+import { LAMP_TITLES, LAMPS, LIGHT_MODES, type LampName, type LampSetting, type LightSetting, type ModeName } from './lighting';
 import { LIMITS, SHOTS, type ShotName } from './shots';
 import saved from './tuning.json';
 
@@ -34,14 +36,31 @@ const shotPage = (name: ShotName) => {
   } as const;
 };
 
-const lightParams = (d: { angle: number; height: number; distance: number; strength: number; color: readonly [number, number, number] }) =>
-  ({
-    strength: { type: 'number', default: d.strength, min: 0, max: 60, step: 0.5, label: '세기' },
-    color: { type: 'color', default: d.color, space: 'linear', label: '색' },
-    angle: { type: 'number', default: d.angle, min: -180, max: 180, step: 1, label: '각도(도)', help: '0이 인물의 정면, +가 카메라들이 선 쪽' },
-    height: { type: 'number', default: d.height, min: 0.2, max: 3.5, step: 0.05, label: '높이(m)' },
-    distance: { type: 'number', default: d.distance, min: 0.6, max: 4, step: 0.05, label: '거리(m)' },
-  }) as const;
+/** 조명 모드 한 벌의 페이지: 등마다 일곱 값 (`keyPower`, `keyKelvin`…)과 둘레 빛 */
+const lightPage = (name: ModeName) => {
+  const { title, setting } = LIGHT_MODES.find((m) => m.key === name)!;
+  const params: Record<string, NumberParam> = {};
+  for (const lamp of LAMPS) {
+    const group = LAMP_TITLES[lamp];
+    for (const [key, range] of Object.entries(LAMP_RANGES) as [keyof LampSetting, Omit<NumberParam, 'type' | 'default'>][])
+      params[lampParam(lamp, key)] = { type: 'number', default: setting.lamps[lamp][key], ...range, group };
+  }
+  params.ambient = { type: 'number', default: setting.ambient, min: 0, max: 3, step: 0.01, label: '둘레 빛', group: '방' };
+  params.ambientKelvin = { type: 'number', default: setting.ambientKelvin, min: 1700, max: 12000, step: 50, label: '둘레 빛 색온도(K)', group: '방' };
+  return { label: `조명: ${title}`, files: ['lighting.ts'], params };
+};
+
+const lampParam = (lamp: LampName, key: keyof LampSetting): string => `${lamp}${key[0].toUpperCase()}${key.slice(1)}`;
+
+const LAMP_RANGES: Readonly<Record<keyof LampSetting, Omit<NumberParam, 'type' | 'default'>>> = {
+  power: { min: 0, max: 12, step: 0.05, label: '밝기', help: '비추는 곳에 닿는 밝기. 등을 옮겨도 그대로다. 0이면 끈다' },
+  kelvin: { min: 1700, max: 12000, step: 50, label: '색온도(K)' },
+  angle: { min: -180, max: 200, step: 1, label: '각도(도)', help: '0이 인물의 정면, +가 카메라들이 선 쪽' },
+  height: { min: 0.1, max: 3.6, step: 0.05, label: '높이(m)' },
+  distance: { min: 0.1, max: 4, step: 0.05, label: '거리(m)' },
+  size: { min: 0.05, max: 2.5, step: 0.05, label: '크기(m)', help: '크면 그림자가 부드럽다' },
+  beam: { min: 1, max: 20, step: 0.5, label: '모으기', help: '1은 넓게 퍼지고, 크면 좁은 스포트라이트' },
+};
 
 /** 인터뷰 스튜디오의 튜닝 값 (docs/content/interviewStudio.md). GPU와 DOM에 의존하지 않는다 */
 export const STUDIO_TUNING = defineTuning(
@@ -62,14 +81,20 @@ export const STUDIO_TUNING = defineTuning(
       params: {
         stop: { type: 'number', default: 2, min: 1.2, max: 11, step: 0.1, label: '조리개(f)', help: '작을수록 배경이 흐리다' },
         sharp: { type: 'number', default: 0.14, min: 0, max: 1, step: 0.01, label: '선명한 깊이(m)', help: '눈 앞뒤로 이만큼은 흐리지 않는다' },
+        whiteBalance: { type: 'number', default: 4600, min: 2500, max: 9000, step: 50, label: '화이트 밸런스(K)', help: '이 색온도의 빛이 희게 보인다. 낮추면 화면이 푸르고 높이면 노랗다' },
+        fade: { type: 'number', default: 1, min: 0.1, max: 4, step: 0.1, label: '조명이 바뀌는 시간(초)' },
         glide: { type: 'number', default: 1.3, min: 0.2, max: 4, step: 0.1, label: '옮겨 가는 시간(초)' },
       },
     },
-    key: { label: '주광 (큰 소프트박스)', params: lightParams({ angle: -48, height: 1.95, distance: 1.9, strength: 10.5, color: [1, 0.86, 0.7] }) },
-    fill: { label: '보조광', params: lightParams({ angle: -8, height: 2.05, distance: 3.2, strength: 9, color: [0.92, 0.94, 1] }) },
-    rim: { label: '뒷빛', params: lightParams({ angle: 158, height: 2.3, distance: 1.7, strength: 5.5, color: [1, 0.9, 0.76] }) },
+    classic: lightPage('classic'),
+    bright: lightPage('bright'),
+    window: lightPage('window'),
+    evening: lightPage('evening'),
+    rembrandt: lightPage('rembrandt'),
+    overhead: lightPage('overhead'),
+    silhouette: lightPage('silhouette'),
     room: {
-      label: '배경 종이와 둘레 빛',
+      label: '배경 종이와 방',
       files: ['graphics/gpu/studioGpuScene.ts'],
       params: {
         stone: { type: 'color', default: [0.72, 0.66, 0.6], space: 'srgb', label: '종이 1: 따뜻한 회색' },
@@ -77,11 +102,9 @@ export const STUDIO_TUNING = defineTuning(
         sage: { type: 'color', default: [0.54, 0.64, 0.54], space: 'srgb', label: '종이 3: 세이지' },
         navy: { type: 'color', default: [0.21, 0.26, 0.36], space: 'srgb', label: '종이 4: 먹 남색' },
         brick: { type: 'color', default: [0.68, 0.36, 0.27], space: 'srgb', label: '종이 5: 벽돌' },
-        sky: { type: 'color', default: [0.34, 0.33, 0.36], space: 'linear', label: '위에서 오는 둘레 빛' },
-        ground: { type: 'color', default: [0.26, 0.2, 0.15], space: 'linear', label: '바닥에서 되비친 빛' },
-        ambient: { type: 'number', default: 0.5, min: 0, max: 3, step: 0.02, label: '둘레 빛 세기' },
+        bounce: { type: 'color', default: [0.62, 0.48, 0.37], space: 'linear', label: '바닥이 되비치는 색', help: '둘레 빛이 바닥에 튕겨 아래에서 올라오는 몫' },
         background: { type: 'color', default: [0.09, 0.075, 0.07], space: 'srgb', label: '벽 너머 색' },
-        shadowBias: { type: 'number', default: 0.012, min: 0, max: 0.1, step: 0.001, label: '그림자 밀어 읽기' },
+        shadowBias: { type: 'number', default: 0.022, min: 0, max: 0.1, step: 0.001, label: '그림자 밀어 읽기' },
         prints: { type: 'number', default: 0.8, min: 0, max: 4, step: 0.05, label: '점토 손자국 깊이' },
       },
     },
@@ -93,11 +116,11 @@ export const STUDIO_TUNING = defineTuning(
   saved,
   {
     look: [
-      { ref: 'key.strength', group: '빛', label: '주광 세기' },
-      { ref: 'key.color', group: '빛', label: '주광 색' },
-      { ref: 'fill.strength', group: '빛', label: '보조광 세기' },
-      { ref: 'rim.strength', group: '빛', label: '뒷빛 세기' },
-      { ref: 'room.ambient', group: '둘레 빛', label: '둘레 빛 세기' },
+      { ref: 'classic.keyPower', group: '빛', label: '기본 삼점: 주광' },
+      { ref: 'classic.fillPower', group: '빛', label: '기본 삼점: 보조광' },
+      { ref: 'classic.rimPower', group: '빛', label: '기본 삼점: 뒷빛' },
+      { ref: 'classic.ambient', group: '둘레 빛', label: '기본 삼점: 둘레 빛' },
+      { ref: 'lens.whiteBalance', group: '색', label: '화이트 밸런스' },
       { ref: 'room.stone', group: '색', label: '첫 종이 색' },
       { ref: 'ssao.intensity', group: '그림자', label: '구석 그늘 (SSAO)' },
       { ref: 'lens.stop', group: '후처리', label: '조리개 (배경 흐림)' },
@@ -109,4 +132,10 @@ export const STUDIO_TUNING = defineTuning(
 export const TUNED = STUDIO_TUNING.values;
 
 export const PAPERS = ['stone', 'cream', 'sage', 'navy', 'brick'] as const;
-export const LIGHTS = ['key', 'fill', 'rim'] as const;
+
+/** 조명 모드의 저장된 값 */
+export function tunedLight(name: ModeName): LightSetting {
+  const t: Readonly<Record<string, number>> = TUNED[name];
+  const lamp = (l: LampName) => Object.fromEntries((Object.keys(LAMP_RANGES) as (keyof LampSetting)[]).map((key) => [key, t[lampParam(l, key)]])) as unknown as LampSetting;
+  return { lamps: { key: lamp('key'), fill: lamp('fill'), rim: lamp('rim'), back: lamp('back') }, ambient: t.ambient, ambientKelvin: t.ambientKelvin };
+}
