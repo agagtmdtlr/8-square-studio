@@ -1,4 +1,4 @@
-import { GeometryWriter, type Geometry } from '../../lib/geometry';
+import { GeometryAttribute, GeometryWriter, type Geometry } from '../../lib/geometry';
 
 /**
  * 샘플의 몸 "뭉게 쿠션" (docs/content/materials.md "몸"): 원 다섯을 부드럽게 이은 윤곽을 앞뒤로 부풀리고, 둘레에 납작한 이음선 띠를 두른다.
@@ -120,6 +120,50 @@ export function cushionHit(origin: Vec3, dir: Vec3): [number, number, number] | 
   return null;
 }
 
+/** 그늘을 잴 거리들과 방향 수 */
+const SHADE_REACH = [0.07, 0.16, 0.3];
+const SHADE_WAYS = 8;
+/** 그늘을 잴 때 읽는 높이 판: 한 칸의 크기. 꼭짓점마다 높이 식을 스물네 번 푸는 대신 판에서 읽는다 */
+const HEIGHT_CELL = 0.03;
+/** 그늘의 짙기 */
+const SHADE_DEPTH = 1.7;
+
+/** `cushionHeight`를 미리 구워 둔 판. 칸 사이는 이어 읽는다 (그늘처럼 흐린 값에만 쓴다) */
+function heightGrid(): (x: number, y: number) => number {
+  const half = Math.ceil((BODY_RADIUS + SHADE_REACH[SHADE_REACH.length - 1]) / HEIGHT_CELL) + 1;
+  const size = half * 2 + 1;
+  const heights = new Float32Array(size * size);
+  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) heights[j * size + i] = cushionHeight((i - half) * HEIGHT_CELL, (j - half) * HEIGHT_CELL);
+  return (x, y) => {
+    const u = x / HEIGHT_CELL + half;
+    const v = y / HEIGHT_CELL + half;
+    const i = Math.floor(u);
+    const j = Math.floor(v);
+    const at = j * size + i;
+    const low = heights[at] + (heights[at + 1] - heights[at]) * (u - i);
+    const high = heights[at + size] + (heights[at + size + 1] - heights[at + size]) * (u - i);
+    return low + (high - low) * (v - j);
+  };
+}
+
+/**
+ * 겉의 한 점이 둘레의 몸에 얼마나 둘러싸였나 (열린 곳 1, 깊은 골 0에 가까움). `surface`는 그 면의 높이다.
+ * 점의 접평면 위로 솟은 이웃이 하늘을 가리는 만큼을 방향마다 더한다. 골·눈 자국·이음선 안쪽이 어두워진다.
+ */
+function openness(surface: (x: number, y: number) => number, x: number, y: number, z: number, slopeX: number, slopeY: number): number {
+  let hidden = 0;
+  for (let k = 0; k < SHADE_WAYS; k++) {
+    const angle = (k / SHADE_WAYS) * Math.PI * 2;
+    const dx = Math.cos(angle);
+    const dy = Math.sin(angle);
+    const slope = slopeX * dx + slopeY * dy;
+    let steepest = slope;
+    for (const reach of SHADE_REACH) steepest = Math.max(steepest, (surface(x + dx * reach, y + dy * reach) - z) / reach);
+    hidden += steepest / Math.hypot(1, steepest) - slope / Math.hypot(1, slope);
+  }
+  return 1 - Math.min(1, (SHADE_DEPTH * hidden) / SHADE_WAYS);
+}
+
 /** 앞면의 고리를 눈 둘레에 더 촘촘히 놓는다 (반지름에 대한 몫 0~1) */
 function ringShares(front: boolean): number[] {
   const shares: number[] = [];
@@ -140,9 +184,12 @@ function ringShares(front: boolean): number[] {
 
 /**
  * 쿠션 메시. 앞은 +z. uv.x = 가장자리 정도(윤곽 0 → 안쪽 1), uv.y = 두께(0~1): 재질이 가장자리 빛과 속 깊이를 정할 때 읽는다.
+ * 꼭짓점 색에는 골의 그늘(`openness`)이 들어 있다: 꼭짓점 색을 곱하는 흰 점토(공용 PBR)만 읽는다.
  */
 export function cushionGeometry(segments = 112): Geometry {
   const w = new GeometryWriter();
+  const shade: number[] = [];
+  const heightAt = heightGrid();
   const thickest = CUSHION.lip + CUSHION.depth + CUSHION.dome;
   const angles = Array.from({ length: segments }, (_, i) => (i / segments) * Math.PI * 2);
   // 윤곽은 가운데에서 보아 방향마다 한 번만 만난다
@@ -166,11 +213,13 @@ export function cushionGeometry(segments = 112): Geometry {
   });
   for (const side of [1, -1]) {
     const surface = (x: number, y: number) => cushionHeight(x, y) - (side > 0 ? eyeDent(x, y) : 0);
+    const around = (x: number, y: number) => heightAt(x, y) - (side > 0 ? eyeDent(x, y) : 0);
     const point = (x: number, y: number) => {
       const e = 3e-3;
       const gx = (surface(x + e, y) - surface(x - e, y)) / (2 * e);
       const gy = (surface(x, y + e) - surface(x, y - e)) / (2 * e);
       const length = Math.hypot(gx, gy, 1);
+      shade.push(openness(around, x, y, surface(x, y), gx, gy));
       return w.vertex(x, y, side * surface(x, y), -gx / length, -gy / length, side / length, cushionEdge(x, y), cushionHeight(x, y) / thickest);
     };
     const center = point(0, 0);
@@ -183,6 +232,8 @@ export function cushionGeometry(segments = 112): Geometry {
         angles.map((angle, i) => {
           const [ox, oy] = outward[i];
           const reach = out + Math.cos(phi) * lip;
+          // 띠의 안쪽은 부푼 몸에 가려 어둡고, 밖으로 나올수록 열린다
+          shade.push(out === 0 ? 0.35 : 0.85 + 0.15 * (1 - turn));
           return w.vertex(Math.cos(angle) * radii[i] + ox * reach, Math.sin(angle) * radii[i] + oy * reach, side * Math.sin(phi) * lip, ox * Math.cos(phi), oy * Math.cos(phi), side * Math.sin(phi), 0, lip / thickest);
         }),
       );
@@ -197,5 +248,5 @@ export function cushionGeometry(segments = 112): Geometry {
       }
     }
   }
-  return w.finish('cushion');
+  return w.finish('cushion').setAttribute('color', GeometryAttribute.float(shade.flatMap((open) => [open, open, open, 1]), 4));
 }

@@ -2,8 +2,7 @@ import { planeGeometry, sphereGeometry, type Geometry } from '../../../../lib/ge
 import { quatFromEuler, quatRotateVec3, type Quat, type Vec3 } from '../../../../lib/math/math';
 import { UNLIT_MATERIAL, type RenderContext } from '../../../../lib/render';
 import { Material, Mesh, Node, Scene } from '../../../../lib/scene';
-import { installShading, OUTLINE_MATERIAL, PBR_MATERIAL, TOON_MATERIAL } from '../../../../lib/shading/wgsl';
-import { enableRoomEnvironment } from '../../../../lib/shading/wgsl/environment';
+import { installShading, OUTLINE_MATERIAL, PBR_MATERIAL } from '../../../../lib/shading/wgsl';
 import { SURFACE_KINDS } from '../../../../lib/shading/surfaceKinds';
 import { CanvasTexture } from '../../../../lib/texture';
 import type { CameraView } from '../../../../runtime/frame';
@@ -13,20 +12,20 @@ import { SampleControls, type SampleTarget } from '../../sampleControls';
 import { LABEL_DROP, LABEL_SIZE, labelRowV, labelScale, layoutFor, MATERIAL_STYLES, type MaterialStyleId } from '../../styles';
 import { SampleTurns, TURN } from '../../turn';
 import { LABEL_ART_SIZE, paintMaterialLabels } from '../labelArt';
-import { EYES, type Rgb } from '../look';
+import { EYES, TOON_INK, type Rgb } from '../look';
 import { MATERIALS_TYPES } from './materialTypes';
 
 /** 진흙(Clay Blank) 빛: 프레임 빛으로 넘긴다 (`materialsView`) */
 export const CLAY_LIGHT: { readonly lightColor: Vec3; readonly skyColor: Vec3; readonly groundColor: Vec3 } = {
-  lightColor: [1.2, 1.18, 1.14],
-  skyColor: [0.32, 0.33, 0.36],
+  lightColor: [1.15, 1.12, 1.07],
+  skyColor: [0.26, 0.27, 0.3],
   groundColor: [0.12, 0.12, 0.13],
 };
 
 /**
  * 재질 격자를 순수 WebGPU 길(docs/plans/webgpuPort.md 단계 6)의 scene 데이터로 둔다.
- * 샘플 노드 아래에 몸(뭉게 쿠션)·눈·장식을 달고, 샘플이 돈다. 재질 식은 `materialTypes.ts`(WGSL), 공용 툰·윤곽·PBR은 `lib/shading/wgsl`.
- * 반투명 몸(Jelly)은 뒷배경 읽기(`readsScene`), 티타늄 반사는 방 환경 큐브 맵(`enableRoomEnvironment`)을 쓴다.
+ * 샘플 노드 아래에 몸(뭉게 쿠션)·눈·장식을 달고, 샘플이 돈다. 재질 식은 `materialTypes.ts`(WGSL), 공용 윤곽·PBR은 `lib/shading/wgsl`.
+ * 반투명 몸(Jelly)은 뒷배경 읽기(`readsScene`)를 쓴다.
  * 끌면 샘플이 제자리에서 돈다 (`SampleControls` → `SampleTurns`). 젤리는 누르는 순간 눌린다.
  * 그리는 차례(`renderOrder`): 몸 1, 반투명 몸 2, 이름표 3.
  */
@@ -54,7 +53,6 @@ export class MaterialsGpuScene implements SampleTarget {
   ) {
     installShading(render);
     for (const type of MATERIALS_TYPES) render.materials.register(type);
-    const environment = enableRoomEnvironment(render, { size: 128 });
     const body = cushionGeometry();
     const eye = sphereGeometry({ radius: 1, widthSegments: 24, heightSegments: 14 });
     const bodies: Record<MaterialStyleId, () => Material> = {
@@ -64,10 +62,9 @@ export class MaterialsGpuScene implements SampleTarget {
       aurora: () => new Material('materials.aurora', {}, 'aurora'),
       sunset: () => new Material('materials.sunset', {}, 'sunset'),
       jelly: () => this.jellyMaterial(new Material('materials.jelly', {}, 'jelly')),
-      titanium: () => new Material('materials.titanium', { envMaxLod: environment.maxLod }, 'titanium').setTexture('env', environment.ref),
-      clay: () =>
-        new Material(PBR_MATERIAL.name, { baseColor: [0.62, 0.62, 0.6], roughness: 0.92, surface: SURFACE_KINDS.clay, metersPerUnit: 4 }, 'clay').define('SURFACE', true),
-      toon: () => new Material(TOON_MATERIAL.name, { color: [0.66, 0.87, 0.3], shadeEdges: [0.2, -0.35], shadeLevels: [1, 0.82, 0.62], rim: 0 }, 'toon'),
+      titanium: () => new Material('materials.titanium', {}, 'titanium'),
+      clay: () => clay([0.64, 0.63, 0.6], 'clay'),
+      toon: () => new Material('materials.toon', { ink: TOON_INK }, 'toon'),
     };
     for (const { id } of MATERIAL_STYLES) {
       const cell = new Node(id);
@@ -158,14 +155,15 @@ export class MaterialsGpuScene implements SampleTarget {
     mesh.renderOrder = id === 'jelly' ? 2 : 1;
     cell.add(mesh);
     if (id === 'toon') {
-      cell.add(new Mesh(body, new Material(OUTLINE_MATERIAL.name, { thickness: 6, ink: [0.36, 0.14, 0.72], recede: 0.12 }, 'toon ink').define('RECEDE', true), 'toon ink'));
+      cell.add(new Mesh(body, new Material(OUTLINE_MATERIAL.name, { thickness: 6, ink: TOON_INK, recede: 0.12 }, 'toon ink').define('RECEDE', true), 'toon ink'));
     }
 
     const inner = id === 'jelly' ? this.jellyInner : cell;
     if (id === 'jelly') cell.add(this.jellyInner);
 
     // 눈: 눌린 자국 바닥에 납작하게 앉는다. 젤리의 눈은 몸과 함께 눌린다
-    const eyeMaterial = glowColor(EYES[id], `${id} eyes`);
+    // 점토의 눈은 찍힌 자국이라 빛도 점토처럼 받는다
+    const eyeMaterial = id === 'clay' ? clay(EYES.clay, 'clay eyes') : glowColor(EYES[id], `${id} eyes`);
     const front = cushionHeight(EYE.x, EYE.y) - EYE.depth;
     for (const x of [-EYE.x, EYE.x]) inner.add(new Mesh(eye, eyeMaterial, `${id} eye`).setPosition(x, EYE.y, front).setScale(0.08, 0.095, 0.022));
 
@@ -232,6 +230,11 @@ const SWING_LIMIT = 0.5;
 /** 가만히 둔 샘플 `index`의 자세: 좌우 25도쯤 천천히 흔들린다. `t`는 초 */
 function idlePose(index: number, t: number): Quat {
   return quatFromEuler(0, Math.sin(t * 0.6 + index) * 0.44, Math.sin(t * 0.4 + index * 1.7) * 0.06 + 0.1);
+}
+
+/** 거친 점토 (`color`는 선형) */
+function clay(color: Rgb, label: string): Material {
+  return new Material(PBR_MATERIAL.name, { baseColor: color, roughness: 0.92, surface: SURFACE_KINDS.clay, metersPerUnit: 4 }, label).define('SURFACE', true);
 }
 
 /** 빛 없이 화면 색(sRGB) 하나 */

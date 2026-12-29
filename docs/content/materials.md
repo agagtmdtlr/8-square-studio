@@ -4,7 +4,7 @@
 
 한 몸(뭉게 쿠션 + 눈 둘)에 입힌 스타일 재질 아홉 가지를 나란히 보는 고정 카메라 씬이다 (2026-12-16 사용자 요청). 끌면 샘플이 제자리에서 돌고, 젤리는 눌러 볼 수 있다. 재질마다의 원리와 계산 차례는 [materials/howItWorks.md](materials/howItWorks.md), 검토와 용어집은 [plans/materialStyles.md](../plans/materialStyles.md).
 
-- **기준:** main `168d025` + 속이 비치는·스스로 빛나는 재질 (2026-12-29)
+- **기준:** main `c61eb2d` + 스스로 빛나는·빛을 받는 재질 (2026-12-29)
 - **규칙:** [rules.md](../rules.md)의 "공용 셰이더"
 - **관련:** [lib/shading.md](../lib/shading.md), [lib/screenPass.md](../lib/screenPass.md) (블룸), gpu 길은 [lib/render/sceneReads.md](../lib/render/sceneReads.md)·[lib/shading/wgsl.md](../lib/shading/wgsl.md)
 
@@ -14,22 +14,22 @@
 |---|---|
 | 아홉 스타일 목록·이름, 화면 비율에 맞춘 자리(`layoutFor`)·카메라 | `styles.ts` (GPU 없음, `materials.test.ts`) |
 | 몸 모양·두께·이음선·눈 자국, 광선이 몸에 닿는 점 | `cushion.ts` (GPU 없음, 값은 `CUSHION`·`EYE`, `cushion.test.ts`) |
-| 샘플 조립(몸·눈·속 물체), 점토·툰 재질, 눈(공용 `unlit`) | `graphics/gpu/materialsGpuScene.ts` |
-| 재질 WGSL: 프레넬 림(`rim`), 몸 속의 빛과 두께(`INSIDE`), 반투명(Jelly), 자체 발광(Quicksand, Aurora, Sunset, Cathode), 티타늄 결, 이름표 | `graphics/gpu/materialTypes.ts` (재질 타입 `materials.<이름>`) |
+| 샘플 조립(몸·눈·속 물체), 점토 재질, 눈(공용 `unlit`) | `graphics/gpu/materialsGpuScene.ts` |
+| 재질 WGSL: 프레넬 림(`rim`), 몸 속의 빛과 두께(`INSIDE`), 반투명(Jelly), 자체 발광(Quicksand, Aurora, Sunset, Cathode), 티타늄 결, 만화 칠, 이름표 | `graphics/gpu/materialTypes.ts` (재질 타입 `materials.<이름>`) |
 | 젤리 정점·법선 눌림 | `graphics/gpu/materialTypes.ts` (정점 변형 `JELLY`) |
 | 돌려 보기: 관성·머무름·돌아오기, 함께 돌리기 / 포인터(끌기·누르기·두 번 누르기) | `turn.ts` (값은 `TURN`, `turn.test.ts`) / `sampleControls.ts` (`sampleControls.test.ts`) |
 | 젤리 눌림 스프링·누른 점 찾기 | `jelly.ts` (GPU 없음, `jelly.test.ts`), 포인터·재질 값 잇기는 `graphics/gpu/materialsGpuScene.ts` |
 | 이름표(그림·판) | 그림 `graphics/labelArt.ts`, 판 `graphics/gpu/materialsGpuScene.ts`(`labelGeometry`), 자리·크기는 `styles.ts`(`LABEL_DROP`, `LABEL_SIZE`, `labelScale`) |
 | 빛 방향·배경·블룸 | `tuning.ts`·`tuning.json` |
-| 눈 색 / 티타늄 값 | `graphics/look.ts` / `shaders/constants.ts` (`TITANIUM`) |
+| 눈 색, 만화 칠의 잉크 | `graphics/look.ts` |
 
 ## 그리기 길
 
 순수 WebGPU 길(`MaterialsGpuScene`, WGSL)로 그린다. 그림 코드는 `preload`로 받는다. three 길은 WebGPU 포팅 단계 8b에서 지웠다 ([plans/webgpuPort/finishPort.md](../plans/webgpuPort/finishPort.md)). `tools/gpu/content.gpucheck.ts`가 gpu 길을 그려 three 길을 지우기 전에 잰 기준값(`tools/gpu/content.reference.json`)과 견준다 (시계를 멈추고 이름표는 빼고).
 
-- 재질 타입은 `materials.<이름>`(Frosted·Jelly·Quicksand·Aurora·Sunset·Cathode·티타늄·이름표). 젤리 눌림은 정점 단계 변형 `JELLY`(몸)와 속 물체 노드의 지역 행렬(`setLocalMatrix`)로 같다.
-- 반투명 몸(Jelly)은 재질 상태 `readsScene`으로 뒷배경을 밉으로 흐려 읽는다 (`sceneColorAt`, [lib/render/sceneReads.md](../lib/render/sceneReads.md)). 티타늄 반사는 `enableRoomEnvironment`가 구운 방 환경 큐브 맵을 큐브 자리 `env`로 읽는다.
-- 진흙(공용 PBR)의 빛(세기 1.2·하늘·땅)은 프레임 빛으로 넘긴다 (`CLAY_LIGHT`, 다른 재질은 빛 방향만 읽는다). 툰 윤곽은 공용 `outline`.
+- 재질 타입은 `materials.<이름>`(Frosted·Jelly·Quicksand·Aurora·Sunset·Cathode·티타늄·만화 칠·이름표). 젤리 눌림은 정점 단계 변형 `JELLY`(몸)와 속 물체 노드의 지역 행렬(`setLocalMatrix`)로 같다.
+- 반투명 몸(Jelly)은 재질 상태 `readsScene`으로 뒷배경을 밉으로 흐려 읽는다 (`sceneColorAt`, [lib/render/sceneReads.md](../lib/render/sceneReads.md)).
+- 진흙(공용 PBR)의 빛(세기 1.15·하늘·땅)은 프레임 빛으로 넘긴다 (`CLAY_LIGHT`, 다른 재질은 빛 방향만 읽는다). 툰 윤곽은 공용 `outline`.
 - 블룸은 gpu판 모듈(`standaloneGpuPassFactories`)이 튜닝 값을 읽는다. 몸 밖의 둘레 빛은 블룸이 만든다. 문턱(0.72)이 흰 점토·만화 칠의 밝기보다 높아 빛을 받는 재질은 번지지 않는다.
 
 ## 스타일별 구현
@@ -42,9 +42,9 @@
 | 흐르는 모래 | Quicksand Glow | 얇은 가장자리는 호박색, 들어갈수록 보라를 거쳐 남색. `fbm3`와 고운 알갱이가 경계를 흩뜨리고, 반짝이는 모래알이 아래로 흐른다 |
 | 브라운관 | Cathode Tube | 몸에 붙어 굴곡을 따라 휘는 가로 줄, 가운데 연두·가장자리 초록, 천천히 훑는 밝은 띠와 옅은 깜박임 (아래 "Cathode 주사선") |
 | 오로라 | Aurora Edge | 은은한 광택이 도는 검은 몸, 얇은 가장자리와 이음선에 모인 빛. 몸을 가로지르는 색 띠가 파랑 → 보라 → 분홍으로 흐른다 |
-| 솔질 금속 | Brushed Titanium | 결 방향으로 늘어나는 금속 반사 + 방 환경 맵, 가는 결 줄 (아래 "티타늄 결") |
-| 흰 점토 | Clay Blank | 공용 PBR 거친 점토 무늬(`clay`) |
-| 만화 칠 | Toon Shade | 공용 `toon`(3단 음영) + `outline`(뒤집은 껍데기) |
+| 솔질 금속 | Brushed Titanium | 넓고 부드러운 조명 셋의 반사를 결에 수직으로 흐림, 두 겹의 가는 가로 결, 홈처럼 어두운 이음선 (아래 "티타늄 결") |
+| 흰 점토 | Clay Blank | 공용 PBR 거친 점토 무늬(`clay`) + 메시 꼭짓점 색에 구운 골의 그늘(`openness`), 눈도 같은 점토 |
+| 만화 칠 | Toon Shade | 또렷하게 끊긴 세 색(`materials.toon`), 작은 광택, 이음선의 잉크 띠 + 공용 `outline`(뒤집은 껍데기) |
 
 늘어놓는 차례는 속이 비치는 셋, 스스로 빛나는 셋, 빛을 받는 셋이다. 가로 화면은 5 + 4로 엇갈리고 세로 화면은 3 × 3이다: 샘플이 더 크게 보이는 쪽을 고른다 (`layoutFor`). 가만히 두면 몸마다 다른 때에 좌우 25도쯤 천천히 흔들린다 (`idlePose`, 움직임 줄이기를 켰으면 서 있다).
 
@@ -57,6 +57,7 @@
 - **윤곽:** 원 다섯을 부드럽게 이은 모양 (`cushionOutline`). 두께는 윤곽에서 들어온 깊이로 정한다 (`cushionHeight`): 가장자리에서 가파르게 부풀어 안쪽은 완만하다. 안쪽은 원을 더 부드럽게 이어 골을 얕게 편다.
 - **이음선:** 앞뒤가 만나는 둘레에 납작한 띠가 나와 있다. 재질의 `rim`은 이 띠(uv.x = 0)를 정면에서도 가장자리로 친다.
 - **uv:** 그림 자리가 아니라 `x` = 가장자리 정도(윤곽 0 → 안쪽 1), `y` = 두께(0~1)다. 재질이 가장자리 빛과 속 깊이에 쓴다.
+- **꼭짓점 색:** 골·눈 자국·이음선 안쪽이 둘레에 가린 정도(열린 곳 1). 꼭짓점 색을 곱하는 흰 점토만 읽는다. 높이를 판에 한 번 구워 읽어(`heightGrid`) 메시를 만들 때 한 번만 든다.
 - **눈:** 앞면에 눌린 자국(`eyeDent`)이 있고 바닥에 납작한 점이 앉는다.
 - **값 하나로 둘:** 메시와 누른 자리 찾기(`cushionHit`)가 `CUSHION` 값을 같이 쓴다. 누른 자리는 어림 거리(`cushionDistance`)를 따라가 찾아서 `MARCH_SCALE`을 곱해 걷는다. 아홉 샘플이 메시 하나(삼각형 1만 4천 개 안쪽)를 나눠 쓴다.
 
@@ -89,13 +90,12 @@
 
 ## 티타늄 결
 
-2026-12-17 사용자 선택. 선반에 돌려 깎은 금속처럼, 몸의 위아래 축을 도는 가는 고리 결이 있고 빛이 결을 가로질러(위아래로) 길게 늘어난다.
+가로로 솔질한 금속이다 (2026-12-17 사용자 선택: 몸의 위아래 축을 도는 고리 결). 2026-12-29에 거울 공처럼 보이던 것을 고쳤다: 창문이 비치는 방 환경 맵 대신 넓은 조명만 비추고, 결이 보통 크기에서도 보이게 했다.
 
-- **결 방향:** 몸의 y 축(칸과 함께 돈다)과 법선의 외적이 결 방향 t, 법선과 t의 외적이 가로 방향 b. 극에서는 아무 옆 방향을 쓴다. 정점 일은 없고 모두 조각 셰이더에서 한다.
-- **직접광:** 이방성 GGX(Burley). 거칠기를 결 방향은 1 − `grain`, 가로는 1 + `grain`배로 나눠 하이라이트가 b 쪽으로 길어진다.
-- **방 반사:** 같은 방 환경 맵을 거칠기에 맞는 밉 단으로 읽되, 법선을 t에 수직인 보는 면 쪽으로 굽혀(Filament의 굽힌 법선) 반사도 b 쪽으로 늘어난다. 환경 맵은 `enableRoomEnvironment`가 구운 큐브 맵을 큐브 자리 `env`로 읽는다.
-- **결 줄:** 몸 좌표 법선 y를 `lines`(260)줄로 나눠 줄마다 밝기(±`lineContrast`)와 거칠기를 조금 흔든다. 줄이 화소보다 가늘어지면(`fwidth`) 흔들림을 줄여 무늬가 깨지지 않는다.
-- **톤:** 공용 PBR처럼 프레임 `tone`에 따라 AgX나 ACES로 톤 매핑해 내보낸다. 공용 PBR 재질이 아니라 그림자·가림 같은 공용 옵션은 받지 않는다.
+- **조명:** 왼쪽 위의 큰 면, 오른쪽의 좁은 면, 바닥에서 되비친 빛을 반사 방향의 식으로 낸다 (`studio`). 구워 둔 큐브 맵이 없다.
+- **결 방향:** 몸의 위아래 축과 법선의 외적이 결 방향, 법선과 결의 외적이 가로지르는 방향이다. 고리가 한 점이 되는 맨 위·아래만 몸의 가로 축으로 부드럽게 이어 준다.
+- **번짐:** 법선을 결에 수직으로 다섯 번 기울여 반사를 평균한다 (`BLUR_TAPS`). 빛이 위아래로 길게 늘어난다.
+- **결 줄:** 몸 좌표 높이로 두 겹(34줄, 78줄)을 긋고, 줄마다 밝기와 기울기를 흔든다. 줄을 따라서도 천천히 바뀌어 길게 이어지다 끊긴다. 픽셀보다 가늘면(`fwidth`) 지운다.
 
 ## 함정·남은 일
 
@@ -105,7 +105,8 @@
 - 윤곽 픽셀의 uv는 0 아래로 넘칠 수 있다 (MSAA가 삼각형 밖 값을 읽는다). `exp(-uv.x …)`처럼 음수에서 터지는 식은 0에서 자른다. 안 자르면 픽셀 하나가 터지고 블룸이 큰 흰 점으로 번진다.
 - 뒷배경 읽기는 첫 반투명 몸 앞에서 메인 패스를 나눠 화면을 한 번 복사하고 밉을 만든다. 반투명 몸끼리는 서로 비치지 않는다.
 - 젤리 누르기는 몸 전체를 한 축으로 누르는 선형 변형이라, 누른 자리만 오목하게 패지는 않는다. 누른 자리는 변형 전 쿠션으로 찾는다 (`cushionHit`).
-- 티타늄 톤 매핑은 공용 PBR 출력부를 따라 쓴 것이라, 공용 톤 매핑이 바뀌면 `materialTypes.ts`의 `materials.titanium`도 같이 고친다.
+- 메시의 꼭짓점 배열은 한 종류(`Float32Array`)여야 한다. 색만 바이트로 두면 한 흐름에 끼울 수 없어 그리기가 멈춘다.
+- **속도 (2026-12-29, 클라우드의 소프트웨어 그리기, 1280 × 720, 블룸 빼고):** 개선 전 91밀리초·그리기 39번 → 138밀리초·29번. 샘플이 화면에서 차지하는 넓이가 1.5배쯤 커진 몫이다. 가장 비싼 것은 뒷배경을 복사해 읽는 젤리다. 실제 그래픽 카드와 휴대폰에서는 재지 않았다.
 - 이름표는 기기 글꼴이라 기기마다 글자 모양이 조금 다르다.
 - 실제 브라우저의 WebGPU 화면은 로컬에서 확인이 필요하다.
 - 메인 페이지 목록(`contents.json`)에는 아직 없다.

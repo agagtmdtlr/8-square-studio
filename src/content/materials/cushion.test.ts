@@ -55,6 +55,23 @@ describe('뭉게 쿠션', () => {
     expect(eyeDent(0, 0.3)).toBe(0);
   });
 
+  it('꼭짓점 색에 골의 그늘이 담긴다: 볼록한 곳은 밝고 눈 자국과 이음선 안쪽은 어둡다', () => {
+    const color = geometry.attribute('color');
+    const nearest = (x: number, y: number) => {
+      let best = 0;
+      let distance = 9;
+      for (let i = 0; i < position.count; i++) {
+        const [px, py, pz] = vertex(i);
+        const d = Math.hypot(px - x, py - y);
+        if (pz > 0 && d < distance) [best, distance] = [i, d];
+      }
+      return color.get(best, 0);
+    };
+    for (let i = 0; i < color.count; i++) expect(color.get(i, 0)).toBeGreaterThanOrEqual(0), expect(color.get(i, 0)).toBeLessThanOrEqual(1);
+    expect(nearest(0, 0.2)).toBeGreaterThan(0.9);
+    expect(nearest(EYE.x, EYE.y)).toBeLessThan(0.75);
+  });
+
   it('거리장의 0은 메시 겉과 맞는다 (눈 자국 빼고)', () => {
     for (let i = 0; i < position.count; i += 7) {
       const p = vertex(i);
