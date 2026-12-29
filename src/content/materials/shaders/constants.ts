@@ -3,7 +3,7 @@
 /** Cathode 화소 한 칸의 크기 (CSS 픽셀). 화면 배율을 곱해 실제 픽셀로 쓴다 */
 export const CATHODE_PIXEL = 4;
 /** 계단 윤곽을 담으려고 몸보다 크게 그리는 겉면 배율 */
-export const CATHODE_SHELL = 1.15;
+export const CATHODE_SHELL = 1.2;
 
 /**
  * Brushed Titanium 값: 바탕색(선형), 거칠기, 결 세기(0 고르게 ~ 1 결 방향으로만 매끈), 빛 색, 환경 반사 세기,

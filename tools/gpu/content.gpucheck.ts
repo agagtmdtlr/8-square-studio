@@ -46,7 +46,7 @@ const CASES: ContentCase[] = [
     async gpu(render) {
       const { MaterialsGpuScene } = await import('../../src/content/materials/graphics/gpu/materialsGpuScene');
       const scene = new MaterialsGpuScene(render, fakeCanvas(), { labels: false });
-      return { sync: () => scene.sync(materialsView(1.5).camera), dispose: () => scene.dispose() };
+      return { sync: () => scene.sync(materialsView(1.5).camera, 1.5), dispose: () => scene.dispose() };
     },
     frozenClock: true,
   },

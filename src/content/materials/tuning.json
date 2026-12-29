@@ -1,17 +1,17 @@
 {
   "environment": {
     "lightDirection": [-0.35, 0.6, 0.7],
-    "background": [0, 0, 0]
+    "background": [0.085, 0.078, 0.08]
   },
   "post": {
     "chain": ["bloom"]
   },
   "bloom": {
     "enabled": true,
-    "intensity": 0.9,
+    "intensity": 1.5,
     "tint": [1, 1, 1],
-    "threshold": 0.6,
-    "knee": 0.3,
+    "threshold": 0.72,
+    "knee": 0.1,
     "levels": 6,
     "radius": 1.2
   }

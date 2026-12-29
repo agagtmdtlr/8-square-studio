@@ -2,7 +2,7 @@ import type { CameraView } from '../../runtime/frame';
 
 /**
  * Jelly Squish 눌러 보기의 GPU 없는 계산 (docs/content/materials.md "젤리 누르기"):
- * 눌림 스프링, 화면 점에서 나가는 광선, 광선과 구의 만남. 그리는 쪽은 `graphics/gpu/materialTypes.ts`의 `squashPosition`·`squashNormal`.
+ * 눌림 스프링, 화면 점에서 나가는 광선 (몸과 만나는 점은 `cushion.ts`의 `cushionHit`). 그리는 쪽은 `graphics/gpu/materialTypes.ts`의 `squashPosition`·`squashNormal`.
  */
 
 type Vec3 = readonly [number, number, number];
@@ -88,16 +88,4 @@ export function pickRay(camera: CameraView, ndcX: number, ndcY: number, aspect: 
   const x = ndcX * h * aspect;
   const y = ndcY * h;
   return norm([forward[0] + right[0] * x + up[0] * y, forward[1] + right[1] * x + up[1] * y, forward[2] + right[2] * x + up[2] * y]) as [number, number, number];
-}
-
-/** 광선(`origin`, 단위 `dir`)이 구(`center`, `radius`)에 처음 닿는 점. 안 닿으면 null */
-export function raySphere(origin: Vec3, dir: Vec3, center: Vec3, radius: number): [number, number, number] | null {
-  const oc = [origin[0] - center[0], origin[1] - center[1], origin[2] - center[2]];
-  const b = oc[0] * dir[0] + oc[1] * dir[1] + oc[2] * dir[2];
-  const c = oc[0] * oc[0] + oc[1] * oc[1] + oc[2] * oc[2] - radius * radius;
-  const disc = b * b - c;
-  if (disc < 0) return null;
-  const t = -b - Math.sqrt(disc);
-  if (t < 0) return null;
-  return [origin[0] + dir[0] * t, origin[1] + dir[1] * t, origin[2] + dir[2] * t];
 }
