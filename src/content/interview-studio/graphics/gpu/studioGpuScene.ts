@@ -62,7 +62,7 @@ interface Rig {
 }
 
 /**
- * 인터뷰 스튜디오의 장면 (docs/content/interviewStudio.md): 둥글게 두른 종이 배경, 앉은 청년, 점토 인터뷰어, 조명 넷과 카메라 모형 8대.
+ * 인터뷰 스튜디오의 장면 (docs/content/interviewStudio.md): 둥글게 두른 종이 배경, 앉은 청년, 점토 인터뷰어, 조명 넷과 카메라 모형 9대.
  * 소품은 모두 코드로 빚고, 리소스는 청년 모델(`clay-set/youth`)만 받는다. 어느 카메라가 켜졌는지는 콘텐츠가 넘긴다.
  */
 export class StudioGpuScene {

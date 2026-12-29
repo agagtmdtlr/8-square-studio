@@ -39,7 +39,7 @@ describe('인터뷰 스튜디오', () => {
     expect(STUDIO_TUNING.problems).toEqual([]);
   });
 
-  it('카메라 8대가 인물의 눈이나 손을 정한 화면 자리에 놓는다. 화면 비율이 달라도 16:9 틀 안에서는 같다', () => {
+  it('카메라 9대가 인물의 눈이나 손을 정한 화면 자리에 놓는다. 화면 비율이 달라도 16:9 틀 안에서는 같다', () => {
     SHOTS.forEach((info, i) => {
       const d = at(i);
       for (const aspect of [FRAME_ASPECT, 2.4, 0.46]) {
@@ -82,6 +82,22 @@ describe('인터뷰 스튜디오', () => {
     }
     // 머리 뼈를 못 찾으면 온몸의 꼭대기에서 센다
     expect(measureSubject({ body: { min: [0, 0, 0], max: [0, 1.4, 0] }, head: null, hands: null }).eye[1]).toBeCloseTo(1.2675, 4);
+  });
+
+  it('온몸 보기는 정수리부터 발끝과 의자까지 틀 안에 담고, 인터뷰어와 장비를 치운다', () => {
+    const index = SHOTS.findIndex((s) => s.key === 'full');
+    expect(SHOTS[index].interviewer ?? SHOTS[index].gear ?? false).toBe(false);
+    for (const tall of [0.2, 0.32, 0.42]) {
+      const who = measureSubject({ body: null, head: { min: [-0.1, 1.05, -0.1], max: [0.1, 1.05 + tall, 0.1] }, hands: null });
+      const d = director(who);
+      d.select(index, false);
+      const view = shotView(d.shot, d.anchor, who.eye[1], FRAME_ASPECT, 0.1, 30);
+      // 정수리, 앞으로 내민 발끝, 의자 뒷다리, 벌린 팔꿈치
+      for (const p of [[0, 1.05 + tall, 0], [-0.3, 0, 0.5], [0.3, 0, 0.5], [-0.25, 0, -0.25], [0.25, 0, -0.25], [-0.45, 0.8, 0], [0.45, 0.8, 0]] as Vec3[]) {
+        const [x, y] = project(view, FRAME_ASPECT, p);
+        expect(Math.max(Math.abs(x), Math.abs(y)), `${tall} ${p}`).toBeLessThan(0.95);
+      }
+    }
   });
 
   it('기울이지 않고 겨눈다', () => {

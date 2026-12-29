@@ -84,7 +84,7 @@ TUNING.values.grass.saturation; // 0.7
 | 작은 행성 (`planet`) | `src/content/planet/tuning.json` | 빛과 배경, 땅 색, 바다, 붓 조각, 산 그림자, 후처리 순서, 수채화, 필름 룩, 소품 배치(`objects`, 값은 `layout.json`), 숲(`forest`), 누르면 서는 집(`village`), 배(`boats`), 구도. 땅 높이는 지형 도구(`terrain.json`) | [planet.md](../../content/planet.md) |
 | 벡터 필드 파티클 (`flow-field`) | `src/content/flow-field/tuning.json` | 배경과 카메라, 흐름, 빛줄기, 필드 화살표, 후처리 순서, 블룸, HDR 카메라 | [flowField.md](../../content/flowField.md) |
 | 점토 촬영장 (`clay-set`) | `src/content/clay-set/tuning.json` | 작업등, 둘레 빛과 배경, 점토, 구도, 스톱모션, 후처리 순서, SSAO, 피사계 심도, 블룸 | [claySet.md](../../content/claySet.md) |
-| 인터뷰 스튜디오 (`interview-studio`) | `src/content/interview-studio/tuning.json` | 카메라 1~8 구도, 렌즈와 움직임, 조명 모드 일곱, 배경 종이와 둘레 빛, 후처리 순서, SSAO, 피사계 심도, 블룸 | [interviewStudio.md](../../content/interviewStudio.md) |
+| 인터뷰 스튜디오 (`interview-studio`) | `src/content/interview-studio/tuning.json` | 카메라 1~9 구도, 렌즈와 움직임, 조명 모드 일곱, 배경 종이와 둘레 빛, 후처리 순서, SSAO, 피사계 심도, 블룸 | [interviewStudio.md](../../content/interviewStudio.md) |
 | 메인 페이지 (`home`) | `src/content/home/handheld/tuning.json` | 오브젝트 배치(`objects`, 값은 `layout.json`), 소품 재질(`materials`), 메인 카메라(`camera`, 값은 `layout.json`의 `camera`), 손에 든 카메라, 후처리 순서, SSAO, 피사계 심도, 창 틈새 빛줄기, 렌즈 왜곡, 젖은 렌즈, 필름 룩. 소리 탭: 배경 음악, 키보드, 마우스, 게임기 버튼, 모니터 버튼, 로봇, 의자 끼익, 선풍기 바람, 창밖 ([sound.md](../../content/home/sound.md)) | [home.md](../../content/home.md) |
 
 메인 페이지의 `objects`·`materials`는 오브젝트 모드에서, `camera`는 셰이더 창 숫자나 추상화 보기의 카메라 개체로 바꾼다. 후처리 모듈 페이지는 모듈 목록(`lib/shading/post/passes/modules.ts`)의 튜닝 조각을 모듈 이름 id로 넣은 것이다 ([screenPass.md](../../lib/screenPass.md)).

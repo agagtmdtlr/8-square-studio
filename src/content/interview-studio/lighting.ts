@@ -80,7 +80,7 @@ export const LIGHT_MODES: readonly LightMode[] = [
 ];
 
 /** 배경등이 겨누는 곳: 둥근 모서리 가운데 */
-const BACKDROP: Vec3 = [-1.6, 1.35, -1.45];
+const BACKDROP: Vec3 = [-1.4, 1.35, -1.62];
 
 /** 흑체 궤적의 색도 (Kim 외의 3차식, 1667~25000K) */
 function chromaticity(kelvin: number): readonly [x: number, y: number] {

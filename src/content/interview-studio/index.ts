@@ -16,12 +16,12 @@ import { PAPERS, STUDIO_PASS_OPTIONS, STUDIO_TUNING, TUNED, tunedLight } from '.
 import { Viewfinder } from './viewfinder';
 
 const SCREEN_TEXT: PlayScreenText = {
-  ready: ['인터뷰 스튜디오', '한 사람을 카메라 8대와 조명 7가지로 찍어 보며 달라지는 분위기를 견줘 보세요.', '시작하기'],
+  ready: ['인터뷰 스튜디오', '한 사람을 카메라 9대와 조명 7가지로 찍어 보며 달라지는 분위기를 견줘 보세요.', '시작하기'],
   paused: ['일시 정지', '버튼을 누르면 이어서 찍습니다.', '계속하기'],
   over: ['끝났습니다', '버튼을 누르면 처음부터 다시 합니다.', '다시 하기'],
 };
 const CONTROLS: readonly ControlHint[] = [
-  [['1', '~', '8'], '카메라 바꾸기 (0은 전체)'],
+  [['1', '~', '9'], '카메라 바꾸기 (0은 전체)'],
   [['끌기'], '각도와 높이'],
   [['바퀴'], '거리'],
   [['Shift', '바퀴'], '렌즈'],
@@ -91,7 +91,7 @@ class InterviewStudio implements ContentInstance {
       'keydown',
       (event) => {
         if (!ctx.session.playing || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
-        const digit = /^(?:Digit|Numpad)([0-8])$/.exec(event.code);
+        const digit = /^(?:Digit|Numpad)([0-9])$/.exec(event.code);
         if (digit) this.select(Number(digit[1]) - 1);
         else if (KEYS[event.code]) this.use(KEYS[event.code], event.shiftKey ? -1 : 1);
       },

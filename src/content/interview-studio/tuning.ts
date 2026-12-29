@@ -75,6 +75,7 @@ export const STUDIO_TUNING = defineTuning(
     shoulder: shotPage('shoulder'),
     closeUp: shotPage('closeUp'),
     detail: shotPage('detail'),
+    full: shotPage('full'),
     lens: {
       label: '렌즈와 움직임',
       files: ['shots.ts', 'director.ts'],
