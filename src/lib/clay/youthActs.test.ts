@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createYouthActs, YOUTH_ACTS } from './acts';
+import { createYouthActs, YOUTH_ACTS } from './youthActs';
 
 describe('커피 마시는 청년의 동작 차례', () => {
   it('쉬는 동작을 정한 수만큼 되풀이하면 저절로 한 모금 마시고 다시 쉰다', () => {

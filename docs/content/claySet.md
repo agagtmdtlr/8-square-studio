@@ -6,7 +6,7 @@
 
 - **기준:** main `a76aabc2` (2026-12-27)
 - **규칙:** [rules.md](../rules.md)의 "컨셉", "공용 셰이더", "리소스"
-- **관련:** 모델·동작 읽기 [lib/gltf.md](../lib/gltf.md), 작업등 그림자 [lib/render/sceneReads.md](../lib/render/sceneReads.md) "판 광원 그림자"
+- **관련:** 점토 모양·재질·청년 [lib/clay.md](../lib/clay.md), 모델·동작 읽기 [lib/gltf.md](../lib/gltf.md), 작업등 그림자 [lib/render/sceneReads.md](../lib/render/sceneReads.md) "판 광원 그림자"
 
 ## 놀이
 
@@ -24,17 +24,14 @@
 | 등 세기·전구 색, 뒷빛·둘레 빛·배경, 손자국 깊이, 시야각, 스톱모션 장수, 후처리 | `tuning.json` (편집기 페이지 "작업등", "둘레 빛과 배경", "점토", "구도", "스톱모션", 후처리) |
 | 등이 다니는 범위·거리, 팔 길이, 끄는 계산 | `lamp.ts` |
 | 세트 치수, 청년·카메라 자리, 누르는 상자 | `layout.ts` |
-| 동작 차례 (쉬는 수, 갈아타는 시간) | `acts.ts` |
-| 점토 모양 만들기 (판, 공, 가락, 그릇, 깔개, 잎, 고양이) | `shapes.ts` |
-| 소품 놓기·색, 빛, 모델 받기 | `graphics/gpu/claySetGpuScene.ts` |
-| 손자국 재질 `clay-set.clay` | `graphics/gpu/claySetTypes.ts` |
+| 소품 놓기·색, 빛 | `graphics/gpu/claySetGpuScene.ts` |
+| 점토 모양, 손자국 재질, 청년 모델과 동작 차례 | 공용 `src/lib/clay/` ([lib/clay.md](../lib/clay.md)) |
 | 처음 구도, 조작, 시작 화면 글 | `index.ts` |
 
 ## 단위와 모델
 
 - 세트 1은 청년 모델의 1미터다. 앉은 인형이 실제로 18cm쯤이라고 보고 책상·나무 결은 `DESK_METERS`로 작게 읽는다.
-- 모델은 리소스 `clay-set/youth`(glb, 뼈 동작 `Idle`·`Sip`, 의자·컵 포함)다. 직접 만든 청년이고 원본은 저장소 밖 보관소에 있다.
-- 소품은 모두 코드로 만든다. 기본 도형을 노이즈로 밀고(`knead`) 같은 자리 꼭짓점을 묶어 법선을 다시 낸다.
+- 청년과 점토 소품의 모양은 공용 모듈로 만든다 ([lib/clay.md](../lib/clay.md)). 소품에는 그림·모델 파일을 쓰지 않는다.
 
 ## 작업등
 
@@ -46,7 +43,6 @@
 ## 함정
 
 - 뼈로 움직이는 메시는 광선으로 고를 수 없어 청년은 상자(`YOUTH_BOX`)로 누른다.
-- 손자국 결은 두세 픽셀보다 잘아지는 거리에서 지운다. 지우지 않으면 멀리서 자글거린다.
 
 ## 미리 보기 구도
 

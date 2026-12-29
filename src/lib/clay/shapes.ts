@@ -1,10 +1,10 @@
 import {
   boxGeometry, CatmullRomCurve3, cylinderGeometry, type Geometry, latheGeometry, mergeGeometries, sphereGeometry, torusGeometry, tubeGeometry,
-} from '../../lib/geometry';
-import { createRandom } from '../../lib/math/random';
-import { Vector3 } from '../../lib/math/vector';
+} from '../geometry';
+import { createRandom } from '../math/random';
+import { Vector3 } from '../math/vector';
 
-/** 손으로 빚은 점토 모양 (docs/content/claySet.md "단위와 모델"): 기본 도형을 손자국처럼 울퉁불퉁하게 밀고 법선을 다시 낸다. GPU·DOM을 모른다 */
+/** 손으로 빚은 점토 모양 (docs/lib/clay.md "모양"): 기본 도형을 손자국처럼 울퉁불퉁하게 밀고 법선을 다시 낸다. GPU·DOM을 모른다 */
 
 const hash = (x: number, y: number, z: number, seed: number): number => {
   let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 2147483647) ^ Math.imul(seed, 1274126177);

@@ -41,7 +41,7 @@ export const CLAY_SET_TUNING = defineTuning(
     },
     clay: {
       label: '점토',
-      files: ['graphics/gpu/claySetTypes.ts'],
+      files: ['../../lib/clay/clayMaterial.ts'],
       params: { prints: { type: 'number', default: 1, min: 0, max: 4, step: 0.05, label: '손자국 깊이' } },
     },
     camera: {
@@ -50,7 +50,7 @@ export const CLAY_SET_TUNING = defineTuning(
     },
     motion: {
       label: '스톱모션',
-      files: ['acts.ts'],
+      files: ['../../lib/clay/youthActs.ts'],
       params: { framesPerSecond: { type: 'number', default: 12, min: 4, max: 24, step: 1, label: '1초에 찍는 장수' } },
     },
     post: { label: '후처리 순서 (스크린 패스)', params: { chain: passChainParam(CLAY_SET_PASS_OPTIONS, ['ssao', 'depthOfField', 'bloom']) } },

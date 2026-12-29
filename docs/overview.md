@@ -61,7 +61,7 @@ npm run task:start -- <feature|fix|docs>/<주제>  # 로컬 작업 시작 (dev/w
 | `src/runtime/` | 실행 틀: 프레임 고리, 놀이 상태, 원시 입력, 고정 간격, 렌더러, 조작·화면 모듈. 어떤 콘텐츠가 있는지 모른다 ([engine/architecture.md](engine/architecture.md)) |
 | `src/content/` | 콘텐츠: `home/`(메인 페이지), `meadow/`, `spheres/`, `holo/`, `sponza/`, `box-stack/`, `sausage/`, `materials/`, `overgrown/`, `planet/`, `flow-field/`, `keyboard/`, `clay-set/`, `scenes/`(편집기에서 만든 씬 파일과 씬 실행기). 등록부 `index.ts` |
 | `src/lib/` | 공용 모듈: `shading/`, `tuning/`, `editable/`, `sceneObjects/`, `heightField/`, `vectorField/`, `particles/`, `profiler/`, `culling/`, `cloth/`, `assets/`, `save/`, `storage/`, `resourceCache/`, `ransomText/`, `titleCard/`, `character/`, `camera/`, `physics/`, `rapier/`, `math/`, `tv/`, `linkMap/`, `contentFrame/`, `handheld/`, `gpu/`(gpu 층), `render/`(render 층), `scene/`·`geometry/`·`texture/`·`gltf/`(scene 데이터) |
-| `src/lib/props/`, `sceneFile/`, `lookPanel/` | 그 밖의 공용 모듈: 공용 소품 ([lib/props.md](lib/props.md)), 편집기 씬 파일 읽기 ([content/scenes.md](content/scenes.md)), 배포 룩 패널 ([tools/lookPanel.md](tools/lookPanel.md)) |
+| `src/lib/props/`, `clay/`, `sceneFile/`, `lookPanel/` | 그 밖의 공용 모듈: 공용 소품 ([lib/props.md](lib/props.md)), 점토 모양·재질·청년 ([lib/clay.md](lib/clay.md)), 편집기 씬 파일 읽기 ([content/scenes.md](content/scenes.md)), 배포 룩 패널 ([tools/lookPanel.md](tools/lookPanel.md)) |
 | `src/editorMain.ts`, `editor.html` | 편집기 시작 화면(씬 목록)의 입구, 개발 전용 ([tools/editor/sceneList.md](tools/editor/sceneList.md)) |
 | `src/editor/` | 셰이더·오브젝트 편집기, 개발 전용 ([tools/editor.md](tools/editor.md)) |
 | `src/layout/` | 편집기의 추상화 보기, 개발 전용 ([tools/abstractView.md](tools/abstractView.md)) |
