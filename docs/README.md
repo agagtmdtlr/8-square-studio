@@ -14,7 +14,7 @@
 | [plans/progressiveLoad.md](plans/progressiveLoad.md) | 진행 중 계획: 메인 페이지 점진 공개로 휴대폰 로딩 5초 ((a) 워커 텍스처만 남음, (b) 1단/2단은 WebGPU 포팅 때 지움) |
 | [plans/webgpuPort.md](plans/webgpuPort.md) | 끝난 계획: 순수 WebGPU 포팅의 네 층 구조, 결정 N1~N10, 단계별 결과 |
 | [plans/staticBatch.md](plans/staticBatch.md) | 진행 중 계획: 정적 묶음 그리기 (측정·묶음 끝남, 재질 나눠 쓰기와 다른 콘텐츠 남음) |
-| [plans/materialStyles.md](plans/materialStyles.md) | 진행 중 계획: 9가지 스타일 재질(반투명·네온·CRT·툰 등) 구현 방안, 레이어 분해, 용어집 (결정 X1~X4 정해짐, 첫 판은 재질 격자) |
+| [plans/materialStyles.md](plans/materialStyles.md) | 끝난 계획: 9가지 스타일 재질(반투명·네온·CRT·툰 등) 구현 방안, 레이어 분해, 용어집 (결정 X1~X4, 재질 격자 개선 다섯 단계 끝, 실제 기기 속도는 아직 재지 않음) |
 
 ## 개발 흐름
 
@@ -99,7 +99,7 @@
 | 메인 페이지 방 장면 | `handheld/look/deskRoom.ts`, 누르기 입력, 4:3 틀, 창·노을빛·그림자, 제목 카드, 스크린 패스, 카메라·둘러보기, 바닥 재질 | [content/home/room.md](content/home/room.md) |
 | 작은 행성 위의 것 | `content/planet/`, 손으로 놓는 소품 `layout.json`, 저절로 자라는 숲 `forest.ts`, 누르면 서는 집 `village.ts`, 떠도는 배 `boats.ts` | [content/planet/objects.md](content/planet/objects.md) |
 | 점토 촬영장 | `content/clay-set/`, `?content=clay-set`, 점토 청년·커피, 끄는 작업등과 그림자, 손자국 점토 재질, 스톱모션 | [content/claySet.md](content/claySet.md) |
-| 인터뷰 스튜디오 | `content/interview-studio/`, `?content=interview-studio`, 카메라 9대 구도, 배경 5가지, 조명 7가지, 색 무드 6가지, 180도 선, 뷰파인더 | [content/interviewStudio.md](content/interviewStudio.md) |
+| 인터뷰 스튜디오 | `content/interview-studio/`, `?content=interview-studio`, 카메라 9대, 배경 5·조명 7·색 무드 6가지, 직접 옮기기, 추천 조합 6벌, 견본 45개, 180도 선 | [content/interviewStudio.md](content/interviewStudio.md) |
 | 재질 격자의 재질 원리 | `materialTypes.ts` 읽는 법, 프레넬·뒷배경 읽기·이방성 반사·툰 음영을 재질마다 풀어 쓴 설명 | [content/materials/howItWorks.md](content/materials/howItWorks.md) |
 
 ## 결정 번호
