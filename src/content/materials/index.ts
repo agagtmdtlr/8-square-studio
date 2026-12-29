@@ -11,8 +11,8 @@ import type { ScreenPass } from '../../lib/render';
 let gpuGraphics: { scene: typeof import('./graphics/gpu/materialsGpuScene'); post: typeof import('../../lib/shading/post/gpu') } | null = null;
 
 /**
- * 재질 격자 (docs/content/materials.md, docs/plans/materialStyles.md): 한 캐릭터 모양에 입힌 스타일 재질 아홉 가지를
- * 3 × 3으로 나란히 보는 고정 카메라 씬. 조작은 없다. 밝은 곳은 블룸으로 번진다.
+ * 재질 격자 (docs/content/materials.md, docs/plans/materialStyles.md): 한 몸(뭉게 쿠션)에 입힌 스타일 재질 아홉 가지를
+ * 나란히 보는 고정 카메라 씬. 끌면 샘플이 제자리에서 돈다. 밝은 곳은 블룸으로 번진다.
  * 순수 WebGPU 길(WGSL)로 그린다 (docs/plans/webgpuPort.md, three 길은 단계 8b에서 지웠다).
  */
 export const materialsContent: ContentDefinition = {
@@ -47,7 +47,7 @@ class MaterialsContent implements ContentInstance {
     const scene = new gpuGraphics.scene.MaterialsGpuScene(ctx.graphics.renderContext, ctx.canvas);
     ctx.own(() => scene.dispose());
     // 진흙 몸의 빛(세기 1.7, 하늘·땅)은 프레임 빛으로 넘긴다 (다른 재질은 빛 방향만 읽는다)
-    this.view = { sync: (view) => scene.sync(view.camera), light: gpuGraphics.scene.CLAY_LIGHT };
+    this.view = { sync: (view) => scene.sync(view.camera, this.aspect), light: gpuGraphics.scene.CLAY_LIGHT };
     const passes = ctx.own(new ScreenPassList<ScreenPass>(gpuGraphics.post.standaloneGpuPassFactories(TUNED), false));
     this.debug = { scene };
     const chain = () => {
@@ -59,10 +59,14 @@ class MaterialsContent implements ContentInstance {
     ctx.own(MATERIALS_TUNING.onChange(() => ctx.graphics.setScreenPasses(chain()), 'post', 'chain'));
   }
 
+  private get aspect(): number {
+    return this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
+  }
+
   update(): void {}
 
   render(): FrameView {
-    const view = materialsView(this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight), this.view.light);
+    const view = materialsView(this.aspect, this.view.light);
     this.view.sync(view);
     return view;
   }

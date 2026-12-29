@@ -1,31 +1,18 @@
 import type { MaterialStyleId } from '../styles';
 
-// 칸 장식 값 (three 없음, docs/content/materials.md)
+// 샘플 장식 값 (docs/content/materials.md)
 
 export type Rgb = readonly [number, number, number];
 
-/** 몸을 감싸는 둘레 빛 껍데기: 색, 세기 (몸 크기의 1.22배) */
-export const SHELLS: Partial<Record<MaterialStyleId, readonly [Rgb, number]>> = {
-  frosted: [[0.25, 0.55, 1], 0.6],
-  quicksand: [[1, 0.65, 0.1], 0.75],
-  cathode: [[0.4, 1, 0.2], 0.35],
-  aurora: [[0.5, 0.4, 1], 0.5],
-  sunset: [[1, 0.85, 0.2], 0.8],
-  jelly: [[0.8, 0.4, 1], 0.3],
-};
-
-/** 눈 색 (sRGB) */
+/** 눈 색 (sRGB). 빛나는 재질은 밝게, 빛을 받는 재질은 눌린 자국처럼 어둡게 */
 export const EYES: Record<MaterialStyleId, Rgb> = {
-  frosted: [0.85, 0.95, 1],
+  frosted: [0.9, 0.97, 1],
   quicksand: [1, 0.95, 0.85],
-  cathode: [0.75, 1, 0.6],
-  titanium: [0.9, 0.9, 0.92],
-  clay: [0.62, 0.62, 0.64],
-  aurora: [0.45, 0.65, 1],
-  sunset: [1, 1, 0.92],
+  cathode: [0.9, 1, 0.78],
+  titanium: [0.13, 0.13, 0.15],
+  clay: [0.46, 0.45, 0.44],
+  aurora: [0.6, 0.82, 1],
+  sunset: [1, 1, 0.94],
   jelly: [1, 1, 1],
-  toon: [0.45, 0.2, 0.85],
+  toon: [0.32, 0.13, 0.62],
 };
-
-/** 둘레 빛 껍데기 배율 (몸 크기 대비) */
-export const SHELL_SCALE = 1.22;

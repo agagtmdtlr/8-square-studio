@@ -1,12 +1,13 @@
 import type { MaterialType } from '../../../../lib/render';
 import { CATHODE_PIXEL } from '../../shaders/constants';
 import { TITANIUM } from '../../shaders/constants';
+import { CUSHION_WGSL } from '../../shaders/cushionWgsl';
 
 /**
  * 재질 격자의 gpu 길 재질 타입 (docs/content/materials.md, 포팅 단계 6).
  * 이름은 `materials.<이름>`. 공용 조각(`color`·`noise`·`pbr`)은 `installShading`이 넣는다.
  * 정점 단계는 모두 같은 꼴: 월드 자리·월드 법선(지오메트리 법선 그대로, three `normalWorldGeometry`)·보기 법선·물체 자리·물체 법선을 넘긴다.
- * 젤리 몸과 껍데기는 `JELLY` 변형으로 물체 자리·법선을 누른다 (`jelly.ts` `squashMatrix`와 같은 식).
+ * 젤리 몸은 `JELLY` 변형으로 물체 자리·법선을 누른다 (`jelly.ts` `squashMatrix`와 같은 식).
  */
 
 /** 정점 출력과 정점 단계 (젤리 누르기 포함) */
@@ -64,7 +65,8 @@ fn facing(input: VertexOut) -> f32 {
 }
 
 fn rim(input: VertexOut, power: f32) -> f32 {
-  return pow(1.0 - facing(input), power);
+  // 얇은 이음선 띠(uv.x = 0)는 정면을 보더라도 가장자리다
+  return max(pow(1.0 - facing(input), power), smoothstep(0.1, 0.0, input.uv.x) * 0.8);
 }
 
 // three normalView: 월드 법선을 보기 좌표로
@@ -110,25 +112,6 @@ const body = (name: string, fragment: string, extra: Partial<MaterialType> = {})
   defines: ['JELLY'],
   shader: `#import color, noise\n${VERTEX}\n${fragment}`,
 });
-
-/** 몸 밖으로 번지는 둘레 빛 껍데기: 뒷면만, 더하기 섞기 */
-export const SHELL_MATERIAL = body(
-  'shell',
-  /* wgsl */ `@fragment
-fn fs(input: VertexOut) -> @location(0) vec4f {
-  let c = clamp(-dot(normalize(input.normal), normalize(frame.cameraPosition - input.world)), 0.0, 1.0);
-  let a = pow(clamp(c / 0.6, 0.0, 1.0), material.falloff) * material.strength;
-  return vec4f(outputFromLinear(srgbToLinear(material.color)) * a, a);
-}`,
-  {
-    params: [
-      { name: 'color', type: 'vec3f', default: [1, 1, 1] },
-      { name: 'strength', type: 'f32', default: 1 },
-      { name: 'falloff', type: 'f32', default: 1.6 },
-    ],
-    state: { bucket: 'transparent', blend: 'additive', depthWrite: false, cull: 'front' },
-  },
-);
 
 /** Frosted Membrane: 뒷배경을 많이 흐려 읽고 푸른 색, 가장자리 밝게 */
 export const FROSTED_MATERIAL = body(
@@ -210,17 +193,18 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
 );
 
 /**
- * Cathode Tube: 겉면(`shellScale`)을 그려 화면 화소 칸마다 칸 가운데 광선을 둥근 큐브 거리장으로 따라가고, 닿지 않은 칸은 버린다.
+ * Cathode Tube: 겉면(`shellScale`)을 그려 화면 화소 칸마다 칸 가운데 광선을 쿠션 거리장으로 따라가고, 닿지 않은 칸은 버린다.
  * 닿은 점의 깊이를 쓴다 (docs/content/materials.md "Cathode 계단 윤곽").
  */
 export const CATHODE_MATERIAL = body(
   'cathode',
-  /* wgsl */ `const MARCH_STEPS = 24;
-const HIT_DISTANCE = 0.01;
+  /* wgsl */ `const MARCH_STEPS = 40;
+const HIT_DISTANCE = 0.016;
+${CUSHION_WGSL}
 
-fn boxDistance(p: vec3f) -> f32 {
-  let core = vec3f(material.half - material.radius);
-  return length(max(abs(p) - core, vec3f(0.0))) - material.radius;
+fn cushionNormal(p: vec3f) -> vec3f {
+  let e = vec2f(0.006, -0.006);
+  return normalize(e.xyy * cushionDistance(p + e.xyy) + e.yyx * cushionDistance(p + e.yyx) + e.yxy * cushionDistance(p + e.yxy) + e.xxx * cushionDistance(p + e.xxx));
 }
 
 struct CathodeOut {
@@ -242,14 +226,12 @@ fn fs(input: VertexOut) -> CathodeOut {
   var p = shell + dx * offset.x + dy * offset.y;
   let dir = normalize(p - eye);
   for (var i = 0; i < MARCH_STEPS; i++) {
-    p += dir * boxDistance(p);
+    p += dir * cushionDistance(p) * CUSHION_MARCH;
   }
-  let miss = boxDistance(p);
-  if (miss > HIT_DISTANCE) {
+  if (cushionDistance(p) > HIT_DISTANCE) {
     discard;
   }
-  let core = vec3f(material.half - material.radius);
-  let normal = normalize(sign(p) * max(abs(p) - core, vec3f(0.0)));
+  let normal = cushionNormal(p);
   let face = clamp(dot(normal, normalize(eye - p)), 0.0, 1.0);
   let edge = pow(1.0 - face, 2.5);
   let cell = fract(coord / pixel);
@@ -266,8 +248,6 @@ fn fs(input: VertexOut) -> CathodeOut {
 }`,
   {
     params: [
-      { name: 'half', type: 'f32', default: 0.875 },
-      { name: 'radius', type: 'f32', default: 0.5 },
       { name: 'devicePixelRatio', type: 'f32', default: 1 },
     ],
   },
@@ -370,7 +350,6 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
 };
 
 export const MATERIALS_TYPES: readonly MaterialType[] = [
-  SHELL_MATERIAL,
   FROSTED_MATERIAL,
   JELLY_MATERIAL,
   QUICKSAND_MATERIAL,
