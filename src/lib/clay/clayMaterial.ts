@@ -1,11 +1,15 @@
-import { pbrCoatMaterial } from '../../../../lib/shading/wgsl';
+import { linearHex } from '../math';
+import type { RenderContext } from '../render';
+import { Material } from '../scene';
+import { SURFACE_KINDS } from '../shading/surfaceKinds';
+import { pbrCoatMaterial } from '../shading/wgsl';
 
 /**
- * 손자국이 남은 점토 `clay-set.clay` (docs/content/claySet.md "고칠 곳"): 공용 PBR에 막을 단다.
+ * 손자국이 남은 점토 `clay` (docs/lib/clay.md "재질"): 공용 PBR에 막을 단다.
  * 물체 자체 좌표를 칸으로 나눠 칸마다 엄지 자국을 하나쯤 찍는다: 살짝 눌린 타원과 그 안의 지문 결. 색은 두고 요철만 바꾼다.
  */
 export const CLAY_MATERIAL = pbrCoatMaterial({
-  name: 'clay-set.clay',
+  name: 'clay',
   params: [
     /** 자국 깊이 배율 */
     { name: 'prints', type: 'f32', default: 1 },
@@ -40,3 +44,27 @@ fn pbrCoat(surface: CoatSurface, input: VertexOut, world: vec3f, normal: vec3f) 
   return CoatSurface(surface.base, surface.roughness, surface.metallic, n);
 }`,
 });
+
+/** 점토 색마다 재질 하나 (콘텐츠가 하나 만들어 나눠 쓴다). 만들 때 재질 타입을 등록한다: 공용 셰이더(`installShading`)를 먼저 넣어 둔다 */
+export class ClayMaterials {
+  private readonly byColor = new Map<number, Material>();
+
+  constructor(render: RenderContext) {
+    render.materials.register(CLAY_MATERIAL);
+  }
+
+  /** 점토 한 색 (sRGB 16진) */
+  get(hex: number): Material {
+    let material = this.byColor.get(hex);
+    if (!material) {
+      material = new Material(CLAY_MATERIAL.name, { baseColor: linearHex(hex), surface: SURFACE_KINDS.clay, metersPerUnit: 0.9 }, `clay ${hex}`).define('SURFACE', true);
+      this.byColor.set(hex, material);
+    }
+    return material;
+  }
+
+  /** 모든 색의 손자국 깊이 (1이 보통) */
+  setPrints(depth: number): void {
+    for (const material of this.byColor.values()) material.set('prints', depth);
+  }
+}

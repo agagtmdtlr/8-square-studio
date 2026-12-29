@@ -1,5 +1,5 @@
-import { assetUrl } from '../../lib/assets/assetUrl';
 import { OrbitCamera } from '../../lib/camera/orbitCamera';
+import { fetchClayYouth } from '../../lib/clay';
 import { clamp, lerp, mat4LookAt, mat4Multiply, mat4PerspectiveZO, normalize, scale, type Vec3 } from '../../lib/math/math';
 import type { ScreenPass } from '../../lib/render';
 import { ScreenPassList } from '../../lib/shading/post';
@@ -41,8 +41,6 @@ const BULB_FADE = 6;
 
 let gpuGraphics: { scene: typeof import('./graphics/gpu/claySetGpuScene'); post: typeof import('../../lib/shading/post/gpu') } | null = null;
 
-const fetchModel = () => fetch(assetUrl('clay-set/youth')).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`clay-set/youth: ${r.status}`))));
-
 type Target = 'lamp' | 'youth' | 'camera';
 
 /** 책상 위 점토 세트에 앉은 청년을 작업등으로 비춰 보는 촬영장 (docs/content/claySet.md) */
@@ -82,7 +80,7 @@ class ClaySetContent implements ContentInstance {
     this.canvas = ctx.canvas;
     if (!gpuGraphics || !ctx.graphics.renderContext) throw new Error('clay-set: 그림 코드를 먼저 받아야 한다 (preload)');
     const { scene, post } = gpuGraphics;
-    const layer = new scene.ClaySetGpuScene(ctx.graphics.renderContext, fetchModel, ctx.onError);
+    const layer = new scene.ClaySetGpuScene(ctx.graphics.renderContext, fetchClayYouth, ctx.onError);
     this.layer = layer;
     ctx.own({ dispose: () => layer.dispose() });
     ctx.own({ dispose: () => (this.canvas.style.cursor = '') });
@@ -115,7 +113,7 @@ class ClaySetContent implements ContentInstance {
 
   private press(target: Target | null): void {
     if (target === 'lamp') this.bulb = (this.bulb + 1) % BULBS.length;
-    else if (target === 'youth') this.layer.acts?.sip();
+    else if (target === 'youth') this.layer.youth.sip();
     else if (target === 'camera') {
       this.stopMotion = !this.stopMotion;
       this.untilShot = 0;

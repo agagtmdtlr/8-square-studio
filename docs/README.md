@@ -65,6 +65,7 @@
 | 플레이 기록과 저장소 | `lib/save/`, `lib/storage/`, IndexedDB, 이름 공간 | [lib/save.md](lib/save.md) |
 | 사이트 버전 | `lib/profiler/version.ts`, `tools/version/`, 날짜 버전명(`2026.12.14-3`), `version.json`과 견주기, 새 배포 알림, `version:next` | [lib/profiler/version.md](lib/profiler/version.md) |
 | render 층 그림자·보기 | `lib/render/drawView.ts`, `DrawView`·`addView`(깊이만 그리는 보기), `features/shadowFeature.ts`, `ShadowFeature`, 캐시 `redraw` | [lib/render/shadows.md](lib/render/shadows.md) |
+| 점토 만들기 | `lib/clay/`, `clayBox`·`clayRoll` 등 모양, 손자국 재질 `ClayMaterials`, 앉은 청년 `ClayYouth` | [lib/clay.md](lib/clay.md) |
 
 ## 개발 도구
 

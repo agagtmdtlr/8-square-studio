@@ -1,0 +1,37 @@
+# 점토 만들기 (`lib/clay/`)
+
+<!-- 색인: 점토 만들기 | `lib/clay/`, `clayBox`·`clayRoll` 등 모양, 손자국 재질 `ClayMaterials`, 앉은 청년 `ClayYouth` -->
+
+손으로 빚은 점토 모양, 손자국이 남은 재질, 의자에 앉아 커피를 마시는 청년을 여러 콘텐츠가 함께 쓰게 모은 모듈이다. 점토 촬영장([content/claySet.md](../content/claySet.md))에서 올렸다 (2026-12-29: 인터뷰 스튜디오 씬이 같은 청년과 소품을 쓴다).
+
+- **기준:** main `7e34eb4` + 이 문서를 더한 변경 (2026-12-29)
+- **규칙:** [rules.md](../rules.md)의 "구조", "공용 셰이더", "리소스"
+
+| 바꿀 것 | 자리 (`src/lib/clay/`) |
+|---|---|
+| 모양 (판, 공, 가락, 그릇, 깔개, 잎, 도넛, 고양이, 벽 방울) | `shapes.ts` |
+| 손자국 크기·결, 색마다 재질 | `clayMaterial.ts` (`CLAY_MATERIAL`, `ClayMaterials`) |
+| 청년 모델 받기·달기, 옷 광택 | `clayYouth.ts` (`ClayYouth`, `fetchClayYouth`) |
+| 동작 차례 (쉬는 수, 갈아타는 시간) | `youthActs.ts` (`YOUTH_ACTS`) |
+
+테스트: `shapes.test.ts`, `youthActs.test.ts` (테스트 프로젝트 `shared`).
+
+## 모양
+
+- 기본 도형을 노이즈로 밀고(`knead`) 같은 자리 꼭짓점을 묶어 법선을 다시 낸다. 씨앗(`seed`)이 같으면 같은 모양이다.
+- 단위는 청년의 1미터다. GPU와 DOM을 모른다.
+- `sleepingCat`·`donut`은 부분마다 도형을 나눠 준다 (색이 다르다). `clayLeaf`·`rod`는 밑동이 원점이고 +Y로 뻗는다.
+
+## 재질
+
+- 재질 타입 이름은 `clay`이고 공용 PBR에 막을 단 것이다. 물체 좌표의 칸마다 엄지 자국을 찍고 색은 두고 요철만 바꾼다.
+- 콘텐츠는 `installShading(render)` 다음에 `new ClayMaterials(render)` 하나를 만들어 `get(색)`으로 받는다. 같은 색은 재질 하나를 함께 쓴다. 손자국 깊이는 `setPrints`로 한 번에 바꾼다.
+- 손자국 결은 두세 픽셀보다 잘아지는 거리에서 지운다. 지우지 않으면 멀리서 자글거린다.
+
+## 점토 청년
+
+- 모델은 리소스 `clay-set/youth`(glb, 뼈 동작 `Idle`·`Sip`, 의자·컵 포함)다. 직접 만든 청년이고 원본은 저장소 밖 보관소에 있다.
+- `new ClayYouth(fetchClayYouth, onError, onPose)`를 만들고 `node`를 장면에 단다. 원점은 의자 밑면 가운데, 앞이 +Z다. 모델을 받기 전에는 비어 있고 `step`·`sip`은 아무것도 하지 않는다.
+- `onPose`는 자세가 바뀔 때마다 부른다. 그림자 기능의 `invalidate`를 넘긴다. 부르지 않으면 자세가 그대로라 그림자도 다시 그릴 것이 없다.
+- 뼈로 움직이는 메시는 광선으로 고를 수 없다. 누르기는 콘텐츠가 상자로 어림한다.
+- 콘텐츠를 떠날 때 `dispose()`를 부른다 (늦게 온 모델을 버린다).
