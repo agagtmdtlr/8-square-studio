@@ -70,6 +70,13 @@
       "updated": "2026-12-27T14:30",
       "preview": { "image": "preview/clay-set" },
       "open": { "content": "clay-set" }
+    },
+    {
+      "title": "인터뷰 스튜디오",
+      "added": "2026-12-29",
+      "updated": "2026-12-29T17:30",
+      "preview": { "draw": "interview-studio" },
+      "open": { "content": "interview-studio" }
     }
   ]
 }
