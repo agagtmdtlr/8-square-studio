@@ -167,6 +167,11 @@
       "bytes": 66461,
       "kind": "texture"
     },
+    "preview/rainforest": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "jpg"
+    },
     "preview/ripple-pond": {
       "file": "a52d60af052464aaf53386bf2004902cd1578b05c713df5917050a0a51d3e24c.jpg",
       "bytes": 105671,
