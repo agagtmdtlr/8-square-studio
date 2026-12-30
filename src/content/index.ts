@@ -29,6 +29,7 @@ const SCENE_LOADERS: Readonly<Record<string, ContentLoader>> = Object.fromEntrie
  */
 const BUILT_IN_LOADERS: Readonly<Record<string, ContentLoader>> = {
   home: () => import('./home').then((m) => m.homeContent),
+  studio: () => import('./home/studio').then((m) => m.studioContent),
   meadow: () => import('./meadow').then((m) => m.meadowContent),
   spheres: () => import('./spheres').then((m) => m.spheresContent),
   sponza: () => import('./sponza').then((m) => m.sponzaContent),
