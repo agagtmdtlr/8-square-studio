@@ -43,6 +43,7 @@ const BUILT_IN_LOADERS: Readonly<Record<string, ContentLoader>> = {
   'interview-studio': () => import('./interview-studio').then((m) => m.interviewStudioContent),
   keyboard: () => import('./keyboard').then((m) => m.keyboardContent),
   'ripple-pond': () => import('./ripple-pond').then((m) => m.ripplePondContent),
+  rainforest: () => import('./rainforest').then((m) => m.rainforestContent),
   'tropical-shore': () => import('./tropical-shore').then((m) => m.tropicalShoreContent),
 };
 
