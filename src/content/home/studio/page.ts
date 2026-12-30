@@ -1,6 +1,5 @@
 import { findAssetUrl } from '../../../lib/assets/assetUrl';
 import { youtubeThumbnails } from '../../../lib/linkMap';
-import { PATTERN_IDS, PATTERN_NAMES, type PatternId } from './patterns';
 import { studioWorks, type Work } from './works';
 
 /** 사이트 이름 (사용자의 게임 회사) */
@@ -13,11 +12,11 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, t
   return node;
 };
 
-/** 정물: 도형마다 재질 느낌의 면을 입힌 CSS 도형. 그림은 docs/content/home/studio.md "정물" 참고 */
+/** WebGPU가 없을 때 두는 CSS 도형 정물 */
 const STILL_LIFE = ['arch', 'jade', 'moon', 'stairs', 'frost', 'ribbed', 'gold', 'half-a', 'half-b', 'wedge'];
 
-/** 첫 화면: 3D 격자는 뒤의 캔버스가 그리고, 그릴 수 없으면(`fallback`) CSS 도형을 둔다 */
-function hero(fallback: boolean, pattern: PatternId, onPattern: (id: PatternId) => void): HTMLElement {
+/** 첫 화면: 블록 밭은 뒤의 캔버스가 그리고, 그릴 수 없으면(`fallback`) CSS 도형을 둔다 */
+function hero(fallback: boolean): HTMLElement {
   const section = el('section', 'st-hero');
   section.append(el('div', 'st-floor'));
   const title = el('div', 'st-title');
@@ -31,18 +30,6 @@ function hero(fallback: boolean, pattern: PatternId, onPattern: (id: PatternId) 
     stage.setAttribute('aria-hidden', 'true');
     for (const name of STILL_LIFE) stage.append(el('i', `st-o st-${name}`));
     section.append(stage);
-  } else {
-    const switcher = el('div', 'st-switch');
-    for (const id of PATTERN_IDS) {
-      const button = el('button', id === pattern ? 'on' : '', PATTERN_NAMES[id]);
-      button.type = 'button';
-      button.onclick = () => {
-        switcher.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === button));
-        onPattern(id);
-      };
-      switcher.append(button);
-    }
-    section.append(switcher);
   }
   return section;
 }
@@ -137,10 +124,10 @@ function about(): HTMLElement {
 }
 
 /** 페이지 전체 */
-export function buildStudioPage(fallback: boolean, pattern: PatternId, onPattern: (id: PatternId) => void): HTMLElement {
+export function buildStudioPage(fallback: boolean): HTMLElement {
   const page = el('div', 'st-page');
   const nav = el('nav', 'st-nav');
   nav.append(el('span', undefined, STUDIO_NAME));
-  page.append(nav, hero(fallback, pattern, onPattern), games(), works(), about(), el('footer', 'st-foot', `© ${STUDIO_NAME}`));
+  page.append(nav, hero(fallback), games(), works(), about(), el('footer', 'st-foot', `© ${STUDIO_NAME}`));
   return page;
 }

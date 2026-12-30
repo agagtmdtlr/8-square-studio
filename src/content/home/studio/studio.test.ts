@@ -1,36 +1,72 @@
 import { describe, expect, it } from 'vitest';
-import { cellAt, GRID, PALETTE, PATTERN_IDS, pointerLift } from './patterns';
-import { groundPoint, patternFromSearch } from './index';
+import type { CameraView } from '../../../runtime/frame';
+import { BlockField, cellNoise, planePoint, targetHeight, visibleRange } from './field';
+import { FIELD_CAMERA } from './fieldGpuScene';
+import { toneFromSearch } from './index';
+import { STUDIO_TUNING } from './tuning';
 import { studioWorks } from './works';
 
-describe('studio 격자 패턴', () => {
-  it('모든 패턴의 모든 칸은 바닥 아래로 내려가지 않고 팔레트 안의 색을 쓴다', () => {
-    for (const id of PATTERN_IDS)
-      for (const t of [0, 1.3, 7.7])
-        for (let i = 0; i < GRID; i++)
-          for (let j = 0; j < GRID; j++) {
-            const c = cellAt(id, i, j, t);
-            expect(c.y - (c.tall / 2)).toBeGreaterThanOrEqual(-1e-9);
-            expect(c.color).toBeGreaterThanOrEqual(0);
-            expect(c.color).toBeLessThan(PALETTE.length);
-          }
+const RANGE = { x0: -4, x1: 4, z0: -4, z1: 4 };
+
+describe('studio 블록 밭', () => {
+  it('목표 높이는 늘 범위 안이고 멀리 떨어진 칸에서도 이어진다', () => {
+    for (const t of [0, 3.7, 500])
+      for (const at of [0, -900, 12000])
+        for (let k = 0; k < 40; k++) {
+          const h = targetHeight(at + k, at - k * 3, t);
+          expect(h).toBeGreaterThanOrEqual(0);
+          expect(h).toBeLessThan(2.2);
+        }
+    expect(cellNoise(3, 4)).toBe(cellNoise(3, 4));
   });
-  it('마우스에 가까운 칸이 더 솟는다', () => {
-    const near = pointerLift(3, 3, { x: 3.5, z: 3.5, strength: 1 });
-    const far = pointerLift(7, 7, { x: 3.5, z: 3.5, strength: 1 });
-    expect(near).toBeGreaterThan(far);
-    expect(pointerLift(3, 3, null)).toBe(0);
+
+  it('오래 돌려도 높이가 튀지 않고, 흘러서 새 칸이 들어온다', () => {
+    const field = new BlockField();
+    const first = field.cells(RANGE);
+    for (let k = 0; k < 60 * 20; k++) field.advance(1 / 60, RANGE, null);
+    const cells = field.cells(RANGE);
+    expect(cells.i0).toBeGreaterThan(first.i0);
+    for (let i = cells.i0; i <= cells.i1; i++)
+      for (let j = cells.j0; j <= cells.j1; j++) {
+        expect(field.height(i, j)).toBeGreaterThan(-0.4);
+        expect(field.height(i, j)).toBeLessThan(3);
+      }
   });
-  it('주소의 패턴 이름을 읽고 모르면 wave', () => {
-    expect(patternFromSearch('?pattern=bounce')).toBe('bounce');
-    expect(patternFromSearch('?pattern=x')).toBe('wave');
+
+  it('마우스 아래와 누른 자리의 블록이 그냥 둔 것보다 솟는다', () => {
+    const [calm, held, tapped] = [new BlockField(), new BlockField(), new BlockField()];
+    tapped.tap({ x: 0, z: 0 });
+    for (let k = 0; k < 30; k++) {
+      calm.advance(1 / 60, RANGE, null);
+      held.advance(1 / 60, RANGE, { x: 0, z: 0 });
+      tapped.advance(1 / 60, RANGE, null);
+    }
+    expect(held.height(0, 0)).toBeGreaterThan(calm.height(0, 0) + 0.3);
+    const ring = (f: BlockField) => [1, 2, 3].reduce((sum, i) => sum + f.height(i, 0), 0);
+    expect(ring(tapped)).toBeGreaterThan(ring(calm) + 0.2);
   });
-  it('위에서 내려다보는 카메라의 정중앙 광선은 격자 가운데에 닿는다', () => {
-    const p = groundPoint({ position: [0, 10, 0.001], target: [0, 0, 0], up: [0, 0, -1], fovY: 0.6, near: 0.1, far: 50 }, 0, 0, 1.6, 1.12);
-    expect(p?.x).toBeCloseTo(4, 1);
-    expect(p?.z).toBeCloseTo(4, 1);
+
+  it('내려다보는 카메라의 가운데 광선은 원점에 닿는다', () => {
+    const camera: CameraView = { position: [0, 10, 0], target: [0, 0, 0], up: [0, 0, -1], fovY: 0.6, near: 0.1, far: 50 };
+    expect(planePoint(camera, 0, 0, 1.6)?.x).toBeCloseTo(0);
+    expect(planePoint(camera, 1, 0, 1.6)?.x).toBeGreaterThan(1);
   });
-  it('작품 그리드는 숨김 없이 최근 것부터 하나 이상', () => {
+
+  it('넓은 화면에서도 땅끝이 보이지 않고, 기억하는 칸(128) 안에 든다', () => {
+    for (const aspect of [0.5, 16 / 9, 32 / 9]) {
+      for (const x of [-1, 1]) for (const y of [-1, 1]) expect(planePoint(FIELD_CAMERA, x, y, aspect)).not.toBeNull();
+      const r = visibleRange(FIELD_CAMERA, aspect);
+      expect(Math.max(r.x1 - r.x0, r.z1 - r.z0)).toBeLessThan(120);
+    }
+  });
+
+  it('저장한 튜닝 값이 스키마에 맞는다', () => {
+    expect(STUDIO_TUNING.problems).toEqual([]);
+  });
+
+  it('밝기는 주소로 고르고, 작품 그리드는 비지 않는다', () => {
+    expect(toneFromSearch('?tone=light')).toBe('light');
+    expect(toneFromSearch('')).toBe('dark');
     expect(studioWorks().length).toBeGreaterThan(0);
   });
 });

@@ -43,12 +43,11 @@ a.st-tile:hover .st-thumb { transform: translateY(-4px); box-shadow: 0 14px 24px
 .st-two { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; padding-bottom: 60px; }
 .st-foot { padding: 20px 7vw 40px; background: #f6f2ea; font: 11px system-ui, sans-serif; letter-spacing: 0.12em; color: #8a7c70; }
 @media (max-width: 800px) { .st-grid { grid-template-columns: repeat(2, 1fr); } .st-two { grid-template-columns: 1fr; } }
-/* 3D 격자는 뒤의 캔버스가 그린다 */
+/* 블록 밭은 뒤의 캔버스가 그린다 */
 .is-studio #game { display: block !important; position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; }
 .is-studio #studio { z-index: 1; }
 .st-hero { background: none; }
 .st-floor { display: none; }
 .st-fallback-bg { background: #efe9de; }
-.st-switch { position: absolute; right: 7vw; bottom: 28px; z-index: 4; display: flex; gap: 8px; }
-.st-switch button { font: 700 11px 'Archivo Black', system-ui, sans-serif; letter-spacing: 0.12em; text-transform: uppercase; padding: 9px 16px; border: 2px solid #3a312c; background: transparent; color: #3a312c; cursor: pointer; border-radius: 0; }
-.st-switch button.on { background: #3a312c; color: #f3eee4; }
+/* 어두운 밭 위에서는 첫 화면 글자가 밝다 */
+#studio[data-tone='dark'] .st-hero, #studio[data-tone='dark'] .st-nav { color: #f6efe2; }
