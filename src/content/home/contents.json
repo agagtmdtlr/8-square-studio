@@ -77,6 +77,13 @@
       "updated": "2026-12-29T17:30",
       "preview": { "draw": "interview-studio" },
       "open": { "content": "interview-studio" }
+    },
+    {
+      "title": "빗방울 못",
+      "added": "2026-12-30",
+      "updated": "2026-12-30T21:25",
+      "preview": { "image": "preview/ripple-pond" },
+      "open": { "content": "ripple-pond" }
     }
   ]
 }
