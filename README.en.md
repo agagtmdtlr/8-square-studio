@@ -11,7 +11,7 @@ A static TypeScript web app that draws its 3D with WebGPU. Picking a 3D scene on
 - The main page's content list is `src/content/home/contents.json`, and entries most recently refreshed (`updated`) come first. Entries with `hidden: true` are left off the main page but still open by address.
 - Content is controlled by keyboard and mouse in a PC browser only. The main page also works by touch on phones and is measured against a 30fps mobile target.
 - Play records (scores and progress) are stored in the browser's IndexedDB (`src/lib/save/`). There is no server-side storage.
-- Requires a browser with WebGPU support (recent Chrome or Edge, Safari 26 or later, and others). Without WebGPU only a notice is shown; the main page alone opens without graphics.
+- Requires a browser with WebGPU support (recent Chrome or Edge, Safari 26 or later, and others). Without WebGPU only a notice is shown; only the main page and the room scene (`?content=home`) open without graphics.
 
 ## Tech stack
 
@@ -51,9 +51,9 @@ More (in Korean): [rendering](docs/engine/rendering.md) · [shading](docs/lib/sh
 | `?content=<id>` | Open content directly |
 | `?profile=0` / `?profile` | Debug panel (on by default) off / back on |
 | `?look` | Open the look value panel on the deployed site |
-| `?retro=off` | Drop main page retro post |
-| `?post=off` | Drop post on the main page (title card stays) and some content |
-| `?batch=off` | Turn off static batching on the main page |
+| `?retro=off` | Drop retro post in the room scene (`?content=home`) |
+| `?post=off` | Drop post in the room scene (title card stays) and some content |
+| `?batch=off` | Turn off static batching in the room scene |
 | `?quality=low` / `high` | Draw the lighter version (touch default) / the full version (PC default) |
 | `?cache=off` / `clear` / `on` | Resource cache off / clear / on in dev server |
 
@@ -63,7 +63,7 @@ All content is a **scene** running on the engine (`runtime/`), each in its own f
 
 ```mermaid
 flowchart LR
-    list["src/content/home/contents.json<br/>content list"] --> home["Main page<br/>content/home/"]
+    list["src/content/home/contents.json<br/>content list"] --> home["Main page<br/>content/home/studio/"]
     home -- "pick content" --> main["main.ts<br/>reads the address"]
     main -- "?content=id" --> scenes["content/index.ts<br/>CONTENT_LOADERS"]
     scenes --> scene["content/&lt;scene&gt;/<br/>ContentDefinition"]
@@ -79,7 +79,7 @@ flowchart LR
 | Folder | Contents |
 |---|---|
 | `src/runtime/` | Runtime: loop, clock, renderer, input, control and start-screen modules |
-| `src/content/home/` | Main page and content list (`contents.json`) |
+| `src/content/home/` | Main page (`studio/`), room scene, content list (`contents.json`) |
 | `src/content/<scene>/` | One scene: world, scene building and WGSL material types (`graphics/gpu/`) |
 | `src/lib/` | Shared modules: camera, physics, shading engine and post-processing (`shading/`), profiler, and more |
 | `src/editor/`, `src/layout/` | Dev-only editor (not in the deployed build) |

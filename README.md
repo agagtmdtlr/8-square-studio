@@ -11,7 +11,7 @@ WebGPU로 3D를 그리는 TypeScript 정적 웹 앱입니다. 메인 페이지�
 - 메인 페이지의 콘텐츠 목록은 `src/content/home/contents.json`이며, 마지막으로 최신화한 때(`updated`)가 최근인 항목이 앞에 놓입니다. `hidden: true`인 항목은 메인 페이지에 나오지 않지만 주소로는 열립니다.
 - 콘텐츠 조작은 PC 브라우저의 키보드와 마우스 전용입니다. 메인 페이지는 휴대폰에서 터치로도 쓸 수 있고 모바일 30fps를 목표로 잽니다.
 - 놀이 기록(점수와 진행 상태)은 브라우저 IndexedDB에 저장합니다 (`src/lib/save/`). 서버 저장은 없습니다.
-- WebGPU를 지원하는 브라우저(Chrome·Edge 최신판, Safari 26 이상 등)가 필요합니다. WebGPU가 없으면 안내만 띄우고, 메인 페이지만 그래픽 없이 열립니다.
+- WebGPU를 지원하는 브라우저(Chrome·Edge 최신판, Safari 26 이상 등)가 필요합니다. WebGPU가 없으면 안내만 띄우고, 메인 페이지와 방 씬(`?content=home`)만 그래픽 없이 열립니다.
 
 ## 기술 구성
 
@@ -51,9 +51,9 @@ flowchart LR
 | `?content=<id>` | 콘텐츠 바로 열기 |
 | `?profile=0` / `?profile` | 디버그 패널(기본 켬) 끄기 / 다시 켜기 |
 | `?look` | 배포본에서 룩 값 패널 열기 |
-| `?retro=off` | 메인 페이지 레트로 후처리 빼기 |
-| `?post=off` | 메인 페이지(제목 카드는 남김)와 일부 콘텐츠의 후처리 빼기 |
-| `?batch=off` | 메인 페이지 정적 묶음 그리기 끄기 |
+| `?retro=off` | 방 씬(`?content=home`) 레트로 후처리 빼기 |
+| `?post=off` | 방 씬(제목 카드는 남김)과 일부 콘텐츠의 후처리 빼기 |
+| `?batch=off` | 방 씬 정적 묶음 그리기 끄기 |
 | `?quality=low` / `high` | 간소화판(터치 기기 기본) / 전체판(PC 기본)으로 그리기 |
 | `?cache=off` / `clear` / `on` | 리소스 캐시 끄기 / 비우기 / 개발 서버에서 켜기 |
 
@@ -63,7 +63,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    list["src/content/home/contents.json<br/>콘텐츠 목록"] --> home["메인 페이지<br/>content/home/"]
+    list["src/content/home/contents.json<br/>콘텐츠 목록"] --> home["메인 페이지<br/>content/home/studio/"]
     home -- "콘텐츠 고르기" --> main["main.ts<br/>주소 읽기"]
     main -- "?content=id" --> scenes["content/index.ts<br/>CONTENT_LOADERS"]
     scenes --> scene["content/&lt;씬&gt;/<br/>ContentDefinition"]
@@ -79,7 +79,7 @@ flowchart LR
 | 폴더 | 담는 것 |
 |---|---|
 | `src/runtime/` | 실행 틀: 고리·시계·렌더러·입력, 조작과 시작 화면 모듈 |
-| `src/content/home/` | 메인 페이지와 콘텐츠 목록(`contents.json`) |
+| `src/content/home/` | 메인 페이지(`studio/`), 방 씬, 콘텐츠 목록(`contents.json`) |
 | `src/content/<씬>/` | 씬 하나: 월드, 장면 짓기·WGSL 재질 타입(`graphics/gpu/`) |
 | `src/lib/` | 공용 모듈: 카메라, 물리, 셰이더 엔진·후처리(`shading/`), 프로파일러 등 |
 | `src/editor/`, `src/layout/` | 개발 전용 편집기 (배포본에 없음) |
