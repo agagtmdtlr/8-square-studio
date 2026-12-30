@@ -197,6 +197,11 @@
       "bytes": 135801,
       "kind": "texture"
     },
+    "preview/winter-window": {
+      "file": "71f184d97e24d1e76fe8d92aca9b36a85d679c8c44b3341b9fb829d98bdf99d7.jpg",
+      "bytes": 101233,
+      "kind": "texture"
+    },
     "sausage/chair": {
       "file": "eaad5ef7390a6fa0ed7f55a4a89616b3e3086f1fbee8b0370cb98ca464764fba.glb",
       "bytes": 747232,
