@@ -28,10 +28,10 @@ export const STUDIO_TUNING = defineTuning(
   saved,
   {
     look: [
-      { ref: 'dark.glow', group: '색', label: '틈 빛 색' },
-      { ref: 'dark.base', group: '색', label: '블록 색' },
-      { ref: 'dark.strength', group: '빛', label: '틈 빛 세기' },
-      { ref: 'dark.bloom', group: '후처리', label: '빛 번짐' },
+      { ref: 'light.glow', group: '색', label: '틈 빛 색' },
+      { ref: 'light.base', group: '색', label: '블록 색' },
+      { ref: 'light.strength', group: '빛', label: '틈 빛 세기' },
+      { ref: 'light.bloom', group: '후처리', label: '빛 번짐' },
     ],
   },
 );

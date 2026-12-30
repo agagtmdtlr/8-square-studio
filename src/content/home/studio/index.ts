@@ -11,8 +11,8 @@ import './studio.css';
 /** 그림 코드 (`preload`가 받는다) */
 let gpu: typeof import('./fieldGpuScene') | null = null;
 
-/** 주소의 `?tone=`: 첫 화면의 밝기 (`light`면 밝은 점토, 없으면 어두운 점토) */
-export const toneFromSearch = (search: string): Tone => (new URLSearchParams(search).get('tone') === 'light' ? 'light' : 'dark');
+/** 주소의 `?tone=`: 첫 화면의 밝기 (없으면 밝은 점토, `dark`면 어두운 점토. 2026-12-30 사용자 결정: 밝은 쪽) */
+export const toneFromSearch = (search: string): Tone => (new URLSearchParams(search).get('tone') === 'dark' ? 'dark' : 'light');
 
 /**
  * 8 Square Studio 홈 (docs/content/home/studio.md): 회사 홈페이지를 겸하는 새 메인 시안.

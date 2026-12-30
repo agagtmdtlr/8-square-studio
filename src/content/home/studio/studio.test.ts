@@ -65,8 +65,8 @@ describe('studio 블록 밭', () => {
   });
 
   it('밝기는 주소로 고르고, 작품 그리드는 비지 않는다', () => {
-    expect(toneFromSearch('?tone=light')).toBe('light');
-    expect(toneFromSearch('')).toBe('dark');
+    expect(toneFromSearch('?tone=dark')).toBe('dark');
+    expect(toneFromSearch('')).toBe('light');
     expect(studioWorks().length).toBeGreaterThan(0);
   });
 });
