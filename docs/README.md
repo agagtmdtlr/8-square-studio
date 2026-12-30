@@ -104,6 +104,7 @@
 | 빗방울 못 씬 | `content/ripple-pond/`, `?content=ripple-pond`, 물결, 빗방울, 물에 비친 배경, 이끼 타일 바닥 | [content/ripplePond.md](content/ripplePond.md) |
 | 열대 해변 씬 | `content/tropical-shore/`, `?content=tropical-shore`, 파도, 해변, 야자숲, 걷는 사람, 유화 질감 | [content/tropicalShore.md](content/tropicalShore.md) |
 | 우림 물가 씬 | `content/rainforest/`, `?content=rainforest`, 거대한 우림, 작은 사람, 물에 비친 숲, 야자수, 덩굴 | [content/rainforest.md](content/rainforest.md) |
+| 겨울 유리 방 씬 | `content/winter-window/`, `?content=winter-window`, 유리 모서리 방, 눈 내리는 밤거리, 노트북 하는 남자, 화분, 승합차 | [content/winterWindow.md](content/winterWindow.md) |
 
 ## 결정 번호
 
