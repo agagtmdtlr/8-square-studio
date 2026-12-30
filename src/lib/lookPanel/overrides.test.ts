@@ -76,7 +76,7 @@ describe('배포 룩 패널 값', () => {
   });
 
   it('메인 페이지는 content 쿼리 없이 연다', () => {
-    const home = new Tuning('home', 'src/content/home/tuning.json', PAGES, SAVED, [{ ref: 'light.strength', group: '빛' }]);
+    const home = new Tuning('studio', 'src/content/home/studio/tuning.json', PAGES, SAVED, [{ ref: 'light.strength', group: '빛' }]);
     expect(withoutLookValues(editorLookHref(home))).toBe('http://localhost:25173/?edit');
   });
 });

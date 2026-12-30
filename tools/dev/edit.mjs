@@ -23,7 +23,7 @@ import { SlotError, slotCommand } from './slot.mjs';
 
 /** 원래 폴더 서버 포트 (.claude/launch.json `gameblog`) */
 export const MAIN_PORT = 25173;
-/** 메인 페이지(게임기 보기)를 고르는 이름 */
+/** 방 씬(게임기 보기)을 고르는 이름. 늘 등록되어 있다 */
 export const HOME_ID = 'home';
 /** 편집기 시작 화면(씬 목록) */
 export const SCENE_LIST_PAGE = 'editor.html';
@@ -60,9 +60,8 @@ export function parseArgs(argv) {
  */
 export function editQuery(contents, id, { registered = [], mode = null } = {}) {
   const tab = mode ? `&mode=${mode}` : '';
-  if (id === HOME_ID) return `?edit${tab}`;
   const listed = contents.map((content) => content.open?.content).filter(Boolean);
-  if (!listed.includes(id) && !registered.includes(id)) {
+  if (id !== HOME_ID && !listed.includes(id) && !registered.includes(id)) {
     const ids = [...new Set([HOME_ID, ...listed, ...registered.filter((name) => name !== HOME_ID)])];
     fail(`모르는 콘텐츠: ${id}. 고를 수 있는 이름: ${ids.join(', ')}`);
   }

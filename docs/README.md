@@ -81,7 +81,7 @@
 
 | 기능 | 키워드 | 문서 |
 |---|---|---|
-| 메인 페이지 | `content/home/`, `contents.json`, 미리 보기, 게임기·CRT·책상 소품, 콘텐츠 틀, 링크 지도, 배경 음악 | [content/home.md](content/home.md) |
+| 방 씬·콘텐츠 목록 | `content/home/`, `contents.json`, 미리 보기, 게임기·CRT·책상 소품, 콘텐츠 틀, 링크 지도, 배경 음악 | [content/home.md](content/home.md) |
 | 바람 부는 초원 | `content/meadow/`, 잔디·바람, 비·번개, 하늘 텔레비전(`lib/tv`), 거인, 캠코더 화면 | [content/meadow.md](content/meadow.md) |
 | 구체 들판 | `content/spheres/`, 인스턴싱, 임포스터 구, 디버그 패널 | [content/spheres.md](content/spheres.md) |
 | 홀로그래피 천 | `content/holo/`, `?content=holo`, 구기기·펴기, 천 시뮬레이션 `CrumpleCloth`, `holo.cloth` | [content/holo.md](content/holo.md) |
@@ -105,6 +105,7 @@
 | 열대 해변 씬 | `content/tropical-shore/`, `?content=tropical-shore`, 파도, 해변, 야자숲, 걷는 사람, 유화 질감 | [content/tropicalShore.md](content/tropicalShore.md) |
 | 우림 물가 씬 | `content/rainforest/`, `?content=rainforest`, 거대한 우림, 작은 사람, 물에 비친 숲, 야자수, 덩굴 | [content/rainforest.md](content/rainforest.md) |
 | 겨울 유리 방 씬 | `content/winter-window/`, `?content=winter-window`, 유리 모서리 방, 눈 내리는 밤거리, 노트북 하는 남자, 화분, 승합차 | [content/winterWindow.md](content/winterWindow.md) |
+| 8 Square Studio 홈 | studio 회사 홈페이지 8x8 격자 입체 도형 게임 회사 웹 작품 그리드 글꼴 | [content/home/studio.md](content/home/studio.md) |
 
 ## 결정 번호
 

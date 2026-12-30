@@ -1,8 +1,8 @@
-# 메인 페이지
+# 방 씬과 콘텐츠 목록
 
-<!-- 색인: 메인 페이지 | `content/home/`, `contents.json`, 미리 보기, 게임기·CRT·책상 소품, 콘텐츠 틀, 링크 지도, 배경 음악 -->
+<!-- 색인: 방 씬·콘텐츠 목록 | `content/home/`, `contents.json`, 미리 보기, 게임기·CRT·책상 소품, 콘텐츠 틀, 링크 지도, 배경 음악 -->
 
-사이트 첫 화면인 진입 콘텐츠 `home`(`src/content/home/`)과, 모든 콘텐츠 작업이 함께 쓰는 콘텐츠 목록·미리 보기 절차를 다룬다.
+방 씬 `home`(`src/content/home/`, `?content=home`)과, 모든 콘텐츠 작업이 함께 쓰는 콘텐츠 목록·미리 보기 절차를 다룬다. 방 씬은 2026-12-30까지 사이트 첫 화면이었고, 지금 첫 화면은 8 Square Studio 홈([home/studio.md](home/studio.md))이다. 이 문서와 나눈 문서에서 "메인 페이지"의 장면·모니터·게임기는 방 씬을 뜻한다.
 
 - **기준:** main `bf595aa` (2026-12-13)
 - **규칙:** [rules.md](../rules.md)의 "컨셉"(첫 화면), "구조"(가져오기·콘텐츠 틀), "완료 조건"(미리 보기 최신화)
@@ -12,7 +12,7 @@
 ## 흐름
 
 ```
-/ (?content= 없음)
+?content=home (메인 페이지의 작품 "방")
  └ main.ts: 노을 표지 로딩 화면을 먼저 띄운다 (bootCover.ts)
  └ 실행 틀이 등록부에서 콘텐츠 home만 받아 연다 (씬 코드는 받지 않는다)
     └ handheldPage.ts: 목록·액정·입력. 3D 장면은 WebGPU 길이 짓는다 (handheld/graphics/gpu/)
@@ -21,7 +21,8 @@
 틀 안 "메인으로" → 부모에 알림 → 틀을 닫고 메모리에 남은 메인 페이지를 다시 보인다
 ```
 
-- 메인 페이지도 콘텐츠 하나다 (결정 R5, [architecture.md](../engine/architecture.md)). 다른 콘텐츠와는 주소로만 이어지고, `src/layers.test.ts`가 서로 가져오지 않는지 본다.
+- 방의 모니터에는 `roomContents.ts`가 목록에서 방 자신을 뺀 작품만 띄운다. 메인 페이지의 틀 안에서 열려도 작품은 방 위의 틀에 한 겹 더 뜨고, "메인으로"는 방으로, 다시 누르면 메인 페이지로 돌아간다.
+- 방 씬도 콘텐츠 하나다 (결정 R5, [architecture.md](../engine/architecture.md)). 다른 콘텐츠와는 주소로만 이어지고, `src/layers.test.ts`가 서로 가져오지 않는지 본다.
 - `index.ts`: 게임기 보기(gpu 장면)를 render 층 창구에 더하고 `render`에서 카메라·빛을 돌려주면 실행 틀이 그린다 (`graphics: { antialias: false, powerPreference: 'default', optional: true }`). 놀이 상태는 바로 `playing`, 틀이 덮은 동안 `paused`. 그리기는 WebGPU 하나다 (three 길은 WebGPU 포팅 단계 8d에, 직접 그리던 `draw`는 8e에 지웠다). WebGPU가 없어도 열고(`graphics.optional`) 그래픽 없이 액정 그림만 평면으로 보인다 (알림은 띄우지 않는다).
 - 오른쪽 아래 ©가 외부 저작물 목록(`credits.ts`의 `CREDITS`)을 연다. 외부 리소스를 더하거나 빼면 고친다.
 
@@ -44,6 +45,7 @@
 | `handheld/view.ts` | 페이지 흐름과 3D 보기 사이의 타입 (`HandheldView`·`HandheldControl`·`MonitorSource`) |
 | `handheld/look/deskNodes.ts`, `look/deskEditing.ts`, `graphics/objects.ts` | 책상 장면 트리 / 편집 대상·놓이는 곳 / 추상화 보기 등록부 ([abstractView.md](../tools/abstractView.md)) |
 | `handheld/look/deskRoom.ts`, `look/outside.ts`, `look/window.ts`, `look/curtain.ts`·`look/curtainWeave.ts`, `look/room.ts`, `look/windowMask.ts`, `look/homeLights.ts`, `look/screenShadow.ts`, `look/ceilingLight.ts` | 방(벽), 창밖 풍경([outside.md](home/outside.md)), 미닫이 창, 커튼 자락과 천 시뮬레이션(공용 `lib/cloth`)·면 결, 방 치수, 창빛 가림 그림의 그늘 삼각형, 해 방향·빛 이름표, 모니터 화면 빛 그림자 카메라([screenShadow.md](home/screenShadow.md)), 천장 등([ceilingLight.md](home/ceilingLight.md)) |
+| `studio/` | 8 Square Studio 홈 시안(`?content=studio`): 끝없는 블록 밭 첫 화면과 Games·Web Works·About·Contact ([home/studio.md](home/studio.md)) |
 | `handheld/graphics/gpu/` | WebGPU 보기: `homeGpuView.ts`가 페이지(`handheldPage.ts`)의 보기, `homeGpuScene.ts`가 방 장면·빛·그림자·모델·움직임, `homeCamera.ts` 카메라, `homeModels.ts` 모델(게임기·CRT·이어폰·가디건·침대 이불·담요·베개), `homeTouch.ts`·`homeInput.ts` 장면 누르기·끌기(문턱 값 `touchGestures.ts`), `homePost.ts` 후처리, `homeOutside.ts` 창밖, `homeScreens.ts` 모니터 화면, `duskEnvironment.ts` 환경 맵, `windowMaskFeature.ts`·`curtainMask.ts` 창빛 가림 그림, `screenShadow.ts` 화면 빛 그림자, `titleMaskFeature.ts` 제목 가림, `homeTypes.ts` 재질 WGSL ([plans/webgpuPort/homePort.md](../plans/webgpuPort/homePort.md)) |
 | 그 밖의 `handheld/look/*`, `graphics/lofiLoop.ts` | 모니터와 소품 ([crtMonitor.md](home/crtMonitor.md), [lofiScreen.md](home/lofiScreen.md), [desk.md](home/desk.md), [cups.md](home/cups.md), [gamepad.md](home/gamepad.md), [mouse.md](home/mouse.md), [radio.md](home/radio.md), [posters.md](home/posters.md), [backWall.md](home/backWall.md), [windowWall.md](home/windowWall.md), [businessCard.md](home/businessCard.md), [stickyPads.md](home/stickyPads.md), [diary.md](home/diary.md), [fan.md](home/fan.md), [bed.md](home/bed.md)) |
 

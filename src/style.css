@@ -204,11 +204,16 @@ kbd {
   outline-offset: 2px;
 }
 
-.is-home .home-menu {
-  display: none;
+/* 메인 페이지 (진입 콘텐츠 studio, src/content/home/studio/studio.css). 코드를 받는 동안 빈 화면의 바탕을 먼저 칠한다 */
+.is-studio #screen {
+  display: none !important;
 }
 
-/* 메인 페이지 (진입 콘텐츠 home, src/content/home/) */
+.is-studio {
+  background: #e6dfd2;
+}
+
+/* 방 씬 (콘텐츠 home, src/content/home/) */
 .is-home #game,
 .is-home #screen {
   display: none !important;
@@ -361,6 +366,7 @@ kbd {
 }
 
 .has-content-frame #home,
+.has-content-frame #studio,
 .has-content-frame body > .frame-counter {
   visibility: hidden;
 }

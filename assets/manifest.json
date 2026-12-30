@@ -152,6 +152,11 @@
       "bytes": 51775,
       "kind": "texture"
     },
+    "preview/home": {
+      "file": "a492b098bc80d0380b39a685716dd0a1dfc19e3b62d2db16bb526ee3c32a36b4.jpg",
+      "bytes": 127534,
+      "kind": "texture"
+    },
     "preview/meadow": {
       "file": "ba5f86a7c6a2c1090e06d0f9053c2f4b6019d81340cb0f7f168608beeed30e13.jpg",
       "bytes": 99372,

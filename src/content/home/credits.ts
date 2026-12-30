@@ -47,6 +47,21 @@ export const CREDITS: readonly Credit[] = [
     license: { name: 'SIL Open Font License 1.1', url: 'https://openfontlicense.org' },
     usedAs: 'fonts/caveat-semibold',
   },
+  // 메인 페이지 글꼴 (`studio/`, npm `@fontsource`)
+  {
+    title: 'Archivo Black',
+    url: 'https://github.com/Omnibus-Type/ArchivoBlack',
+    author: 'The Archivo Black Project Authors',
+    license: { name: 'SIL Open Font License 1.1', url: 'https://openfontlicense.org' },
+    usedAs: '@fontsource/archivo-black',
+  },
+  {
+    title: 'Black Han Sans',
+    url: 'https://github.com/zesstype/Black-Han-Sans',
+    author: 'The Black Han Sans Project Authors',
+    license: { name: 'SIL Open Font License 1.1', url: 'https://openfontlicense.org' },
+    usedAs: '@fontsource/black-han-sans',
+  },
   // 책상 디스크 라벨 사진 (2026-12-10 사용자 요청, `handheld/look/discs.ts`)
   {
     title: 'Super Mario Galaxy 2 (Wii) disc label',

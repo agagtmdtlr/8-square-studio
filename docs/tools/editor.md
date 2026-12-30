@@ -25,7 +25,7 @@
 
 - 콘텐츠 폴더의 `tuning.ts`(스키마)와 `tuning.json`(값, 커밋한다)을 `defineTuning`이 살아 있는 값 객체로 만든다. 콘텐츠는 그 값을 uniform·게터·`onChange`로 읽고, 편집기는 등록부에서 찾아 값을 쓰고 `POST /__tuning/save`로 파일에 저장한다.
 - 편집기는 개발 서버에만 붙는다 (D2). `main.ts`의 `installEditor`가 `import.meta.env.DEV`일 때만 `import('./editor')`를 부르므로 배포 번들에 편집기 코드(입구·CSS·패널·lil-gui)가 들지 않고, 저장 경로도 `apply: 'serve'`다. 배포 사이트의 튜닝은 JSON 값 그대로다.
-- 편집기는 콘텐츠를 모르고 등록부 둘만 본다: 튜닝(`findTuning`)과 편집 장면(`lib/editable`의 `findEditScene`). 콘텐츠 id는 주소의 `?content=`, 메인 페이지는 `home`이다.
+- 편집기는 콘텐츠를 모르고 등록부 둘만 본다: 튜닝(`findTuning`)과 편집 장면(`lib/editable`의 `findEditScene`). 콘텐츠 id는 주소의 `?content=`, 없으면 메인 페이지 `studio`이고 방 씬은 `home`이다.
 - 튜닝하는 것은 보이는 모습을 정하는 값이다 (D1). 게임 규칙 수치와 시뮬레이션·규칙이 정하는 배치는 넣지 않고, 정적인 오브젝트의 기준 자리·회전·크기와 재질은 넣는다 (C2).
 
 ## 실행하기

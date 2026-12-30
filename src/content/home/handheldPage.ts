@@ -1,4 +1,4 @@
-import { type LinkedContent, type LinkPreview, loadContents, loadPageTitle, newestFirst, targetLink, youtubeThumbnails } from '../../lib/linkMap';
+import { type LinkedContent, type LinkPreview, loadPageTitle, targetLink, youtubeThumbnails } from '../../lib/linkMap';
 import { createRansomCanvas } from '../../lib/ransomText';
 import { storageKey } from '../../lib/storage/namespace';
 import { registerSoundPreviews, type SoundPreview } from '../../lib/tuning';
@@ -10,6 +10,7 @@ import { resourceCache } from '../../lib/resourceCache';
 import { takeHomeResources } from './homeResources';
 import { LCD_TEXEL, lcdBackground, paintLcd } from './handheld/lcdPaint';
 import { LCD_HEIGHT, LCD_WIDTH, coverCrop, ditherToLcd } from './lcdDither';
+import { roomContents } from './roomContents';
 import { previewFileUrl } from './previewMedia';
 import { drawPreview } from './drawnPreviews';
 import { signalCoverage } from './staticScreen';
@@ -165,7 +166,7 @@ export interface HandheldHandle {
 export type HandheldViewFactory = (box: HTMLElement, resources: Promise<unknown>, options: HandheldViewOptions) => Promise<HandheldView>;
 
 export function showHandheld(root: HTMLElement, makeView: HandheldViewFactory): HandheldHandle {
-  const contents: LinkedContent[] = newestFirst(loadContents(contentsData));
+  const contents: LinkedContent[] = roomContents(contentsData);
   const count = contents.length;
 
   const stage = document.createElement('nav');
