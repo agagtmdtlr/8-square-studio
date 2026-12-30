@@ -1,3 +1,4 @@
+import { assetUrl } from '../../lib/assets/assetUrl';
 import { fetchClayYouth } from '../../lib/clay';
 import { add, mat4LookAt, mat4Multiply, mat4PerspectiveZO, normalize, scale, sub, type Vec3 } from '../../lib/math/math';
 import type { ScreenPass } from '../../lib/render';
@@ -21,6 +22,8 @@ import { blurPerDioptre, frameShare, rayThrough, SHOTS, shotView, type Shot, typ
 import { nextSample, type Look, type Placed, SAMPLES, untouched } from './samples';
 import { SamplePanel } from './samplePanel';
 import { lampLit, PRACTICALS, SETS, Stage, type Practicals } from './sets';
+import { SetFiles } from './setFiles';
+import type { FiledSet } from './studioLook';
 import { STUDIO_PASS_OPTIONS, STUDIO_TUNING, TUNED, tunedGel, tunedLight } from './tuning';
 import { Viewfinder } from './viewfinder';
 
@@ -59,10 +62,22 @@ const KEYS: Readonly<Record<string, Tool>> = { KeyA: 'samples', KeyQ: 'combo', K
 
 let gpuGraphics: { scene: typeof import('./graphics/gpu/studioGpuScene'); post: typeof import('../../lib/shading/post/gpu') } | null = null;
 
+/** 스튜디오 파일(리소스 `interview-studio/*`) 하나를 받는다 */
+const fetchPart = async (part: 'base' | `set-${FiledSet}`): Promise<ArrayBuffer> => {
+  const response = await fetch(assetUrl(`interview-studio/${part}`));
+  if (!response.ok) throw new Error(`interview-studio/${part}: ${response.status}`);
+  return response.arrayBuffer();
+};
+/** 그림 코드와 함께 미리 받기 시작한 기본 파일. 한 번 쓰고 비운다 */
+let earlyBase: Promise<ArrayBuffer> | null = null;
+
 /** 다큐 인터뷰의 카메라 구도를 연습하는 스튜디오 (docs/content/interviewStudio.md) */
 export const interviewStudioContent: ContentDefinition = {
   id: 'interview-studio',
   async preload() {
+    earlyBase = fetchPart('base');
+    // 실패는 씬이 받아 알린다. 씬을 만들기 전에 실패해도 처리 안 된 오류로 남지 않게 한다
+    earlyBase.catch(() => {});
     if (gpuGraphics) return;
     const [scene, post] = await Promise.all([import('./graphics/gpu/studioGpuScene'), import('../../lib/shading/post/gpu')]);
     gpuGraphics = { scene, post };
@@ -79,6 +94,7 @@ class InterviewStudio implements ContentInstance {
   private readonly layer: StudioGpuScene;
   private readonly director: Director;
   private readonly stage = new Stage();
+  private readonly setFiles: SetFiles;
   private readonly palette = new Palette();
   private readonly bench = new Bench();
   private readonly desk = new LightDesk((name: ModeName) => tunedLight(name), (s, mode) => this.bench.dress(mode, colored(this.staged(s, mode), this.gelColors)));
@@ -115,9 +131,13 @@ class InterviewStudio implements ContentInstance {
     this.canvas = ctx.canvas;
     if (!gpuGraphics || !ctx.graphics.renderContext) throw new Error('interview-studio: 그림 코드를 먼저 받아야 한다 (preload)');
     const { scene, post } = gpuGraphics;
-    const layer = new scene.StudioGpuScene(ctx.graphics.renderContext, fetchClayYouth, ctx.onError);
+    const base = earlyBase;
+    earlyBase = null;
+    const layer = new scene.StudioGpuScene(ctx.graphics.renderContext, { base: () => base ?? fetchPart('base'), youth: fetchClayYouth }, ctx.onError);
     this.layer = layer;
     ctx.own({ dispose: () => layer.dispose() });
+    // 배경 하나를 받지 못해도 나머지로 이어서 찍는다 (뷰파인더가 알린다)
+    this.setFiles = ctx.own(new SetFiles((name) => fetchPart(`set-${name}`), (name, bytes) => layer.adoptSet(name, bytes), (error) => console.error(error)));
     this.director = new Director((name: ShotName) => TUNED[name], () => layer.subject, () => cameraArea(this.bench.backdrop));
     this.finder = ctx.own(new Viewfinder(ctx.session, { camera: (index) => this.select(index), samples: () => this.use('samples'), combo: () => this.use('combo'), cut: () => this.use('cut'), pose: () => this.use('pose'), set: () => this.use('set'), light: () => this.use('light'), paper: () => this.use('paper'), gel: () => this.use('gel'), mood: () => this.use('mood'), bench: () => this.use('bench') }));
     this.panel = ctx.own(new BenchPanel(ctx.session, this.finder.map, this.host()));
@@ -159,7 +179,9 @@ class InterviewStudio implements ContentInstance {
     // 시작하면 전체 보기에서 첫 카메라로 옮겨 간다
     ctx.own(
       ctx.session.subscribe((phase) => {
-        if (phase !== 'playing' || this.started) return;
+        if (phase !== 'playing') return;
+        this.setFiles.fill();
+        if (this.started) return;
         this.started = true;
         this.select(0);
       }),
@@ -295,7 +317,7 @@ class InterviewStudio implements ContentInstance {
 
   /** 벽 색: 손으로 고른 색, 고른 종이 색, 배경마다 처음 색 차례다. 검은 천은 종이 색을 따르지 않는다 */
   private get paperColor(): Vec3 {
-    const { key } = this.stage.set;
+    const { key } = this.stage.standing;
     if (this.bench.paper) return this.bench.paper;
     if (key !== 'paper' && (key === 'black' || this.palette.paper === 0)) return TUNED.sets[key] as unknown as Vec3;
     return TUNED.room[PAPERS[this.palette.paper]] as unknown as Vec3;
@@ -407,9 +429,11 @@ class InterviewStudio implements ContentInstance {
     if (!this.calm.matches && !this.still) layer.stepYouth(seconds);
     const { info, index } = director;
     const { stage } = this;
+    this.setFiles.want(stage.set.key);
+    stage.settle(layer.has(stage.set.key));
     layer.stage(
       { interviewer: info.interviewer === true, gear: this.gearShown, cameras: index === WHOLE },
-      { set: stage.set.key, props: stage.props, gear: stage.gear, wall: this.paperColor, practicals: this.practicals, whiteBalance: TUNED.lens.whiteBalance, tint: (this.desk.target.tint ?? WHITE_TINT).back },
+      { set: stage.standing.key, props: stage.props, gear: stage.gear, wall: this.paperColor, practicals: this.practicals, whiteBalance: TUNED.lens.whiteBalance, tint: (this.desk.target.tint ?? WHITE_TINT).back },
       seconds, this.justCut || this.calm.matches,
     );
     this.desk.update(seconds, TUNED.lens.fade, this.justCut || this.calm.matches);
@@ -430,7 +454,7 @@ class InterviewStudio implements ContentInstance {
       index, info: director.info, shot, anchor, position: camera.position,
       edited: director.edited, keepFace: director.keepFace, aspect: this.aspect, guides: this.guides, text: this.text,
       spots: spots.map((s) => s.position), light: { mode: this.desk.mode, contrast: contrastOf(this.desk.now), lamps: lampSpots(this.desk.now, eye) },
-      palette: this.palette, stage: this.stage, combo: COMBOS[this.combo] ?? null, sample: SAMPLES[this.sample]?.title ?? null, still: this.still, backdrop: this.bench.backdrop, picked: this.benchOpen ? this.picked : null,
+      palette: this.palette, stage: this.stage, setFailed: this.setFiles.failed(this.stage.set.key), combo: COMBOS[this.combo] ?? null, sample: SAMPLES[this.sample]?.title ?? null, still: this.still, backdrop: this.bench.backdrop, picked: this.benchOpen ? this.picked : null,
       benchEdited: this.bench.backdropEdited || this.bench.lampsEdited(this.desk.mode.key),
       tags: index === WHOLE && !director.gliding ? this.tagPlaces(camera, spots.map((s) => s.position)) : null,
     });

@@ -99,6 +99,7 @@ assetUrl('<이름>') ─ 배포본 ─▶ baseUrl + <해시 이름>   (초안이
 | `handheld/bed-bedding` | Blender `tools/blender/bedBedding.py`, 천 시뮬레이션 ([bed.md](../content/home/bed.md) "이불과 베개") |
 | `handheld/curtain-print` | Python `tools/textures/curtainPrint.py` ([curtain.md](../content/home/curtain.md)) |
 | `clay-set/set` | Node `tools/clay-set/buildSet.mjs`, 저장소의 빚는 코드 ([claySet.md](../content/claySet.md) "세트 파일") |
+| `interview-studio/base`, `set-black`, `set-study`, `set-window`, `set-bare` | Node `tools/interview-studio/buildStudio.mjs`, 저장소의 빚는 코드 ([interviewStudio.md](../content/interviewStudio.md) "스튜디오 파일") |
 | `sponza/model` | Python `tools/sponza/pack_sponza.py`, 원본 `sponza-source`를 먼저 `assets:pull -- --source` ([sponza.md](../content/sponza.md)) |
 | `sausage/model` | Blender `tools/blender/exportSausage.py`, 원본 `sausage-blend`를 먼저 `assets:pull -- --source` ([sausage.md](../content/sausage.md)) |
 
@@ -161,6 +162,7 @@ R2 공개 주소의 응답. `assets:check`가 확인한다.
 | `preview/<콘텐츠>` (jpg) | `home/contents.json`의 `preview` → `home/previewMedia.ts` | 편집기 미리 보기 찍기 ([home.md](../content/home.md)) |
 | `fonts/fraunces-soft-black`, `fonts/caveat-semibold` (woff2) | `home/titleCardStyle.ts` (`FontFace`, 장면 제목과 로딩 화면, [titleCard.md](../lib/titleCard.md)) | 직접 (OFL 글꼴을 fontTools로 굳히고 줄임. `fonts/ultra-regular`는 2026-12-13에 쓰던 제목 글꼴로 지금은 쓰지 않는다) |
 | `clay-set/set` (glb) | `clay-set/index.ts`가 받아 `clay-set/graphics/gpu/claySetGpuScene.ts`에 넘긴다 | 빌더 |
+| `interview-studio/*` (glb 다섯) | `interview-studio/index.ts`가 받아 `interview-studio/graphics/gpu/studioGpuScene.ts`에 넘긴다 | 빌더 |
 | `sponza/model` (glb) | `sponza/index.ts`가 받아 `sponza/graphics/gpu/sponzaGpuScene.ts`에 넘긴다 | 빌더 |
 | 원본 `sponza-source` (zip) | `sponza/model` 빌더 입력 | 직접 |
 | `sausage/model` (glb), 원본 `sausage-blend` (blend) | `sausage/index.ts`가 받아 `sausage/graphics/gpu/sausageGpuScene.ts`에 넘긴다, 빌더 입력 | 빌더, 직접 |

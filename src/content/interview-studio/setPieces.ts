@@ -1,12 +1,14 @@
-import { clayBall, clayBox, clayLeaf, clayRoll, clayTurned, cutBelow, rod, rugCoil, sleepingCat } from '../../../../lib/clay';
-import { boxGeometry, Geometry, GeometryAttribute, mergeGeometries, planeGeometry } from '../../../../lib/geometry';
-import { linearHex } from '../../../../lib/math';
-import { createRandom } from '../../../../lib/math/random';
-import { FLOOR_LAMP, PAPER, paperLine, ROOM } from '../../layout';
+import { clayBall, clayBox, clayLeaf, clayRoll, clayTurned, cutBelow, rod, rugCoil, sleepingCat } from '../../lib/clay/shapes';
+import { boxGeometry, Geometry, GeometryAttribute, mergeGeometries, planeGeometry } from '../../lib/geometry';
+import { linearHex } from '../../lib/math';
+import { createRandom } from '../../lib/math/random';
+import { FLOOR_LAMP, PAPER, paperLine, ROOM } from './layout';
+import type { ViewLayer } from './studioLook';
 
 /**
  * 배경에 놓는 것의 모양 (docs/content/interviewStudio.md "배경"). 색을 꼭짓점에 칠해 한 덩어리로 합친다: 배경 하나가 몇 번 만에 그려진다.
  * 자리는 모두 스튜디오 좌표다 (인물이 원점, 뒤가 -Z, 옆이 -X). GPU와 DOM을 모른다.
+ * 구워서 파일로 받는다 (`studioParts.ts`): 여기를 고치면 파일을 다시 구워 올려야 보인다.
  */
 
 /** 뒤와 옆을 막은 벽의 안쪽 면 */
@@ -251,10 +253,6 @@ function windowFrame({ from, to, low, high }: Opening, sill: number, seed: numbe
     bar(w + 0.2, 0.045, x, low - 0.02, sill, sill / 2 - 0.03),
   ]);
 }
-
-/** 창밖의 색 넷 (sRGB): 스스로 빛나는 재질이라 색마다 따로 그린다 */
-export const VIEW_COLORS = { sky: 0xdcebee, cloud: 0xffffff, far: 0xa9c79a, near: 0x7fa674 } as const;
-export type ViewLayer = keyof typeof VIEW_COLORS;
 
 /** 창밖 그림판: 하늘 앞에 구름과 언덕 (벽 좌표) */
 function outside({ from, to, low, high }: Opening, seed: number): Readonly<Record<ViewLayer, Geometry>> {

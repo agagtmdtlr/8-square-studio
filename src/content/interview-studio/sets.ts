@@ -64,14 +64,27 @@ export class Stage {
   index = 0;
   props = true;
   gear = true;
+  /** 마지막으로 세운 배경. 하나도 서지 않았으면 비운다 */
+  private last: number | null = null;
 
   /** 서재의 스탠드가 서 있다 */
   get lamp(): boolean {
-    return this.set.key === 'study' && this.props;
+    return this.standing.key === 'study' && this.props;
   }
 
+  /** 고른 배경 */
   get set(): (typeof SETS)[number] {
     return SETS[this.index];
+  }
+
+  /** 서 있는 배경: 고른 배경의 파일이 아직 오지 않았으면 앞의 배경이 그대로 서 있다 */
+  get standing(): (typeof SETS)[number] {
+    return SETS[this.last ?? this.index];
+  }
+
+  /** 고른 배경을 세울 수 있으면 세운다 (프레임마다) */
+  settle(ready: boolean): void {
+    if (ready) this.last = this.index;
   }
 
   next(step = 1): void {

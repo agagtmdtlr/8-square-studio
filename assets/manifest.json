@@ -112,6 +112,31 @@
       "bytes": 175113,
       "kind": "texture"
     },
+    "interview-studio/base": {
+      "file": "5030019cde33de9f89d538ea7462445f694d511779778bf6f98081c3925539cc.glb",
+      "bytes": 900680,
+      "kind": "model"
+    },
+    "interview-studio/set-bare": {
+      "file": "da1e8223480d7d6da0920f23f0495e0d8cb82818a4ab305605e8445ae6f1da67.glb",
+      "bytes": 1899376,
+      "kind": "model"
+    },
+    "interview-studio/set-black": {
+      "file": "9bf83ee38dcd47fd9cfe1f49d7a6f4980dc03ea9dd13636fdffbb07fab270774.glb",
+      "bytes": 232336,
+      "kind": "model"
+    },
+    "interview-studio/set-study": {
+      "file": "6d3b5aca1141a9c992877c2708d2b4283548180486d38ad2a4e21adaa6e5859b.glb",
+      "bytes": 4661980,
+      "kind": "model"
+    },
+    "interview-studio/set-window": {
+      "file": "c0c5ee1be6f04f92f9328e0241cacd527e3d3f76f72aac83ec2497d08e756ec6.glb",
+      "bytes": 2980424,
+      "kind": "model"
+    },
     "preview/clay-set": {
       "file": "52cb0cd7ae320eed537b35f755268c0fa9177cc0b20044599d6567d2bfd4f566.jpg",
       "bytes": 77686,
