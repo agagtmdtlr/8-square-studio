@@ -4,7 +4,10 @@
  */
 
 /** 주소에 `?content=`가 없을 때 여는 진입 콘텐츠(메인 페이지)의 id */
-export const HOME_CONTENT_ID = 'home';
+export const HOME_CONTENT_ID = 'studio';
+
+/** 방 씬(`src/content/home/`)의 id. 2026-12-30까지 진입 콘텐츠였고, 지금은 작품 하나다 (사용자 요청) */
+export const ROOM_CONTENT_ID = 'home';
 
 /** 틀 안 콘텐츠가 "메인으로"를 눌렀을 때 부모(메인 페이지)에 보내는 알림의 `type` */
 export const HOME_MESSAGE = 'gameblog:home';

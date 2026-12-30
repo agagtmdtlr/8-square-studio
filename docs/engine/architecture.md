@@ -20,7 +20,8 @@ main.ts ── content/index.ts (CONTENT_LOADERS, 연 콘텐츠만 내려받음)
 
 | 콘텐츠 | 한 줄 | 문서 |
 |---|---|---|
-| `home` (`content/home/`) | 진입 콘텐츠. 책상 위 3D 장면을 render 층으로 그리고 (WebGPU가 없으면 평면 액정만), 다른 콘텐츠를 위에 덮는 틀로 연다 | [content/home.md](../content/home.md) |
+| `studio` (`content/home/studio/`) | 진입 콘텐츠. 회사 홈. 블록 밭 첫 화면과 작품 그리드, 작품을 위에 덮는 틀로 연다 | [content/home/studio.md](../content/home/studio.md) |
+| `home` (`content/home/`) | 방 씬 (2026-12-30까지 진입 콘텐츠). 책상 위 3D 장면을 render 층으로 그리고 (WebGPU가 없으면 평면 액정만), 다른 콘텐츠를 위에 덮는 틀로 연다 | [content/home.md](../content/home.md) |
 | `meadow` | 바람 부는 초원, 1인칭 걷기. 모르는 id의 대신(`FALLBACK_CONTENT`) | [content/meadow.md](../content/meadow.md) |
 | `spheres` (`content/spheres/`) | 수십만 개 구를 나는 씬 | [content/spheres.md](../content/spheres.md) |
 | `holo` (`content/holo/`) | 바닥의 홀로그래피 천을 구기고 펴는 씬 | [content/holo.md](../content/holo.md) |
@@ -51,7 +52,7 @@ main.ts ── content/index.ts (CONTENT_LOADERS, 연 콘텐츠만 내려받음)
 
 ### 주소 (`lib/contentFrame/index.ts`)
 
-- 콘텐츠는 `?content=<id>`로 연다 (결정 R2). 없으면 메인 페이지(`HOME_CONTENT_ID` = `home`). 주소를 읽고 만드는 곳은 모두 `contentIdOf`, `contentHref`, `isContentUrl`, `homeHrefOf`를 쓴다.
+- 콘텐츠는 `?content=<id>`로 연다 (결정 R2). 없으면 메인 페이지(`HOME_CONTENT_ID` = `studio`). 주소를 읽고 만드는 곳은 모두 `contentIdOf`, `contentHref`, `isContentUrl`, `homeHrefOf`를 쓴다.
 - 옛 `?scene=<id>`는 같은 id로 읽고, `main.ts`가 `modernizeContentUrl`로 주소창을 `?content=<id>`로 고친다 (`history.replaceState`, 다른 쿼리·순서·값 없는 `&edit`는 그대로). 옛 `?game=`은 지우고 메인 페이지를 연다.
 - 등록부(`CONTENT_LOADERS`)는 id마다 내려받는 함수다. 키와 정의의 `id`가 같고 id가 주소에 쓸 수 있는 꼴(`a-z0-9`와 `-`)이다 (`content/index.test.ts`). 모르는 id는 `FALLBACK_CONTENT`(`meadow`)로 연다.
 - 메인 페이지에서 연 콘텐츠는 위에 덮는 iframe(`lib/contentFrame/overlay.ts`)에서 `main.ts`가 다시 돈다. 틀 안의 "메인으로" 링크는 `routeHomeLinksToParent`가 부모에 알린다 ([content/home.md](../content/home.md)).
@@ -182,7 +183,7 @@ three 길 시절의 `setSkybox`·`addLayer`(`RenderLayer`)·`webgpu`는 단계 8
 | R2 | 주소는 `?content=<id>` 하나. 옛 `?scene=`은 받아서 새 주소로, `?game=`은 지운다: 밖에 걸린 링크 보호 (2026-12-10) |
 | R3 | 툰 그리기 목록과 그것만 쓰는 엔진 그리기 경로는 지운다. 필요해지면 처음 필요한 콘텐츠가 그래픽 모듈로 만든다. `render`는 카메라·빛만 돌려주고, `render`가 없는 콘텐츠는 실행 틀의 렌더러로 직접 그린다(`draw`) (2026-12-10. `draw`는 WebGPU 포팅 단계 8e에 지웠고 `render`는 꼭 있다) |
 | R4 | 시작·멈춤 화면은 실행 틀이 아니라 콘텐츠가 고르는 모듈이다. 실행 틀은 상태만 갖는다 (씬 넷은 `ui/playScreen.ts`, 메인 페이지는 화면 없음) (2026-12-10) |
-| R5 | 메인 페이지는 진입 콘텐츠 `home`이다 (2026-12-10) |
+| R5 | 메인 페이지는 진입 콘텐츠다 (2026-12-10 `home`, 2026-12-30부터 `studio`) |
 | R7 | 메인 페이지의 숨긴 보기(코믹 프레임·카드 목록)는 옮기지 않고 지운다. 다시 쓰려면 링크 지도 모듈 위에 새로 ([content/removed.md](../content/removed.md)) (2026-12-10) |
 
 ## 남은 일

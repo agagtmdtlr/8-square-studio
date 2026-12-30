@@ -1,7 +1,9 @@
+import { installContentFrame } from '../../../lib/contentFrame/overlay';
 import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../../runtime/content';
 import type { FrameView } from '../../../runtime/frame';
 import { BlockField, planePoint, visibleRange, type Point } from './field';
 import type { Tone } from './fieldGpuScene';
+import { createCredits } from '../credits';
 import { buildStudioPage } from './page';
 import '@fontsource/archivo-black/400.css';
 import '@fontsource/black-han-sans/korean-400.css';
@@ -15,9 +17,9 @@ let gpu: typeof import('./fieldGpuScene') | null = null;
 export const toneFromSearch = (search: string): Tone => (new URLSearchParams(search).get('tone') === 'dark' ? 'dark' : 'light');
 
 /**
- * 8 Square Studio 홈 (docs/content/home/studio.md): 회사 홈페이지를 겸하는 새 메인 시안.
- * 첫 화면은 한 재질의 블록이 끝없이 이어진 밭이 물결치고 틈으로 빛이 새며 마우스에 반응한다(WebGPU). 아래는 Games, Web Works 그리드, About, Contact.
- * `?content=studio`로 열고, 진입 콘텐츠 `home`은 그대로다. WebGPU가 없으면 CSS 도형 정물을 둔다.
+ * 8 Square Studio 홈 (docs/content/home/studio.md): 회사 홈페이지를 겸하는 메인 페이지(진입 콘텐츠, 2026-12-30 사용자 승인).
+ * 첫 화면은 한 재질의 블록이 끝없이 이어진 밭이 물결치고 틈으로 빛이 새며 마우스에 반응한다(WebGPU). 아래는 Games, Web Works 그리드.
+ * 작품은 페이지를 옮기지 않고 콘텐츠 틀로 위에 띄우고, 덮인 동안 그리기와 영상을 쉰다. WebGPU가 없으면 CSS 도형 정물을 둔다.
  */
 export const studioContent: ContentDefinition = {
   id: 'studio',
@@ -33,12 +35,28 @@ export const studioContent: ContentDefinition = {
     document.body.append(root);
     document.documentElement.classList.add('is-studio');
     root.dataset.tone = render ? tone : 'light';
-    root.append(buildStudioPage(!render));
+    root.append(buildStudioPage(!render), ...createCredits().nodes);
     ctx.own(() => {
       root.remove();
       document.documentElement.classList.remove('is-studio');
     });
     ctx.session.start();
+    let covered = false;
+    const videos = (): HTMLVideoElement[] => [...root.querySelectorAll('video')];
+    ctx.own(
+      installContentFrame({
+        suspend: () => {
+          covered = true;
+          ctx.session.pause();
+          for (const video of videos()) video.pause();
+        },
+        resume: () => {
+          covered = false;
+          ctx.session.resume();
+          for (const video of videos()) void video.play().catch(() => undefined);
+        },
+      }),
+    );
     if (!render || !gpu) return { update: () => undefined, render: (): FrameView => FALLBACK_VIEW };
 
     const scene = new gpu.FieldGpuScene(render, tone);
@@ -63,9 +81,12 @@ export const studioContent: ContentDefinition = {
     root.addEventListener('pointerleave', onLeave);
     return {
       update(seconds) {
+        const resting = covered || root.scrollTop >= root.clientHeight;
+        scene.rest(resting);
+        // 첫 화면이 덮였거나 스크롤로 다 지나갔으면 쉰다
+        if (resting) return;
         const aspect = ctx.canvas.clientWidth / Math.max(1, ctx.canvas.clientHeight);
-        // 첫 화면이 스크롤로 다 지나갔으면 계산을 쉰다
-        if (root.scrollTop < root.clientHeight && !calm) field.advance(seconds, visibleRange(camera, aspect), pointer);
+        if (!calm) field.advance(seconds, visibleRange(camera, aspect), pointer);
         scene.sync(field, camera, aspect);
       },
       render: () => scene.view(camera),

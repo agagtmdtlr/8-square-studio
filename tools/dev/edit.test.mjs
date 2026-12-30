@@ -43,7 +43,7 @@ describe('편집기 한 줄 실행기', () => {
   });
 
   it('contents.json의 open으로 씬·메인 편집기 주소를 만든다', () => {
-    expect(editQuery(contents, 'home')).toBe('?edit');
+    expect(editQuery(contents, 'home')).toBe('?content=home&edit');
     expect(editQuery(contents, 'meadow')).toBe('?content=meadow&edit');
     expect(editUrl(25180, '?content=meadow&edit')).toBe('http://localhost:25180/?content=meadow&edit');
   });
@@ -51,10 +51,10 @@ describe('편집기 한 줄 실행기', () => {
   it('이름이 없으면 씬 목록, 탭을 줬거나 씬 목록이 없는 폴더면 메인 페이지 편집기를 연다', () => {
     const root = mkdtempSync(join(tmpdir(), 'edit-start-'));
     try {
-      expect(startPage(root)).toBe('?edit');
+      expect(startPage(root)).toBe('?content=home&edit');
       writeFileSync(join(root, 'editor.html'), '');
       expect(editUrl(25173, startPage(root))).toBe('http://localhost:25173/editor.html');
-      expect(startPage(root, 'objects')).toBe('?edit&mode=objects');
+      expect(startPage(root, 'objects')).toBe('?content=home&edit&mode=objects');
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -67,7 +67,7 @@ describe('편집기 한 줄 실행기', () => {
 
   it('목록에 없는 등록 콘텐츠도 열고, 탭을 골라 연다', () => {
     expect(editQuery(contents, 'planet', { registered: ['planet'], mode: 'sculpt' })).toBe('?content=planet&edit&mode=sculpt');
-    expect(editQuery(contents, 'home', { mode: 'objects' })).toBe('?edit&mode=objects');
+    expect(editQuery(contents, 'home', { mode: 'objects' })).toBe('?content=home&edit&mode=objects');
   });
 
   it('등록부에서 콘텐츠 id를 읽는다 (작은 행성 포함)', () => {

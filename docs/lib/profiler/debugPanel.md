@@ -81,7 +81,7 @@ VER  2026.12.22-49  #312  …  latest
 ## 켜기·단추
 
 - **기본:** 켬, 펼침. 자세히 재기(`profiler.enable()`)도 함께 켜진다.
-- **접기:** `▾ fold`를 누르면 첫 줄과 `▸ debug` 단추만 남는다. 이 브라우저가 `localStorage` `gameblog.profile.collapsed`로 기억하고 콘텐츠 틀(iframe)도 같은 값을 읽는다. 접은 동안은 측정 묶음·그래프·단추를 고치지 않는다.
+- **접기:** `▾ fold`를 누르면 첫 줄과 `▸ debug` 단추만 남는다. 이 브라우저가 `localStorage` `gameblog.profile.collapsed`로 기억하고 콘텐츠 틀(iframe)도 같은 값을 읽는다. 기억이 없으면 펼쳐 시작하고, 메인 페이지(`studio`)만 회사 이름을 덮지 않게 접어 시작한다. 접은 동안은 측정 묶음·그래프·단추를 고치지 않는다.
 - **끄기:** 주소에 `?profile=0`(또는 `off`)을 붙이면 첫 줄만 남고 자세히 재기도 하지 않는다 (WebGPU 타임스탬프 쿼리도 만들지 않음). `localStorage` `gameblog.profile`에 `'0'`으로 기억하므로 쿼리를 지워도 꺼진 채다. `?profile`(또는 `=1`)로 다시 켜고 그 기억을 지운다. 옛 값 `'1'`은 켬으로 읽는다.
 - **단추 줄:** 단추가 없는 줄은 숨는다. 설명이 없는 글과 빈 곳은 누르기를 막지 않는다(`pointer-events: none`). 손가락 기기에서는 제목과 구간 줄이 더 높다.
 - **구간 줄:** `profiler.time`으로 잰 구간마다 `CPU` 묶음에 하나 ([profiler.md](../profiler.md) "구간 시간"). render 층이 `prep`·`scene`을 모든 콘텐츠에서 잰다.

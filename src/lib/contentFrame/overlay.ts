@@ -1,4 +1,4 @@
-import { CONTENT_FRAME_CLASS, HOME_MESSAGE, homeHrefOf, isContentUrl, isSamePage, plainLinkClick } from '.';
+import { CONTENT_FRAME_CLASS, HOME_CONTENT_ID, HOME_MESSAGE, contentIdOf, homeHrefOf, isContentUrl, isSamePage, plainLinkClick } from '.';
 
 /** 콘텐츠 틀이 열리고 닫힐 때 틀을 연 콘텐츠(메인 페이지)에 알리는 곳 */
 export interface ContentFrameHost {
@@ -6,11 +6,6 @@ export interface ContentFrameHost {
   suspend(): void;
   /** 틀이 닫혔다: 다시 그린다. */
   resume(): void;
-}
-
-/** 주소에서 콘텐츠 쿼리(`content`, 옛 `scene`·`game`)를 뺀 메인 페이지 주소 */
-function homeHref(): string {
-  return homeHrefOf(location.href);
 }
 
 /**
@@ -21,6 +16,10 @@ function homeHref(): string {
  */
 export function installContentFrame(host: ContentFrameHost): () => void {
   let frame: HTMLIFrameElement | null = null;
+  // 틀을 연 콘텐츠: 메인 페이지, 또는 `?content=home`으로 연 방 씬. 제 주소로 돌아오면 틀을 열지 않고 닫는다.
+  const ownId = contentIdOf(location.search) ?? HOME_CONTENT_ID;
+  const ownHref = ownId === HOME_CONTENT_ID ? homeHrefOf(location.href) : location.href;
+  const isOther = (url: URL) => isContentUrl(url) && contentIdOf(url.search) !== ownId;
 
   const open = (href: string) => {
     close(false);
@@ -51,7 +50,7 @@ export function installContentFrame(host: ContentFrameHost): () => void {
     const link = plainLinkClick(event);
     if (!link) return;
     const url = new URL(link.href);
-    if (!isSamePage(url) || !isContentUrl(url)) return;
+    if (!isSamePage(url) || !isOther(url)) return;
     event.preventDefault();
     history.pushState({ contentFrame: true }, '', url.href);
     open(url.href);
@@ -64,14 +63,14 @@ export function installContentFrame(host: ContentFrameHost): () => void {
     if ((history.state as { contentFrame?: boolean } | null)?.contentFrame) {
       history.back();
     } else {
-      history.replaceState(null, '', homeHref());
+      history.replaceState(null, '', ownHref);
       close();
     }
   };
 
   // 뒤로 가기·앞으로 가기
   const onPopState = () => {
-    if (isContentUrl(new URL(location.href))) open(location.href);
+    if (isOther(new URL(location.href))) open(location.href);
     else close();
   };
 

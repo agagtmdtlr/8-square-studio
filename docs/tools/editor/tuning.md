@@ -20,7 +20,7 @@ TUNING.values.grass.saturation; // 0.7
 - **페이지:** 셰이더 하나에 한 페이지. `label`, 원문 파일 `files`(튜닝 파일 폴더 기준, `../../lib/...`도 된다), 함께 읽는 다른 페이지 값 `shared`(`'<페이지>.<키>'`), 값 스키마 `params`. 넣은 순서가 넘기는 순서이자 저장 파일의 순서다.
 - **환경 페이지 (D8):** 여러 셰이더가 함께 읽는 값(빛, 안개, 하늘)과 셰이더에 닿지 않는 보이는 값은 맨 앞 "환경" 페이지에 둔다. 다른 페이지에는 `shared` 링크만 둔다.
 - **무리 (D9):** 여러 쓰임이 쓰는 공용 스타일은 한 페이지 안에 `group`으로 나눈다.
-- **등록부:** `defineTuning(content, file, pages, saved)`. `content`는 주소 `?content=` 값과 같아야 편집기가 찾는다 (메인 페이지 `home`, 홀로그래피 천 `holo`). 같은 id로 다시 만들면 바꾼다. 콘텐츠 등록부(`content/index.ts`)는 연 콘텐츠의 코드만 내려받으므로, 튜닝 등록부에는 보통 연 콘텐츠의 것만 올라온다. `findTuning`, `listTunings`, `onTuningsChanged`. `options.sections`(`lib/tuning/sections.ts`)는 편집기 페이지 목록의 묶음 `{ name, pages }`이다: 페이지 정의는 그대로 두고 id로 묶으며, 밝히지 않은 페이지는 "기타", 모르는 페이지나 두 번 든 페이지는 만들 때 멈춘다 ([panel.md](panel.md) "패널 배치").
+- **등록부:** `defineTuning(content, file, pages, saved)`. `content`는 주소 `?content=` 값과 같아야 편집기가 찾는다 (방 씬 `home`, 홀로그래피 천 `holo`). 같은 id로 다시 만들면 바꾼다. 콘텐츠 등록부(`content/index.ts`)는 연 콘텐츠의 코드만 내려받으므로, 튜닝 등록부에는 보통 연 콘텐츠의 것만 올라온다. `findTuning`, `listTunings`, `onTuningsChanged`. `options.sections`(`lib/tuning/sections.ts`)는 편집기 페이지 목록의 묶음 `{ name, pages }`이다: 페이지 정의는 그대로 두고 id로 묶으며, 밝히지 않은 페이지는 "기타", 모르는 페이지나 두 번 든 페이지는 만들 때 멈춘다 ([panel.md](panel.md) "패널 배치").
 - `lib/`이라 `runtime/`·`content/`를 가져오지 않고, GPU·DOM 없이 돈다.
 
 **값 종류 (`schema.ts`)**
@@ -85,7 +85,7 @@ TUNING.values.grass.saturation; // 0.7
 | 벡터 필드 파티클 (`flow-field`) | `src/content/flow-field/tuning.json` | 배경과 카메라, 흐름, 빛줄기, 필드 화살표, 후처리 순서, 블룸, HDR 카메라 | [flowField.md](../../content/flowField.md) |
 | 점토 촬영장 (`clay-set`) | `src/content/clay-set/tuning.json` | 작업등, 둘레 빛과 배경, 점토, 구도, 스톱모션, 후처리 순서, SSAO, 피사계 심도, 블룸 | [claySet.md](../../content/claySet.md) |
 | 인터뷰 스튜디오 (`interview-studio`) | `src/content/interview-studio/tuning.json` | 카메라 1~9 구도, 렌즈와 움직임, 조명 모드 일곱, 조명 색(젤), 배경 종이와 둘레 빛, 나머지 배경 넷의 벽 색, 후처리 순서, SSAO, 피사계 심도, 블룸 | [interviewStudio.md](../../content/interviewStudio.md) |
-| 메인 페이지 (`home`) | `src/content/home/handheld/tuning.json` | 오브젝트 배치(`objects`, 값은 `layout.json`), 소품 재질(`materials`), 메인 카메라(`camera`, 값은 `layout.json`의 `camera`), 손에 든 카메라, 후처리 순서, SSAO, 피사계 심도, 창 틈새 빛줄기, 렌즈 왜곡, 젖은 렌즈, 필름 룩. 소리 탭: 배경 음악, 키보드, 마우스, 게임기 버튼, 모니터 버튼, 로봇, 의자 끼익, 선풍기 바람, 창밖 ([sound.md](../../content/home/sound.md)) | [home.md](../../content/home.md) |
+| 방 씬 (`home`) | `src/content/home/handheld/tuning.json` | 오브젝트 배치(`objects`, 값은 `layout.json`), 소품 재질(`materials`), 메인 카메라(`camera`, 값은 `layout.json`의 `camera`), 손에 든 카메라, 후처리 순서, SSAO, 피사계 심도, 창 틈새 빛줄기, 렌즈 왜곡, 젖은 렌즈, 필름 룩. 소리 탭: 배경 음악, 키보드, 마우스, 게임기 버튼, 모니터 버튼, 로봇, 의자 끼익, 선풍기 바람, 창밖 ([sound.md](../../content/home/sound.md)) | [home.md](../../content/home.md) |
 
 메인 페이지의 `objects`·`materials`는 오브젝트 모드에서, `camera`는 셰이더 창 숫자나 추상화 보기의 카메라 개체로 바꾼다. 후처리 모듈 페이지는 모듈 목록(`lib/shading/post/passes/modules.ts`)의 튜닝 조각을 모듈 이름 id로 넣은 것이다 ([screenPass.md](../../lib/screenPass.md)).
 

@@ -59,6 +59,12 @@ export class FieldGpuScene {
     render.addScene(this.scene);
   }
 
+  /** 첫 화면이 보이지 않는 동안(스크롤, 콘텐츠 틀에 덮임) 그리지 않는다 */
+  rest(on: boolean): void {
+    this.blocks.visible = !on;
+    this.bloom.enabled = !on;
+  }
+
   /** 보이는 블록의 자리와 이웃 높이를 쓴다 */
   sync(field: BlockField, camera: CameraView, aspect: number): void {
     const { base, glow, strength, reach, bloom } = TUNED[this.tone];

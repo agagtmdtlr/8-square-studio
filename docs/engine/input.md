@@ -48,7 +48,7 @@ PC 전용이다 (2026-12-12 사용자 결정): 터치·가상 조이스틱·터�
 - 조작 안내(`#screen-controls`)는 WASD·마우스·Esc 한 묶음이다. E·Q·Shift는 안내에 없다.
 - 시작·멈춤 글은 `WALK_SCREEN_TEXT` (`ready`: "걸어 보세요"/"시작하기", `paused`: "일시 정지"/"계속하기", `over`: "다시 하기"). 다른 글을 쓰려면 `new PlayScreen(session, text)`, 조작 안내도 바꾸려면 셋째 인자에 `ControlHint` 목록을 준다.
 - `body`는 `overscroll-behavior: none`.
-- 메인 페이지(`.is-home`)에서는 `#game`, `#screen`을 숨긴다.
+- 방 씬(`.is-home`)에서는 `#game`, `#screen`을 숨긴다.
 
 ## 절차: 다른 조작을 더할 때
 

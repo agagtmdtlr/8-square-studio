@@ -1,11 +1,11 @@
-# 8 Square Studio 홈 (시안)
+# 8 Square Studio 홈
 
 <!-- 색인: 8 Square Studio 홈 | studio 회사 홈페이지 8x8 격자 입체 도형 게임 회사 웹 작품 그리드 글꼴 -->
 
-사용자가 세운 게임 회사 8 Square Studio의 홈페이지를 겸해 웹 작품도 보여 주는 새 메인 시안이다 (2026-12-30 사용자 요청). `?content=studio`로 열고 진입 콘텐츠 `home`(방 씬)은 그대로다. 코드는 `src/content/home/studio/`.
+사용자가 세운 게임 회사 8 Square Studio의 홈페이지를 겸해 웹 작품도 보여 주는 메인 페이지다 (2026-12-30 사용자 요청·승인). 진입 콘텐츠 `studio`(`HOME_CONTENT_ID`)라 주소에 `?content=`가 없으면 열린다. 전의 메인 페이지인 방 씬(`home`, [home.md](../home.md))은 작품 하나로 남았다. 코드는 `src/content/home/studio/`.
 
-- **기준:** 브랜치 시안, main 미반영
-- **규칙:** [rules.md](../../rules.md) "컨셉". 이 화면은 글자를 쓴다 (회사 이름, 작품 이름, 구역 제목, 소개). 규칙 문장은 사용자가 정하면 고친다.
+- **기준:** 2026-12-31
+- **규칙:** [rules.md](../../rules.md) "컨셉". 이 화면은 글자를 쓴다 (회사 이름, 작품 이름, 구역 제목, 소개).
 
 ## 첫 화면 (블록 밭)
 
@@ -19,8 +19,10 @@
 
 ## 아래 구역
 
-Games(칸 하나: 폰들의 마을, 스토어 링크 오기 전에는 어디에도 연결하지 않음), Web Works(메인 목록 `contents.json`에서 숨김을 뺀 작품, 같은 크기 타일, 누르면 그 씬으로), About·Contact(내용 정해지기 전 빈자리).
+Games(칸 하나: 폰들의 마을, 스토어 링크 오기 전에는 어디에도 연결하지 않음), Web Works(메인 목록 `contents.json`에서 숨김을 뺀 작품, 같은 크기 타일, 그린 미리 보기는 `drawPreview`). 회사 소개와 연락처는 내용이 정해지면 더한다 (그때까지 숨긴다).
+
+작품은 페이지를 옮기지 않고 콘텐츠 틀로 위에 띄운다 ([home.md](../home.md) "콘텐츠 틀"). 덮인 동안과 첫 화면이 스크롤로 지나간 동안 `FieldGpuScene.rest`가 그리기를 쉰다. 오른쪽 아래 ©는 외부 저작물 목록(`credits.ts`)이다.
 
 ## 글꼴
 
-제목과 본문 모두 각지고 두꺼운 Archivo Black(영문)과 Black Han Sans(한글)이다. 둘 다 SIL OFL 1.1이라 상업 사용이 된다. npm 패키지 `@fontsource/archivo-black`, `@fontsource/black-han-sans`로 받는다 (한글은 필요한 글자 조각만 내려받는다). 외부 저작물 목록(`credits.ts`)에는 아직 올리지 않았다.
+제목과 본문 모두 각지고 두꺼운 Archivo Black(영문)과 Black Han Sans(한글)이다. 둘 다 SIL OFL 1.1이라 상업 사용이 된다. npm 패키지 `@fontsource/archivo-black`, `@fontsource/black-han-sans`로 받는다 (한글은 필요한 글자 조각만 내려받는다). 외부 저작물 목록(`credits.ts`)에 올렸다.

@@ -1,4 +1,4 @@
-import { HOME_CONTENT_ID } from '../../lib/contentFrame';
+import { ROOM_CONTENT_ID } from '../../lib/contentFrame';
 import { installContentFrame } from '../../lib/contentFrame/overlay';
 import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../runtime/content';
 import { createCredits } from './credits';
@@ -9,7 +9,7 @@ import type { FrameView } from '../../runtime/frame';
 let gpuGraphics: typeof import('./handheld/graphics/gpu/homeGpuView') | null = null;
 
 /**
- * 메인 페이지: 진입 콘텐츠 (docs/content/home.md "흐름", 결정 R5). 주소에 `?content=`가 없으면 연다.
+ * 방 씬 (docs/content/home.md "흐름"). 2026-12-30까지 진입 콘텐츠였고, 지금은 새 홈(`studio/`)의 작품 하나다. `?content=home`으로 연다.
  * 다른 콘텐츠와 같은 실행 틀에서 돌고, 다른 점은 길잡이 모듈 "링크 지도"(`lib/linkMap`)와 콘텐츠 틀(`lib/contentFrame/overlay.ts`)을 쓰는 것이다.
  *
  * - 그리기: 순수 WebGPU 길로 그린다 (`HomeGpuScene`, WebGPU 포팅 단계 6, docs/plans/webgpuPort/homePort.md). 페이지 흐름(`handheldPage.ts`)이 gpu 보기(`homeGpuView.ts`)를 움직이고,
@@ -20,7 +20,7 @@ let gpuGraphics: typeof import('./handheld/graphics/gpu/homeGpuView') | null = n
  * - 저작권 표시(오른쪽 아래 ©, 2026-12-04 사용자 요청)를 붙인다.
  */
 export const homeContent: ContentDefinition = {
-  id: HOME_CONTENT_ID,
+  id: ROOM_CONTENT_ID,
   graphics: { antialias: false, powerPreference: 'default', optional: true },
   async preload() {
     if (!gpuGraphics) gpuGraphics = await import('./handheld/graphics/gpu/homeGpuView');

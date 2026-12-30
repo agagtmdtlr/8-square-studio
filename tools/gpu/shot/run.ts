@@ -92,7 +92,7 @@ export async function shoot(skia: typeof Skia, options: ShotOptions): Promise<Sh
     skia,
     clock,
     viewport,
-    search: `?${[options.content === 'home' ? '' : `content=${options.content}`, options.query].filter(Boolean).join('&')}`,
+    search: `?${[`content=${options.content}`, options.query].filter(Boolean).join('&')}`,
     touch: options.touch,
     reducedMotion: options.still,
     load: options.load,
@@ -236,8 +236,8 @@ export async function shoot(skia: typeof Skia, options: ShotOptions): Promise<Sh
 
 /** 메인 페이지가 마지막에 보던 콘텐츠를 기억하는 자리(`handheldPage.ts`)에 그 콘텐츠를 적어 둔다 */
 async function pickOnMonitor(id: string): Promise<void> {
-  const [{ loadContents, newestFirst }, { storageKey }, { default: data }] = await Promise.all([import('../../../src/lib/linkMap'), import('../../../src/lib/storage/namespace'), import('../../../src/content/home/contents.json')]);
-  const ids = newestFirst(loadContents(data)).map(({ open }) => (open.kind === 'content' ? open.contentId : ''));
+  const [{ roomContents }, { storageKey }, { default: data }] = await Promise.all([import('../../../src/content/home/roomContents'), import('../../../src/lib/storage/namespace'), import('../../../src/content/home/contents.json')]);
+  const ids = roomContents(data).map(({ open }) => (open.kind === 'content' ? open.contentId : ''));
   if (!ids.includes(id)) throw new Error(`모니터에 띄울 콘텐츠 ${id}가 없습니다. 있는 것: ${ids.filter(Boolean).join(', ')}`);
   sessionStorage.setItem(storageKey('gameblog.handheldIndex'), String(ids.indexOf(id)));
 }

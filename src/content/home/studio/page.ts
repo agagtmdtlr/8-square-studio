@@ -1,5 +1,6 @@
 import { findAssetUrl } from '../../../lib/assets/assetUrl';
 import { youtubeThumbnails } from '../../../lib/linkMap';
+import { drawPreview } from '../drawnPreviews';
 import { studioWorks, type Work } from './works';
 
 /** 사이트 이름 (사용자의 게임 회사) */
@@ -41,6 +42,8 @@ function previewOf(work: Work): HTMLElement {
     const url = findAssetUrl(p.asset);
     if (url) {
       const img = el('img');
+      // 방 씬이 같은 그림을 CORS로 받아 픽셀을 읽으므로 같은 방식으로 받아 캐시를 함께 쓴다
+      img.crossOrigin = 'anonymous';
       img.src = url;
       img.alt = '';
       img.loading = 'lazy';
@@ -50,6 +53,7 @@ function previewOf(work: Work): HTMLElement {
     const url = findAssetUrl(p.asset);
     if (url) {
       const video = el('video');
+      video.crossOrigin = 'anonymous';
       video.src = url;
       video.muted = true;
       video.loop = true;
@@ -63,6 +67,9 @@ function previewOf(work: Work): HTMLElement {
     img.alt = '';
     img.loading = 'lazy';
     box.append(img);
+  } else {
+    const canvas = drawPreview(p.name);
+    if (canvas) box.append(canvas);
   }
   return box;
 }
@@ -87,9 +94,6 @@ function sectionHead(id: string | null, name: string, count?: string): HTMLEleme
   return head;
 }
 
-/** 빈자리 타일: 내용이 정해지면 채운다 */
-const placeholder = (text: string): HTMLElement => el('div', 'st-tile st-empty', text);
-
 function games(): HTMLElement {
   const section = el('section', 'st-section');
   section.append(sectionHead(null, 'Games'));
@@ -113,21 +117,11 @@ function works(): HTMLElement {
   return section;
 }
 
-function about(): HTMLElement {
-  const section = el('section', 'st-section st-two');
-  const a = el('div');
-  a.append(sectionHead(null, 'About'), placeholder('회사 소개 준비 중'));
-  const c = el('div');
-  c.append(sectionHead(null, 'Contact'), placeholder('연락처 준비 중'));
-  section.append(a, c);
-  return section;
-}
-
-/** 페이지 전체 */
+/** 페이지 전체. 회사 소개와 연락처 구역은 내용이 정해지면 더한다 (2026-12-30 사용자 승인: 그때까지 숨긴다) */
 export function buildStudioPage(fallback: boolean): HTMLElement {
   const page = el('div', 'st-page');
   const nav = el('nav', 'st-nav');
   nav.append(el('span', undefined, STUDIO_NAME));
-  page.append(nav, hero(fallback), games(), works(), about(), el('footer', 'st-foot', `© ${STUDIO_NAME}`));
+  page.append(nav, hero(fallback), games(), works(), el('footer', 'st-foot', `© ${STUDIO_NAME}`));
   return page;
 }
