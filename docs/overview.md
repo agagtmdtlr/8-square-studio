@@ -12,7 +12,7 @@
 
 그래픽스 작업을 글이 아니라 직접 플레이하는 공간으로 보여 주는 개인 사이트다 ([rules.md](rules.md)의 "컨셉").
 
-- **메인 페이지:** 해 질 녘 방의 책상 3D 장면. CRT 모니터와 휴대용 게임기에 콘텐츠 미리 보기를 띄우고 버튼으로 넘기거나 연다 ([content/home.md](content/home.md)).
+- **메인 페이지:** 게임 회사 8 Square Studio의 홈페이지를 겸한다. 첫 화면은 마우스에 반응하며 물결치는 3D 블록 밭이고, 그 아래에 Games와 Web Works 구역이 있다. Web Works에서 고른 작품은 페이지 위에 띄운다 ([content/home/studio.md](content/home/studio.md)). 전의 메인 페이지인 방 책상 장면은 작품 하나(`?content=home`)로 남았다 ([content/home.md](content/home.md)).
 - **콘텐츠 (`?content=<id>`):** 잔디가 바람에 눕는 초원([content/meadow.md](content/meadow.md)), 수십만 개의 구 사이를 나는 구체 들판([content/spheres.md](content/spheres.md)), 바닥의 홀로그래피 천을 구기고 펴는 씬([content/holo.md](content/holo.md)), Crytek Sponza를 PBR로 둘러보는 씬([content/sponza.md](content/sponza.md)), 소시지 캐릭터를 돌려 보고 노는 공간([content/sausage.md](content/sausage.md)), Rapier로 상자를 쌓고 공을 던지는 시험([content/boxStack.md](content/boxStack.md)), 스타일 재질 아홉 가지를 늘어놓은 재질 격자([content/materials.md](content/materials.md)), 돌·풀·버섯과 한 몸이 된 게임기([content/overgrown.md](content/overgrown.md)), 붓으로 땅을 빚는 작은 구 행성([content/planet.md](content/planet.md)), 3D 벡터 필드를 타고 흐르는 빛 파티클([content/flowField.md](content/flowField.md)), 비 오는 못 위로 빗방울 물결이 퍼지는 씬([content/ripplePond.md](content/ripplePond.md)), 눈 내리는 밤거리를 통유리 모서리 방에서 내다보는 씬([content/winterWindow.md](content/winterWindow.md)), 물 건너 벽처럼 선 거대한 우림과 풀밭 끝의 작은 사람이 물에 비치는 씬([content/rainforest.md](content/rainforest.md)), 숲 너머 해변에 파도가 부서지고 한 사람이 거니는 열대 해변([content/tropicalShore.md](content/tropicalShore.md)), 누르면 공이 날아와 소리를 내는 숲속 버섯 10개 건반([content/keyboard.md](content/keyboard.md)), 작업등을 끌어 점토 청년과 세트의 빛을 바꾸는 촬영장([content/claySet.md](content/claySet.md)), 한 사람을 카메라 9대로 찍어 보는 인터뷰 스튜디오([content/interviewStudio.md](content/interviewStudio.md)), 편집기에서 만드는 데이터 씬([content/scenes.md](content/scenes.md)). 지운 콘텐츠는 [content/removed.md](content/removed.md).
 - **새 콘텐츠:** 씬이든 게임이든 실행 틀 위의 콘텐츠 하나로 더한다 ([engine/architecture.md](engine/architecture.md)).
 - **지원 환경:** 콘텐츠 조작은 PC 브라우저의 키보드·마우스 전용이다 (2026-12-12 사용자 결정, [engine/input.md](engine/input.md)). 메인 페이지는 휴대폰에서 터치로도 쓰고 성능을 잰다 (아래 "공용 한계"의 성능). WebGPU가 없으면 안내 화면 (메인 페이지만 그래픽 없이 연다).
@@ -95,6 +95,6 @@ npm run task:start -- <feature|fix|docs>/<주제>  # 로컬 작업 시작 (dev/w
 
 | 항목 | 내용 |
 |---|---|
-| 성능 | 모바일 목표는 30fps (2026-12-14 사용자 결정). 터치 기기는 간소화판으로 그린다 ([lib/gpu.md](lib/gpu.md) "품질 등급"). 메인 페이지 모바일 측정과 병목 기록은 [lib/profiler/bottlenecks.md](lib/profiler/bottlenecks.md), 휴대폰 로딩 5초 계획은 [plans/progressiveLoad.md](plans/progressiveLoad.md). 내장 그래픽 PC는 재지 않았다 |
+| 성능 | 모바일 목표는 30fps (2026-12-14 사용자 결정). 터치 기기는 간소화판으로 그린다 ([lib/gpu.md](lib/gpu.md) "품질 등급"). 방 씬이 메인 페이지이던 때의 모바일 측정과 병목 기록은 [lib/profiler/bottlenecks.md](lib/profiler/bottlenecks.md), 휴대폰 로딩 5초 계획은 [plans/progressiveLoad.md](plans/progressiveLoad.md). 내장 그래픽 PC는 재지 않았다 |
 | 리소스 주소 | R2의 r2.dev 개발 주소라 요청 수 제한이 있고 CDN 캐시를 거치지 않는다 ([tools/r2.md](tools/r2.md)) |
 | 확인 못 한 것 | 실제 키보드·마우스 포인터 잠금, WebGPU가 없을 때의 안내 화면 |
