@@ -42,6 +42,7 @@ const BUILT_IN_LOADERS: Readonly<Record<string, ContentLoader>> = {
   'clay-set': () => import('./clay-set').then((m) => m.claySetContent),
   'interview-studio': () => import('./interview-studio').then((m) => m.interviewStudioContent),
   keyboard: () => import('./keyboard').then((m) => m.keyboardContent),
+  'ripple-pond': () => import('./ripple-pond').then((m) => m.ripplePondContent),
 };
 
 /** 코드로 만든 콘텐츠의 id (편집기는 새 씬에 이 id를 쓰지 않는다) */

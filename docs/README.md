@@ -101,6 +101,7 @@
 | 점토 촬영장 | `content/clay-set/`, `?content=clay-set`, 점토 청년·커피, 끄는 작업등과 그림자, 세트 파일 굽기 `tools/clay-set/`, 스톱모션 | [content/claySet.md](content/claySet.md) |
 | 인터뷰 스튜디오 | `content/interview-studio/`, `?content=interview-studio`, 카메라 9대, 배경 5·조명 7·색 무드 6가지, 직접 옮기기, 추천 조합 6벌, 견본 45개, 180도 선 | [content/interviewStudio.md](content/interviewStudio.md) |
 | 재질 격자의 재질 원리 | `materialTypes.ts` 읽는 법, 프레넬·뒷배경 읽기·이방성 반사·툰 음영을 재질마다 풀어 쓴 설명 | [content/materials/howItWorks.md](content/materials/howItWorks.md) |
+| 빗방울 못 씬 | `content/ripple-pond/`, `?content=ripple-pond`, 물결, 빗방울, 물에 비친 배경, 이끼 타일 바닥 | [content/ripplePond.md](content/ripplePond.md) |
 
 ## 결정 번호
 
