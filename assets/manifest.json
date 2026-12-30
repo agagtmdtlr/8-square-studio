@@ -17,6 +17,21 @@
       "bytes": 5581824,
       "kind": "model"
     },
+    "face/albedo": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "jpg"
+    },
+    "face/detail": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "png"
+    },
+    "face/masks": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "png"
+    },
     "fonts/caveat-semibold": {
       "file": "ac13d184aafddc9713079e5e198ab93a61abbdec55599d30fa8618eb4c2254c0.woff2",
       "bytes": 39880,

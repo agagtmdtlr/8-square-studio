@@ -1,0 +1,65 @@
+{
+  "environment": {
+    "lightYaw": 38,
+    "lightPitch": 32,
+    "lightColor": [2.3, 2.25, 2.2],
+    "background": [0.2, 0.205, 0.215],
+    "backdropGlow": 0.9,
+    "fovDegrees": 20
+  },
+  "skin": {
+    "scatter": [0.34, 0.15, 0.08],
+    "ambientSky": [0.42, 0.45, 0.5],
+    "ambientGround": [0.16, 0.13, 0.12],
+    "rim": 0.55,
+    "shadowSoft": 0.07,
+    "roughness": 0.42,
+    "specular": 1,
+    "detail": 0.9,
+    "poreScale": 330,
+    "poreDepth": 0.0016
+  },
+  "eyes": {
+    "irisInner": [0.1, 0.092, 0.062],
+    "irisOuter": [0.02, 0.022, 0.02],
+    "pupil": 0.34,
+    "sclera": [0.5, 0.44, 0.4],
+    "glint": 2.2
+  },
+  "motion": {
+    "headYaw": 0.3,
+    "headPitch": 0.13,
+    "headSpeed": 5,
+    "gazeRange": 0.62,
+    "blinkEvery": 4,
+    "pullRadius": 0.2,
+    "pullLimit": 0.36,
+    "pullStiffness": 420,
+    "pullDamping": 7
+  },
+  "post": {
+    "chain": ["filmLook"]
+  },
+  "bloom": {
+    "enabled": true,
+    "intensity": 1.6,
+    "tint": [1, 1, 1],
+    "threshold": 0.55,
+    "knee": 0.3,
+    "levels": 6,
+    "radius": 1
+  },
+  "filmLook": {
+    "enabled": true,
+    "grain": 0.018,
+    "grainPixels": 1.6,
+    "scanline": 0,
+    "scanlineHeight": 720,
+    "vignette": 0.35,
+    "washColor": [0.32, 0.29, 0.22],
+    "washAmount": 0,
+    "flicker": 0,
+    "tracking": 0,
+    "trackingSpeed": 0.06
+  }
+}
