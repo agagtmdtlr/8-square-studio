@@ -1,0 +1,21 @@
+{
+  "environment": {
+    "fovDegrees": 60
+  },
+  "rain": {
+    "activity": 0.95,
+    "strength": 1
+  },
+  "water": {
+    "depth": 0.35,
+    "tileSize": 0.55,
+    "brightness": 0.7,
+    "reflection": 1,
+    "moss": [0.07, 0.42, 0.05]
+  },
+  "scenery": {
+    "sky": 1,
+    "treeX": 1.2,
+    "leaf": [0.03, 0.2, 0.03]
+  }
+}
