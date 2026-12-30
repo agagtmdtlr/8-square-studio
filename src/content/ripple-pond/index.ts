@@ -14,7 +14,7 @@ const SCREEN_TEXT: PlayScreenText = {
 /** 그림 코드 (`preload`가 받는다) */
 let gpuGraphics: { scene: typeof import('./graphics/gpu/pondGpuScene') } | null = null;
 
-/** 비 오는 날 얕은 못 (docs/content/ripplePond.md): 물결 높이를 셰이더가 식으로 구해 밑바닥 타일과 맞은편 풍경을 비춘다 */
+/** 비 오는 날 얕은 못 (docs/content/ripplePond.md): 빗줄기 파티클이 물에 닿은 자리마다 물결이 퍼지고, 셰이더가 그 물결로 밑바닥 타일과 맞은편 풍경을 비춘다 */
 export const ripplePondContent: ContentDefinition = {
   id: 'ripple-pond',
   async preload() {
@@ -46,7 +46,7 @@ class RipplePondContent implements ContentInstance {
   private readonly scene: PondGpuScene;
   readonly debug: Readonly<Record<string, unknown>>;
 
-  constructor(ctx: RuntimeContext) {
+  constructor(private readonly ctx: RuntimeContext) {
     ctx.own(new PlayScreen(ctx.session, SCREEN_TEXT));
     this.controls = ctx.own(new WalkFlyControls(ctx));
     if (!gpuGraphics || !ctx.graphics.renderContext) throw new Error('ripple-pond: gpu 길의 그림 코드를 먼저 받아야 한다 (preload)');
@@ -60,8 +60,11 @@ class RipplePondContent implements ContentInstance {
     this.camera.steer(forward, strafe, rise, fast);
   }
 
-  /** 물결은 셰이더가 프레임 시간으로 그리므로 상태가 없다 */
-  update(): void {}
+  /** 빗줄기와 물결은 프레임 시간으로 간다. 일시 정지하면 멈춘다 */
+  update(seconds: number): void {
+    if (this.ctx.session.phase === 'paused') return;
+    this.scene.advance(seconds);
+  }
 
   fixedStep(dt: number): void {
     this.camera.fixedStep(dt);

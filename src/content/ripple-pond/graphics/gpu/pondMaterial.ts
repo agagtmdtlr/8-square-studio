@@ -1,10 +1,11 @@
 import type { MaterialType } from '../../../../lib/render';
+import { SPLASH_SLOTS } from './rainSplashes';
 
 /**
  * 빗방울 물결이 퍼지는 얕은 못 (docs/content/ripplePond.md). 판 하나를 이 재질로 그린다.
- * 물결 높이를 월드 칸마다 놓인 물방울 고리의 합으로 구하고(칸 안 무작위 자리·때), 그 기울기로 법선을 만들어
+ * 물결 높이를 빗줄기 파티클이 물에 닿은 자리마다 퍼지는 고리의 합으로 구하고(`RainSplashes`가 모은 닿은 자리·때), 그 기울기로 법선을 만들어
  * 물 밑 이끼 타일(굴절)과 맞은편 흰 타일 벽·나무(반사)를 프레넬로 섞는다. 둘 다 이 셰이더 안의 식이라 텍스처·리소스가 없다.
- * 시간은 프레임 묶음의 `frame.time`.
+ * 시간은 재질 값 `clock`(콘텐츠 시계).
  */
 const SHADER = /* wgsl */ `
 #import color, noise
@@ -29,51 +30,41 @@ fn rwHash(p: vec2f) -> vec3f {
   return fract((q.xxy + q.yzz) * q.zyx);
 }
 
-// 칸 크기 \`cell\`, 고리 한 벌의 수명 \`life\`초인 물방울 층. (높이, 기울기 x, 기울기 z)를 돌려준다.
-// 고리는 퍼져 나가는 앞(behind = 0) 뒤로만 남고 점점 흐려진다. 기울기는 식을 그대로 미분한 값이다
-fn rwLayer(p: vec2f, cell: f32, life: f32, reach: f32, freq: f32, amp: f32, rain: f32, fade: f32) -> vec3f {
-  let g = p / cell;
-  let base = floor(g);
-  let period = life * 1.35;
-  let decay = 4.5 / cell;
+// 빗줄기가 닿은 자리마다 퍼지는 고리의 합. (높이, 기울기 x, 기울기 z)를 돌려준다.
+// 닿은 자리와 때는 \`splashesBuffer\`(파티클이 닿은 자리, 기능 \`RainSplashes\`)에서 온다. 고리는 퍼져 나가는 앞(behind = 0) 뒤로만 남고
+// 점점 흐려진다. 기울기는 식을 그대로 미분한 값이다
+fn rwSplashes(p: vec2f, fade: f32) -> vec3f {
   var out = vec3f(0.0);
-  for (var j = -1; j <= 1; j++) {
-    for (var i = -1; i <= 1; i++) {
-      let c = base + vec2f(f32(i), f32(j));
-      let seed = rwHash(c);
-      let t = frame.time / period + seed.z * 7.0;
-      let n = floor(t);
-      // 사이클마다 칸 안의 자리와 내릴지 말지가 바뀐다
-      let r = rwHash(c + n * 17.31);
-      if (r.z > rain) { continue; }
-      let age = fract(t) * period;
-      if (age > life) { continue; }
-      let centre = (c + 0.15 + 0.7 * r.xy) * cell;
-      let delta = p - centre;
-      let dist = max(length(delta), 1e-4);
-      let behind = age * reach / life - dist;
-      if (behind < 0.0) { continue; }
-      let k = 1.0 - age / life;
-      let a = amp * k * k * fade;
-      let x = clamp(behind / 0.012, 0.0, 1.0);
-      let s = x * x * (3.0 - 2.0 * x);
-      let ds = 6.0 * x * (1.0 - x) / 0.012;
-      let e = exp(-behind * decay);
-      let packet = s * e;
-      let dpacket = e * (ds - decay * s);
-      let wave = sin(freq * behind);
-      let dwave = freq * cos(freq * behind);
-      let dh = a * (dpacket * wave + packet * dwave);
-      out += vec3f(a * packet * wave, -dh * delta.x / dist, -dh * delta.y / dist);
-    }
+  for (var i = 0u; i < ${SPLASH_SLOTS}u; i++) {
+    let s = splashesBuffer[i];
+    if (s.w < 0.5) { continue; }
+    let age = material.clock - s.z;
+    if (age < 0.0) { continue; }
+    // 물방울마다 크기가 조금씩 다르다
+    let size = 0.65 + 0.7 * rwHash(s.xy).x;
+    let life = 1.2 + 0.9 * size;
+    if (age > life) { continue; }
+    let delta = p - s.xy;
+    let reach = size * material.reach;
+    let dist = max(length(delta), 1e-4);
+    let behind = age * reach / life - dist;
+    if (behind < 0.0) { continue; }
+    let freq = 54.0 / sqrt(size);
+    let decay = 3.2;
+    let k = 1.0 - age / life;
+    let a = 0.018 * size * k * k * fade;
+    let x = clamp(behind / 0.012, 0.0, 1.0);
+    let sm = x * x * (3.0 - 2.0 * x);
+    let ds = 6.0 * x * (1.0 - x) / 0.012;
+    let e = exp(-behind * decay);
+    let packet = sm * e;
+    let dpacket = e * (ds - decay * sm);
+    let wave = sin(freq * behind);
+    let dwave = freq * cos(freq * behind);
+    let dh = a * (dpacket * wave + packet * dwave);
+    out += vec3f(a * packet * wave, -dh * delta.x / dist, -dh * delta.y / dist);
   }
   return out;
-}
-
-fn rwHeight(p: vec2f, fade: vec2f) -> vec3f {
-  let rain = material.rain;
-  return rwLayer(p, 1.7, 3.0, 1.6, 48.0, 0.018, rain, fade.x)
-    + rwLayer(p + 31.7, 0.9, 2.2, 0.85, 70.0, 0.010, rain, fade.y);
 }
 
 // 물 밑 이끼 낀 타일 (살짝 비튼 격자, 칸마다 다른 초록·누런 돌)
@@ -122,8 +113,8 @@ fn rwSurroundings(p: vec3f, d: vec3f) -> vec3f {
 fn fs(input: VertexOut) -> @location(0) vec4f {
   let p = input.world;
   let fp = length(fwidth(p.xz));
-  let fade = vec2f(smoothstep(0.55, 0.15, fp * 52.0 / 6.28), smoothstep(0.55, 0.15, fp * 75.0 / 6.28));
-  let hg = rwHeight(p.xz, fade);
+  let fade = smoothstep(0.55, 0.15, fp * 54.0 / 6.28);
+  let hg = rwSplashes(p.xz, fade);
   let slope = vec2f(hg.y, hg.z) * material.strength;
   let n = normalize(vec3f(-slope.x, 1.0, -slope.y));
   let v = normalize(p - frame.cameraPosition);
@@ -152,7 +143,10 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
 export const POND_MATERIAL: MaterialType = {
   name: 'pond.water',
   params: [
-    { name: 'rain', type: 'f32', default: 0.95 },
+    /** 물결이 퍼지는 시계 (초). 닿은 때와 같은 시계 */
+    { name: 'clock', type: 'f32', default: 0 },
+    /** 가장 큰 물방울의 물결이 퍼지는 거리 (월드) */
+    { name: 'reach', type: 'f32', default: 1.0 },
     { name: 'strength', type: 'f32', default: 1.0 },
     { name: 'depth', type: 'f32', default: 0.35 },
     { name: 'tileSize', type: 'f32', default: 0.55 },
@@ -163,6 +157,7 @@ export const POND_MATERIAL: MaterialType = {
     { name: 'moss', type: 'vec3f', default: [0.07, 0.42, 0.05] },
     { name: 'leaf', type: 'vec3f', default: [0.03, 0.2, 0.03] },
   ],
+  buffers: ['splashes'],
   vertex: ['position'],
   shader: SHADER,
 };
