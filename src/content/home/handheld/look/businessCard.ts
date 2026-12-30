@@ -43,7 +43,7 @@ export const CARD_TEXT = {
   name: 'Seungsik Park',
   line: 'Graphics work you can play, not just read',
   links: [
-    { label: 'site', value: 'agagtmdtlr.github.io/SlopBlog' },
+    { label: 'site', value: 'agagtmdtlr.github.io/8-square-studio' },
     { label: 'github', value: 'github.com/agagtmdtlr' },
   ],
 } as const;
