@@ -1,0 +1,85 @@
+import { boxGeometry, capsuleGeometry, planeGeometry, sphereGeometry } from '../../../../lib/geometry';
+import type { RenderContext } from '../../../../lib/render';
+import { Material, Mesh, Node, Scene } from '../../../../lib/scene';
+import { installShading } from '../../../../lib/shading/wgsl';
+import { TUNED } from '../../tuning';
+import { SHORE_MATERIAL } from './shoreMaterial';
+import { shoreToWorld, walkerAt } from '../../world';
+
+/** 사람 몸의 크기 (m, 배율 1) */
+const BODY = { torso: 0.62, legs: 0.82, head: 0.12 } as const;
+
+/**
+ * 해변의 장면: 땅 판 하나(재질이 바다부터 숲까지 그린다)와 젖은 모래 위를 오가는 작은 사람.
+ * 사람은 몸통·머리·다리 둘을 막대로 짜고, 걸음 박자로 다리를 흔든다.
+ */
+export class ShoreGpuScene {
+  readonly scene = new Scene('tropical-shore');
+  private readonly ground: Material;
+  private readonly shirt = new Material('unlit', {}, 'walker shirt');
+  private readonly trousers = new Material('unlit', {}, 'walker trousers');
+  private readonly skin = new Material('unlit', { color: [0.78, 0.55, 0.38] }, 'walker skin');
+  private readonly walker = new Node('walker');
+  private readonly legs: [Node, Node] = [new Node('leg left'), new Node('leg right')];
+  private clock = 0;
+
+  constructor(render: RenderContext) {
+    installShading(render);
+    render.materials.register(SHORE_MATERIAL);
+    this.ground = new Material(SHORE_MATERIAL.name, {}, 'shore ground');
+    const plane = planeGeometry({ width: 600, height: 600 }).rotateX(-Math.PI / 2);
+    plane.label = 'shore plane';
+    this.scene.add(new Mesh(plane, this.ground, 'shore'));
+
+    const torso = new Mesh(capsuleGeometry({ radius: 0.2, height: BODY.torso - 0.4, capSegments: 4, radialSegments: 10 }), this.shirt, 'torso');
+    torso.setPosition(0, BODY.legs + BODY.torso / 2, 0);
+    const head = new Mesh(sphereGeometry({ radius: BODY.head }), this.skin, 'head');
+    head.setPosition(0, BODY.legs + BODY.torso + BODY.head * 0.9, 0);
+    this.walker.add(torso, head);
+    for (const [index, leg] of this.legs.entries()) {
+      // 다리는 엉덩이를 축으로 흔들리게 아래로 늘인 상자를 자식으로 단다
+      const bar = new Mesh(boxGeometry({ width: 0.16, height: BODY.legs, depth: 0.18 }), this.trousers, 'leg');
+      bar.setPosition(0, -BODY.legs / 2, 0);
+      leg.add(bar);
+      leg.setPosition(index === 0 ? -0.1 : 0.1, BODY.legs, 0);
+      this.walker.add(leg);
+    }
+    this.scene.add(this.walker);
+    render.addScene(this.scene);
+  }
+
+  /** 시계를 `seconds`만큼 진행한다 */
+  advance(seconds: number): void {
+    this.clock += seconds;
+  }
+
+  /** 사람의 자리를 걸음으로 옮기고, 튜닝 값을 재질에 쓴다 */
+  sync(): void {
+    const { sea, land, walker } = TUNED;
+    this.ground
+      .set('clock', this.clock)
+      .set('deep', sea.deep)
+      .set('shallow', sea.shallow)
+      .set('foam', sea.foam)
+      .set('waveSpeed', sea.waveSpeed)
+      .set('waveSize', sea.waveSize)
+      .set('foamAmount', sea.foamAmount)
+      .set('sand', land.sand)
+      .set('wetSand', land.wetSand)
+      .set('forest', land.forest)
+      .set('frond', land.frond)
+      .set('gold', land.gold)
+      .set('canvas', land.canvas);
+    this.shirt.set('color', walker.shirt);
+    this.trousers.set('color', walker.trousers);
+
+    const w = walkerAt(this.clock);
+    const [x, z] = shoreToWorld(w.u, w.v);
+    const swing = Math.sin(w.stride) * 0.55;
+    this.legs[0].setRotation(swing, 0, 0);
+    this.legs[1].setRotation(-swing, 0, 0);
+    // 몸이 가는 쪽(해안선을 따라)을 본다: u가 커지는 쪽의 월드 방향은 (cos, -sin)
+    const heading = Math.atan2(-Math.cos(0.38) * w.dir, Math.sin(0.38) * w.dir);
+    this.walker.setRotation(0, heading, 0).setPosition(x, Math.abs(Math.sin(w.stride)) * 0.04 * walker.size, z).setScale(walker.size);
+  }
+}
