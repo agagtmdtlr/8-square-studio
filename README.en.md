@@ -1,4 +1,4 @@
-# SlopBlog
+# 8 square studio
 
 <!-- Keep scene/content appearance and gameplay descriptions out of the README; technical facts only (docs/rules.md "문서"). -->
 
@@ -6,7 +6,7 @@
 
 A static TypeScript web app that draws its 3D with WebGPU. Picking a 3D scene on the main page loads only that content's code and runs it in the browser.
 
-**Deployed at:** <https://agagtmdtlr.github.io/SlopBlog/>
+**Deployed at:** <https://agagtmdtlr.github.io/8-square-studio/>
 
 - The main page's content list is `src/content/home/contents.json`, and entries most recently refreshed (`updated`) come first. Entries with `hidden: true` are left off the main page but still open by address.
 - Content is controlled by keyboard and mouse in a PC browser only. The main page also works by touch on phones and is measured against a 30fps mobile target.

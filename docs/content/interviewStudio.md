@@ -37,19 +37,22 @@
 | 견본의 묶음과 값 | `samples.ts` |
 | 견본 판 | `samplePanel.ts`, `benchPanel.css` |
 | 컷 남기기와 나란히 보기 | `cuts.ts`, `cuts.css` |
-| 벽·책장·창·벽돌·소품의 모양과 자리 | `graphics/gpu/setPieces.ts` |
+| 벽·책장·창·벽돌·소품의 모양과 자리, 소품의 색 | `setPieces.ts` (다시 굽는다) |
+| 방·종이 배경·인터뷰어·등·카메라 모형의 모양 | `studioParts.ts` (다시 굽는다) |
+| 파일에 적힌 재질·무리의 이름, 점토와 창밖의 색 | `studioLook.ts` |
+| 배경 파일을 받는 차례 | `setFiles.ts` |
 | 배경의 재질, 세우고 눕히기 | `graphics/gpu/studioSets.ts` |
 | 색 무드·젤·종이의 이름과 짝, 젤의 처음 색 | `color.ts` |
 | 손본 등과 배경, 평면도·화면에서 잡기 | `bench.ts` |
 | 조작 판의 막대와 평면도 끌기 | `benchPanel.ts`, `benchPanel.css` |
 | 위에서 본 평면도 | `floorMap.ts` |
 | 카메라 바꾸기·손보기의 상태와 빠르기 | `director.ts` |
-| 인물·인터뷰어 자리, 종이 모양, 카메라가 설 수 있는 곳 | `layout.ts` |
-| 인터뷰어·조명·카메라 모형, 빛 놓기 | `graphics/gpu/studioGpuScene.ts` |
+| 인물·인터뷰어 자리, 종이 모양(다시 굽는다), 카메라가 설 수 있는 곳 | `layout.ts` |
+| 받은 파일을 마디에 달기, 등과 카메라 놓기, 빛 | `graphics/gpu/studioGpuScene.ts` |
 | 뷰파인더 글·지도·단추 | `viewfinder.ts`, `viewfinder.css` |
 | 키, 초점 | `index.ts` |
 
-테스트: `studio.test.ts`, `lighting.test.ts`, `color.test.ts`, `bench.test.ts`, `sets.test.ts`, `combos.test.ts`, `samples.test.ts` (`npm run test:only interview-studio`). 구도 값을 바꾸면 배경이 비는지, 인터뷰어가 제자리에 보이는지 여기서 본다.
+테스트: `studio.test.ts`, `lighting.test.ts`, `color.test.ts`, `bench.test.ts`, `sets.test.ts`, `setFiles.test.ts`, `combos.test.ts`, `samples.test.ts` (`npm run test:only interview-studio`). 구도 값을 바꾸면 배경이 비는지, 인터뷰어가 제자리에 보이는지 여기서 본다.
 
 ## 카메라
 
@@ -73,7 +76,26 @@
 - **벽 색:** 손으로 고른 색 → 고른 종이 색 → 배경마다 처음 색 차례다. 색 무드가 서재·창가 방의 벽과 벽돌에도 입혀진다. 검은 천은 종이 색을 따르지 않는다.
 - **보이는 빛(`PRACTICALS`):** 서재의 스탠드 갓과 창밖 하늘은 스스로 빛나는 재질이고, 조명 모드를 따라 밝기와 색온도가 바뀐다. 판 광원은 넷뿐이라 등을 더하지 않고, 켜진 스탠드가 배경등보다 밝으면 배경등을 스탠드 자리로 옮겨 벽을 비춘다 (`lampLit`).
 - **자리 잡기:** 머리 뒤에 곧은 물건이 겹치면 머리에서 솟은 것처럼 보인다. 스탠드는 테스트가 카메라마다 떨어져 있는지 본다. 창은 옆모습(4번)에서 창이 보는 쪽에 놓이게 뚫었다.
-- **무게:** 소품은 색을 꼭짓점에 칠해 배경마다 한 덩어리로 합친다 (`painted`). 처음 고를 때 빚고(0.1초쯤), 고른 배경만 그린다. 그림자는 여전히 청년만 드리운다.
+- **무게:** 소품은 색을 꼭짓점에 칠해 배경마다 한 덩어리로 합친다 (`painted`). 고른 배경만 그린다. 그림자는 여전히 청년만 드리운다.
+
+## 스튜디오 파일
+
+방과 장비, 배경의 모양을 미리 구워 리소스 다섯(GLB)으로 받는다. 점토 촬영장의 [세트 파일](claySet.md)과 같은 길이다 (2026-12-29 사용자 요청: 계획서의 "인터뷰 스튜디오까지 옮기기"에 "이걸로 계획변경", 순서는 "스튜디오 먼저 바꾸기").
+
+| 리소스 | 든 것 | 크기 |
+|---|---|---|
+| `interview-studio/base` | 방, 종이 배경, 인터뷰어, 등과 카메라 하나씩 | 0.9MB |
+| `interview-studio/set-black` | 검은 배경 | 0.2MB |
+| `interview-studio/set-study` | 서재 | 4.7MB |
+| `interview-studio/set-window` | 창가 방 | 3.0MB |
+| `interview-studio/set-bare` | 빈 스튜디오 | 1.9MB |
+
+- **만드는 길:** `studioParts.ts`와 `setPieces.ts`가 빚고 `tools/interview-studio/buildStudio.mjs`가 굽는다. 사이트에는 들어가지 않는다.
+- **고치는 법:** 모양이나 배경 소품의 색을 고친 뒤 `npm run assets:build -- interview-studio/set-study`처럼 바뀐 것을 굽고, 개발 화면에서 본 다음 `npm run assets:promote -- <이름>`으로 확정한다 (키가 있는 로컬에서만). 다시 굽지 않으면 화면이 바뀌지 않는다.
+- **굽지 않아도 되는 것:** 점토와 창밖의 색(`studioLook.ts`), 벽과 종이 색, 조명, 등 크기와 다리 길이, 카메라 색. 등과 카메라는 하나씩 받아 코드가 여러 번 놓는다.
+- **받는 차례(`SetFiles`):** `base`는 그림 코드와 함께, 고른 배경은 바로, 나머지는 시작하기를 누른 뒤 하나씩 받는다. 고른 배경이 오기 전에는 앞의 배경이 그대로 서 있고(`Stage.standing`, 벽 색과 스탠드 빛도 이것을 따른다) 도착하면 일어난다.
+- **받지 못하면:** `base`는 청년 모델과 같은 알림이 뜬다. 배경 하나는 뷰파인더에 알리고 나머지로 이어서 찍으며, 다시 고르면 다시 받는다.
+- **나눈 까닭:** 하나로 묶으면 종이 배경만 보는 사람도 10.7MB를 다 받아야 첫 화면이 뜬다.
 
 ## 스튜디오
 

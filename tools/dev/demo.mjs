@@ -54,7 +54,7 @@ export function demoChoices(prs) {
 /** 번호를 줬으면 그 PR, 아니면 맨 앞(가장 최근). 없으면 까닭과 함께 멈춘다 */
 export function pickPr(choices, number = null) {
   if (number !== null) return choices.find((pr) => pr.number === number) ?? fail(`#${number}은 볼 수 있는 열린 PR이 아닙니다 (닫혔거나 병합됐거나 포크에서 온 PR)`);
-  return choices[0] ?? fail('열린 PR이 없습니다. 병합된 결과는 배포 사이트에서 봅니다: https://agagtmdtlr.github.io/SlopBlog/');
+  return choices[0] ?? fail('열린 PR이 없습니다. 병합된 결과는 배포 사이트에서 봅니다: https://agagtmdtlr.github.io/8-square-studio/');
 }
 
 /** 창에 친 한 줄의 뜻: 빈 줄은 지금 PR 다시 받기, 숫자는 그 PR, 그 밖은 null */

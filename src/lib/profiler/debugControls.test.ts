@@ -29,7 +29,7 @@ describe('DebugControls', () => {
 });
 
 describe('flagHref', () => {
-  const base = 'https://example.com/SlopBlog/';
+  const base = 'https://example.com/8-square-studio/';
   it('켜진 값은 끈 쿼리를 붙이고, 꺼진 값은 쿼리를 지운다. 다른 쿼리와 값 없는 쿼리는 그대로다', () => {
     expect(flagHref(`${base}?content=sponza&profile`, { param: 'post', on: true })).toBe(`${base}?content=sponza&profile&post=off`);
     expect(flagHref(`${base}?post=off&edit#x`, { param: 'post', on: false })).toBe(`${base}?edit#x`);

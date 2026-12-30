@@ -77,6 +77,34 @@
       "updated": "2026-12-29T17:30",
       "preview": { "draw": "interview-studio" },
       "open": { "content": "interview-studio" }
+    },
+    {
+      "title": "빗방울 못",
+      "added": "2026-12-30",
+      "updated": "2026-12-30T22:40",
+      "preview": { "image": "preview/ripple-pond" },
+      "open": { "content": "ripple-pond" }
+    },
+    {
+      "title": "열대 해변",
+      "added": "2026-12-30",
+      "updated": "2026-12-30T23:06",
+      "preview": { "image": "preview/tropical-shore" },
+      "open": { "content": "tropical-shore" }
+    },
+    {
+      "title": "우림 물가",
+      "added": "2026-12-30",
+      "updated": "2026-12-30T23:10",
+      "preview": { "image": "preview/rainforest" },
+      "open": { "content": "rainforest" }
+    },
+    {
+      "title": "겨울 유리 방",
+      "added": "2026-12-30",
+      "updated": "2026-12-30T23:15",
+      "preview": { "image": "preview/winter-window" },
+      "open": { "content": "winter-window" }
     }
   ]
 }

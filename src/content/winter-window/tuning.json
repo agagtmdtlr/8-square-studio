@@ -1,0 +1,28 @@
+{
+  "environment": {
+    "fovDegrees": 62
+  },
+  "snow": {
+    "count": 5000,
+    "fallSpeed": 0.9,
+    "drift": 0.18,
+    "size": 0.022,
+    "brightness": 2.2,
+    "color": [0.8, 0.88, 1],
+    "far": 1
+  },
+  "street": {
+    "brightness": 1,
+    "neon": 1,
+    "windows": 1,
+    "bokeh": 1,
+    "wet": 1,
+    "skyTop": [0.004, 0.014, 0.1],
+    "skyHorizon": [0.04, 0.08, 0.22]
+  },
+  "room": {
+    "laptop": 1,
+    "spill": 3,
+    "ambient": 3
+  }
+}

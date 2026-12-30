@@ -203,7 +203,7 @@ export function wallShelfNode(): Node {
 // ---- 상자 위 TV ----
 
 /** TV 화면에 송출하는 깃허브 저장소 (2026-12-26 사용자 요청: TV에 깃허브 로고, 누르면 저장소로) */
-export const TV_REPO_URL = 'https://github.com/agagtmdtlr/SlopBlog';
+export const TV_REPO_URL = 'https://github.com/agagtmdtlr/8-square-studio';
 
 /** 깃허브 마크 (Octicons `mark-github`, 16 × 16 좌표) */
 const GITHUB_MARK =

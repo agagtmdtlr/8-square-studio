@@ -1,0 +1,24 @@
+{
+  "environment": {
+    "fovDegrees": 62
+  },
+  "forest": {
+    "tall": 1,
+    "haze": 1,
+    "vines": 1,
+    "leaf": [
+      1,
+      1,
+      1
+    ],
+    "person": [
+      0.04,
+      0.06,
+      0.07
+    ]
+  },
+  "water": {
+    "reflection": 1,
+    "ripple": 1
+  }
+}

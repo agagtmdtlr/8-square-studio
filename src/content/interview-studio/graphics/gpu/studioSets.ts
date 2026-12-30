@@ -1,12 +1,11 @@
-import type { ClayMaterials } from '../../../../lib/clay';
-import type { Geometry } from '../../../../lib/geometry';
 import { linearHex, srgbToLinear } from '../../../../lib/math';
 import { lerp, type Vec3 } from '../../../../lib/math/math';
-import { Material, Mesh, Node } from '../../../../lib/scene';
+import { Material, type Mesh, Node } from '../../../../lib/scene';
 import { SURFACE_KINDS } from '../../../../lib/shading/surfaceKinds';
 import { PBR_MATERIAL } from '../../../../lib/shading/wgsl';
 import { practicalColors, type Practicals, type SetName } from '../../sets';
-import * as pieces from './setPieces';
+import { type FiledSet, SET_GROUPS, type StudioMaterial, VIEW_COLORS, type ViewLayer } from '../../studioLook';
+import type { StudioModel } from './studioModel';
 
 /** 배경이 서고 눕는 빠르기, 벽 색과 보이는 빛이 바뀌는 빠르기 (1/초) */
 const RISE = 7;
@@ -55,7 +54,7 @@ export interface SetView {
 }
 
 /**
- * 배경 다섯 (docs/content/interviewStudio.md "배경"). 처음 고를 때 빚고, 고른 것만 그린다.
+ * 배경 다섯 (docs/content/interviewStudio.md "배경"). 모양은 파일로 받고(`adopt`), 고른 것만 그린다.
  * `moving`은 옮기는 배경 노드에, `fixed`는 방에 붙는다 (빈 스튜디오의 벽돌은 방의 벽이라 움직이지 않는다).
  */
 export class StudioSets {
@@ -69,25 +68,49 @@ export class StudioSets {
   private readonly shade = new Material(PBR_MATERIAL.name, { baseColor: [0.75, 0.6, 0.4], roughness: 0.9 }, 'studio lamp shade');
   private readonly curtain = new Material(PBR_MATERIAL.name, { baseColor: [1, 1, 1], roughness: 0.95 }, 'studio curtain');
   /** 창밖의 하늘, 구름, 언덕. 스스로 빛난다 */
-  private readonly outside = (Object.keys(pieces.VIEW_COLORS) as pieces.ViewLayer[]).map((layer) => ({ layer, color: linearHex(pieces.VIEW_COLORS[layer]), material: new Material(PBR_MATERIAL.name, { baseColor: [0, 0, 0], roughness: 1 }, `studio outside ${layer}`) }));
+  private readonly outside = (Object.keys(VIEW_COLORS) as ViewLayer[]).map((layer) => ({ layer, color: linearHex(VIEW_COLORS[layer]), material: new Material(PBR_MATERIAL.name, { baseColor: [0, 0, 0], roughness: 1 }, `studio outside ${layer}`) }));
   private wall: Vec3 | null = null;
   private lamp: Vec3 = [0, 0, 0];
   private sky: Vec3 = [0, 0, 0];
 
-  constructor(private readonly clays: ClayMaterials, private readonly paper: { readonly node: Node; readonly material: Material }) {}
+  /** 배경이 한 번이라도 섰다. 처음 서는 배경은 일어나지 않고 바로 선다 */
+  private stood = false;
+
+  constructor(private readonly paper: Material) {}
+
+  has(name: SetName): boolean {
+    return this.built.has(name);
+  }
+
+  /** 파일에 적힌 이름의 재질. 배경의 것이 아니면 비운다 */
+  material(name: StudioMaterial): Material | undefined {
+    const own: Partial<Record<StudioMaterial, Material>> = { plaster: this.plaster, brick: this.brick, cloth: this.cloth, shade: this.shade, curtain: this.curtain };
+    return own[name] ?? this.outside.find(({ layer }) => name === `outside ${layer}`)?.material;
+  }
+
+  /** 종이 롤은 기본 파일에 들어 있다 */
+  adoptPaper(meshes: readonly Mesh[]): void {
+    this.build('paper', (group) => (group === 'walls' ? meshes : []));
+  }
+
+  /** 받은 배경을 눕혀 둔다. `step`이 세운다 */
+  adopt(name: FiledSet, model: StudioModel, material: (name: StudioMaterial) => Material): void {
+    this.build(name, (group) => model.meshes(group, material));
+  }
 
   step(view: SetView, seconds: number, now: boolean): void {
-    if (!this.built.has(view.set)) this.built.set(view.set, this.build(view.set));
+    const rise = now || !this.stood;
+    this.stood ||= this.built.has(view.set);
     for (const [name, { walls, props, gear }] of this.built) {
       const on = name === view.set;
-      walls.step(on, seconds, now);
-      props.step(on && view.props, seconds, now);
-      gear.step(on && view.gear, seconds, now);
+      walls.step(on, seconds, rise);
+      props.step(on && view.props, seconds, rise);
+      gear.step(on && view.gear, seconds, rise);
     }
     const t = now ? 1 : 1 - Math.exp(-FADE * seconds);
     const goal = linearOf(view.wall);
     this.wall = this.wall ? lerp(this.wall, goal, t) : goal;
-    for (const material of [this.paper.material, this.plaster, this.brick]) material.set('baseColor', this.wall);
+    for (const material of [this.paper, this.plaster, this.brick]) material.set('baseColor', this.wall);
     if (view.set === 'black') this.cloth.set('baseColor', this.wall);
     const seen = practicalColors(view.practicals, view.whiteBalance);
     this.lamp = lerp(this.lamp, seen.lamp, t);
@@ -97,36 +120,10 @@ export class StudioSets {
     this.curtain.set('emissive', [this.sky[0] * 0.16, this.sky[1] * 0.145, this.sky[2] * 0.12]);
   }
 
-  private build(name: SetName): BuiltSet {
-    const clay = this.clays.get(0xffffff);
-    const [walls, props, gear] = ['walls', 'props', 'gear'].map((part) => new Node(`${name} ${part}`));
-    const mesh = (node: Node, geometry: Geometry, material: Material, title: string) => {
-      const m = new Mesh(geometry, material, title);
-      m.receiveShadow = true;
-      node.add(m);
-    };
-    if (name === 'paper') walls.add(this.paper.node);
-    else if (name === 'black') mesh(walls, pieces.drape(), this.cloth, 'black cloth');
-    else if (name === 'study') {
-      mesh(walls, pieces.walls(false), this.plaster, 'study walls');
-      mesh(walls, pieces.studyStructure(), clay, 'study trim');
-      mesh(props, pieces.studyProps(), clay, 'study props');
-      mesh(props, pieces.lampShade(), this.shade, 'lamp shade');
-    } else if (name === 'window') {
-      mesh(walls, pieces.walls(true), this.plaster, 'window walls');
-      mesh(walls, pieces.windowStructure(), clay, 'window frames');
-      const views = pieces.views();
-      for (const { layer, material } of this.outside) mesh(walls, views[layer], material, `outside ${layer}`);
-      mesh(props, pieces.curtains(), this.curtain, 'curtains');
-      mesh(props, pieces.windowProps(), clay, 'window props');
-    } else {
-      mesh(walls, pieces.brickWalls(), this.brick, 'bricks');
-      mesh(walls, pieces.mortar(), clay, 'mortar');
-      mesh(props, pieces.bareProps(), clay, 'bare props');
-      mesh(gear, pieces.bareGear(), clay, 'bare gear');
-    }
+  private build(name: SetName, meshes: (group: (typeof SET_GROUPS)[number]) => readonly Mesh[]): void {
+    const [walls, props, gear] = SET_GROUPS.map((group) => new Node(`${name} ${group}`).add(...meshes(group)));
     (name === 'bare' ? this.fixed : this.moving).add(walls);
     this.moving.add(props, gear);
-    return { walls: new Flap(walls), props: new Flap(props), gear: new Flap(gear) };
+    this.built.set(name, { walls: new Flap(walls), props: new Flap(props), gear: new Flap(gear) });
   }
 }

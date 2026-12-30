@@ -29,6 +29,8 @@ export interface FinderView {
   readonly light: { readonly mode: LightMode; readonly contrast: number; readonly lamps: ReturnType<typeof lampSpots> };
   readonly palette: Palette;
   readonly stage: Stage;
+  /** 고른 배경의 파일을 받지 못했다 */
+  readonly setFailed: boolean;
   /** 지금 고른 것이 추천 조합과 맞으면 그것 */
   readonly combo: Combo | null;
   /** 놓아 둔 견본의 이름 */
@@ -171,8 +173,9 @@ export class Viewfinder {
     if (view.combo) write(this.combo, `조합: ${view.combo.title}. ${view.combo.note}`);
     else if (view.sample) write(this.combo, `견본: ${view.sample}`);
     this.pose.setAttribute('aria-pressed', String(view.still));
-    const { set, props, gear } = view.stage;
-    write(this.set, `배경: ${set.title}. ${set.note}${props ? '' : ' · 소품 치움'}${gear ? '' : ' · 장비 치움'}`);
+    const { set, standing, props, gear } = view.stage;
+    const note = view.setFailed ? '파일을 받지 못했어요. 다시 고르면 다시 받아요' : set === standing ? set.note : '가져오는 중이에요';
+    write(this.set, `배경: ${set.title}. ${note}${props ? '' : ' · 소품 치움'}${gear ? '' : ' · 장비 치움'}`);
     const { mode, contrast } = view.light;
     write(this.light, `조명: ${mode.title}. ${mode.note} (${contrastText(contrast)})${view.benchEdited ? ' · 손본 스튜디오' : ''}`);
     const color = colorText(view.palette);

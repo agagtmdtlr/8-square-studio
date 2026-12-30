@@ -1,0 +1,37 @@
+{
+  "environment": {
+    "fovDegrees": 60
+  },
+  "rain": {
+    "count": 22,
+    "fallSpeed": 8,
+    "streakColor": [
+      0.9,
+      0.95,
+      1
+    ],
+    "streakBrightness": 1.6,
+    "reach": 1.0,
+    "strength": 1
+  },
+  "water": {
+    "depth": 0.35,
+    "tileSize": 0.55,
+    "brightness": 0.7,
+    "reflection": 1,
+    "moss": [
+      0.07,
+      0.42,
+      0.05
+    ]
+  },
+  "scenery": {
+    "sky": 1,
+    "treeX": 1.2,
+    "leaf": [
+      0.03,
+      0.2,
+      0.03
+    ]
+  }
+}

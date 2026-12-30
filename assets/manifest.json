@@ -127,6 +127,31 @@
       "bytes": 175113,
       "kind": "texture"
     },
+    "interview-studio/base": {
+      "file": "5030019cde33de9f89d538ea7462445f694d511779778bf6f98081c3925539cc.glb",
+      "bytes": 900680,
+      "kind": "model"
+    },
+    "interview-studio/set-bare": {
+      "file": "da1e8223480d7d6da0920f23f0495e0d8cb82818a4ab305605e8445ae6f1da67.glb",
+      "bytes": 1899376,
+      "kind": "model"
+    },
+    "interview-studio/set-black": {
+      "file": "9bf83ee38dcd47fd9cfe1f49d7a6f4980dc03ea9dd13636fdffbb07fab270774.glb",
+      "bytes": 232336,
+      "kind": "model"
+    },
+    "interview-studio/set-study": {
+      "file": "6d3b5aca1141a9c992877c2708d2b4283548180486d38ad2a4e21adaa6e5859b.glb",
+      "bytes": 4661980,
+      "kind": "model"
+    },
+    "interview-studio/set-window": {
+      "file": "c0c5ee1be6f04f92f9328e0241cacd527e3d3f76f72aac83ec2497d08e756ec6.glb",
+      "bytes": 2980424,
+      "kind": "model"
+    },
     "preview/clay-set": {
       "file": "52cb0cd7ae320eed537b35f755268c0fa9177cc0b20044599d6567d2bfd4f566.jpg",
       "bytes": 77686,
@@ -157,6 +182,16 @@
       "bytes": 66461,
       "kind": "texture"
     },
+    "preview/rainforest": {
+      "file": "45e73e0a79f2e8c1874eb33596c289fe0125a78c7fe6da2d51dd9fb3adab15bc.jpg",
+      "bytes": 87665,
+      "kind": "texture"
+    },
+    "preview/ripple-pond": {
+      "file": "a52d60af052464aaf53386bf2004902cd1578b05c713df5917050a0a51d3e24c.jpg",
+      "bytes": 105671,
+      "kind": "texture"
+    },
     "preview/sausage": {
       "file": "b786759a0d6e5881830b24568a6018f0a07f6742afe363ef7cd90c0e2ac70af2.jpg",
       "bytes": 35591,
@@ -170,6 +205,16 @@
     "preview/sponza": {
       "file": "12e1bab5d2ca352ae6de925014875aba941d858c5686ecd2845651371058eab6.jpg",
       "bytes": 72436,
+      "kind": "texture"
+    },
+    "preview/tropical-shore": {
+      "file": "ed1104fa9a4d4c78a52b7430ecc25ddd723e1fa76b9f3294637bef92779f35b9.jpg",
+      "bytes": 135801,
+      "kind": "texture"
+    },
+    "preview/winter-window": {
+      "file": "71f184d97e24d1e76fe8d92aca9b36a85d679c8c44b3341b9fb829d98bdf99d7.jpg",
+      "bytes": 101233,
       "kind": "texture"
     },
     "sausage/chair": {
