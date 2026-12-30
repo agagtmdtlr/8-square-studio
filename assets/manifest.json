@@ -187,6 +187,11 @@
       "bytes": 72436,
       "kind": "texture"
     },
+    "preview/tropical-shore": {
+      "file": "ed1104fa9a4d4c78a52b7430ecc25ddd723e1fa76b9f3294637bef92779f35b9.jpg",
+      "bytes": 135801,
+      "kind": "texture"
+    },
     "sausage/chair": {
       "file": "eaad5ef7390a6fa0ed7f55a4a89616b3e3086f1fbee8b0370cb98ca464764fba.glb",
       "bytes": 747232,
