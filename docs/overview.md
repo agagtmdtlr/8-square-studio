@@ -68,7 +68,7 @@ npm run task:start -- <feature|fix|docs>/<주제>  # 로컬 작업 시작 (dev/w
 | `src/layers.test.ts` | 계층 가져오기 규칙 검사 ([rules.md](rules.md)의 "구조") |
 | `src/measured.test.ts` | 공용 지표를 비켜 WebGPU를 바로 부르는 곳이 없는지 검사 ([lib/profiler/coverage.md](lib/profiler/coverage.md)) |
 | `assets/` | 리소스 목록 `manifest.json`과 명령 안내 ([assets/README.md](../assets/README.md)) |
-| `tools/` | `assets/`(리소스 명령), `git/`(작업 흐름 `task:*`, PR, 훅), `dev/`(edit 메뉴, 원클릭 실행기, PR 보기, 빌드 보기, 미리 보기 자리), `docs/`(문서 절 읽기·코드 지도·색인 표 만들기·크기 알림), `test/`(테스트 프로젝트), `tuning/`(튜닝 저장·main에 반영), `version/`(사이트 버전명), `gpu/`(실제 GPU 시험 `test:gpu`, 사진 도구 `shot`, 번들 크기 표), `textures/`(그림 리소스를 그리는 스크립트), `blender/`, `sponza/`, `clay/`·`clay-set/`·`interview-studio/`(점토 모양을 빚어 리소스로 굽기) |
+| `tools/` | `assets/`(리소스 명령), `git/`(작업 흐름 `task:*`, PR, 훅), `dev/`(edit 메뉴, 원클릭 실행기, PR 보기, 빌드 보기, 미리 보기 자리), `docs/`(문서 절 읽기·코드 지도·색인 표 만들기·크기 알림), `test/`(테스트 프로젝트), `tuning/`(튜닝 저장·main에 반영), `version/`(사이트 버전명), `gpu/`(실제 GPU 시험 `test:gpu`, 사진 도구 `shot`, 번들 크기 표), `textures/`(그림 리소스를 그리는 스크립트), `clay/`(점토 모양을 빚고 GLB로 굽는 공용 코드), `clay-set/`·`interview-studio/`(점토 촬영장·인터뷰 스튜디오의 모양을 빚어 파일로 굽기), `blender/`, `sponza/` |
 | `.github/workflows/` | `deploy.yml`(main 검사·빌드·배포), `pr.yml`(PR 검사·색인 표 만들기·병합·배포 부르기) |
 | `.claude/` | Claude Code 설정: 가드 훅(`settings.json`), 미리 보기 서버 설정(`launch.json`), 스킬 `land`·`pr`·`new-content`·`perf`·`tuning-page` ([dev/reading.md](dev/reading.md)) |
 | `docs/` | 문서. [README.md](README.md) 색인부터 본다 |
