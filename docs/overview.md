@@ -5,7 +5,7 @@
 무엇을 만드는지, 무엇으로 만드는지, 어디에 무엇이 있는지 적는 지도다. 기능별 세부는 [README.md](README.md) 색인의 문서에 있다.
 
 - **기준:** main `a16f8d1` (2026-12-26)
-- **공개 사이트:** <https://agagtmdtlr.github.io/SlopBlog/>
+- **공개 사이트:** <https://agagtmdtlr.github.io/8-square-studio/>
 - **관리:** 폴더 지도, 명령, 테스트 프로젝트, 공용 한계가 바뀌면 같은 변경에서 고친다. 콘텐츠 하나의 세부는 그 콘텐츠 문서에만 적는다.
 
 ## 컨셉

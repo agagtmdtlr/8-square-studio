@@ -1,4 +1,4 @@
-# SlopBlog
+# 8 square studio
 
 <!-- README에는 씬·콘텐츠의 모습이나 놀이 묘사를 넣지 않는다. 구조·실행 방법 같은 기술 사실만 둔다 (docs/rules.md "문서"). -->
 
@@ -6,7 +6,7 @@
 
 WebGPU로 3D를 그리는 TypeScript 정적 웹 앱입니다. 메인 페이지에서 3D 씬을 고르면 그 코드만 불러와 브라우저에서 실행합니다.
 
-**배포 주소:** <https://agagtmdtlr.github.io/SlopBlog/>
+**배포 주소:** <https://agagtmdtlr.github.io/8-square-studio/>
 
 - 메인 페이지의 콘텐츠 목록은 `src/content/home/contents.json`이며, 마지막으로 최신화한 때(`updated`)가 최근인 항목이 앞에 놓입니다. `hidden: true`인 항목은 메인 페이지에 나오지 않지만 주소로는 열립니다.
 - 콘텐츠 조작은 PC 브라우저의 키보드와 마우스 전용입니다. 메인 페이지는 휴대폰에서 터치로도 쓸 수 있고 모바일 30fps를 목표로 잽니다.
