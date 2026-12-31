@@ -16,6 +16,16 @@ describe('DebugControls', () => {
     expect(controls.version).toBe(version + 1);
   });
 
+  it('막대를 올리고 내린다', () => {
+    const controls = new DebugControls();
+    let value = 0.3;
+    const slider = controls.slider({ name: 'freedom', min: 0, max: 1, step: 0.01, get: () => value, set: (v) => (value = v) });
+    controls.sliderList()[0].set(0.8);
+    expect(value).toBe(0.8);
+    slider.dispose();
+    expect(controls.sliderList()).toEqual([]);
+  });
+
   it('주소 단추는 쿼리마다 하나, 같은 값을 다시 알리면 버전이 그대로다', () => {
     const controls = new DebugControls();
     controls.flag({ param: 'post', on: true });

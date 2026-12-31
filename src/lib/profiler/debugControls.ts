@@ -1,8 +1,9 @@
 /**
  * 디버그 패널(프레임 표시, `frameCounter.ts`)의 씬 단추 (docs/lib/profiler/debugPanel.md "디버그 패널").
- * 콘텐츠와 공용 모듈이 여기에 단추를 올리면 어느 씬이든 같은 패널 한곳에 모인다. 두 가지다.
+ * 콘텐츠와 공용 모듈이 여기에 단추를 올리면 어느 씬이든 같은 패널 한곳에 모인다. 세 가지다.
  *
  * - **바로 단추(`toggle`):** 다시 불러오지 않고 켜고 끄는 값 (예: 구체 들판 컬링). 콘텐츠가 사라질 때 `dispose`로 내린다.
+ * - **막대(`slider`):** 끌어서 바로 바꾸는 수 (예: 흐르는 빛의 자유도). 단추처럼 `dispose`로 내린다.
  * - **주소 단추(`flag`):** 주소 쿼리로만 정해지는 값 (`?post=off`, `?batch=off` 따위). 누르면 그 쿼리를 바꿔 다시 불러온다.
  *   값을 읽는 곳이 지금 값을 알린다. 기억하지 않으므로 주소에서 쿼리를 지우면 기본값으로 돌아간다.
  *
@@ -14,6 +15,16 @@ export interface DebugToggle {
   readonly name: string;
   get(): boolean;
   set(on: boolean): void;
+}
+
+/** 다시 불러오지 않고 끌어서 바꾸는 수 */
+export interface DebugSlider {
+  readonly name: string;
+  readonly min: number;
+  readonly max: number;
+  readonly step: number;
+  get(): number;
+  set(value: number): void;
 }
 
 /** 주소 쿼리 하나로 정하는 값. `onValue`·`offValue`의 `null`은 쿼리를 지운다는 뜻이다 (그쪽이 기본값) */
@@ -30,6 +41,7 @@ export interface DebugFlag {
 
 export class DebugControls {
   private readonly toggles: DebugToggle[] = [];
+  private readonly sliders: DebugSlider[] = [];
   private readonly flags = new Map<string, DebugFlag>();
   private changes = 0;
 
@@ -40,14 +52,22 @@ export class DebugControls {
 
   /** 바로 단추를 올린다. 돌려받은 함수로 내린다 (`ctx.own`에 맡기기 좋게 `{ dispose }`) */
   toggle(name: string, get: () => boolean, set: (on: boolean) => void): { dispose(): void } {
-    const toggle: DebugToggle = { name, get, set };
-    this.toggles.push(toggle);
+    return this.add(this.toggles, { name, get, set });
+  }
+
+  /** 막대를 올린다. 내리는 법은 `toggle`과 같다 */
+  slider(slider: DebugSlider): { dispose(): void } {
+    return this.add(this.sliders, slider);
+  }
+
+  private add<T>(list: T[], item: T): { dispose(): void } {
+    list.push(item);
     this.changes++;
     return {
       dispose: () => {
-        const at = this.toggles.indexOf(toggle);
+        const at = list.indexOf(item);
         if (at < 0) return;
-        this.toggles.splice(at, 1);
+        list.splice(at, 1);
         this.changes++;
       },
     };
@@ -63,6 +83,10 @@ export class DebugControls {
 
   toggleList(): readonly DebugToggle[] {
     return this.toggles;
+  }
+
+  sliderList(): readonly DebugSlider[] {
+    return this.sliders;
   }
 
   flagList(): DebugFlag[] {

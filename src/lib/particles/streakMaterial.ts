@@ -6,6 +6,7 @@ import type { FieldParticles } from './fieldParticles';
 /**
  * 파티클을 빛줄기로 그리는 재질 타입 `particle-streak` (docs/lib/particles.md "그리기"). 파티클마다 카메라를 보는 띠 하나를
  * 지금 자리에서 지나온 쪽으로 늘인다. 더하기 섞기라 그리는 차례를 가리지 않는다. 색은 빠르기로 느림·보통·빠름 셋을 잇는다 (선형 RGB).
+ * 표면 필드에 붙은 파티클은 표면의 방향으로 명암을 주고, 모양에 가린 것은 끈다.
  * 멀어서 한 픽셀보다 가는 띠는 폭을 한 픽셀로 두고 그만큼 어둡게 한다 (깜빡임 없이).
  */
 export const STREAK_MATERIAL: MaterialType = {
@@ -23,8 +24,15 @@ export const STREAK_MATERIAL: MaterialType = {
     { name: 'brightness', type: 'f32', default: 1 },
     /** 태어나고 사라질 때 서서히 켜고 끄는 시간 (초) */
     { name: 'fade', type: 'f32', default: 0.6 },
+    /** 표면에 붙은 파티클의 명암: 빛이 오는 쪽, 빛을 등진 곳의 밝기, 가장자리 밝기, 빛 받은 곳의 밝기 */
+    { name: 'keyDirection', type: 'vec3f', default: [-0.5, 0.6, 0.6] },
+    { name: 'ambient', type: 'f32', default: 0.15 },
+    { name: 'rim', type: 'f32', default: 0.4 },
+    { name: 'key', type: 'f32', default: 1 },
+    /** 빛 받은 곳에 섞는 색 */
+    { name: 'lit', type: 'vec3f', default: [1, 0.8, 0.6] },
   ],
-  buffers: ['particles'],
+  buffers: ['particles', 'surfaces'],
   vertex: ['position'],
   state: { bucket: 'transparent', blend: 'additive', depthWrite: false, cull: 'none', castShadow: false },
   shader: /* wgsl */ `
@@ -54,7 +62,17 @@ fn vs(v: VertexIn) -> VertexOut {
   let t = clamp((speed - material.speedRange.x) / max(material.speedRange.y - material.speedRange.x, 1e-4), 0.0, 1.0);
   let tint = mix(mix(material.slow, material.mid, clamp(t * 2.0, 0.0, 1.0)), material.fast, clamp(t * 2.0 - 1.0, 0.0, 1.0));
   let shown = smoothstep(0.0, material.fade, head.w) * smoothstep(0.0, material.fade, life - head.w) * smoothstep(0.5, 3.0, distance);
-  out.color = tint * material.brightness * shown * material.width / width;
+  // 표면에 붙은 만큼 그 방향으로 명암을 준다. 붙지 않은 파티클은 방향이 0이라 제 색 그대로다
+  let surface = surfacesBuffer[v.instanceIndex];
+  let attached = min(1.0, length(surface.xyz));
+  let n = surface.xyz / max(attached, 1e-4);
+  let light = max(0.0, dot(n, normalize(material.keyDirection)));
+  let facing = clamp(dot(n, eye / distance), 0.0, 1.0);
+  let edge = pow(1.0 - facing, 3.0);
+  // 비스듬한 면은 화면에서 파티클이 촘촘해진다. 그만큼 덜어 윤곽만 하얗게 타지 않게 한다
+  let even = clamp(facing * 1.4, 0.12, 1.0);
+  let shaded = tint * (material.ambient + material.rim * edge) + mix(tint, material.lit, 0.9 * light) * material.key * light * light;
+  out.color = mix(tint, shaded * even, attached) * surface.w * material.brightness * shown * material.width / width;
   out.across = v.position.xy;
   // 아직 태어나지 않은 칸은 한 점으로 접어 그리지 않는다
   out.clip = select(vec4f(0.0, 0.0, 2.0, 1.0), frame.viewProjection * object.world * vec4f(world, 1.0), life > 0.0);
@@ -73,7 +91,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
 /** 시뮬레이션의 파티클을 그리는 메시. 장면에 더하고, 개수가 바뀌면 `instanceCount`를 맞춘다 */
 export function streakMesh(particles: FieldParticles, name = 'particle streaks'): Mesh {
   const quad = new Geometry('streak quad').setAttribute('position', new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 0, 0, 1, 1, 0, -1, 1, 0]), 3);
-  const mesh = new Mesh(quad, new Material(STREAK_MATERIAL.name, {}, name).setBuffer('particles', particles.particles), name);
+  const mesh = new Mesh(quad, new Material(STREAK_MATERIAL.name, {}, name).setBuffer('particles', particles.particles).setBuffer('surfaces', particles.surfaces), name);
   mesh.frustumCulled = false;
   mesh.instanceCount = particles.count;
   return mesh;

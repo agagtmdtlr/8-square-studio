@@ -32,6 +32,14 @@ export const CREDITS: readonly Credit[] = [
     license: { name: 'CRYENGINE Limited License Agreement', url: 'https://www.cryengine.com/ce-terms' },
     usedAs: 'sponza/model',
   },
+  // 빛 파티클 씬의 주전자 (`flow-field/shapes/teapot.ts`): 파일이 아니라 제어점을 코드에 옮겼다
+  {
+    title: 'Utah Teapot',
+    url: 'https://graphics.cs.utah.edu/teapot/',
+    author: 'Martin Newell, University of Utah',
+    license: { name: 'Free for any use', url: 'https://graphics.cs.utah.edu/teapot/' },
+    usedAs: 'flow-field',
+  },
   // 제목 카드 글꼴 (2026-12-13 사용자 요청, `titleCardStyle.ts`): 굵기를 굳히고 영문만 남겨 woff2로 바꿨다 (OFL이 허락하는 수정)
   {
     title: 'Fraunces',
