@@ -129,9 +129,23 @@ body {
 }
 
 .weather-bar input {
-  width: 180px;
+  width: 150px;
   accent-color: var(--accent);
   cursor: pointer;
+}
+
+.weather-bar output {
+  min-width: 76px;
+  color: var(--text);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.weather-bar i {
+  width: 1px;
+  height: 20px;
+  background: var(--border);
 }
 
 .screen-card {
