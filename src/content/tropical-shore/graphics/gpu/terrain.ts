@@ -36,16 +36,22 @@ fn rsHeight(p: vec2f) -> f32 {
   let u = uv.x;
   let v = uv.y;
   let edge = rsForestEdge(u) + (fbm3(vec3f(u * 0.08, v * 0.08, 2.0)) - 0.5) * 7.0;
-  let rise = smoothstep(edge - 1.0, edge + 11.0, v);
+  let rise = smoothstep(edge - 1.0, edge + 30.0, v);
   if (rise <= 0.0) { return 0.0; }
   let mound = fbm3(vec3f(u * 0.045, v * 0.05, 9.0));
   let knoll = fbm3(vec3f(u * 0.16, v * 0.16, 4.0));
   // 둥글게 뭉친 덤불 덩어리: 큰 언덕 위에 5~8m 폭의 혹이 겹친다
   let lump = fbm3(vec3f(u * 0.2, v * 0.2, 13.0));
   let lump2 = fbm3(vec3f(u * 0.45, v * 0.45, 17.0));
-  var h = rise * (3.0 + 14.0 * mound + 3.0 * knoll + 0.07 * max(v - 20.0, 0.0) + 7.0 * pow(lump, 1.4) + 2.5 * lump2) * material.hill;
+  // 완만한 큰 둔덕 몇 개(가우스)가 바탕 굴곡을 만든다: 가운데 골짜기 양쪽의 두 둔덕과 먼 뒤쪽 둔덕
+  let domes = 0.9 * exp(-(pow((u + 36.0) / 17.0, 2.0) + pow((v - 40.0) / 20.0, 2.0)))
+    + 1.0 * exp(-(pow((u - 34.0) / 19.0, 2.0) + pow((v - 38.0) / 18.0, 2.0)))
+    + 0.8 * exp(-(pow((u + 8.0) / 22.0, 2.0) + pow((v - 88.0) / 22.0, 2.0)))
+    + 0.7 * exp(-(pow((u - 66.0) / 18.0, 2.0) + pow((v - 62.0) / 22.0, 2.0)))
+    + 0.7 * exp(-(pow((u + 72.0) / 18.0, 2.0) + pow((v - 62.0) / 22.0, 2.0)));
+  var h = rise * (2.0 + 4.0 * mound + 1.5 * knoll + 0.05 * max(v - 20.0, 0.0) + 14.0 * domes + 5.5 * pow(lump, 1.4) + 2.2 * lump2) * material.hill;
   // 가운데 골짜기를 따라 숲 속으로 이어지는 모래길: 길 위는 낮게 파인다
-  let lane = smoothstep(1.8, 11.0, abs(u - rsLane(v)));
+  let lane = smoothstep(1.8, 14.0, abs(u - rsLane(v)));
   let laneReach = smoothstep(82.0, 58.0, v);
   h = mix(h, h * lane, laneReach);
   return h;

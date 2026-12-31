@@ -77,17 +77,26 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
       ridge += (smoothstep(0.9, 0.0, abs(xs - 2.2)) + 0.6 * smoothstep(0.8, 0.0, abs(xs - 4.6 + 1.2 * sin(u * 0.4)))) * amp;
       // 부서지는 마루: 두껍고 갈라진 크림색 거품 한 줄
       let crack = smoothstep(0.3, 0.52, fbm3(vec3f(u * 0.55 + f32(k) * 4.0, xs * 0.8, t * 0.2)));
-      foam += smoothstep(3.4, 0.0, abs(xs + 0.7)) * mix(0.35, 1.0, crack) * amp * material.foamAmount;
+      // 마루 한쪽(왼쪽, u가 작은 쪽)은 하얗게 말려 부서지는 두꺼운 거품 덩어리가 된다
+      let curl = smoothstep(14.0, -34.0, u + 12.0 * sin(t * 0.07 + f32(k)));
+      let crestW = 3.0 + 6.5 * curl;
+      foam += smoothstep(crestW, 0.0, abs(xs + 0.7 + curl * 2.0)) * mix(0.3 + 0.5 * curl, 1.0, crack) * amp * material.foamAmount;
+      lit += curl * smoothstep(9.0, 0.5, xs) * smoothstep(-0.5, 0.8, xs) * amp * 0.5;
       // 마루 뒤 해변 쪽으로 넓게 퍼진 잘게 갈라진 거품: 푸르스름한 물 위에 크림색 조각과 알갱이
       let y = -x;
-      let washLen = mix(size * 2.3, size * 0.8, s);
+      let washLen = mix(size * 2.5, size * 1.0, s);
       let band = smoothstep(0.0, 1.2, y) * smoothstep(washLen, washLen * 0.12, y) * amp;
       let sheet = smoothstep(0.36, 0.6, fbm3(vec3f(u * 0.28 + f32(k) * 9.0, y * 1.0 + t * 0.12, 3.0)));
       let cells = smoothstep(0.5, 0.64, fbm3(vec3f(p.x * 0.85 + f32(k) * 11.0, p.y * 0.85 + t * 0.15, 6.0)));
       let speck = smoothstep(0.55, 0.68, fbm3(vec3f(p * 1.9, t * 0.2 + f32(k))));
+      // 그물처럼 갈라진 거품: 굵은 잎맥 모양(릿지) 무늬가 해변까지 이어진다
+      let r1 = 1.0 - abs(fbm3(vec3f(p.x * 0.3 + f32(k) * 5.0, p.y * 0.3, t * 0.07)) * 2.0 - 1.0);
+      let r2 = 1.0 - abs(fbm3(vec3f(p.x * 0.85, p.y * 0.85 + f32(k) * 3.0, t * 0.1 + 4.0)) * 2.0 - 1.0);
+      let web = smoothstep(0.72, 0.93, r1) * 0.85 + smoothstep(0.8, 0.95, r2) * 0.55;
       let near = smoothstep(10.0, 0.5, y);
+      foam += band * web * 0.42 * material.foamAmount;
       wash += band;
-      foam += band * (0.55 * sheet * (0.5 + 0.5 * near) + 0.3 * cells + 0.22 * speck) * material.foamAmount;
+      foam += band * (0.3 * sheet * (0.4 + 0.6 * near) + 0.2 * cells + 0.15 * speck) * material.foamAmount;
     }
     wash = clamp(wash, 0.0, 1.0);
     // 물가 가까운 얕은 물: 옅은 청록 위로 결 무늬

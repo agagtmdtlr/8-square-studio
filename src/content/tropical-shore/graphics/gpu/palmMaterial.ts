@@ -38,7 +38,10 @@ fn vs(v: VertexIn) -> VertexOut {
   let cx = cu * SH_COS + w * SH_SIN;
   let cz = -cu * SH_SIN + w * SH_COS;
   let ground = rsHeight(vec2f(cx, cz));
-  var ok = ground > 2.0 && a.z > 0.06;
+  // 카메라 시작 자리에서 먼 정도로 크기를 가른다: 앞쪽은 크고 또렷하게 드문드문, 뒤쪽은 작고 촘촘하게
+  let far = smoothstep(32.0, 125.0, distance(vec3f(cx, ground, cz), vec3f(48.0, 62.0, 46.0)));
+  let depthSize = mix(1.15, 0.42, far);
+  var ok = ground > 2.0 && a.z > 0.05 + 0.8 * (1.0 - far) * (1.0 - far);
   if (abs(cu - rsLane(cv)) < 3.6 && cv < 84.0) { ok = false; }
   if (!ok) {
     out.clip = vec4f(2.0, 2.0, 2.0, 1.0);
@@ -47,7 +50,7 @@ fn vs(v: VertexIn) -> VertexOut {
     out.tone = 0.0;
     return out;
   }
-  let size = (0.42 + 0.34 * b.x) * (0.85 + 0.15 * smoothstep(8.0, 20.0, ground));
+  let size = depthSize * (0.72 + 0.5 * b.x);
   let spin = b.y * 6.2831853;
   let c = vertexColor(v);
   let p = v.position;
@@ -77,7 +80,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   }
   let ka = abs(k);
   // 잎살 빗살: 가운데 줄은 남기고 양쪽을 비스듬한 이빨로 파낸다
-  let tooth = fract(s * 34.0 - ka * 2.4);
+  let tooth = fract(s * 24.0 - ka * 2.0);
   if (ka > 0.1 && tooth > 0.62 * (1.0 - 0.45 * ka)) { discard; }
   if (s > 0.985) { discard; }
   let sunAz = -0.9;
@@ -85,9 +88,10 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   let dark = material.forest * (0.7 + 0.8 * input.tone);
   var leaf = mix(dark, material.frond * (0.8 + 0.5 * lit), 0.35 + 0.65 * lit);
   let tip = smoothstep(0.42, 0.95, s);
-  // 금빛은 해 쪽 잎 일부(방위 해시)의 가는 줄에만 얹는다
-  let gilded = step(0.62, fract(az * 2.7 + input.tone * 5.0)) * lit;
-  leaf = mix(leaf, material.gold * (0.6 + 0.4 * lit), tip * gilded * 0.75 * smoothstep(0.1, 0.5, ka));
+  // 금빛은 해 쪽 잎 일부(방위 해시)의 가는 줄과 잎 가장자리 윤곽에만 얹는다
+  let gilded = step(0.5, fract(az * 2.7 + input.tone * 5.0)) * lit;
+  leaf = mix(leaf, material.gold * (0.6 + 0.4 * lit), tip * gilded * 0.7 * smoothstep(0.1, 0.5, ka));
+  leaf = mix(leaf, material.gold * (0.5 + 0.5 * lit), smoothstep(0.7, 1.0, ka) * lit * 0.55 * smoothstep(0.2, 0.7, s));
   col = leaf * (0.75 + 0.4 * (1.0 - s * 0.4));
   return vec4f(outputFromSrgb(clamp(col, vec3f(0.0), vec3f(1.0))), 1.0);
 }
