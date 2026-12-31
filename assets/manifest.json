@@ -52,6 +52,16 @@
       "bytes": 7517783,
       "kind": "video"
     },
+    "compare/sponza-day": {
+      "file": "a133a20a2ee5564cf7ee4354e0aca0724fb26059b0a56366fca0c5a58d4d958d.jpg",
+      "bytes": 728737,
+      "kind": "texture"
+    },
+    "compare/sponza-light": {
+      "file": "33824fadb85272e48783b901812b32ec361e318f94773c22364a3a9ea1249ba5.jpg",
+      "bytes": 1049586,
+      "kind": "texture"
+    },
     "compare/tropical-shore-scene": {
       "file": "82446bf46540499e600e4a83f93a291fcfcb754b32d6c5dd095d09d01eca9af6.jpg",
       "bytes": 791561,
