@@ -296,6 +296,7 @@ export class SponzaGpuScene {
       material
         .set('wet', weather.wet)
         .set('rain', weather.rain)
+        .set('overcast', cloudy)
         // 물결 해시가 큰 수에서 흐려지지 않게 되감는다
         .set('rainTime', weather.time % 600)
         .set('darken', r.darken)

@@ -47,13 +47,13 @@
     "splashRadius": 8,
     "splashSize": 0.03,
     "splashOpacity": 0.4,
-    "darken": 0.45,
+    "darken": 0.3,
     "wetRoughness": 0.28,
-    "puddle": 0.65,
+    "puddle": 0.52,
     "puddleScale": 0.7,
     "ripple": 0.25,
-    "reflection": 3,
-    "edge": 0.15
+    "reflection": 6,
+    "edge": 0.4
   },
   "sound": {
     "master": 0.8,

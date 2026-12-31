@@ -80,15 +80,15 @@ fn wetness(world: vec3f, normal: vec3f) -> Wetness {
   if (material.wet <= 0.0 || normal.y < -0.1) {
     return w;
   }
-  // 처마 끝 바로 아래는 조금만 번지고, 그보다 안쪽은 마른 채다
+  // 처마 끝 바로 아래는 튄 물이 조금 번지고, 그보다 안쪽은 마른 채다
   let p = world + normal * 0.12;
   let turn = hash(floor(world.xz * 60.0), 2.0) * 6.2831853;
   var open = 0.0;
-  for (var i = 0; i < 6; i++) {
+  for (var i = 0; i < 12; i++) {
     let a = turn + f32(i) * 2.3999632;
-    open += rainOpen(p + vec3f(cos(a), 0.0, sin(a)) * material.edge * sqrt((f32(i) + 0.5) / 6.0));
+    open += rainOpen(p + vec3f(cos(a), 0.0, sin(a)) * material.edge * sqrt((f32(i) + 0.5) / 12.0));
   }
-  open = smoothstep(0.35, 1.0, open / 6.0);
+  open = smoothstep(0.0, 0.7, open / 12.0);
   if (open <= 0.0) {
     return w;
   }
@@ -103,6 +103,13 @@ fn wetness(world: vec3f, normal: vec3f) -> Wetness {
   let level = material.puddle * smoothstep(0.5, 1.0, material.wet);
   w.puddle = open * flatness * smoothstep(1.0 - level, 1.18 - level, low + 0.12);
   return w;
+}
+
+/// 흐린 날에는 빛이 사방에서 고르게 와서, 젖지 않은 면에 비스듬히 비친 하늘이 하얀 테두리로 뜨지 않게 거칠게 본다
+fn overcastSurface(surface: CoatSurface) -> CoatSurface {
+  var s = surface;
+  s.roughness = mix(s.roughness, max(s.roughness, 0.92), material.overcast);
+  return s;
 }
 
 fn wetSurface(surface: CoatSurface, w: Wetness, world: vec3f, normal: vec3f) -> CoatSurface {
@@ -127,6 +134,8 @@ const WET_PARAMS: NonNullable<Parameters<typeof pbrCoatMaterial>[0]['params']> =
   { name: 'wet', type: 'f32', default: 0 },
   { name: 'rain', type: 'f32', default: 0 },
   { name: 'rainTime', type: 'f32', default: 0 },
+  /** 하늘이 흐린 정도 0~1 */
+  { name: 'overcast', type: 'f32', default: 0 },
   { name: 'darken', type: 'f32', default: 0.55 },
   { name: 'wetRoughness', type: 'f32', default: 0.3 },
   { name: 'puddle', type: 'f32', default: 0.5 },
@@ -142,10 +151,10 @@ export const STONE_MATERIAL: MaterialType = pbrCoatMaterial({
   params: WET_PARAMS,
   coat: /* wgsl */ `${WET}
 fn pbrCoat(surface: CoatSurface, input: VertexOut, world: vec3f, normal: vec3f) -> CoatSurface {
-  if (material.wet <= 0.0) {
+  if (material.wet <= 0.0 && material.overcast <= 0.0) {
     return surface;
   }
-  return wetSurface(surface, wetness(world, normal), world, normal);
+  return wetSurface(overcastSurface(surface), wetness(world, normal), world, normal);
 }`,
 });
 
@@ -168,15 +177,18 @@ const floor = pbrCoatMaterial({
   coat: /* wgsl */ `${WET}
 fn pbrCoat(surface: CoatSurface, input: VertexOut, world: vec3f, normal: vec3f) -> CoatSurface {
   let w = wetness(world, normal);
-  let s = wetSurface(surface, w, world, normal);
-  let film = max(w.soak * 0.85, w.puddle);
+  let s = wetSurface(overcastSurface(surface), w, world, normal);
+  let film = smoothstep(0.0, 0.3, max(w.soak, w.puddle));
   if (film > 0.0) {
     // 물결과 돌결이 기운 만큼 비친 그림을 흔든다. 가까운 곳일수록 화면에서 크게 흔들린다
     let tilt = s.normal - normal;
     let moved = frame.viewProjection * vec4f(world + vec3f(tilt.x, 0.0, tilt.z) * 0.8, 1.0);
     let uv = moved.xy / max(moved.w, 1e-3) * vec2f(0.5, -0.5) + vec2f(0.5);
     let blur = s.roughness * 9.0;
-    coatMirror = vec4f(sceneColorAt(clamp(uv, vec2f(0.001), vec2f(0.999)), blur) / max(material.exposure, 1e-3) * material.reflection, film);
+    // 물은 곧장 내려다보면 바닥이 비치고 비스듬히 볼수록 거울이 된다. 젖기만 한 돌은 웅덩이보다 흐리게 비춘다
+    let slant = 1.0 - max(dot(normal, normalize(frame.cameraPosition - world)), 0.0);
+    let strength = material.reflection * mix(0.15, 1.0, slant * slant) * mix(0.6, 1.0, w.puddle);
+    coatMirror = vec4f(sceneColorAt(clamp(uv, vec2f(0.001), vec2f(0.999)), blur) / max(material.exposure, 1e-3) * strength, film);
   }
   return s;
 }`,
