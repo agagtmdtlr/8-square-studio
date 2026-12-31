@@ -4,7 +4,7 @@ import { PALM } from './palmGeometry';
 import { TERRAIN_WGSL } from './terrain';
 
 /** 야자를 놓는 격자: u 칸 수, v 칸 수, 칸 간격(m), u 시작, v 시작 */
-export const PALM_GRID = { cols: 72, rows: 30, spacing: 3.1, u0: -111, v0: 8 } as const;
+export const PALM_GRID = { cols: 70, rows: 36, spacing: 2.2, u0: -77, v0: 8 } as const;
 export const PALM_COUNT = PALM_GRID.cols * PALM_GRID.rows;
 
 /**
@@ -47,7 +47,7 @@ fn vs(v: VertexIn) -> VertexOut {
     out.tone = 0.0;
     return out;
   }
-  let size = (0.62 + 0.55 * b.x) * (0.85 + 0.15 * smoothstep(8.0, 20.0, ground));
+  let size = (0.42 + 0.34 * b.x) * (0.85 + 0.15 * smoothstep(8.0, 20.0, ground));
   let spin = b.y * 6.2831853;
   let c = vertexColor(v);
   let p = v.position;
@@ -72,8 +72,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   if (!frond) {
     // 줄기: 마디 무늬가 있는 갈색
     let ring = 0.78 + 0.3 * sin(s * 70.0);
-    col = vec3f(0.3, 0.23, 0.15) * ring * (0.7 + 0.5 * input.tone);
-    col = mix(col, material.gold * 0.5, 0.15 * smoothstep(0.5, 1.0, s));
+    col = vec3f(0.17, 0.14, 0.1) * ring * (0.7 + 0.5 * input.tone);
     return vec4f(outputFromSrgb(col), 1.0);
   }
   let ka = abs(k);
@@ -86,9 +85,9 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   let dark = material.forest * (0.7 + 0.8 * input.tone);
   var leaf = mix(dark, material.frond * (0.8 + 0.5 * lit), 0.35 + 0.65 * lit);
   let tip = smoothstep(0.42, 0.95, s);
-  leaf = mix(leaf, material.gold * (0.65 + 0.4 * lit), tip * (0.2 + 0.6 * lit));
-  // 잎 한가운데 줄은 밝다
-  leaf = mix(leaf, material.gold * 0.8, smoothstep(0.12, 0.0, ka) * 0.35);
+  // 금빛은 해 쪽 잎 일부(방위 해시)의 가는 줄에만 얹는다
+  let gilded = step(0.62, fract(az * 2.7 + input.tone * 5.0)) * lit;
+  leaf = mix(leaf, material.gold * (0.6 + 0.4 * lit), tip * gilded * 0.75 * smoothstep(0.1, 0.5, ka));
   col = leaf * (0.75 + 0.4 * (1.0 - s * 0.4));
   return vec4f(outputFromSrgb(clamp(col, vec3f(0.0), vec3f(1.0))), 1.0);
 }
@@ -99,9 +98,9 @@ export const PALM_MATERIAL: MaterialType = {
   name: 'shore.palm',
   params: [
     { name: 'hill', type: 'f32', default: 1 },
-    { name: 'forest', type: 'vec3f', default: [0.03, 0.1, 0.05] },
-    { name: 'frond', type: 'vec3f', default: [0.07, 0.22, 0.1] },
-    { name: 'gold', type: 'vec3f', default: [0.98, 0.8, 0.3] },
+    { name: 'forest', type: 'vec3f', default: [0.035, 0.06, 0.035] },
+    { name: 'frond', type: 'vec3f', default: [0.09, 0.15, 0.07] },
+    { name: 'gold', type: 'vec3f', default: [0.78, 0.62, 0.28] },
   ],
   vertex: ['position', 'color'],
   state: () => ({ bucket: 'cutout', cull: 'none' }),

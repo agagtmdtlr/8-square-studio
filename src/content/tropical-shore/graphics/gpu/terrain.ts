@@ -40,7 +40,10 @@ fn rsHeight(p: vec2f) -> f32 {
   if (rise <= 0.0) { return 0.0; }
   let mound = fbm3(vec3f(u * 0.045, v * 0.05, 9.0));
   let knoll = fbm3(vec3f(u * 0.16, v * 0.16, 4.0));
-  var h = rise * (3.0 + 15.0 * mound + 3.0 * knoll + 0.07 * max(v - 20.0, 0.0)) * material.hill;
+  // 둥글게 뭉친 덤불 덩어리: 큰 언덕 위에 5~8m 폭의 혹이 겹친다
+  let lump = fbm3(vec3f(u * 0.2, v * 0.2, 13.0));
+  let lump2 = fbm3(vec3f(u * 0.45, v * 0.45, 17.0));
+  var h = rise * (3.0 + 14.0 * mound + 3.0 * knoll + 0.07 * max(v - 20.0, 0.0) + 7.0 * pow(lump, 1.4) + 2.5 * lump2) * material.hill;
   // 가운데 골짜기를 따라 숲 속으로 이어지는 모래길: 길 위는 낮게 파인다
   let lane = smoothstep(1.8, 11.0, abs(u - rsLane(v)));
   let laneReach = smoothstep(82.0, 58.0, v);

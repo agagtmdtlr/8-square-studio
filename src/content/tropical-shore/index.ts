@@ -27,9 +27,9 @@ export const tropicalShoreContent: ContentDefinition = {
 
 /** 시작 자리: 숲 위 높은 데서 바다 쪽을 내려다본다 */
 export const startCamera = (): FlyCamera => {
-  const camera = new FlyCamera([20, 62, 50], { speed: 8 });
+  const camera = new FlyCamera([48, 62, 46], { speed: 8 });
   camera.pitch = -0.78;
-  camera.yaw = 0.3;
+  camera.yaw = 0.83;
   return camera;
 };
 

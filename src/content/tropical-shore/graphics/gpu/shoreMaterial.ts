@@ -45,7 +45,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   let mid = fbm3(vec3f(p * 0.45, 3.0));
   let fine = fbm3(vec3f(p * 2.4, 7.0));
   let front = rsSwash(u, t);
-  let aqua = vec3f(0.42, 0.64, 0.78);
+  let aqua = vec3f(0.46, 0.66, 0.72);
 
   var col = vec3f(0.0);
   if (v < front) {
@@ -59,26 +59,35 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
     var wash = 0.0;
     var face = 0.0;
     var ridge = 0.0;
+    var lit = 0.0;
     // 큰 파도 둘이 엇갈려 해변으로 비스듬히 밀려와 부서진다
     for (var k = 0; k < 2; k++) {
       let s = fract(t * 0.045 * material.waveSpeed + f32(k) * 0.5);
       let crestD = mix(size * 4.8, size * 0.35, s);
-      let slant = u * 0.24 + 7.0 * sin(u * 0.04 + f32(k) * 2.1) + (coarse - 0.5) * 9.0;
+      // 마루는 해안선에 비스듬한 한 줄기로 길게 휘어 흐른다
+      let slant = u * 0.3 + 8.0 * sin(u * 0.035 + f32(k) * 2.1) + (coarse - 0.5) * 8.0;
       let x = d - (crestD + slant);
       let amp = smoothstep(0.0, 0.14, s) * smoothstep(1.0, 0.72, s);
-      let jag = (fbm3(vec3f(u * 0.3, f32(k) * 7.0, t * 0.1)) - 0.5) * 1.8;
-      face += smoothstep(9.0, 0.5, x) * smoothstep(-0.4, 0.6, x) * amp;
-      ridge += smoothstep(1.2, 0.0, abs(x - 2.1 + jag)) * amp;
-      let pieces = smoothstep(0.28, 0.6, fbm3(vec3f(u * 0.25 + f32(k) * 4.0, x * 0.35, t * 0.12)));
-      foam += smoothstep(2.6, 0.0, abs(x + 0.4 + jag)) * mix(0.55, 1.0, pieces) * amp * material.foamAmount;
-      // 부서진 뒤 해변 쪽으로 밀려가는 거품 물: 푸르스름한 물 위에 크림색 결이 퍼진다
+      let jag = (fbm3(vec3f(u * 0.3, f32(k) * 7.0, t * 0.1)) - 0.5) * 2.2 + (fbm3(vec3f(u * 0.9, f32(k), 2.0)) - 0.5) * 0.9;
+      let xs = x + jag;
+      // 마루 바로 뒤: 햇빛이 비치는 얇은 청록 물마루(말려 오르는 면), 그 뒤로 어두운 남색 물결 면
+      let tube = smoothstep(5.0, 0.2, xs) * smoothstep(-0.2, 0.5, xs) * amp;
+      lit += tube;
+      face += smoothstep(16.0, 6.0, xs) * smoothstep(2.0, 5.0, xs) * amp;
+      ridge += (smoothstep(0.9, 0.0, abs(xs - 2.2)) + 0.6 * smoothstep(0.8, 0.0, abs(xs - 4.6 + 1.2 * sin(u * 0.4)))) * amp;
+      // 부서지는 마루: 두껍고 갈라진 크림색 거품 한 줄
+      let crack = smoothstep(0.3, 0.52, fbm3(vec3f(u * 0.55 + f32(k) * 4.0, xs * 0.8, t * 0.2)));
+      foam += smoothstep(3.4, 0.0, abs(xs + 0.7)) * mix(0.35, 1.0, crack) * amp * material.foamAmount;
+      // 마루 뒤 해변 쪽으로 넓게 퍼진 잘게 갈라진 거품: 푸르스름한 물 위에 크림색 조각과 알갱이
       let y = -x;
-      let washLen = mix(size * 2.2, size * 0.8, s);
-      let band = smoothstep(0.0, 1.2, y) * smoothstep(washLen, washLen * 0.15, y) * amp;
-      let lace = smoothstep(0.34, 0.66, fbm3(vec3f(u * 0.2 + f32(k) * 9.0, y * 1.3 + t * 0.15, 3.0)));
-      let lines = smoothstep(0.52, 0.62, fbm3(vec3f(u * 0.09, y * 0.6 - t * 0.12, f32(k) * 5.0)));
+      let washLen = mix(size * 2.3, size * 0.8, s);
+      let band = smoothstep(0.0, 1.2, y) * smoothstep(washLen, washLen * 0.12, y) * amp;
+      let sheet = smoothstep(0.36, 0.6, fbm3(vec3f(u * 0.28 + f32(k) * 9.0, y * 1.0 + t * 0.12, 3.0)));
+      let cells = smoothstep(0.5, 0.64, fbm3(vec3f(p.x * 0.85 + f32(k) * 11.0, p.y * 0.85 + t * 0.15, 6.0)));
+      let speck = smoothstep(0.55, 0.68, fbm3(vec3f(p * 1.9, t * 0.2 + f32(k))));
+      let near = smoothstep(10.0, 0.5, y);
       wash += band;
-      foam += band * (0.5 * lace + 0.2 * lines) * material.foamAmount;
+      foam += band * (0.55 * sheet * (0.5 + 0.5 * near) + 0.3 * cells + 0.22 * speck) * material.foamAmount;
     }
     wash = clamp(wash, 0.0, 1.0);
     // 물가 가까운 얕은 물: 옅은 청록 위로 결 무늬
@@ -86,7 +95,8 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
     water = mix(water, aqua, wash * 0.75);
     water = mix(water, aqua * 1.1, inner * 0.55);
     water = mix(water, material.deep * 0.75, clamp(face, 0.0, 1.0) * 0.8);
-    water += vec3f(0.22, 0.34, 0.46) * clamp(ridge, 0.0, 1.0) * 0.55;
+    water = mix(water, aqua * 1.12, clamp(lit, 0.0, 1.0) * 0.65);
+    water += vec3f(0.2, 0.28, 0.34) * clamp(ridge, 0.0, 1.0) * 0.5;
     let innerLines = smoothstep(0.5, 0.64, fbm3(vec3f(u * 0.14, d * 0.7 + t * 0.12, 11.0)));
     foam += inner * innerLines * 0.55 * material.foamAmount;
     // 물가에서 앞서 밀려오는 얇은 물막과 그 거품 줄
@@ -119,9 +129,12 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
       let leaf = fbm3(vec3f(p * 3.4, 8.0));
       let leafy = smoothstep(0.32, 0.72, clump * 0.55 + leaf * 0.55);
       var canopy = material.forest * (0.45 + 0.9 * leafy);
-      canopy = mix(canopy, material.frond * (0.6 + 0.8 * lit), clamp(lit * (0.35 + 0.65 * leafy), 0.0, 1.0));
+      canopy = mix(canopy, material.frond * (1.0 + 1.0 * lit), clamp(lit * (0.35 + 0.65 * leafy), 0.0, 1.0));
+      // 햇빛 받는 덤불 위의 올리브빛 잎 알갱이
+      let spots = smoothstep(0.58, 0.8, fbm3(vec3f(p * 5.5, 12.0))) * smoothstep(0.25, 0.8, lit);
+      canopy += vec3f(0.22, 0.26, 0.09) * spots * 0.55;
       // 해 쪽 언덕 마루는 금빛이 얹힌다
-      canopy += material.gold * pow(lit, 3.5) * smoothstep(0.5, 0.78, leaf) * 0.32;
+      canopy += material.gold * pow(lit, 3.5) * smoothstep(0.55, 0.8, leaf) * 0.12;
       canopy *= mix(0.55, 1.0, smoothstep(0.0, 8.0, h));
       // 길과 골짜기 바닥은 그늘진 모래
       let shade = sand * 0.8 * (1.0 - 0.28 * smoothstep(edge, edge + 20.0, v));
@@ -129,12 +142,17 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
     }
   }
 
-  // 캔버스 결: 화면 자리의 날실·씨실과 거친 알갱이
+  // 오래된 인쇄물 같은 결: 화면 자리의 날실·씨실, 가로로 끌린 붓 결, 고운 알갱이. 색은 살짝 가라앉힌다
   let px = input.clip.xy;
   let weave = sin(px.x * 1.9) * sin(px.y * 1.9);
-  let tooth = fract(sin(dot(floor(px * 0.5), vec2f(12.9898, 78.233))) * 43758.5453);
-  let canvas = 1.0 + material.canvas * (0.035 * weave + 0.05 * (tooth - 0.5));
+  let grain = fract(sin(dot(floor(px), vec2f(12.9898, 78.233))) * 43758.5453) - 0.5;
+  let coarseGrain = fract(sin(dot(floor(px * 0.5), vec2f(39.346, 11.135))) * 24634.6345) - 0.5;
+  let stroke = fbm3(vec3f(px.x * 0.012, px.y * 0.16, 2.0)) - 0.5;
+  let stroke2 = fbm3(vec3f(px.x * 0.05, px.y * 0.5, 6.0)) - 0.5;
+  let canvas = 1.0 + material.canvas * (0.03 * weave + 0.065 * grain + 0.04 * coarseGrain + 0.16 * stroke + 0.08 * stroke2);
   col *= canvas;
+  let gray = dot(col, vec3f(0.3, 0.59, 0.11));
+  col = mix(vec3f(gray), col, 0.9);
   return vec4f(outputFromSrgb(clamp(col, vec3f(0.0), vec3f(1.0))), 1.0);
 }
 `;
@@ -149,14 +167,14 @@ const GROUND_PARAMS: MaterialType['params'] = [
   { name: 'canvas', type: 'f32', default: 1 },
   /** 숲 언덕 높이 배율 */
   { name: 'hill', type: 'f32', default: 1 },
-  { name: 'deep', type: 'vec3f', default: [0.06, 0.17, 0.33] },
-  { name: 'shallow', type: 'vec3f', default: [0.2, 0.42, 0.58] },
-  { name: 'foam', type: 'vec3f', default: [0.95, 0.9, 0.75] },
-  { name: 'sand', type: 'vec3f', default: [0.96, 0.88, 0.66] },
-  { name: 'wetSand', type: 'vec3f', default: [0.84, 0.6, 0.32] },
-  { name: 'forest', type: 'vec3f', default: [0.03, 0.1, 0.05] },
-  { name: 'frond', type: 'vec3f', default: [0.07, 0.22, 0.1] },
-  { name: 'gold', type: 'vec3f', default: [0.98, 0.8, 0.3] },
+  { name: 'deep', type: 'vec3f', default: [0.11, 0.24, 0.38] },
+  { name: 'shallow', type: 'vec3f', default: [0.3, 0.5, 0.6] },
+  { name: 'foam', type: 'vec3f', default: [0.93, 0.88, 0.76] },
+  { name: 'sand', type: 'vec3f', default: [0.94, 0.88, 0.72] },
+  { name: 'wetSand', type: 'vec3f', default: [0.8, 0.6, 0.36] },
+  { name: 'forest', type: 'vec3f', default: [0.035, 0.06, 0.035] },
+  { name: 'frond', type: 'vec3f', default: [0.09, 0.15, 0.07] },
+  { name: 'gold', type: 'vec3f', default: [0.78, 0.62, 0.28] },
 ];
 
 /** 해변 땅 재질 타입 (이름 `shore.ground`) */

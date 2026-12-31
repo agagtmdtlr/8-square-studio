@@ -50,10 +50,10 @@ export class ShoreGpuScene {
     this.walker.add(torso, head);
     for (const [index, leg] of this.legs.entries()) {
       // 다리는 엉덩이를 축으로 흔들리게 아래로 늘인 상자를 자식으로 단다
-      const bar = new Mesh(boxGeometry({ width: 0.16, height: BODY.legs, depth: 0.18 }), this.trousers, 'leg');
+      const bar = new Mesh(boxGeometry({ width: 0.13, height: BODY.legs, depth: 0.14 }), this.trousers, 'leg');
       bar.setPosition(0, -BODY.legs / 2, 0);
       leg.add(bar);
-      leg.setPosition(index === 0 ? -0.1 : 0.1, BODY.legs, 0);
+      leg.setPosition(index === 0 ? -0.075 : 0.075, BODY.legs, 0);
       this.walker.add(leg);
     }
     this.scene.add(this.walker);
@@ -89,7 +89,7 @@ export class ShoreGpuScene {
 
     const w = walkerAt(this.clock);
     const [x, z] = shoreToWorld(w.u, w.v);
-    const swing = Math.sin(w.stride) * 0.55;
+    const swing = Math.sin(w.stride) * 0.38;
     this.legs[0].setRotation(swing, 0, 0);
     this.legs[1].setRotation(-swing, 0, 0);
     // 몸이 가는 쪽(해안선을 따라)을 본다: u가 커지는 쪽의 월드 방향은 (cos, -sin)
