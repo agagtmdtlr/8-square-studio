@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { CameraView } from '../../../runtime/frame';
-import { BlockField, cellNoise, planePoint, targetHeight, viewTest, visibleRange } from './field';
+import { BlockField, cellNoise, planePoint, targetHeight, visibleRange } from './field';
 import { toneFromSearch } from './index';
-import { titleCalm, titleCamera, titleCells } from './titleScene';
+import { titleCalm, titleCamera, titleCells, titleShape, TITLE_LEVEL } from './titleScene';
 import { STUDIO_TUNING } from './tuning';
 import { studioWorks } from './works';
 
 const RANGE = { x0: -4, x1: 4, z0: -4, z1: 4 };
+
+const unit = (v: readonly number[]): number[] => v.map((a) => a / Math.hypot(...v));
 
 describe('studio 블록 밭', () => {
   it('목표 높이는 늘 범위 안이고 멀리 떨어진 칸에서도 이어진다', () => {
@@ -51,7 +53,7 @@ describe('studio 블록 밭', () => {
   });
 
   it('넓은 화면에서도 땅끝이 보이지 않고, 기억하는 칸(192) 안에 든다', () => {
-    for (const aspect of [0.5, 4 / 3, 16 / 9, 32 / 9]) {
+    for (const aspect of [0.42, 0.5, 1, 1.2, 4 / 3, 16 / 9, 32 / 9]) {
       const camera = titleCamera(aspect);
       for (const x of [-1, 1]) for (const y of [-1, 1]) expect(planePoint(camera, x, y, aspect)).not.toBeNull();
       const r = visibleRange(camera, aspect);
@@ -59,13 +61,26 @@ describe('studio 블록 밭', () => {
     }
   });
 
-  it('회사 이름은 PC 창 비율마다 화면 안에 들고, 캐릭터가 한 칸을 대신한다', () => {
-    const cells = titleCells();
-    expect(cells.filter((cell) => cell.mascot)).toHaveLength(1);
-    for (const cell of cells) expect(titleCalm(cell.x, cell.z)).toBe(1);
-    for (const aspect of [4 / 3, 16 / 10, 16 / 9, 21 / 9]) {
-      const inside = viewTest(titleCamera(aspect), aspect, 0);
-      for (const cell of cells.filter((c) => c.y === 0)) expect(inside(cell.x, cell.z)).toBe(true);
+  it('회사 이름은 PC 창과 세로 휴대폰 비율마다 화면 안에 들고, 캐릭터가 한 칸을 대신한다', () => {
+    for (const aspect of [9 / 21, 390 / 844, 9 / 16, 3 / 4, 1, 1.19, 1.2, 4 / 3, 16 / 10, 16 / 9, 21 / 9]) {
+      const shape = titleShape(aspect);
+      const cells = titleCells(shape);
+      expect(cells.filter((cell) => cell.mascot)).toHaveLength(1);
+      for (const cell of cells) expect(titleCalm(shape, cell.x, cell.z)).toBe(1);
+      // 큐브의 여덟 모서리를 화면 자리(-1~1)로 옮겨 본다
+      const { position: p, target: t, fovY } = titleCamera(aspect);
+      const f = unit([t[0] - p[0], t[1] - p[1], t[2] - p[2]]);
+      const r = unit([-f[2], 0, f[0]]);
+      const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+      const at = (d: readonly number[], a: readonly number[]): number => d[0] * a[0] + d[1] * a[1] + d[2] * a[2];
+      let edge = 0;
+      for (const cell of cells)
+        for (const x of [-0.5, 0.5]) for (const y of [0, 1]) for (const z of [-0.5, 0.5]) {
+          const d = [cell.x + x - p[0], TITLE_LEVEL + cell.y + y - p[1], cell.z + z - p[2]];
+          const k = at(d, f) * Math.tan(fovY / 2);
+          edge = Math.max(edge, Math.abs(at(d, r) / k / aspect), Math.abs(at(d, u) / k));
+        }
+      expect(edge, `비율 ${aspect}`).toBeLessThan(0.97);
     }
   });
 
