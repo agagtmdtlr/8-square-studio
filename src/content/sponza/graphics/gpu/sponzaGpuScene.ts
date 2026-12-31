@@ -69,6 +69,9 @@ export class SponzaGpuScene {
   /** 거울상 재질 (젖은 바닥에 비칠 건물) */
   private readonly mirrors: Material[] = [];
   private readonly rain = new RainParts();
+  /** 지금 그리는 해 방향과 그것을 옮긴 때 */
+  private sunShown: Vec3 | null = null;
+  private sunMovedAt = -Infinity;
   /** 해 높이로 정해지는 하늘빛. 해 색·둘레 빛·간접광이 모두 여기서 나온다 */
   private readonly atmosphere: SkyTable;
   /** 실시간 간접광. 꺼져 있으면 `null` */
@@ -305,7 +308,13 @@ export class SponzaGpuScene {
   }
 
   /** 튜닝 값과 날씨를 빛·재질·하늘에 쓴다. 그리기 전에 부른다 (`hdr`: HDR 카메라로 볼지) */
-  sync(view: FrameView, hdr: boolean, weather: WeatherFrame = CLEAR, sun: Vec3 = sunAt(TUNED.environment.startHour)): void {
+  sync(view: FrameView, hdr: boolean, weather: WeatherFrame = CLEAR, sunNow: Vec3 = sunAt(TUNED.environment.startHour)): void {
+    const clock = performance.now();
+    if (!this.sunShown || clock - this.sunMovedAt >= SUN_INTERVAL) {
+      if (this.sunShown?.some((v, i) => v !== sunNow[i]) !== false) this.sunMovedAt = clock;
+      this.sunShown = sunNow;
+    }
+    const sun = this.sunShown;
     this.camera = view.camera;
     const e = TUNED.environment;
     const m = TUNED.material;
@@ -429,6 +438,8 @@ function worldPositions(mesh: Mesh): (vertex: number) => Vec3 {
   };
 }
 
+/** 해를 끄는 동안 하늘과 그림자를 다시 만드는 간격 (밀리초). 프레임마다 하면 60fps를 놓친다 */
+const SUN_INTERVAL = 33;
 /** 처음 시각의 맑은 하늘 아래 평평한 땅이 받는 빛 (대기 밖 해 1): 비구름 색을 맞춘 밝기 */
 const FULL_DAYLIGHT = 0.92;
 /** 간접광 없이 그릴 때, 땅이 받은 빛 가운데 둘레로 고르게 되비친다고 보는 몫 */

@@ -69,7 +69,7 @@ export class Atmosphere {
   /** 땅 가까이에서 `view` 쪽 하늘의 휘도 (해의 조도 1) */
   sky(view: Vec3, sun: Vec3): Vec3 {
     const r = GROUND + EYE;
-    return this.march(r, Math.max(view[1], 0.0005), sun[1], view[0] * sun[0] + view[1] * sun[1] + view[2] * sun[2], 20, true).light;
+    return this.march(r, Math.max(view[1], 0.0005), sun[1], view[0] * sun[0] + view[1] * sun[1] + view[2] * sun[2], 14, true).light;
   }
 
   private march(r: number, mu: number, sunMu: number, cosine: number, steps: number, directional: boolean): { light: [number, number, number]; carried: [number, number, number] } {

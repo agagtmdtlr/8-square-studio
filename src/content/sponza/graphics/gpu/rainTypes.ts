@@ -16,7 +16,10 @@ ${GI_LOOKUP_WGSL}
 fn bounceLight(world: vec3f, face: vec3f, n: vec3f) {
   if (material.giStrength > 0.0) {
     let grid = GiGrid(material.giMin, material.giSpacing, material.giSize);
-    var light = giLight(world + face * 0.15, n, grid).bounce;
+    let front = giLight(world + face * 0.15, n, grid);
+    var light = front.bounce;
+    // 하늘 가림은 방향이 열여섯뿐이라 천 틈의 빛이 얼룩진다. 둘레 프로브가 본 하늘보다 훨씬 밝게는 두지 않는다
+    coatSkyLimit = front.sky * 1.5 + 0.001;
     if (material.giThrough > 0.0) {
       // 천은 뒤쪽에서 받은 빛도 비쳐 보인다
       light += giLight(world - face * 0.15, -n, grid).bounce * material.giThrough;

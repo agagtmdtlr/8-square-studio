@@ -41,7 +41,7 @@ export const SPONZA_TUNING = defineTuning(
           help: '재질과 하늘의 밝기에 곱한다. HDR 카메라가 켜져 있으면 화면 밝기는 HDR 카메라 노출이 정한다',
           group: '카메라',
         },
-        adapt: { type: 'number', default: 0.8, min: 0, max: 1, step: 0.05, label: '어두운 때 카메라 열기', help: '아침·저녁과 비에 마당이 어두워진 만큼 되돌리는 몫. 0이면 한낮 노출 그대로, 1이면 늘 한낮 밝기', group: '카메라' },
+        adapt: { type: 'number', default: 0.9, min: 0, max: 1, step: 0.05, label: '어두운 때 카메라 열기', help: '아침·저녁과 비에 마당이 어두워진 만큼 되돌리는 몫. 0이면 한낮 노출 그대로, 1이면 늘 한낮 밝기', group: '카메라' },
         fovDegrees: { type: 'number', default: 65, min: 30, max: 110, step: 1, label: '세로 시야각(도)', group: '카메라' },
       },
     },
@@ -50,7 +50,7 @@ export const SPONZA_TUNING = defineTuning(
       files: ['../../lib/shading/wgsl/pbrMaterial.wgsl'],
       params: {
         normalScale: { type: 'number', default: 1, min: 0, max: 3, step: 0.05, label: '노멀 맵 세기' },
-        occlusionStrength: { type: 'number', default: 0.95, min: 0, max: 1, step: 0.01, label: '하늘 가림 세기', help: '회랑 안·기둥 뒤처럼 하늘이 덜 보이는 곳의 둘레 빛을 줄인다' },
+        occlusionStrength: { type: 'number', default: 1, min: 0, max: 1, step: 0.01, label: '하늘 가림 세기', help: '회랑 안·기둥 뒤처럼 하늘이 덜 보이는 곳의 둘레 빛을 줄인다' },
         occlusionBias: { type: 'number', default: 0.06, min: 0, max: 0.5, step: 0.005, label: '하늘 가림 밀기', help: '법선 쪽으로 밀어 읽는 거리(m). 작으면 얼룩, 크면 구석이 밝다' },
         shadowBias: { type: 'number', default: 0.0004, min: 0, max: 0.01, step: 0.0001, label: '그림자 깊이 치우침' },
         shadowNormalBias: { type: 'number', default: 0.03, min: 0, max: 0.3, step: 0.005, label: '그림자 법선 밀기', help: '법선 쪽으로 밀어 읽는 거리(m)' },
@@ -59,7 +59,7 @@ export const SPONZA_TUNING = defineTuning(
     gi: {
       label: '간접광 (GI)',
       params: {
-        strength: { type: 'number', default: 1.2, min: 0, max: 4, step: 0.05, label: '튕긴 빛 세기', help: '1이 실제 세기. 0이면 끄고 고른 땅 빛을 쓴다' },
+        strength: { type: 'number', default: 1.6, min: 0, max: 4, step: 0.05, label: '튕긴 빛 세기', help: '1이 실제 세기. 0이면 끄고 고른 땅 빛을 쓴다' },
         through: { type: 'number', default: 0.5, min: 0, max: 1, step: 0.01, label: '천을 지나는 빛', help: '아치에 걸린 천에 닿은 빛 가운데 천 색으로 물들어 회랑으로 드는 몫' },
         lift: { type: 'number', default: 2.5, min: 1, max: 5, step: 0.05, label: '되비치는 색 밝히기', help: '빛이 튕길 때만 면 색에 곱한다. 모델 그림의 돌이 실제 석회암보다 어두워서 올린다' },
       },

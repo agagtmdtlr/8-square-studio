@@ -100,6 +100,10 @@ struct Hit {
   normal: vec3f,
   /// 지나온 천이 물들인 빛의 몫
   tint: vec3f,
+  /// 닿은 것이 천이면 1, 벽이면 0
+  cloth: f32,
+  /// 천을 지나왔으면 1
+  veiled: f32,
 }
 
 fn voxelAt(c: vec3f) -> u32 {
@@ -122,6 +126,7 @@ fn trace(origin: vec3f, dir: vec3f, chance: f32) -> Hit {
   var normal = vec3f(0.0);
   var tint = vec3f(1.0);
   var inCloth = false;
+  var veiled = false;
   for (var i = 0; i < 260; i++) {
     if (any(c < vec3f(0.0)) || any(c >= gi.voxelSize)) {
       break;
@@ -129,21 +134,22 @@ fn trace(origin: vec3f, dir: vec3f, chance: f32) -> Hit {
     let v = voxelAt(c);
     let cloth = v != 0u && (v >> 24u) < 255u;
     if (v != 0u && !(cloth && chance < gi.through)) {
-      return Hit(t * gi.cell, lifted(v), normal, tint);
+      return Hit(t * gi.cell, lifted(v), normal, tint, f32(cloth), f32(veiled));
     }
     // 두꺼운 칸 여럿에 걸쳐도 천 한 겹이다. 가장 밝은 색 성분을 1로 맞춰 색만 물들인다
     if (cloth && !inCloth) {
       let c3 = lifted(v);
-      tint *= mix(vec3f(1.0), c3 / max(max(c3.r, max(c3.g, c3.b)), 1e-3), 0.45);
+      tint *= mix(vec3f(1.0), c3 / max(max(c3.r, max(c3.g, c3.b)), 1e-3), 0.25);
     }
     inCloth = cloth;
+    veiled = veiled || cloth;
     let axis = select(select(vec3f(0.0, 0.0, 1.0), vec3f(0.0, 1.0, 0.0), next.y <= next.z), vec3f(1.0, 0.0, 0.0), next.x <= next.y && next.x <= next.z);
     t = dot(next, axis);
     next += each * axis;
     c += way * axis;
     normal = -way * axis;
   }
-  return Hit(-1.0, vec3f(0.0), vec3f(0.0), tint);
+  return Hit(-1.0, vec3f(0.0), vec3f(0.0), tint, 0.0, f32(veiled));
 }
 
 fn pcg(v: u32) -> u32 {
@@ -192,7 +198,15 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     let dice = pcg(seed + i * 2u);
     let hit = trace(origin, dir, f32(dice & 0xffffu) / 65536.0);
     if (hit.t < 0.0) {
-      sky += lobe * step(0.0, dir.y);
+      if (hit.veiled > 0.5) {
+        // 천을 지나온 하늘빛은 곧장 보이는 하늘이 아니다. 천 색으로 물든 빛으로 센다
+        let veil = gi.skyLight * hit.tint * step(0.0, dir.y);
+        red += lobe * veil.r;
+        green += lobe * veil.g;
+        blue += lobe * veil.b;
+      } else {
+        sky += lobe * step(0.0, dir.y);
+      }
       continue;
     }
     // 닿은 면 바로 앞 빈 칸에서 해가 보이는지 본다
@@ -204,6 +218,17 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
       light = select(vec3f(0.0), gi.sunLight * toward * sun.tint, sun.t < 0.0);
     }
     let around_ = giLight(p, hit.normal, grid);
+    if (hit.cloth > 0.5) {
+      // 천은 뒤에서 받은 빛으로도 빛난다
+      let back = origin + dir * hit.t - hit.normal * gi.cell * 2.6;
+      let toBack = max(dot(-hit.normal, gi.sunDirection), 0.0);
+      if (toBack > 0.0) {
+        let sun = trace(back, gi.sunDirection, 1.0);
+        light += select(vec3f(0.0), gi.sunLight * toBack * gi.through, sun.t < 0.0);
+      }
+      let behind = giLight(back, -hit.normal, grid);
+      light += (behind.bounce + gi.skyLight * behind.sky) * gi.through;
+    }
     light = (light + around_.bounce + gi.skyLight * around_.sky) * hit.color * hit.tint;
     red += lobe * light.r;
     green += lobe * light.g;

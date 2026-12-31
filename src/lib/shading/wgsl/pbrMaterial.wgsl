@@ -64,6 +64,8 @@ struct CoatSurface {
 var<private> coatMirror: vec4f = vec4f(0.0);
 /// 콘텐츠 막이 적는 간접광 (GI 프로브): rgb는 다른 면에서 튕겨 온 빛, a가 1이면 고른 땅 빛 대신 이것을 쓴다. 하늘 빛은 하늘 가림 그대로다
 var<private> coatBounce: vec4f = vec4f(0.0);
+/// 콘텐츠 막이 적는 하늘 가림의 위 끝 (하늘 가림이 얼룩지는 실내를 프로브로 고르게 누른다)
+var<private> coatSkyLimit: f32 = 1.0;
 
 //#coat
 
@@ -155,7 +157,7 @@ fn fs(input: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4
   direct += pbrPanels(n, v, world, geometryNormal, base, metallic, roughness);
 
   // 하늘 가림 (기능이 없으면 1): 하늘 빛은 보이는 몫만큼, 땅에서 되비친 빛은 그 절반만큼만 줄인다
-  let sky = skyVisibility(world, geometryNormal);
+  let sky = min(skyVisibility(world, geometryNormal), coatSkyLimit);
   let skyLight = frame.skyColor * sky;
   let groundLight = frame.groundColor * mix(1.0, sky, 0.5);
   var ambient = vec3f(0.0);

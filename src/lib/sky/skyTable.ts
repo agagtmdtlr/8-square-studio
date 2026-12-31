@@ -5,8 +5,8 @@ import { BufferRef } from '../scene';
 import { Atmosphere } from './atmosphere';
 
 /** 하늘 표: 해에서 돌아간 방위(0~π, 해 쪽이 촘촘하다) × 높이(0~90°, 지평선 쪽이 촘촘하다) */
-const WIDTH = 40;
-const HEIGHT = 28;
+export const WIDTH = 32;
+export const HEIGHT = 20;
 
 /** 해 하나로 정해지는 하늘빛. 대기 밖 해의 세기를 곱하기 전이다 */
 export interface Daylight {

@@ -8,18 +8,18 @@
     "sunDisc": 400,
     "sunDiscDegrees": 0.6,
     "exposure": 0.8,
-    "adapt": 0.8,
+    "adapt": 0.9,
     "fovDegrees": 65
   },
   "material": {
     "normalScale": 1,
-    "occlusionStrength": 0.95,
+    "occlusionStrength": 1,
     "occlusionBias": 0.06,
     "shadowBias": 0.0004,
     "shadowNormalBias": 0.03
   },
   "gi": {
-    "strength": 1.2,
+    "strength": 1.6,
     "through": 0.5,
     "lift": 2.5
   },
@@ -76,7 +76,7 @@
     "auto": true,
     "compensation": -1,
     "key": 0.18,
-    "minEv": -5,
+    "minEv": -6.3,
     "maxEv": 3,
     "centerWeight": 0.6,
     "brightenSpeed": 1.2,

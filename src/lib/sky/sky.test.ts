@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Vec3 } from '../math/math';
 import { Atmosphere, fillSky } from '.';
+import { HEIGHT, WIDTH } from './skyTable';
 
 const at = (degrees: number): Vec3 => [Math.cos((degrees * Math.PI) / 180), Math.sin((degrees * Math.PI) / 180), 0];
-const daylight = (degrees: number) => fillSky(new Atmosphere(), at(degrees), new Float32Array(40 * 28 * 4));
+const daylight = (degrees: number) => fillSky(new Atmosphere(), at(degrees), new Float32Array(WIDTH * HEIGHT * 4));
 
 describe('대기산란 하늘', () => {
   const noon = daylight(76);
