@@ -97,6 +97,10 @@
 - 색은 셰이더가 톤 매핑·sRGB 안개 섞기까지 하고 출력 변환(`outputFromSrgb`)으로 낸다 (`meadowFinish`·`meadowEmit`). 비·번개 줄기·화면 번짐·줄·HUD처럼 반투명·가산으로 섞는 것은 선형으로 섞여 GLSL 길보다 조금 밝게(비는 더 또렷하게) 보인다. 튜닝(`rain.opacity` 등)으로 맞춘다.
 - WebGPU는 그리기 하나에 꼭짓점 버퍼 8개까지다. 속성을 더하기 전에 수를 센다.
 
+## 미리 보기 그림
+
+`npm run shot -- meadow --play --size 900x600 --time 7 --look 0.5,9.5,-10 --set camcorder.opacity=0 --set tape.headSwitch=0` (거인이 가운데 선다).
+
 ## 한계
 
 - 그림자가 없다 (잔디·땅·텔레비전·거인 모두). 밤·달빛도 계산하지 않는다.
