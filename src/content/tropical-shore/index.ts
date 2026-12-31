@@ -3,11 +3,12 @@ import type { FrameView } from '../../runtime/frame';
 import { PlayScreen, WALK_SCREEN_TEXT, type PlayScreenText } from '../../runtime/ui/playScreen';
 import { FlyCamera } from '../../lib/camera/flyCamera';
 import type { ShoreGpuScene } from './graphics/gpu/shoreGpuScene';
+import { SoundSwitch } from './sound/soundSwitch';
 import { TUNED } from './tuning';
 
 const SCREEN_TEXT: PlayScreenText = {
   ...WALK_SCREEN_TEXT,
-  ready: ['열대 해변', '숲 너머로 멀리 파도가 부서지는 해변을 내려다봅니다. 젖은 모래 위로 한 사람이 천천히 오갑니다.', '시작하기'],
+  ready: ['열대 해변', '숲 너머로 멀리 파도가 부서지는 해변을 내려다봅니다. 젖은 모래 위로 한 사람이 천천히 오갑니다. M 키로 소리를 켜고 끕니다.', '시작하기'],
   paused: ['일시 정지', '버튼을 누르면 이어서 봅니다.', '계속하기'],
 };
 
@@ -47,7 +48,8 @@ class TropicalShoreContent implements ContentInstance {
   readonly debug: Readonly<Record<string, unknown>>;
 
   constructor(private readonly ctx: RuntimeContext) {
-    // 카메라는 고정이라 조작 안내는 비운다
+    // 카메라는 고정이라 조작 안내는 비운다. 소리는 시작 단추로 켜고 M으로 끄고 켠다
+    ctx.own(new SoundSwitch(ctx.session));
     ctx.own(new PlayScreen(ctx.session, SCREEN_TEXT, []));
     if (!gpuGraphics || !ctx.graphics.renderContext) throw new Error('tropical-shore: gpu 길의 그림 코드를 먼저 받아야 한다 (preload)');
     this.scene = new gpuGraphics.scene.ShoreGpuScene(ctx.graphics.renderContext);
