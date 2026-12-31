@@ -70,6 +70,8 @@
 | render 층 그림자·보기 | `lib/render/drawView.ts`, `DrawView`·`addView`(깊이만 그리는 보기), `features/shadowFeature.ts`, `ShadowFeature`, 캐시 `redraw` | [lib/render/shadows.md](lib/render/shadows.md) |
 | 점토 | `lib/clay/`, 손자국 재질 `ClayMaterials`, 앉은 청년 `ClayYouth`, 모양 빚기(`clayBox`·`clayRoll` 등)와 굽기 `tools/clay/` | [lib/clay.md](lib/clay.md) |
 | 짓는 소리 | `lib/sound/`, 잡음·빗방울·울림 파형, 켜고 끄기 `SoundSwitch`(M 키), 초원·Sponza 빗소리 | [lib/sound.md](lib/sound.md) |
+| 실시간 간접광 (GI) | `lib/gi/`, 복셀 장면 `VoxelScene`, 프로브 `VoxelGi`(컴퓨트), 읽기 `GI_LOOKUP_WGSL`의 `giLight` | [lib/gi.md](lib/gi.md) |
+| 대기산란 하늘 | `lib/sky/`, `Atmosphere`(레일리·미·오존, CPU), 하늘 표 `SkyTable`, 읽기 `SKY_TABLE_WGSL`의 `skyRadiance` | [lib/sky.md](lib/sky.md) |
 
 ## 개발 도구
 
@@ -109,6 +111,7 @@
 | 열대 해변 씬 | `content/tropical-shore/`, `?content=tropical-shore`, 파도, 해변, 야자숲, 걷는 사람, 유화 질감 | [content/tropicalShore.md](content/tropicalShore.md) |
 | 우림 물가 씬 | `content/rainforest/`, `?content=rainforest`, 거대한 우림, 작은 사람, 물에 비친 숲, 야자수, 덩굴 | [content/rainforest.md](content/rainforest.md) |
 | 8 Square Studio 홈 | studio 회사 홈페이지 방 사진 책상 큐브 글자 블록 밭 게임 회사 웹 작품 그리드 글꼴 | [content/home/studio.md](content/home/studio.md) |
+| Sponza 빛 비교 | 전후 비교 기록, 화면 밝기, 프레임 시간, `?gi=off`, `?hour=` | [content/sponza/lightingComparison.md](content/sponza/lightingComparison.md) |
 
 ## 결정 번호
 
