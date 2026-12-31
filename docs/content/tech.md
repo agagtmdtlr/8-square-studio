@@ -1,6 +1,6 @@
 # 기술 페이지
 
-<!-- 색인: 기술 페이지 | `?tech=<콘텐츠 id>`, `lib/techPage/`, 단계 보기 `&stage=`, `lib/stageView/`, `?hold=`, `CHANNEL_VIEW`, `gpu.json`, `tools/tech/` -->
+<!-- 색인: 기술 페이지 | `?tech=<콘텐츠 id>`, `lib/techPage/`, 단계 `&stage=`, `lib/stageView/`, `?hold=`, `CHANNEL_VIEW`, `gpu.json`, `tools/tech/` -->
 
 작품 하나가 어떻게 그려지는지 단계마다 셰이더 코드, 그때까지의 실제 렌더 결과, 설명으로 보이는 페이지 (2026-12-31 사용자 요청). 작품 열다섯이 있다 (`techPages.ts`).
 
