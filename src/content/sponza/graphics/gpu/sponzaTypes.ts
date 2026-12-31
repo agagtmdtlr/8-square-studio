@@ -20,6 +20,8 @@ export const SKY_MATERIAL: MaterialType = {
     { name: 'sunColor', type: 'vec3f', default: [1, 1, 1] },
     /** 해 원반 반지름의 코사인 (바깥 끝) */
     { name: 'sunOuter', type: 'f32', default: 1 },
+    /** 1이면 지평선 아래에 위쪽 하늘의 거울상을 그린다 (젖은 바닥에 비치는 하늘) */
+    { name: 'mirror', type: 'f32', default: 0 },
   ],
   vertex: ['position'],
   state: { cull: 'front', depthWrite: false, castShadow: false },
@@ -39,7 +41,8 @@ fn vs(v: VertexIn) -> VertexOut {
 
 @fragment
 fn fs(input: VertexOut) -> @location(0) vec4f {
-  let dir = normalize(input.local);
+  var dir = normalize(input.local);
+  dir.y = select(dir.y, abs(dir.y), material.mirror > 0.5);
   let height = dir.y;
   // 높이^0.6으로 꼭대기 쪽, 지평선 아래는 지평선 색을 조금 어둡게 (아트리움 벽에 가려 거의 보이지 않는다)
   let t = pow(max(height, 0.0), 0.6);

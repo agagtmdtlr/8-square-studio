@@ -46,6 +46,7 @@
     "count": 3000,
     "reach": 45,
     "seconds": 2.4,
+    "bounce": 0.35,
     "aimDistance": 80,
     "aimReach": 160,
     "capacity": 90000

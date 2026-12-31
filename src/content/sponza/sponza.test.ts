@@ -3,6 +3,9 @@ import { PBR_OCCLUSION_VIEWS } from '../../lib/shading';
 import type { Vec3 } from '../../lib/math/math';
 import { inView, sponzaClothKind } from './graphics/sponzaCloth';
 import { clothEnabled, skyDirections } from './look';
+import { Shelter } from './objects/shelter';
+import { DEFAULT_RAIN, startRain, Weather } from './objects/weather';
+import { rainMix } from './sound/rainSound';
 import { SPONZA_TUNING } from './tuning';
 import { hdrActive, postEnabled, sponzaEnvironment } from '.';
 import { writeGlb } from '../../lib/gltf';
@@ -59,6 +62,80 @@ describe('Sponza 천', () => {
     expect(inView(camera, [-5, 0, 0], 1)).toBe(false);
     expect(inView(camera, [-0.5, 0, 0], 1)).toBe(true);
     expect(inView(camera, [30, 0, 0], 1, 18)).toBe(false);
+  });
+});
+
+describe('Sponza 날씨', () => {
+  const run = (weather: Weather, seconds: number) => {
+    for (let i = 0; i < seconds * 60; i++) weather.advance(1 / 60);
+  };
+
+  it('맑게 시작하고, 비를 켜면 바닥이 젖었다가 그친 뒤 천천히 마른다', () => {
+    const weather = new Weather();
+    run(weather, 5);
+    expect([weather.rain, weather.wet, weather.overcast]).toEqual([0, 0, 0]);
+    weather.toggle();
+    expect(weather.target).toBe(DEFAULT_RAIN);
+    run(weather, 30);
+    expect(weather.rain).toBe(DEFAULT_RAIN);
+    expect(weather.wet).toBeGreaterThan(0.9);
+    expect(weather.overcast).toBe(1);
+    weather.toggle();
+    run(weather, 10);
+    expect(weather.rain).toBe(0);
+    expect(weather.wet).toBeGreaterThan(0.5);
+    run(weather, SPONZA_TUNING.values.rain.drySeconds);
+    expect(weather.wet).toBe(0);
+  });
+
+  it('세기는 0~1에서 멈추고, 다시 켜면 마지막 세기로 돌아온다', () => {
+    const weather = new Weather();
+    let changes = 0;
+    const stop = weather.onChange(() => changes++);
+    weather.target = 7;
+    expect(weather.target).toBe(1);
+    weather.target = 0.3;
+    weather.target = -2;
+    expect(weather.target).toBe(0);
+    weather.toggle();
+    expect(weather.target).toBe(0.3);
+    expect(changes).toBe(4);
+    stop();
+  });
+
+  it('`?rain=`은 비가 이미 내린 채로 연다', () => {
+    expect(startRain('')).toBe(0);
+    expect(startRain('?rain=0.6')).toBe(0.6);
+    expect(startRain('?rain=abc')).toBe(0);
+    expect(new Weather(1).wet).toBe(1);
+  });
+
+  it('지붕 높이 격자는 지붕 아래만 막히고, 처마 가까이에서는 그 사이다', () => {
+    // x < 0에만 높이 5의 지붕이 있는 20×20m
+    const shelter = new Shelter([-15, -10], [10, 10]);
+    shelter.addTriangle([-15, 5, -10], [0, 5, -10], [0, 5, 10]);
+    shelter.addTriangle([-15, 5, -10], [0, 5, 10], [-15, 5, 10]);
+    expect(shelter.isOpen(-5, 1.7, 0)).toBe(false);
+    expect(shelter.isOpen(-5, 6, 0)).toBe(true);
+    expect(shelter.isOpen(5, 1.7, 0)).toBe(true);
+    expect(shelter.openness([-7, 1.7, 0])).toBe(0);
+    expect(shelter.openness([6, 1.7, 0])).toBe(1);
+    const edge = shelter.openness([-0.3, 1.7, 0]);
+    expect(edge).toBeGreaterThan(0.1);
+    expect(edge).toBeLessThan(0.7);
+  });
+
+  it('빗소리는 셀수록 크고, 지붕 아래에서는 먹먹하고 작다. 맑고 마르면 조용하다', () => {
+    const light = rainMix({ rain: 0.2, wet: 1, openness: 1 });
+    const heavy = rainMix({ rain: 1, wet: 1, openness: 1 });
+    const under = rainMix({ rain: 1, wet: 1, openness: 0 });
+    expect(heavy.wash).toBeGreaterThan(light.wash * 2);
+    expect(under.wash).toBeLessThan(heavy.wash);
+    expect(under.cutoff).toBeLessThan(heavy.cutoff / 4);
+    expect(under.roof).toBeGreaterThan(0);
+    expect(heavy.roof).toBe(0);
+    const { wash, patter, body, roof, drips } = rainMix({ rain: 0, wet: 0, openness: 0.5 });
+    expect([wash, patter, body, roof, drips]).toEqual([0, 0, 0, 0, 0]);
   });
 });
 
@@ -159,6 +236,68 @@ describe('Sponza gpu 길', () => {
     scene.dispose();
   });
 
+  it('비가 오면 1층 바닥을 물막으로 바꾸고 거울상을 그린다. 맑으면 그리지 않는다', async () => {
+    const errors: unknown[] = [];
+    const render = new RenderContext(fakeGpu().gpu, { onError: (e) => errors.push(e) });
+    // 20×20m 바닥(y = 0), 그 위 지붕(y = 5, 반쪽), 바닥 밑 판(y = -1)
+    const quad = (x0: number, x1: number, y: number) => [x0, y, -10, x1, y, 10, x1, y, -10, x0, y, -10, x0, y, 10, x1, y, 10];
+    const pieces = [quad(-10, 10, 0), [...quad(-10, 0, 5), ...quad(-10, 10, -1)]];
+    const data = new Float32Array(pieces.flat());
+    let offset = 0;
+    const views = pieces.map((p) => {
+      const view = { buffer: 0, byteOffset: offset, byteLength: p.length * 4 };
+      offset += view.byteLength;
+      return view;
+    });
+    const glb = writeGlb(
+      {
+        asset: { version: '2.0' },
+        scenes: [{ nodes: [0] }],
+        nodes: [{ mesh: 0 }],
+        meshes: [{ primitives: pieces.map((_, i) => ({ attributes: { POSITION: i }, material: 0 })) }],
+        accessors: pieces.map((p, i) => ({ bufferView: i, componentType: 5126, count: p.length / 3, type: 'VEC3' })),
+        bufferViews: views,
+        buffers: [{ byteLength: data.byteLength }],
+        materials: [{}],
+      },
+      new Uint8Array(data.buffer),
+    );
+    const scene = new SponzaGpuScene(render, { source: async () => glb, decode: null, cloth: false, onError: (e) => errors.push(e) });
+    await scene.ready;
+    const view = { camera: { position: [5, 1.7, 0] as Vec3, target: [0, 1, 0] as Vec3, up: [0, 1, 0] as Vec3, fovY: 1, near: 0.05, far: 120 }, environment: sponzaEnvironment() };
+    const shown = () => {
+      const names: string[] = [];
+      scene.scene.traverse((n) => {
+        if (!(n instanceof Mesh)) return;
+        for (let at: typeof n.parent | typeof n = n; at; at = at.parent) if (!at.visible) return;
+        names.push(n.name);
+      });
+      return names;
+    };
+    const draw = async (weather?: Weather) => {
+      for (let i = 0; i < 4; i++) {
+        scene.sync(view, true, weather);
+        render.render(view);
+        await flush();
+      }
+    };
+    await draw();
+    expect(shown()).toContain('sponza under floor');
+    for (const name of ['sponza mirror', 'sponza wet floor', 'sponza rain streaks']) expect(shown()).not.toContain(name);
+    const dry = shown().length;
+    await draw(new Weather(0.8));
+    expect(errors).toEqual([]);
+    expect(shown()).toEqual(expect.arrayContaining(['sponza mirror', 'sponza wet floor', 'sponza rain streaks', 'sponza rain splashes']));
+    expect(shown()).not.toContain('sponza under floor');
+    // 마른 바닥과 바닥 밑 판이 빠지고 물막·거울상·빗줄기·튀는 물이 들어온다
+    expect(shown().length).toBe(dry + 2);
+    expect(scene.shelter!.isOpen(-5, 1.7, 0)).toBe(false);
+    expect(scene.shelter!.isOpen(5, 1.7, 0)).toBe(true);
+    await draw();
+    expect(shown().length).toBe(dry);
+    scene.dispose();
+  });
+
   it('프레임 시간을 넘기면 천이 바람에 계속 움직인다', async () => {
     const errors: unknown[] = [];
     const render = new RenderContext(fakeGpu().gpu, { onError: (e) => errors.push(e) });
@@ -178,6 +317,8 @@ describe('Sponza gpu 길', () => {
     scene.scene.traverse((n) => {
       if (!(n instanceof Mesh) || n.name === 'sponza sky') return;
       const position = n.geometry.getAttribute('position')!;
+      // 빗줄기 사각형은 화면 모서리(두 칸)라 뺀다
+      if (position.itemSize !== 3) return;
       for (let k = 0; k < position.count; k++) moved = Math.max(moved, Math.abs(position.get(k, 2) + 3));
     });
     expect(moved).toBeGreaterThan(0.02);

@@ -34,7 +34,7 @@
 |---|---|
 | `index.ts`, `handheldPage.ts` | 콘텐츠 정의 / 목록 순서, 미리 보기 불러오기, 액정, 로딩 진행, 입력, 접근성 링크, 4:3 틀 |
 | `contents.json`, `previewMedia.ts` | 콘텐츠 목록 / 미리 보기 주소 (R2라 CORS로 받아야 픽셀을 읽는다) |
-| `drawnPreviews.ts`, `boxStackPreview.ts` | 그림 없이 코드로 그린 미리 보기 ([home/drawnPreview.md](home/drawnPreview.md)) |
+| `drawnPreviews.ts` | 그림 없이 코드로 그린 미리 보기 ([home/drawnPreview.md](home/drawnPreview.md)) |
 | `lcdDither.ts`, `handheld/lcdPaint.ts` | 미리 보기 → 160 × 144 디더링 → 올리브 초록 액정 텍스처 |
 | `bootCover.ts`, `sunsetSky.ts`, `titleCardStyle.ts`, `staticScreen.ts` | 로딩 화면(노을 표지)과 돌아올 때의 노이즈 전환 / 노을 하늘 그림 / 제목 카드 글·글꼴 (모두 GPU 없이) |
 | `music.ts` | 배경 음악: 스피커로 켜고 끄기, 서서히 키우기·줄이기, 반복 잇기 ([home/sound.md](home/sound.md)) |
@@ -52,13 +52,13 @@
 ## 콘텐츠 목록 (`contents.json`)
 
 ```json
-{ "title": "바람 부는 초원", "added": "2026-11-25", "updated": "2026-12-02T19:15",
+{ "title": "거인이 걷는 초원", "added": "2026-11-25", "updated": "2026-12-02T19:15",
   "preview": { "image": "preview/meadow" }, "open": { "content": "meadow" } }
 ```
 
 | 키 | 값 |
 |---|---|
-| `title` | 스크린 리더 이름. 화면에 쓰지 않고 툴팁도 없다 |
+| `title` | 사람에게 보이는 작품 이름 (Web Works 타일, 스크린 리더). 화면에 보이는 장면을 부르는 짧은 한국어로 짓고, 작품 시작 화면(`ready`)의 제목도 같이 고친다. 문서와 코드 주석은 처음 붙인 작업 이름을 그대로 쓴다 |
 | `added` | 더한 날 `YYYY-MM-DD` |
 | `updated` | 마지막 최신화 `YYYY-MM-DDTHH:mm`(한국 시각). **놓이는 순서**: 최근 것이 맨 앞, 같으면 `added`가 늦은 것, 그다음 목록 뒤의 것 |
 | `preview` | 하나만: `image`·`video`(리소스 `preview/<콘텐츠>`), `youtube`(영상 id → 썸네일), `draw`(그린 미리 보기) |

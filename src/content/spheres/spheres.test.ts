@@ -3,6 +3,7 @@ import { FlyCamera } from '../../lib/camera/flyCamera';
 import { fieldSpec, splitField } from './field';
 import { aimDirection, nearestHit } from './objects/aim';
 import { BurstPool } from './objects/burst';
+import { BurstPhysics, type Launch } from './objects/burstPhysics';
 import { PointerWake, WAKE_SEGMENTS, WAKE_STRIDE } from './objects/wake';
 import { MESH_SHAPE_KINDS, buildSphereField } from './objects/sphereField';
 import { SPHERES_TUNING } from './tuning';
@@ -96,8 +97,10 @@ describe('클릭 폭발', () => {
   const distances = (pool: BurstPool, origin: readonly number[]) =>
     Array.from({ length: pool.count }, (_, i) => Math.hypot(...[0, 1, 2].map((k) => pool.field.bounds[i * 4 + k] - origin[k])));
   const run = (pool: BurstPool, seconds: number) => {
-    for (let t = 0; t < seconds - 1e-9; t += 0.05) pool.step(0.05);
-    pool.update();
+    for (let t = 0; t < seconds - 1e-9; t += 1 / 60) {
+      pool.step(1 / 60);
+      pool.update();
+    }
   };
 
   it('누른 점에서 태어나 사방으로 퍼지고, 멈춘 뒤에도 남는다', () => {
@@ -108,10 +111,10 @@ describe('클릭 폭발', () => {
     expect(Math.max(...distances(pool, origin))).toBeLessThan(1e-4);
     run(pool, 0.4);
     const early = distances(pool, origin).reduce((a, b) => a + b) / 2000;
-    run(pool, 2);
+    run(pool, 4);
     const late = distances(pool, origin);
     expect(late.reduce((a, b) => a + b) / 2000).toBeGreaterThan(early);
-    expect(Math.max(...late)).toBeLessThanOrEqual(spec.reach + 1e-3);
+    expect(Math.max(...late)).toBeLessThanOrEqual(spec.reach * 1.2);
     // 여덟 방향에 고르게 있다
     const octants = new Array(8).fill(0);
     for (let i = 0; i < 2000; i++) octants[[0, 1, 2].reduce((o, k) => o + (pool.field.bounds[i * 4 + k] > origin[k] ? 1 << k : 0), 0)]++;
@@ -134,6 +137,114 @@ describe('클릭 폭발', () => {
     const near = Array.from({ length: 3000 }, (_, i) => pool.field.bounds[i * 4]).filter((x) => x > 900).length;
     expect(near).toBe(2000);
     expect(pool.kindCount).toEqual([...pool.kindCapacity]);
+  });
+
+  it('퍼지는 동안에도 멈춘 뒤에도 서로, 그리고 들판의 개체와 겹치지 않는다', () => {
+    const wall = new Float32Array([20, 0, 0, 3, 0, 12, 0, 3]);
+    const before = wall.slice();
+    const pool = new BurstPool(10000, fieldSpec(), [wall]);
+    /** 작은 쪽 반지름의 10% 넘게 겹친 개체의 몫 */
+    const overlapping = () => {
+      const { bounds } = pool.field;
+      const all = [...bounds.subarray(0, pool.count * 4), ...wall];
+      const n = all.length / 4;
+      const bad = new Set<number>();
+      for (let i = 0; i < pool.count; i++) {
+        for (let j = i + 1; j < n; j++) {
+          const depth = all[i * 4 + 3] + all[j * 4 + 3] - Math.hypot(all[i * 4] - all[j * 4], all[i * 4 + 1] - all[j * 4 + 1], all[i * 4 + 2] - all[j * 4 + 2]);
+          if (depth > 0.1 * Math.min(all[i * 4 + 3], all[j * 4 + 3])) bad.add(i).add(j);
+        }
+      }
+      return bad.size / pool.count;
+    };
+    pool.explode([0, 0, 0], { ...spec, count: 1500 });
+    run(pool, 1);
+    expect(overlapping()).toBeLessThan(0.02);
+    run(pool, 5);
+    expect(pool.moving).toBe(false);
+    expect(overlapping()).toBeLessThan(0.005);
+    expect(wall).toEqual(before);
+    // 멈춘 개체들 한가운데서 다시 터뜨리면 깨워 밀어낸다
+    const settled = pool.field.bounds.slice(0, 1500 * 4);
+    pool.explode([0, 0, 0], { ...spec, count: 1500 });
+    run(pool, 7);
+    expect(pool.moving).toBe(false);
+    expect(overlapping()).toBeLessThan(0.005);
+    expect(pool.field.bounds.subarray(0, 1500 * 4)).not.toEqual(settled);
+  });
+
+  it('부딪히면 무게대로 튕기고, 멈춘 개체를 깨우고, 장애물은 그대로다', () => {
+    const still: Launch = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, radius: 1, delay: 0, grow: 0.01, life: 20, drag: 0.01 };
+    const out = new Float32Array(8);
+    const physics = new BurstPhysics(2, 4, [new Float32Array([14, 0, 0, 2])]);
+    const play = (seconds: number) => {
+      for (let t = 0; t < seconds; t += 1 / 60) {
+        physics.advance(1 / 60);
+        physics.update(out, 1);
+      }
+    };
+    physics.launch(0, still);
+    play(1);
+    expect(physics.moving).toBe(false);
+    // 무게가 같고 다 되튀면 부딪힌 쪽이 빠르기를 넘겨받는다
+    physics.launch(1, { ...still, x: -8, vx: 10 });
+    play(1.2);
+    expect(out[0]).toBeGreaterThan(3);
+    expect(out[4]).toBeCloseTo(-2, 0);
+    // 장애물(겉이 x = 12)에 닿으면 되돌아온다
+    let farthest = 0;
+    let last = 0;
+    for (let i = 0; i < 90; i++) {
+      play(1 / 60);
+      farthest = Math.max(farthest, out[0]);
+      last = out[0];
+    }
+    expect(farthest).toBeLessThanOrEqual(11.01);
+    expect(last).toBeLessThan(farthest - 1);
+  });
+
+  it('워커에 맡겨도 같은 자리에 멈추고, 늦은 답이 새 개체를 옛 자리로 되돌리지 않는다', async () => {
+    // 부탁을 쌓아 두었다가 `answer`에서 푸는 가짜 워커
+    const { BurstThread } = await import('./objects/burstThread');
+    const queue: unknown[] = [];
+    const worker = { postMessage: (message: unknown) => void queue.push(message), terminate() {}, onmessage: null as ((event: { data: unknown }) => void) | null };
+    const scope = globalThis as { self?: unknown };
+    const before = scope.self;
+    const self = { onmessage: null as ((event: { data: unknown }) => void) | null, postMessage: (data: unknown) => worker.onmessage?.({ data }) };
+    scope.self = self;
+    try {
+      await import('./objects/burstWorker');
+      const answer = () => queue.splice(0).forEach((data) => self.onmessage?.({ data }));
+      const make = (threaded: boolean) => new BurstPool(600, fieldSpec(), [], threaded ? (...args) => new BurstThread(...args, () => worker as unknown as Worker) : undefined);
+      const small = { count: 400, reach: 20, seconds: 1 };
+      const pool = make(true);
+      const direct = make(false);
+      for (const each of [pool, direct]) each.explode([0, 0, 0], small);
+      for (let i = 0; i < 300; i++) {
+        for (const each of [pool, direct]) {
+          each.step(1 / 60);
+          each.update();
+        }
+        answer();
+      }
+      pool.update();
+      expect(pool.moving).toBe(false);
+      const [a, b] = [pool, direct].map((each) => distances(each, [0, 0, 0]).reduce((x, y) => x + y) / 400);
+      expect(Math.abs(a - b)).toBeLessThan(0.5);
+
+      // 답을 기다리는 동안 자리를 덮어쓴다 (자리 600개, 400개씩)
+      pool.explode([0, 0, 0], small);
+      pool.step(1 / 60);
+      pool.update();
+      pool.explode([500, 0, 0], small);
+      const slot = 200 + 50; // 두 번째가 차지한 자리
+      expect(pool.field.bounds[slot * 4]).toBe(500);
+      answer();
+      pool.update();
+      expect(pool.field.bounds[slot * 4]).toBe(500);
+    } finally {
+      scope.self = before;
+    }
   });
 
   it('배치 뒤에 이어 그리고, 컬링과 수에 든다', async () => {
@@ -222,6 +333,14 @@ describe('포인터 반응', () => {
     expect(Math.max(...strengths(wake))).toBe(0);
     for (let i = 0; i < 240; i++) wake.step(1 / 120, [0, 0, 0], null, 2);
     expect(wake.hover[3]).toBeLessThan(0.01);
+  });
+
+  it('폭발이 퍼지는 동안 잦아들었다가 돌아온다', () => {
+    const wake = new PointerWake();
+    for (let i = 0; i < 60; i++) wake.step(1 / 120, [0, 0, 0], at(0), 2, true);
+    expect(wake.strength).toBeLessThan(0.01);
+    for (let i = 0; i < 480; i++) wake.step(1 / 120, [0, 0, 0], at(0), 2);
+    expect(wake.strength).toBeGreaterThan(0.99);
   });
 
   it('세기는 튀지 않고, 자리를 돌려 쓸 때도 이미 잦아든 토막만 바꾼다', () => {

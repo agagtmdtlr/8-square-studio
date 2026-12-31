@@ -24,7 +24,7 @@ interface HoloPass extends ScreenPass {
 }
 
 const SCREEN_TEXT: PlayScreenText = {
-  ready: ['홀로그래피 천', '바닥에 놓인 천을 구기고 다시 펴 보세요.', '시작하기'],
+  ready: ['구겨진 무지개', '바닥에 놓인 천을 구기고 다시 펴 보세요.', '시작하기'],
   paused: ['일시 정지', '버튼을 누르면 이어서 합니다.', '계속하기'],
   over: ['끝났습니다', '버튼을 누르면 처음부터 다시 합니다.', '다시 하기'],
 };

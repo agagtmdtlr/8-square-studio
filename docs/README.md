@@ -69,6 +69,7 @@
 | 사이트 버전 | `lib/profiler/version.ts`, `tools/version/`, 날짜 버전명(`2026.12.14-3`), `version.json`과 견주기, 새 배포 알림, `version:next` | [lib/profiler/version.md](lib/profiler/version.md) |
 | render 층 그림자·보기 | `lib/render/drawView.ts`, `DrawView`·`addView`(깊이만 그리는 보기), `features/shadowFeature.ts`, `ShadowFeature`, 캐시 `redraw` | [lib/render/shadows.md](lib/render/shadows.md) |
 | 점토 | `lib/clay/`, 손자국 재질 `ClayMaterials`, 앉은 청년 `ClayYouth`, 모양 빚기(`clayBox`·`clayRoll` 등)와 굽기 `tools/clay/` | [lib/clay.md](lib/clay.md) |
+| 짓는 소리 | `lib/sound/`, 잡음·빗방울·울림 파형, 켜고 끄기 `SoundSwitch`(M 키), 초원·Sponza 빗소리 | [lib/sound.md](lib/sound.md) |
 
 ## 개발 도구
 
@@ -88,7 +89,7 @@
 | 바람 부는 초원 | `content/meadow/`, 말려 올라간 땅, 잔디·바람, 비·번개, 하늘 텔레비전(`lib/tv`), 거인, 정적, 소리, 캠코더 화면 | [content/meadow.md](content/meadow.md) |
 | 구체 들판 | `content/spheres/`, 인스턴싱, 임포스터 구, 디버그 패널 | [content/spheres.md](content/spheres.md) |
 | 홀로그래피 천 | `content/holo/`, `?content=holo`, 구기기·펴기, 천 GPU 시뮬레이션 `ClothSim`, `holo.cloth` | [content/holo.md](content/holo.md) |
-| Sponza | `content/sponza/`, 빌더 `tools/sponza/`, PBR, 자유 카메라, HDR 카메라(자동 노출·AgX), `?post=off` | [content/sponza.md](content/sponza.md) |
+| Sponza | `content/sponza/`, 빌더 `tools/sponza/`, PBR, 자유 카메라, HDR 카메라(자동 노출·AgX), 날씨(비·젖은 바닥·빗소리, `?rain=`), `?post=off` | [content/sponza.md](content/sponza.md) |
 | 상자 쌓기 | `content/box-stack/`, `?content=box-stack`, Rapier 시험, 공 던지기·다시 쌓기, 인스턴싱 | [content/boxStack.md](content/boxStack.md) |
 | 소시지 | `content/sausage/`, `?content=sausage`, 캐릭터 돌려 보기·찌르기·몸짓·표정, Blender 원본 | [content/sausage.md](content/sausage.md) |
 | 재질 격자 | `content/materials/`, `?content=materials`, 반투명·네온·CRT·툰 재질 아홉 가지, 뭉게 쿠션 몸(`cushion.ts`), 끌어서 샘플 돌리기(`turn.ts`), 뒷배경 읽기 | [content/materials.md](content/materials.md) |

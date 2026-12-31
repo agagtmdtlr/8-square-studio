@@ -13,7 +13,7 @@ import { FLOW_FIELD_TUNING, FLOW_PASS_OPTIONS, TUNED } from './tuning';
 
 const SCREEN_TEXT: PlayScreenText = {
   ...WALK_SCREEN_TEXT,
-  ready: ['흐름 속으로', 'Space로 흐름의 모양을 바꾸고, F로 벡터 필드를 화살표로, G로 파티클 버퍼의 생명주기를 봅니다.', '시작하기'],
+  ready: ['흐르는 빛', 'Space로 흐름의 모양을 바꾸고, F로 벡터 필드를 화살표로, G로 파티클 버퍼의 생명주기를 봅니다.', '시작하기'],
 };
 
 /** 그림 코드 (`preload`가 받는다) */

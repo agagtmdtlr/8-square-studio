@@ -137,6 +137,11 @@
       "bytes": 2980424,
       "kind": "model"
     },
+    "preview/box-stack": {
+      "file": "1ef7af9a4c6d8e6497881f99895a58dfc505f18eb79688eed158783e3fcb36a2.jpg",
+      "bytes": 22652,
+      "kind": "texture"
+    },
     "preview/clay-set": {
       "file": "52cb0cd7ae320eed537b35f755268c0fa9177cc0b20044599d6567d2bfd4f566.jpg",
       "bytes": 77686,
@@ -155,6 +160,11 @@
     "preview/home": {
       "file": "a492b098bc80d0380b39a685716dd0a1dfc19e3b62d2db16bb526ee3c32a36b4.jpg",
       "bytes": 127534,
+      "kind": "texture"
+    },
+    "preview/interview-studio": {
+      "file": "06c77db7cc36e371c65a32f06f288bdfaa54345dad3a8e71a759e84e4c340147.jpg",
+      "bytes": 51347,
       "kind": "texture"
     },
     "preview/meadow": {
