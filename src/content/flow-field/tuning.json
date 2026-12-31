@@ -10,7 +10,8 @@
     "life": [3, 9],
     "spawn": 0.92,
     "holdSeconds": 14,
-    "blendSeconds": 2.5
+    "blendSeconds": 2.5,
+    "pickSeconds": 1.2
   },
   "streak": {
     "slow": [0.03, 0.04, 0.5],

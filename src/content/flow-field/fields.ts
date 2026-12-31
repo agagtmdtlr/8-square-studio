@@ -16,6 +16,8 @@ const SCATTER_SHARE = 0.4;
 
 export interface FieldShape {
   readonly name: string;
+  /** 화면의 조작 안내에 보이는 이름 */
+  readonly label: string;
   /** 공간을 채우는 흐름. 격자에 한 번에 굽는다 */
   readonly flow?: () => FieldFunction;
   /** 표면을 따라 흐르는 모양. 나눠 굽는다 */
@@ -24,16 +26,17 @@ export interface FieldShape {
 
 /** 돌려 가며 보여 주는 모양 (차례대로, 숫자 키도 이 차례) */
 export const FIELD_SHAPES: readonly FieldShape[] = [
-  { name: 'teapot', surface: bakeTeapot },
+  { name: 'teapot', label: '주전자', surface: bakeTeapot },
   {
     name: 'tornado',
+    label: '회오리',
     flow: () => sumFields([1, tornado({ bottomRadius: 0.7, topRadius: 8.5, pull: 0.7, lift: 0.6, bottom: -FIELD_HALF_SIZE, top: FIELD_HALF_SIZE })], [0.12, curlNoise(11, 5)]),
   },
-  { name: 'bunny', surface: bakeBunny },
-  { name: 'ring', flow: () => sumFields([1, vortexRing(6, 1.6, 2.2)], [0.02, curlNoise(5, 5)]) },
-  { name: 'face', surface: bakeFace },
-  { name: 'turbulence', flow: () => curlNoise(3, 6) },
-  { name: 'attractor', flow: () => thomasAttractor(2.6) },
+  { name: 'bunny', label: '토끼', surface: bakeBunny },
+  { name: 'ring', label: '고리', flow: () => sumFields([1, vortexRing(6, 1.6, 2.2)], [0.02, curlNoise(5, 5)]) },
+  { name: 'face', label: '얼굴', surface: bakeFace },
+  { name: 'turbulence', label: '난류', flow: () => curlNoise(3, 6) },
+  { name: 'attractor', label: '끌개', flow: () => thomasAttractor(2.6) },
 ];
 
 export const emptyField = (): VectorField =>
@@ -59,6 +62,8 @@ export class FieldSequence {
   private progress = 0;
   /** `out`에서 흩어지고 있는 모양 */
   private leaving: VectorField | null = null;
+  /** 사람이 골라 빨리 넘어가는 중인가 */
+  private picked = false;
   /** 다 넘어간 뒤 지난 시간 (초) */
   private held = 0;
   private readonly scatter = emptyField().fill(curlNoise(3, 6)).normalize(LONGEST);
@@ -111,14 +116,21 @@ export class FieldSequence {
     return [a[0] + (b[0] - a[0]) * blend, a[1] + (b[1] - a[1]) * blend, a[2] + (b[2] - a[2]) * blend];
   }
 
-  /** 다음 모양으로 넘어가기 시작한다 */
-  advance(): void {
-    this.show(this.index + 1);
+  /** 사람이 `steps`칸 뒤(음수면 앞)의 모양을 골랐다. 저절로 넘어갈 때보다 빨리 넘어간다 */
+  turn(steps: number): void {
+    this.pick(this.index + steps);
+  }
+
+  /** 사람이 `index`번 모양을 골랐다 */
+  pick(index: number): void {
+    this.show(index);
+    this.picked = this.changing;
+    this.held = 0;
   }
 
   /** `index`번 모양으로 넘어가기 시작한다. 모이는 중이었으면 그 자리에서 되돌아 흩어진다 */
   show(index: number): void {
-    const target = index % FIELD_SHAPES.length;
+    const target = ((index % FIELD_SHAPES.length) + FIELD_SHAPES.length) % FIELD_SHAPES.length;
     if (target === this.index) return;
     if (this.stage !== 'out') {
       const current = this.baked.get(this.index);
@@ -130,13 +142,21 @@ export class FieldSequence {
     this.held = 0;
   }
 
-  /** `holdSeconds`마다 저절로 넘긴다 (0이면 넘기지 않는다). `blendSeconds` 동안 흩어졌다 모인다 */
-  step(dt: number, blendSeconds: number, holdSeconds: number): void {
-    const seconds = Math.max(blendSeconds, 1e-3);
+  /**
+   * `holdSeconds`마다 저절로 넘긴다 (0이면 넘기지 않는다). `blendSeconds` 동안 흩어졌다 모이고, 사람이 고른 것은 `pickSeconds` 동안이다.
+   * 멈춰 보이는 동안 나머지 모양을 다음 것부터 미리 구워, 어느 것을 골라도 기다리지 않게 한다.
+   */
+  step(dt: number, blendSeconds: number, holdSeconds: number, pickSeconds = blendSeconds): void {
+    const seconds = Math.max(this.picked ? pickSeconds : blendSeconds, 1e-3);
     if (this.stage === 'hold') {
-      this.bake((this.index + 1) % FIELD_SHAPES.length, BAKE_AHEAD_MS);
+      for (let ahead = 1; ahead < FIELD_SHAPES.length; ahead++) {
+        const index = (this.index + ahead) % FIELD_SHAPES.length;
+        if (this.baked.has(index)) continue;
+        this.bake(index, BAKE_AHEAD_MS);
+        break;
+      }
       this.held += dt;
-      if (holdSeconds > 0 && this.held >= holdSeconds) this.advance();
+      if (holdSeconds > 0 && this.held >= holdSeconds) this.show(this.index + 1);
       return;
     }
     const ready = this.bake(this.index, BAKE_WAITING_MS);
@@ -152,6 +172,7 @@ export class FieldSequence {
     this.progress = Math.min(1, this.progress + dt / (seconds * (1 - SCATTER_SHARE)));
     if (this.progress < 1) return;
     this.stage = 'hold';
+    this.picked = false;
     this.held = 0;
   }
 

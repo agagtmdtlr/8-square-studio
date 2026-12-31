@@ -29,6 +29,7 @@ export const FLOW_FIELD_TUNING = defineTuning(
         spawn: { type: 'number', default: 0.92, min: 0.05, max: 1, step: 0.01, label: '태어나는 범위', help: '필드 상자에 꼭 맞는 공의 몇 배 안에서 태어나는가' },
         holdSeconds: { type: 'number', default: 14, min: 0, max: 60, step: 0.5, label: '한 모양을 보이는 시간(초)', help: '0이면 저절로 넘어가지 않는다' },
         blendSeconds: { type: 'number', default: 2.5, min: 0.1, max: 10, step: 0.1, label: '모양이 바뀌는 시간(초)' },
+        pickSeconds: { type: 'number', default: 1.2, min: 0.1, max: 10, step: 0.1, label: '골랐을 때 바뀌는 시간(초)', help: '휠·Space·숫자 키로 고른 모양은 이 시간에 바뀐다' },
       },
     },
     streak: {

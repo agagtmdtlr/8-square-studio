@@ -7,6 +7,7 @@ import { bunny } from './shapes/bunny';
 import { face } from './shapes/face';
 import { teapot } from './shapes/teapot';
 import { FLOW_FIELD_TUNING, TUNED } from './tuning';
+import { WheelNotches } from './wheel';
 
 const FLOWS = FIELD_SHAPES.filter((shape) => shape.flow);
 const RING = FIELD_SHAPES.findIndex(({ name }) => name === 'ring');
@@ -91,6 +92,54 @@ describe('벡터 필드 파티클', () => {
     const before = fields.sample([3, 1, 2]);
     fields.show(RING);
     fields.sample([3, 1, 2]).forEach((v, k) => expect(v).toBeCloseTo(before[k], 5));
+  });
+});
+
+describe('휠로 모양 넘기기', () => {
+  const roll = (wheel: WheelNotches, deltaY: number, timeStamp: number, deltaMode = 0) => wheel.add({ deltaY, deltaMode, timeStamp });
+
+  it('한 칸에 하나씩 세고, 잘게 오는 굴림은 한 칸이 찰 때까지 모은다', () => {
+    const wheel = new WheelNotches();
+    expect(roll(wheel, 100, 0)).toBe(1);
+    expect(roll(wheel, 120, 1000)).toBe(1);
+    expect(roll(wheel, 3, 2000, 1)).toBe(1);
+    expect(roll(wheel, 300, 3000)).toBe(3);
+    expect([0, 1, 2, 3, 4].map((i) => roll(wheel, 20, 4000 + i * 16))).toEqual([0, 0, 0, 0, 1]);
+    // 쉬었거나 거꾸로 굴리면 모으던 것을 버린다
+    expect(roll(wheel, 90, 5000)).toBe(0);
+    expect(roll(wheel, 90, 6000)).toBe(0);
+    expect(roll(wheel, -100, 6010)).toBe(-1);
+  });
+
+  it('화면 배율이 달라도 한 칸은 한 칸이다', () => {
+    for (const ratio of [1, 1.25, 1.5, 1.75, 2]) {
+      const wheel = new WheelNotches();
+      for (let i = 0; i < 5; i++) expect(wheel.add({ deltaY: 100 / ratio, deltaMode: 0, timeStamp: i * 50 }, ratio), `배율 ${ratio}`).toBe(1);
+    }
+  });
+
+  it('빨리 굴려도 끊기지 않고 마지막에 고른 모양으로 모이며, 앞으로도 돈다', () => {
+    const fields = new FieldSequence(RING);
+    settle(fields);
+    let before = fields.sample([3, 1, 2]);
+    for (const steps of [1, 1, 1, -1, -1, 1, 1]) {
+      fields.turn(steps);
+      fields.sample([3, 1, 2]).forEach((v, k) => expect(v).toBeCloseTo(before[k], 5));
+      fields.step(0.02, 2.5, 14, 1);
+      before = fields.sample([3, 1, 2]);
+    }
+    expect(fields.index).toBe((RING + 3) % FIELD_SHAPES.length);
+    const back = new FieldSequence(0);
+    back.turn(-1);
+    expect(back.name).toBe(FIELD_SHAPES.at(-1)!.name);
+  });
+
+  it('고른 모양은 저절로 넘어갈 때보다 빨리 모인다', () => {
+    const fields = new FieldSequence(RING);
+    settle(fields);
+    fields.pick(RING + 2);
+    for (let i = 0; i < 13; i++) fields.step(0.1, 2.5, 0, 1);
+    expect(fields.changing).toBe(false);
   });
 });
 
