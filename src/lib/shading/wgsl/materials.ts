@@ -61,7 +61,7 @@ const d = PBR_DEFAULTS;
  * 채널 보기의 번호 (`channel` 값, 셰이더 `channelColor`). CHANNEL_VIEW 변형을 켠 재질은 음영 대신 이 중간 값 하나를 그린다
  * (기술 페이지와 디버그용, docs/content/tech.md). 변형이라 켜지 않은 재질에는 비용이 없다.
  */
-export const PBR_CHANNELS = { base: 1, faceNormal: 2, normal: 3, roughness: 4, metallic: 5, shadow: 6, sky: 7, bounce: 8, panelShadow: 9 } as const;
+export const PBR_CHANNELS = { base: 1, faceNormal: 2, normal: 3, roughness: 4, metallic: 5, shadow: 6, sky: 7, bounce: 8, panelShadow: 9, lightMask: 10 } as const;
 export type PbrChannel = keyof typeof PBR_CHANNELS;
 
 const doubleSided = (material: Material) => material.defines().some(([name, value]) => name === 'DOUBLE_SIDED' && value !== false);

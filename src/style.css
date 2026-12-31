@@ -1112,3 +1112,5 @@ kbd {
 
 /* 렌더링 단계 보기 (`?stage=`, docs/content/tech.md): 장면만 보인다. 콘텐츠의 안내 막대·패널은 숨긴다 */
 .is-stage :is(.flow-controls, .aim-dot, .studio-finder) { display: none; }
+/* 방 씬은 4:3 틀 대신 화면을 채운다 */
+.is-stage .handheld-frame { width: 100%; height: 100%; }

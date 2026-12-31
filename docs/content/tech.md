@@ -2,7 +2,7 @@
 
 <!-- 색인: 기술 페이지 | `?tech=<콘텐츠 id>`, `lib/techPage/`, 단계 보기 `&stage=`, `lib/stageView/`, `?hold=`, `CHANNEL_VIEW`, `gpu.json`, `tools/tech/` -->
 
-작품 하나가 어떻게 그려지는지 단계마다 셰이더 코드, 그때까지의 실제 렌더 결과, 설명으로 보이는 페이지 (2026-12-31 사용자 요청). 지금은 Sponza 하나다.
+작품 하나가 어떻게 그려지는지 단계마다 셰이더 코드, 그때까지의 실제 렌더 결과, 설명으로 보이는 페이지 (2026-12-31 사용자 요청). 작품 열다섯이 있다 (`techPages.ts`).
 
 - **기준:** main `f5aa9c5` (2026-12-31)
 
@@ -12,8 +12,8 @@
 |---|---|
 | `src/main.ts` `openTech` | `?tech=<id>`면 실행 틀과 GPU 없이 문서로 연다. 모르는 id는 메인 페이지 |
 | `src/content/techPages.ts` | 등록부: id → 자료 |
-| `src/lib/techPage/` | 자료 타입, 페이지 그리기, 소스 떼어 내기(`excerpt.ts`), 코드 색칠(`highlight.ts`), 버퍼 기록 읽기(`gpu.ts`) |
-| `src/content/<id>/tech/` | 작품의 단계·설명(`index.ts`), 참고 자료(`references.ts`), 버퍼 기록(`gpu.json`) |
+| `src/lib/techPage/` | 자료 타입, 페이지 그리기, 소스 떼어 내기(`excerpt.ts`), 코드 색칠(`highlight.ts`), 버퍼 기록 읽기(`gpu.ts`), 작품들이 나눠 쓰는 참고 자료(`references.ts`), 그림과 소스를 짧게 적는 도우미(`kit.ts`) |
+| `src/content/<id>/tech/` | 작품의 단계·설명(`index.ts`), 버퍼 기록(`gpu.json`) |
 | `src/content/<id>/stages.ts` | 단계마다 평소와 다른 것 (`STAGES`. Sponza만 제 꼴 `SPONZA_STAGES`) |
 | `src/lib/stageView/` | 단계를 장면에 입히기, 멈추는 시계 |
 | `src/content/techPages.test.ts` | 등록한 모든 페이지 검사: 보이는 코드·식·기호·이름표·그림·링크 |
@@ -30,10 +30,12 @@
 
 `?content=<id>&stage=<이름>`은 평소 장면에서 몇 가지만 바꿔 보인다. `stage`가 없으면 단계 자료를 내려받지도 않고 아무것도 달라지지 않는다.
 
-- **만들기:** `content/<id>/stages.ts`에 `STAGES: StageSet`을 두고 `ContentDefinition.stages`로 잇는다. 단계(`StageView`)는 튜닝 값(`tune`), 재질 변형(`defines`)과 값(`set`), 숨길 메시(`hide`)나 그것만 그릴 메시(`only`), 끌 render 기능(`off`), 톤 매핑(`tone`)만 적는다. 튜닝 값은 메모리에서만 바뀐다.
+- **만들기:** `content/<id>/stages.ts`에 `STAGES: StageSet`을 두고 `ContentDefinition.stages`로 잇는다. 단계(`StageView`)는 튜닝 값(`tune`), 재질 변형(`defines`)과 값(`set`), 숨길 메시(`hide`)나 그것만 그릴 메시(`only`), 끌 render 기능(`off`), 톤 매핑(`tone`)만 적는다. 메시와 인스턴스 묶음 모두에 듣고, 이름은 앞이나 끝에 `*`를 쓸 수 있다. 튜닝 값은 메모리에서만 바뀐다.
 - **중간 값 보기:** 셰이더에 `if (VIEW_X) { return …; }`를 넣고 `VIEW_X`를 재질의 `defines`에 등록한다. 켜지 않으면 `const VIEW_X = false;`라 비용이 없다.
 - **멈추는 시계 `?hold=<초>`:** 준비된 뒤 한 프레임에 1/60초씩 그 시각까지만 흐르고 멈춘다. 앞뒤 그림이 같은 순간이 된다.
-- **채널 보기:** 공용 PBR의 변형 `CHANNEL_VIEW`와 값 `channel`(`PBR_CHANNELS`: 바탕색, 면 법선, 법선, 거칠기, 금속성, 그림자, 하늘 가림, 간접광). 변형이라 켜지 않은 재질에는 비용이 없다.
+- **채널 보기:** 공용 PBR의 변형 `CHANNEL_VIEW`와 값 `channel`(`PBR_CHANNELS`: 바탕색, 면 법선, 법선, 거칠기, 금속성, 그림자, 하늘 가림, 간접광, 판 광원 그림자, 직사광 가림 그림). 변형이라 켜지 않은 재질에는 비용이 없다.
+- **툰 재질:** 공용 툰은 `VIEW_FLAT`·`VIEW_NORMAL`·`VIEW_INSTANCE`·`VIEW_LAMBERT`를 갖는다.
+- **때와 시점:** 정해진 때나 자리에서 봐야 하는 작품은 `stages.ts`에 따로 적고 장면이 읽는다 (초원 `STAGE_PLAY`, 방 `STAGE_WINDOW`). 방 씬은 단계 보기에서만 4:3 틀을 버리고 화면을 채운다.
 - 후처리가 없는 단계는 고정 노출과 ACES로 바로 화면 값을 낸다. 자동 노출이 밝기 차이를 지우지 않게 하려는 것이다.
 - Sponza는 빛·그림자·간접광을 장면이 직접 끄므로 제 `stageOf`를 쓴다.
 - 단계 보기에는 시작 카드와 작품의 UI가 없다. 화면을 누르면 움직인다 (`runtime/ui/playScreen.ts`).
@@ -46,7 +48,7 @@
 node tools/tech/capture.mjs http://localhost:<포트> sponza gi,gi-view <폴더> --wait 9 --query "&cloth=off"
 ```
 
-한 번에 여러 장을 찍으려면 `--jobs <수>`, 시각을 맞추려면 `--hold <초>`를 쓴다. PNG를 webp(1600 × 900)로 바꿔 리소스 `tech/<콘텐츠>/<단계>`로 둔다. 장면의 보이는 모습이 바뀌면 다시 찍는다.
+한 번에 여러 장을 찍으려면 `--jobs <수>`, 시각을 맞추려면 `--hold <초>`를 쓴다. 방 씬은 제 시계로 돌아 `--hold`가 듣지 않으니 `--wait 14`로 찍는다. PNG를 webp(1600 × 900)로 바꿔 리소스 `tech/<콘텐츠>/<단계>`로 둔다. 장면의 보이는 모습이 바뀌면 다시 찍는다.
 
 ## 버퍼 기록
 

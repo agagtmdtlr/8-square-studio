@@ -26,6 +26,7 @@ export const HOME_CRT_TYPE: MaterialType = {
     { name: 'unfold', type: 'f32', default: 1 },
   ],
   textures: [{ name: 'map' }],
+  defines: ['VIEW_FLAT'],
   vertex: ['position'],
   optionalVertex: ['uv'],
   state: { castShadow: false },
@@ -50,6 +51,10 @@ fn screenAt(uv: vec2f) -> vec3f {
 @fragment
 fn fs(input: VertexOut) -> @location(0) vec4f {
   let vUv = input.uv;
+  // 단계 보기: 화면 그림 그대로
+  if (VIEW_FLAT) {
+    return vec4f(outputFromLinear(screenAt(vUv)), 1.0);
+  }
   let open = smoothstep(0.0, 0.6, material.unfold);
   let halfHeight = mix(0.004, 0.5, open);
   var uv = vUv;

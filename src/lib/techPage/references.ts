@@ -347,3 +347,33 @@ export const VHS: TechReference = {
   url: 'https://en.wikipedia.org/wiki/VHS',
   about: '밝기와 색을 다른 대역으로 적는 비디오테이프',
 };
+export const TETHERS: TechReference = {
+  title: 'Long Range Attachments (PDF)',
+  by: 'Kim, Chentanez, Müller, SCA 2012',
+  url: 'https://matthias-research.github.io/pages/publications/sca2012cloth.pdf',
+  about: '걸린 점까지의 거리를 막아 천이 늘어나지 않게 하는 방법',
+};
+export const ORDERED_DITHERING: TechReference = {
+  title: 'Ordered dithering',
+  by: 'Wikipedia',
+  url: 'https://en.wikipedia.org/wiki/Ordered_dithering',
+  about: 'Bayer 행렬로 적은 색을 섞어 보이게 하는 방법',
+};
+export const YIQ: TechReference = {
+  title: 'YIQ',
+  by: 'Wikipedia',
+  url: 'https://en.wikipedia.org/wiki/YIQ',
+  about: '밝기와 색을 나눠 보내던 NTSC 방송의 색 공간',
+};
+export const SHADOW_MASK: TechReference = {
+  title: 'Shadow mask',
+  by: 'Wikipedia',
+  url: 'https://en.wikipedia.org/wiki/Shadow_mask',
+  about: 'CRT가 빨강·초록·파랑 형광체를 나눠 맞히는 구조',
+};
+export const RAY_MARCHING: TechReference = {
+  title: 'Volume ray casting',
+  by: 'Wikipedia',
+  url: 'https://en.wikipedia.org/wiki/Volume_ray_casting',
+  about: '시선을 따라 걸으며 부피의 빛을 더하는 방법',
+};

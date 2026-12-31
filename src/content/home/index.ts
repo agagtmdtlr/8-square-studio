@@ -21,6 +21,7 @@ let gpuGraphics: typeof import('./handheld/graphics/gpu/homeGpuView') | null = n
  */
 export const homeContent: ContentDefinition = {
   id: ROOM_CONTENT_ID,
+  stages: () => import('./stages').then((m) => m.STAGES),
   graphics: { antialias: false, powerPreference: 'default', optional: true },
   async preload() {
     if (!gpuGraphics) gpuGraphics = await import('./handheld/graphics/gpu/homeGpuView');

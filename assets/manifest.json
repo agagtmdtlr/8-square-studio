@@ -502,6 +502,111 @@
       "kind": "texture",
       "ext": "webp"
     },
+    "tech/home/base": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/home/clip": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/home/crt": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/home/curtain": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/home/final": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/home/flat": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/home/lit": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/home/mask-view": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/home/normal": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/home/occlusion": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/home/open": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/home/panel-view": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/home/room": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/home/roughness": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/home/screen": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/home/shadow-view": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/home/shafts": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/home/sun": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/home/title": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/home/uncut": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/home/wind": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
     "tech/interview-studio/ambient": {
       "draft": true,
       "kind": "texture",

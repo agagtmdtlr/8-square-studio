@@ -70,7 +70,7 @@ var<private> coatSkyLimit: f32 = 1.0;
 //#coat
 
 /// 채널 보기 (`CHANNEL_VIEW` 변형, 번호는 `materials.ts`의 `PBR_CHANNELS`): 빛을 섞기 전후의 값 하나를 그대로 색으로 낸다. 값(0~1)은 화면 값으로, 색은 선형으로 낸다
-fn channelColor(surface: CoatSurface, geometryNormal: vec3f, shadow: f32, sky: f32, bounce: vec3f, panel: f32) -> vec3f {
+fn channelColor(surface: CoatSurface, geometryNormal: vec3f, shadow: f32, sky: f32, bounce: vec3f, panel: f32, mask: f32) -> vec3f {
   switch (i32(material.channel + 0.5)) {
     case 1: { return outputFromLinear(surface.base); }
     case 2: { return outputFromSrgb(geometryNormal * 0.5 + 0.5); }
@@ -80,6 +80,7 @@ fn channelColor(surface: CoatSurface, geometryNormal: vec3f, shadow: f32, sky: f
     case 6: { return outputFromSrgb(vec3f(shadow)); }
     case 7: { return outputFromSrgb(vec3f(sky)); }
     case 9: { return outputFromSrgb(vec3f(panel)); }
+    case 10: { return outputFromSrgb(vec3f(mask)); }
     default: { return outputFromLinear(saturate(bounce * material.exposure)); }
   }
 }
@@ -156,11 +157,13 @@ fn fs(input: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4
   // 재질마다 해를 받는 배율 (three 길 `lightColor` 덮어쓰기와 같다: 해 색 × 배율)
   let shadow = receivedShadow(world, geometryNormal);
   var lightColor = frame.lightColor * material.lightScale * shadow;
+  var sunMask = 1.0;
   if (LIGHT_MASK) {
     // 직사광 가림 그림 (창 구멍·커튼, three 길 `PbrOptions.lightMask`): 행렬이 월드 자리를 그림 uv로 옮기고, 그림 밖은 가린다
     let maskUv = (material.lightMaskMatrix * vec4f(world, 1.0)).xy;
     let inside = step(0.0, maskUv.x) * step(maskUv.x, 1.0) * step(0.0, maskUv.y) * step(maskUv.y, 1.0);
-    lightColor *= textureSampleLevel(lightMaskTexture, lightMaskSampler, maskUv, 0.0).r * inside;
+    sunMask = textureSampleLevel(lightMaskTexture, lightMaskSampler, maskUv, 0.0).r * inside;
+    lightColor *= sunMask;
   }
   var direct = pbrDirect(n, v, l, base, metallic, roughness, lightColor);
   if (SHEEN) {
@@ -230,7 +233,7 @@ fn fs(input: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4
     discard;
   }
   if (CHANNEL_VIEW) {
-    return vec4f(channelColor(CoatSurface(base, roughness, metallic, n), geometryNormal, shadow, sky, coatBounce.rgb, panelShadow(0u, world, geometryNormal)), 1.0);
+    return vec4f(channelColor(CoatSurface(base, roughness, metallic, n), geometryNormal, shadow, sky, coatBounce.rgb, panelShadow(0u, world, geometryNormal), sunMask), 1.0);
   }
   let mapped = toneMap(color);
   // 반투명은 three 길처럼 sRGB로 바꾼 값을 선형 값처럼 내고, three 노드 재질의 미리 곱한 알파 출력처럼 알파를 한 번 더 곱한다

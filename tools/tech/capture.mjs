@@ -48,7 +48,7 @@ try {
       await page.waitForTimeout(500);
     } else await page.waitForTimeout(wait * 1000);
     if (trace) writeFileSync(join(out, `${stage}.gpu.json`), JSON.stringify(await page.evaluate(() => window.__gpuTrace()), null, 1));
-    await page.addStyleTag({ content: 'body *:not(#game):not(:has(#game)) { visibility: hidden !important }' });
+    await page.addStyleTag({ content: 'body *:not(#game, .handheld-canvas):not(:has(#game, .handheld-canvas)) { visibility: hidden !important }' });
     await page.screenshot({ path: join(out, `${stage}.png`) });
     await page.close();
     if (problems.length > 0) failed = true;
