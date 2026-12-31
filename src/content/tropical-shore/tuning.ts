@@ -46,6 +46,16 @@ export const SHORE_TUNING = defineTuning(
         trousers: { type: 'color', default: [0.5, 0.42, 0.3], space: 'srgb', label: '바지 색' },
       },
     },
+    sound: {
+      label: '소리',
+      files: ['sound/shoreSound.ts'],
+      params: {
+        master: { type: 'number', default: 0.45, min: 0, max: 2, step: 0.01, label: '전체 크기' },
+        waves: { type: 'number', default: 0.5, min: 0, max: 2, step: 0.01, label: '파도' },
+        wind: { type: 'number', default: 0.35, min: 0, max: 2, step: 0.01, label: '바람' },
+        leaves: { type: 'number', default: 0.12, min: 0, max: 2, step: 0.01, label: '나무·잎 스치는 소리' },
+      },
+    },
   },
   saved,
   {
