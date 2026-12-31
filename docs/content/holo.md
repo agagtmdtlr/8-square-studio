@@ -1,6 +1,6 @@
 # 홀로그래피 천
 
-<!-- 색인: 홀로그래피 천 | `content/holo/`, `?content=holo`, 구기기·펴기, 천 시뮬레이션 `CrumpleCloth`, `holo.cloth` -->
+<!-- 색인: 홀로그래피 천 | `content/holo/`, `?content=holo`, 구기기·펴기, 천 GPU 시뮬레이션 `ClothSim`, `holo.cloth` -->
 
 바닥에 넓게 깔린 부드러운 무지개빛 천의 일부를 가까이 보고, 마우스로 끌어 구기고 펴는 씬 `holo`(`src/content/holo/`, `?content=holo`)를 다룬다.
 
@@ -20,47 +20,50 @@
 | 자리 | 하는 일 |
 |---|---|
 | `tuning.ts`, `tuning.json` | `environment`(빛, 배경, 카메라 자리·바라보는 점·시야각·흔들림), `holo`(물결, 결, 무지개빛, 반사, 반짝임·반짝이), `floor`(바닥 색·얼룩·녹아들기), `post`(처음 `[lensFlare, bloom]`, 더할 수 있는 것 `lensDistortion`·`filmLook`)와 패스 값 |
-| `index.ts` | 씬 정의, 카메라(`holoCamera`), 빛(`holoEnvironment`), 누른 자리 → 천 위 자리(`screenRay` + `CrumpleCloth.raycast`, 천 밖이면 바닥 면), 스크린 패스 |
-| `objects/cloth.ts` | 천 `CrumpleCloth`와 그 값(`CLOTH_OPTIONS` 점 수·크기·두께, `CLOTH_SOLVER` 풀이, `HAND` 손 세기) (아래 "천") |
-| `objects/clothSurface.ts` | 그리는 면 `ClothSurface`: 시뮬레이션 점을 매끄럽게 이은 촘촘한 격자의 자리·법선 (아래 "그리는 면") |
-| `objects/hand.ts` | 손 `Hand`: 고정 걸음마다 구기기·펴기·모두 펴기를 천에 쓰고 천을 진행한다 (아래 "손") |
+| `index.ts` | 씬 정의, 카메라(`holoCamera`), 빛(`holoEnvironment`), 누른 자리 → 천 위 자리(`screenRay` + `ClothShape.raycast`, 천 밖이면 바닥 면), 스크린 패스 |
+| `objects/cloth.ts` | 천의 값(`CLOTH_OPTIONS` 점 수·크기·두께, `CLOTH_SOLVER` 풀이, `HAND` 손 세기), 처음 모양 `layOutCloth`, CPU가 읽어 온 모양 `ClothShape` (아래 "천") |
+| `graphics/gpu/clothSim.ts`, `clothSim.wgsl.ts` | 천 시뮬레이션 `ClothSim`(render 기능)과 컴퓨트 셰이더. 그리는 면도 여기서 쓴다 (아래 "천", "그리는 면") |
+| `objects/hand.ts` | 손 `Hand`: 고정 걸음마다 구기기·펴기·모두 펴기를 걸음 값(`ClothStep`)으로 짓는다 (아래 "손") |
 | `press.ts` | 조작 모듈 `PressControls`: 누르고 있는 단추(왼쪽·오른쪽)와 가리키는 자리, 두 번 누르기. 캔버스의 오른쪽 클릭 메뉴를 막는다 |
 | `graphics/gpu/holoTypes.ts`, `holoGpuScene.ts` | 재질 타입 `holo.cloth`·`holo.floor`와 튜닝 값 쓰기(`applyHoloLook`) / 장면 `HoloGpuScene` (아래 "그리기 길") |
 
-개발 콘솔: `__content.cloth`(`highest()`, `maxStretch()`, `reset()`), `__content.hand`.
+개발 콘솔: `__content.cloth`(`highest()`, `maxStretch()`), `__content.hand`, `__content.sim`(`resting`).
 
 ## 천
 
-- **격자:** `count × count` 점(88 × 88), 점 번호는 `j × count + i`(i가 +X, j가 +Z), 자리는 `pos`에 (x, y, z)로 끼운다. 위치 기반 동역학(Verlet): 가로·세로 이웃과 대각은 단단히, 한 칸 건너(`bend`)와 네 칸 건너(`bendWide`)는 굽힘으로 묶는다. 대각(`shear`)은 느슨해 비스듬히도 접히고, 네 칸 건너 굽힘과 약한 중력(`gravity`) 덕에 접힘이 넓고 둥글게 선다. 고정 걸음(기본 120Hz) 한 번에 한 걸음.
+- **GPU에서 푼다 (2026-12-31 사용자 요청: "cpu 비용이 많이 높은데, gpu로 고려해볼까"):** 상태는 GPU 저장 버퍼에만 있다. 고정 걸음(120Hz)마다 `advance`로 맡긴 걸음을 프레임마다 메인 패스 앞의 컴퓨트 패스 하나(`cloth`)가 모아 푼다. 한 프레임에 `MAX_STEPS_PER_FRAME`(4) 걸음까지만 풀고 나머지는 버린다: 30fps 아래로 떨어지면 천이 느려질 뿐 밀리지 않는다.
+- **격자:** `count × count` 점(88 × 88, 8의 배수여야 한다), 점 번호는 `j × count + i`(i가 +X, j가 +Z). 위치 기반 동역학(Verlet): 가로·세로 이웃은 단단히, 대각(`shear`)은 느슨하게 묶어 비스듬히도 접히고, 한 칸 건너(`bend`)와 네 칸 건너(`bendWide`)는 굽힘으로 묶는다. 네 칸 건너 굽힘과 약한 중력(`gravity`) 덕에 접힘이 넓고 둥글게 선다.
+- **제약 묶음:** 제약을 점을 나눠 쓰지 않는 묶음 16개(`CLOTH_TIES`)로 갈라 묶음마다 한꺼번에 풀고, 이를 `iterations`번 되풀이한다.
 - **바닥:** 천은 바닥에서 두께(`thickness`)만큼 뜬다. 바닥에 닿은 점은 마찰로 붙잡는다: 한 걸음에 `grip`보다 덜 밀리면 멈추고(정지 마찰), 더 밀리면 `friction`만큼 덜 미끄러진다. 그래서 밀면 천이 미끄러지지 않고 주름이 솟고, 손을 떼도 구김이 남는다.
-- **천끼리:** 공간 해시로 격자에서 두 칸 넘게 떨어진 점끼리 `separation`(격자 간격 배)보다 가까우면 밀어낸다. 접힌 겹이 서로 뚫지 않는다. 삼각형끼리는 보지 않아 아주 세게 구기면 면이 조금 겹쳐 보일 수 있다.
+- **천끼리:** 공간 해시(칸 `HASH_CELLS`, 칸마다 점 `HASH_SLOTS`개까지)로 격자에서 두 칸 넘게 떨어진 점끼리 `separation`(격자 간격 배)보다 가까우면 밀어낸다. 접힌 겹이 서로 뚫지 않는다. 삼각형끼리는 보지 않아 아주 세게 구기면 면이 조금 겹쳐 보일 수 있다.
 - **주름 기억:** 굽힘이 줄어든 자리는 굽힘의 쉬는 길이가 `crease`만큼씩 따라 줄어 접힌 모양을 기억한다 (호일 원단처럼). 펴기가 닿은 자리는 기억을 지운다.
-- **잠:** `sleepSteps`걸음 동안 `sleepMove`보다 덜 움직인 점은 재워 중력·제약·충돌을 셈하지 않는다. 손이 닿거나 이웃이 당기면 깬다. 넓은 천에서도 구기는 둘레만 셈한다. 모양이 바뀌면 `version`이 늘고, 그대로면 그리는 면도 다시 재지 않는다.
+- **구김 붙잡기:** 손을 뗀 지 1초쯤 지나면(`holdRest`) 천이 멈추고, 구기는 동안에도 손에서 먼 점은(`hold`) 느리게 움직이면 제자리에 둔다. 없으면 손을 뗀 뒤 15초쯤이면 구김이 다 가라앉는다.
+- **읽어 오기와 쉬기:** 점 자리만 몇 프레임 늦게 `ClothShape`로 읽어 와 누른 자리(`raycast`)와 옮겨 간 몫(`drift`)을 잰다. 손을 떼고 읽어 온 모양이 잇따라 멈춰 있으면(`resting`) 계산도 읽기도 쉰다.
 - **손이 옮긴 몫:** 구기기·펴기가 점을 옮길 때 지난 자리(`prev`)도 함께 옮긴다. 손이 속도를 만들지 않고, 바닥 마찰이 손을 붙잡지 않는다.
 
 ## 손
 
-- **누른 자리:** 플레이 중 프레임마다(`beforeStep`) 가리키는 자리의 화면 광선이 천에 처음 닿는 자리(앞뒤 면 모두, 시뮬레이션 격자의 삼각형 약 1만 5천 개를 모두 훑는다), 천 밖이면 바닥 면을 손 자리로 한다.
+- **누른 자리:** 플레이 중 프레임마다(`beforeStep`) 가리키는 자리의 화면 광선이 천에 처음 닿는 자리(앞뒤 면 모두, 읽어 온 점을 두 칸씩 묶은 삼각형 약 4천 개를 훑는다), 천 밖이면 바닥 면을 손 자리로 한다.
 - **구기기 (왼쪽):** 손 둘레 `crumpleRadius` 안 점을 가운데로 `crumplePull`씩 모으고 높이 `crumpleLift`까지 들어 올린다. 올리는 몫은 천을 따라 느리게 물결쳐(`liftWave`) 점마다 튀지 않는다. 손이 옮긴 만큼(걸음마다 0.03까지) 천을 끌고 간다.
 - **펴기 (오른쪽):** 손 둘레 `spreadRadius` 안 점을 펼친 자리(천 전체가 옮겨 간 몫 `drift`만큼 옮긴)로 `spreadPull`씩 되돌리고 바닥에 누른다.
-- **모두 펴기:** `flattenSeconds` 동안 천 전체를 펼친 자리로 되돌린다. 천 전체가 깨어 있어 제약 반복을 `flattenIterations`로 줄이고 천끼리 밀어내기를 쉰다.
+- **모두 펴기:** `flattenSeconds` 동안 천 전체를 펼친 자리로 되돌린다. 펴기가 이미 제자리로 끌어 제약 반복을 `flattenIterations`로 줄이고 천끼리 밀어내기를 쉰다.
 
 ## 그리기 길
 
 순수 WebGPU 길로 그린다. WebGPU가 없는 브라우저는 안내만 본다.
 
-- **천 메시:** `ClothSurface`의 자리·법선 배열을 정점으로 감싸고, 천 모양이 바뀐 프레임에만 다시 재서 `markChanged`한다. 천은 그림자를 드리우고 받는다. 바닥(한 변 40 판)은 받기만 한다.
-- **그리는 면:** 시뮬레이션 점을 조종점으로 삼은 균일 3차 B-스플라인 면을 칸마다 3 × 3으로 나눠(`SURFACE_SPLIT`, 262 × 262점) 읽고, 법선은 면의 기울기에서 바로 잰다. 시뮬레이션 격자를 그대로 그리면 한 칸 폭으로 접힌 자리에서 삼각형이 하나씩 보인다.
+- **천 메시:** 꼭짓점은 면 버퍼의 번호와 uv만 갖고, 자리와 법선은 정점 셰이더가 버퍼(`surface`)에서 읽는다. CPU가 올리는 꼭짓점은 없다. 천은 그림자를 드리우고 받는다. 바닥(한 변 40 판)은 받기만 한다.
+- **그리는 면:** 컴퓨트 `surface`가 시뮬레이션 점을 조종점으로 삼은 균일 3차 B-스플라인 면을 칸마다 3 × 3으로 나눠(`SURFACE_SPLIT`, 262 × 262점) 읽고, 법선은 면의 기울기에서 바로 잰다. 시뮬레이션 격자를 그대로 그리면 한 칸 폭으로 접힌 자리에서 삼각형이 하나씩 보인다.
 - **그림자:** `ShadowFeature`가 카메라가 보는 천 둘레(가운데 `(0, 0, -0.1)`, 반지름 2.5)만 덮는다. 빛이 비스듬해(튜닝 `lightDirection`) 주름 뒤로 그림자가 길게 진다. 깊이 그림은 앞뒤 면을 모두 그린다(`cull: 'none'`).
 - **`holo.cloth`:** 옛 홀로그램 들판의 색 고리(`holoHue`)·녹아 흐르는 물결(`holoRipple`, 천 uv에 깔아 구겨도 천을 따라간다)·절차 스튜디오 반사(`holoStudio`)·반짝임을 옮겼다. 물결 높이는 법선을 구기고(`rippleDepth`) 색을 민다(`filmRipple`). 반짝이는 uv 칸(`sparkleScale`) 가운데 `sparkleAmount` 몫이 저마다의 박자와 보는 각으로 반짝이고, 흰색으로 포화해 렌즈 플레어가 고른다. 결은 uv의 실 격자를 화면 미분(`surfaceBump`)으로 새기고, 화면에서 픽셀보다 잘아지면 뺀다. 확산은 비탈 뒤로 조금 감아 돌고, 비스듬한 면에는 솜털 같은 옅은 빛(`sheen`)이 돈다. 확산·정반사는 해 그림자를 받고, 반사는 그늘에서 `shadowReflect`까지만 줄인다. 앞뒤 면을 모두 그린다. 프레임 톤 매핑 뒤 출력한다.
 - **`holo.floor`:** 무광 바닥에 모래알 얼룩, 해 그림자, 카메라에서 `fadeNear`~`fadeFar`에 걸쳐 배경 색으로 녹아든다.
-- 확인은 `tools/gpu/content.gpucheck.ts`의 `holo`(가운데를 1.5초 구긴 뒤 1초 쉰 모양)와 `materials.gpucheck.ts`(두 재질 컴파일)다.
+- 확인은 `tools/gpu/holoCloth.gpucheck.ts`(구겨지고 남고 펴지고 쉬는지, 면이 매끄러운지), `content.gpucheck.ts`의 `holo`(가운데를 1.5초 구긴 뒤 1초 쉰 모양), `materials.gpucheck.ts`(두 재질 컴파일)다. GPU가 없는 `npm test`는 묶음 가르기·셰이더 글·손만 본다.
 
 ## 함정
 
 - 렌즈 플레어는 반짝이(`sparkleIntensity`)·정반사가 흰색으로 포화한 점을 고른다. `sparkleAmount`나 `lensFlare.threshold`를 낮추면 화면이 별로 덮인다.
 
-- 천 풀이는 CPU에서 고정 걸음(120Hz)마다 돈다. 60fps 한 프레임(걸음 둘 + 그리는 면)에 브라우저에서 구길 때 평균 11.5ms(p95 15.5), 모두 펼 때 10.9ms, 처음 내려앉는 1초 동안 15.6ms(p95 27.7) 든다 (2026-12-31). 무거우면 `CLOTH_OPTIONS.count`를 줄인다. 점 수(`count`)를 늘리면 제약·충돌이 점 수에 비례해, 광선 훑기도 함께 는다.
+- 천 풀이의 GPU 시간은 디버그 패널의 `cloth` 줄이다. 걸음마다 디스패치가 100번쯤이라 `CLOTH_SOLVER.iterations`와 `CLOTH_TIES` 수에 비례한다. 개발 PC에서 네 걸음(30fps 이하)에 2.4ms, 프레임 전체 CPU는 1.9ms였다. CPU로 풀던 때는 사용자 화면에서 구기는 동안 프레임이 100ms를 넘었다: 프레임이 늦으면 걸음이 늘어 더 늦어졌다 (2026-12-31).
 - 손을 빨리 휘둘러도 걸음마다 0.03까지만 끈다. 끝을 없애면 천이 늘어나 찢어진 듯 보인다.
 - 펴기는 펼친 자리로 되돌리는 것이라 천 전체를 크게 끌고 간 뒤에는 `drift`(평균 옮긴 몫)로 맞춘다. 천을 돌려 놓았다면 펴기가 원래 방향으로 돌려 놓으려 한다.
 - **미리 보기:** 메인 페이지 그림(`preview/holo`)은 옛 홀로그램 들판이다. 로컬에서 다시 찍어야 한다 ([home.md](home.md) "미리 보기 최신화").

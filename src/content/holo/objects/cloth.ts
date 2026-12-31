@@ -25,6 +25,17 @@ export const CLOTH_SOLVER = {
   friction: 0.8,
   /** 한 걸음에 이보다 덜 밀리는 바닥 점은 멈춘다 (정지 마찰) */
   grip: 0.003,
+  /**
+   * 구김 붙잡기: 한 걸음에 이보다 덜 움직인 점은 제자리에 둔다. 없으면 구김이 15초쯤이면 다 주저앉는다.
+   * 손 둘레와 손을 뗀 직후에는 풀어 둔다. 손에서 `holdNear`~`holdFar`만큼 멀면 `hold`까지(끌면 따라오게 약하게),
+   * 손을 뗀 지 `holdDelay`~`holdFull`초가 지나면 `holdRest`까지(모두 멈추게) 걸린다.
+   */
+  hold: 3e-4,
+  holdRest: 5e-3,
+  holdNear: 0.8,
+  holdFar: 1.3,
+  holdDelay: 0.3,
+  holdFull: 1.2,
   /** 대각(어긋남)의 단단함. 작을수록 천이 비스듬히도 접힌다 */
   shear: 0.3,
   /** 한 칸 건너 굽힘의 단단함. 작을수록 잘게 접힌다 */
@@ -37,9 +48,6 @@ export const CLOTH_SOLVER = {
   separation: 0.72,
   /** 가벼운 천: 작을수록 접힘이 눌리지 않고 둥글게 선다 */
   gravity: 2,
-  /** 한 걸음에 이보다 덜 움직인 점이 `sleepSteps`걸음 이어지면 재운다 */
-  sleepMove: 2e-5,
-  sleepSteps: 24,
 } as const;
 
 /** 화면의 손이 천에 하는 일 */
@@ -63,410 +71,123 @@ export interface ClothHit {
   point: Vec3;
 }
 
+/** 그리는 면에서 격자 한 칸을 한 방향으로 나누는 수 */
+export const SURFACE_SPLIT = 3;
+/** 그리는 면 한 변의 점 수 */
+export const surfaceSide = (count: number): number => (count - 1) * SURFACE_SPLIT + 1;
+
+/** 그리는 면의 삼각형 번호. 칸마다 대각을 엇갈려 접힌 줄이 톱니처럼 보이지 않게 한다 */
+export function gridIndex(side: number): Uint32Array {
+  const out = new Uint32Array((side - 1) * (side - 1) * 6);
+  let k = 0;
+  for (let j = 0; j < side - 1; j++) {
+    for (let i = 0; i < side - 1; i++) {
+      const a = j * side + i;
+      const quad = (i + j) % 2 === 0 ? [a, a + side, a + 1, a + 1, a + side, a + side + 1] : [a, a + side, a + side + 1, a, a + side + 1, a + 1];
+      for (const v of quad) out[k++] = v;
+    }
+  }
+  return out;
+}
+
+/** 처음 모양 (점마다 `vec4f`): 조금 여유를 두고 살짝 물결진 채 내려놓아 부드러운 주름이 남는다 */
+export function layOutCloth({ count, size, thickness }: CrumpleClothOptions): Float32Array {
+  const spacing = size / (count - 1);
+  const out = new Float32Array(count * count * 4);
+  for (let j = 0; j < count; j++) {
+    for (let i = 0; i < count; i++) {
+      const x = -size / 2 + i * spacing;
+      const z = -size / 2 + j * spacing;
+      const y = thickness + 0.02 + 0.012 * (Math.sin(x * 3.1 + z * 1.9) + Math.sin(z * 4.7 - x * 1.3));
+      out.set([x * 0.985, y, z * 0.988], (j * count + i) * 4);
+    }
+  }
+  return out;
+}
+
 /**
- * 바닥에 깔린 천 (docs/content/holo.md "천"): 위치 기반(Verlet) 질량-스프링 격자. GPU와 DOM에 의존하지 않는다.
- * 이웃(가로·세로)과 대각은 단단히, 한 칸 건너는 굽힘으로 약하게 묶는다. 바닥은 마찰로 천을 붙잡아, 밀면 미끄러지지 않고 주름이 솟는다.
- * 천끼리는 공간 해시로 가까운 점을 밀어내 접힌 겹이 서로 뚫지 않는다. 접힌 자리는 굽힘의 쉬는 길이가 조금씩 줄어 모양을 기억한다 (호일 원단처럼).
- * 점 번호는 `j × count + i` (i가 +X, j가 +Z), 자리는 `pos`에 (x, y, z)로 끼운다. 그리는 쪽은 이 배열을 그대로 정점 자리로 쓴다.
+ * CPU가 아는 천의 모양 (docs/content/holo.md "천"): GPU 시뮬레이션(`graphics/gpu/clothSim.ts`)에서 몇 프레임 늦게 읽어 온 점 자리.
+ * 손이 누른 자리(`raycast`)와 천이 옮겨 간 몫(`drift`)만 여기서 잰다. GPU와 DOM에 의존하지 않는다.
+ * 점 번호는 `j × count + i` (i가 +X, j가 +Z), 자리는 `pos`에 (x, y, z, 0)으로 끼운다.
  */
-export class CrumpleCloth {
+export class ClothShape {
   readonly count: number;
-  readonly size: number;
   readonly spacing: number;
   readonly thickness: number;
   readonly points: number;
   readonly pos: Float32Array;
-  readonly prev: Float32Array;
-  /** 펼친 자리 (펴기가 되돌아갈 곳) */
-  readonly rest: Float32Array;
-  /** 모양이 바뀔 때마다 는다 (그리는 쪽은 그대로면 면을 다시 재지 않는다) */
-  version = 0;
-  /** 거리 제약: 두 점, 길이, 단단함. `bendStart`부터는 굽힘이다 */
-  private readonly ca: Int32Array;
-  private readonly cb: Int32Array;
-  private readonly length: Float32Array;
-  private readonly restLength: Float32Array;
-  private readonly stiffness: Float32Array;
-  private readonly bendStart: number;
-  /** 잇따라 움직이지 않은 걸음 수. `sleepSteps`에 이르면 잔다: 중력·제약·충돌을 셈하지 않는다 */
-  private readonly still: Uint8Array;
-  /** 이번 걸음에 풀 제약 번호 (두 점이 모두 자는 것은 뺀다) */
-  private readonly awake: Int32Array;
-  /** 이번 걸음에 펴기가 닿은 몫 (굽힘 기억을 지운다) */
-  private readonly touched: Float32Array;
-  // 공간 해시 (자기 충돌)
-  private readonly tableSize = 1 << 15;
-  private readonly cellStart: Int32Array;
-  private readonly cellCursor: Int32Array;
-  private readonly cellIds: Int32Array;
-  private readonly cellOf: Int32Array;
-  private readonly cellX: Int32Array;
-  private readonly cellY: Int32Array;
-  private readonly cellZ: Int32Array;
 
-  constructor(options: CrumpleClothOptions = CLOTH_OPTIONS) {
-    const n = options.count;
-    this.count = n;
-    this.size = options.size;
-    this.spacing = options.size / (n - 1);
+  constructor(readonly options: CrumpleClothOptions = CLOTH_OPTIONS) {
+    // GPU 풀이가 굽힘을 여덟 칸씩 둘로 갈라 푼다
+    if (options.count % 8 !== 0) throw new Error(`천 한 변의 점 수는 8의 배수여야 합니다: ${options.count}`);
+    this.count = options.count;
+    this.spacing = options.size / (options.count - 1);
     this.thickness = options.thickness;
-    this.points = n * n;
-    this.pos = new Float32Array(this.points * 3);
-    this.prev = new Float32Array(this.points * 3);
-    this.rest = new Float32Array(this.points * 3);
-    this.touched = new Float32Array(this.points);
-    this.still = new Uint8Array(this.points);
-    this.layOut();
-
-    const a: number[] = [];
-    const b: number[] = [];
-    const len: number[] = [];
-    const k: number[] = [];
-    const tie = (i0: number, j0: number, i1: number, j1: number, stiffness: number) => {
-      if (i0 >= n || i1 >= n || j1 >= n || i1 < 0) return;
-      a.push(j0 * n + i0);
-      b.push(j1 * n + i1);
-      len.push(this.spacing * Math.hypot(i1 - i0, j1 - j0));
-      k.push(stiffness);
-    };
-    for (let j = 0; j < n; j++) {
-      for (let i = 0; i < n; i++) {
-        tie(i, j, i + 1, j, 1);
-        tie(i, j, i, j + 1, 1);
-        tie(i, j, i + 1, j + 1, CLOTH_SOLVER.shear);
-        tie(i + 1, j, i, j + 1, CLOTH_SOLVER.shear);
-      }
-    }
-    this.bendStart = a.length;
-    for (let j = 0; j < n; j++) {
-      for (let i = 0; i < n; i++) {
-        tie(i, j, i + 2, j, CLOTH_SOLVER.bend);
-        tie(i, j, i, j + 2, CLOTH_SOLVER.bend);
-        tie(i, j, i + 4, j, CLOTH_SOLVER.bendWide);
-        tie(i, j, i, j + 4, CLOTH_SOLVER.bendWide);
-      }
-    }
-    this.ca = Int32Array.from(a);
-    this.cb = Int32Array.from(b);
-    this.length = Float32Array.from(len);
-    this.restLength = Float32Array.from(len);
-    this.stiffness = Float32Array.from(k);
-    this.awake = new Int32Array(a.length);
-
-    this.cellStart = new Int32Array(this.tableSize + 1);
-    this.cellCursor = new Int32Array(this.tableSize);
-    this.cellIds = new Int32Array(this.points);
-    this.cellOf = new Int32Array(this.points);
-    this.cellX = new Int32Array(this.points);
-    this.cellY = new Int32Array(this.points);
-    this.cellZ = new Int32Array(this.points);
+    this.points = options.count * options.count;
+    this.pos = layOutCloth(options);
   }
 
-  /** 처음 모양: 조금 여유를 두고 살짝 물결진 채 내려놓아 부드러운 주름이 남는다 */
-  private layOut(): void {
-    const { count: n, size, spacing, thickness, pos, prev, rest } = this;
-    for (let j = 0; j < n; j++) {
-      for (let i = 0; i < n; i++) {
-        const p = (j * n + i) * 3;
-        const x = -size / 2 + i * spacing;
-        const z = -size / 2 + j * spacing;
-        rest[p] = x;
-        rest[p + 1] = thickness;
-        rest[p + 2] = z;
-        pos[p] = x * 0.985;
-        pos[p + 1] = thickness + 0.02 + 0.012 * (Math.sin(x * 3.1 + z * 1.9) + Math.sin(z * 4.7 - x * 1.3));
-        pos[p + 2] = z * 0.988;
-      }
-    }
-    prev.set(pos);
+  /** 새로 읽은 점 자리를 받는다. 지난번에서 가장 많이 움직인 거리를 돌려준다 */
+  receive(points: Float32Array): number {
+    let moved = 0;
+    for (let p = 0; p < this.pos.length; p++) moved = Math.max(moved, Math.abs(points[p] - this.pos[p]));
+    this.pos.set(points);
+    return moved;
   }
 
-  /** 처음 모양으로 되돌린다 (접힌 기억도 지운다) */
-  reset(): void {
-    this.layOut();
-    this.length.set(this.restLength);
-    this.still.fill(0);
-    this.version++;
-  }
-
-  /** 깨어 있는 점 수 (테스트·디버그) */
-  awakePoints(): number {
-    let n = 0;
-    for (const s of this.still) if (s < CLOTH_SOLVER.sleepSteps) n++;
-    return n;
-  }
-
-  /** 천 전체가 펼친 자리에서 옮겨 간 몫 (x, z 평균). 펴기는 이만큼 옮긴 펼친 자리로 되돌린다 */
+  /** 천 전체가 펼친 자리에서 옮겨 간 몫 (x, z 평균). 펴기는 이만큼 옮긴 펼친 자리로 되돌린다. 펼친 자리의 평균은 0이다 */
   drift(): [number, number] {
-    const { pos, rest, points } = this;
     let x = 0;
     let z = 0;
-    for (let p = 0; p < points * 3; p += 3) {
-      x += pos[p] - rest[p];
-      z += pos[p + 2] - rest[p + 2];
+    for (let p = 0; p < this.pos.length; p += 4) {
+      x += this.pos[p];
+      z += this.pos[p + 2];
     }
-    return [x / points, z / points];
+    return [x / this.points, z / this.points];
   }
 
-  /** 한 걸음 (`dt`초). `drive`는 중력으로 옮긴 뒤, 제약을 풀기 전에 손이 점을 옮기는 자리다. 자는 점(`sleepSteps`)은 건너뛴다 */
-  step(dt: number, drive?: (cloth: CrumpleCloth) => void, flattening = false): void {
-    const { pos, prev, points, thickness, ca, cb, length, stiffness, still, awake } = this;
-    const asleep = CLOTH_SOLVER.sleepSteps;
-    const fall = -CLOTH_SOLVER.gravity * dt * dt;
-    const damping = CLOTH_SOLVER.damping;
-    for (let i = 0, p = 0; i < points; i++, p += 3) {
-      if (still[i] >= asleep) continue;
-      for (let c = 0; c < 3; c++) {
-        const v = (pos[p + c] - prev[p + c]) * damping;
-        prev[p + c] = pos[p + c];
-        pos[p + c] += v;
-      }
-      pos[p + 1] += fall;
-    }
-    // 손이 닿은 점은 손이 깨운다
-    drive?.(this);
-
-    let solving = 0;
-    for (let c = 0; c < ca.length; c++) if (still[ca[c]] < asleep || still[cb[c]] < asleep) awake[solving++] = c;
-    if (solving > 0) this.version++;
-    for (let it = 0; it < (flattening ? CLOTH_SOLVER.flattenIterations : CLOTH_SOLVER.iterations); it++) {
-      for (let s = 0; s < solving; s++) {
-        const c = awake[s];
-        const a = ca[c] * 3;
-        const b = cb[c] * 3;
-        const dx = pos[b] - pos[a];
-        const dy = pos[b + 1] - pos[a + 1];
-        const dz = pos[b + 2] - pos[a + 2];
-        const d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-9;
-        const k = (stiffness[c] * (d - length[c])) / (d * 2);
-        pos[a] += dx * k;
-        pos[a + 1] += dy * k;
-        pos[a + 2] += dz * k;
-        pos[b] -= dx * k;
-        pos[b + 1] -= dy * k;
-        pos[b + 2] -= dz * k;
-      }
-      for (let p = 1; p < points * 3; p += 3) if (pos[p] < thickness) pos[p] = thickness;
-    }
-    // 모두 펴는 동안은 겹이 저절로 벌어져 밀어낼 것이 없다 (천 전체가 깨어 있어 비싸다)
-    if (!flattening) this.separate();
-
-    // 바닥: 뚫지 않고, 닿은 점은 마찰로 붙잡는다. 조금 밀리는 것은 아예 멈추고(정지 마찰), 크게 밀리면 덜 미끄러진다
-    const keep = 1 - CLOTH_SOLVER.friction;
-    const grip = CLOTH_SOLVER.grip;
-    for (let p = 0; p < points * 3; p += 3) {
-      if (pos[p + 1] > thickness + 1e-4) continue;
-      pos[p + 1] = thickness;
-      const sx = pos[p] - prev[p];
-      const sz = pos[p + 2] - prev[p + 2];
-      const slide = Math.hypot(sx, sz);
-      const k = slide <= grip ? 0 : ((slide - grip) / slide) * keep;
-      pos[p] = prev[p] + sx * k;
-      pos[p + 2] = prev[p + 2] + sz * k;
-    }
-
-    // 접힌 자리의 기억: 굽힘이 줄어든 만큼 쉬는 길이가 따라 줄어든다
-    for (let s = 0; s < solving; s++) {
-      const c = awake[s];
-      if (c < this.bendStart) continue;
-      const a = ca[c] * 3;
-      const b = cb[c] * 3;
-      const d = Math.hypot(pos[b] - pos[a], pos[b + 1] - pos[a + 1], pos[b + 2] - pos[a + 2]);
-      if (d < length[c]) length[c] += (d - length[c]) * CLOTH_SOLVER.crease;
-    }
-
-    // 잠: 멈춘 점은 쉬게 하고, 이웃이 당겨 움직인 점은 깨운다
-    const quiet = CLOTH_SOLVER.sleepMove;
-    for (let i = 0, p = 0; i < points; i++, p += 3) {
-      const moved = Math.abs(pos[p] - prev[p]) + Math.abs(pos[p + 1] - prev[p + 1]) + Math.abs(pos[p + 2] - prev[p + 2]);
-      if (moved > quiet) still[i] = 0;
-      else if (still[i] < asleep) still[i]++;
-      if (still[i] >= asleep) {
-        prev[p] = pos[p];
-        prev[p + 1] = pos[p + 1];
-        prev[p + 2] = pos[p + 2];
-      }
-    }
-  }
-
-  /** 격자에서 가깝지 않은(두 칸 넘게 떨어진) 점끼리 `separation`보다 가까우면 밀어낸다 */
-  private separate(): void {
-    const { pos, points, count: n, tableSize, cellStart, cellCursor, cellIds, cellOf, cellX, cellY, cellZ, still } = this;
-    const asleep = CLOTH_SOLVER.sleepSteps;
-    const reach = CLOTH_SOLVER.separation * this.spacing;
-    const inv = 1 / reach;
-    const reach2 = reach * reach;
-    cellCursor.fill(0);
-    for (let p = 0; p < points; p++) {
-      const x = Math.floor(pos[p * 3] * inv);
-      const y = Math.floor(pos[p * 3 + 1] * inv);
-      const z = Math.floor(pos[p * 3 + 2] * inv);
-      cellX[p] = x;
-      cellY[p] = y;
-      cellZ[p] = z;
-      const h = hashCell(x, y, z, tableSize);
-      cellOf[p] = h;
-      cellCursor[h]++;
-    }
-    let start = 0;
-    for (let h = 0; h < tableSize; h++) {
-      cellStart[h] = start;
-      start += cellCursor[h];
-      cellCursor[h] = cellStart[h];
-    }
-    cellStart[tableSize] = start;
-    for (let p = 0; p < points; p++) cellIds[cellCursor[cellOf[p]]++] = p;
-
-    for (let p = 0; p < points; p++) {
-      if (still[p] >= asleep) continue;
-      const pi = p % n;
-      const pj = (p / n) | 0;
-      for (let dz = -1; dz <= 1; dz++) {
-        for (let dy = -1; dy <= 1; dy++) {
-          for (let dx = -1; dx <= 1; dx++) {
-            const h = hashCell(cellX[p] + dx, cellY[p] + dy, cellZ[p] + dz, tableSize);
-            for (let k = cellStart[h], end = cellStart[h + 1]; k < end; k++) {
-              const q = cellIds[k];
-              // 깬 점끼리는 번호가 작은 쪽이 한 번만, 자는 점과는 깬 쪽이 본다
-              if (q === p || (q < p && still[q] < asleep)) continue;
-              if (Math.abs(pi - (q % n)) <= 2 && Math.abs(pj - ((q / n) | 0)) <= 2) continue;
-              const a = p * 3;
-              const b = q * 3;
-              const ex = pos[b] - pos[a];
-              const ey = pos[b + 1] - pos[a + 1];
-              const ez = pos[b + 2] - pos[a + 2];
-              const d2 = ex * ex + ey * ey + ez * ez;
-              if (d2 >= reach2 || d2 < 1e-14) continue;
-              const d = Math.sqrt(d2);
-              const f = ((reach - d) / (d * 2)) * 0.8;
-              pos[a] -= ex * f;
-              pos[a + 1] -= ey * f;
-              pos[a + 2] -= ez * f;
-              pos[b] += ex * f;
-              pos[b + 1] += ey * f;
-              pos[b + 2] += ez * f;
-            }
-          }
-        }
-      }
-    }
-  }
-
-  /**
-   * 구기기: (cx, cz) 둘레 `radius` 안의 천을 가운데로 모으고 조금씩 들어 올린다. (mx, mz)는 이번 걸음에 손이 옮긴 몫이라 천이 손을 따라 끌려온다.
-   * 들어 올리는 높이는 천을 따라 느리게 물결쳐(`liftWave`) 점마다 튀지 않고 넓은 주름이 솟는다.
-   */
-  crumple(cx: number, cz: number, mx: number, mz: number): void {
-    const { pos, prev, rest, points, thickness, still } = this;
-    const radius = HAND.crumpleRadius;
-    const r2 = radius * radius;
-    for (let p = 0; p < points * 3; p += 3) {
-      const ex = pos[p] - cx;
-      const ez = pos[p + 2] - cz;
-      const d2 = ex * ex + ez * ez;
-      if (d2 >= r2) continue;
-      let w = 1 - Math.sqrt(d2) / radius;
-      w *= w;
-      still[p / 3] = 0;
-      // 손이 옮긴 몫은 지난 자리도 함께 옮긴다: 속도가 되지 않고, 바닥 마찰이 손을 붙잡지 않는다
-      const ux = (-ex * HAND.crumplePull + mx) * w;
-      const uz = (-ez * HAND.crumplePull + mz) * w;
-      pos[p] += ux;
-      pos[p + 2] += uz;
-      prev[p] += ux;
-      prev[p + 2] += uz;
-      if (pos[p + 1] < thickness + HAND.crumpleLift * w) pos[p + 1] += w * (0.006 + 0.02 * liftWave(rest[p], rest[p + 2]));
-    }
-  }
-
-  /**
-   * 펴기: 둘레 `radius` 안(0이면 천 전체)의 점을 펼친 자리(`drift`만큼 옮긴)로 `pull`만큼 되돌리고 바닥에 누른다.
-   * 닿은 자리의 접힌 기억도 함께 지운다.
-   */
-  spread(cx: number, cz: number, radius: number, pull: number, drift: readonly [number, number]): void {
-    const { pos, prev, rest, points, thickness, touched, still } = this;
-    const r2 = radius * radius;
-    for (let p = 0; p < points; p++) {
-      const a = p * 3;
-      let w = 1;
-      if (radius > 0) {
-        const ex = pos[a] - cx;
-        const ez = pos[a + 2] - cz;
-        const d2 = ex * ex + ez * ez;
-        if (d2 >= r2) continue;
-        w = 1 - Math.sqrt(d2) / radius;
-        w *= 2 - w;
-      }
-      const ux = (rest[a] + drift[0] - pos[a]) * pull * w;
-      const uz = (rest[a + 2] + drift[1] - pos[a + 2]) * pull * w;
-      pos[a] += ux;
-      pos[a + 2] += uz;
-      prev[a] += ux;
-      prev[a + 2] += uz;
-      pos[a + 1] += (thickness - pos[a + 1]) * pull * 1.6 * w;
-      touched[p] = pull * w;
-      still[p] = 0;
-    }
-    const { ca, length, restLength } = this;
-    for (let c = this.bendStart; c < ca.length; c++) {
-      const t = touched[ca[c]];
-      if (t > 0) length[c] += (restLength[c] - length[c]) * Math.min(1, t * 3);
-    }
-    touched.fill(0);
-  }
-
-  /** 광선이 천에 처음 닿는 자리 (앞뒤 면 모두). 손이 프레임마다 한 번 부른다 */
+  /** 광선이 천에 처음 닿는 자리 (앞뒤 면 모두). 붓이 넓어 두 칸씩 묶은 거친 면으로 충분하다. 누르는 동안 프레임마다 한 번 부른다 */
   raycast(origin: Vec3, direction: Vec3): ClothHit | null {
     const { pos, count: n } = this;
     let best = Infinity;
     const tri = (a: number, b: number, c: number) => {
-      const t = rayTriangle(origin, direction, pos, a * 3, b * 3, c * 3);
+      const t = rayTriangle(origin, direction, pos, a * 4, b * 4, c * 4);
       if (t !== null && t < best) best = t;
     };
-    for (let j = 0; j < n - 1; j++) {
-      for (let i = 0; i < n - 1; i++) {
+    for (let j = 0; j < n - 1; j += 2) {
+      const down = (Math.min(j + 2, n - 1) - j) * n;
+      for (let i = 0; i < n - 1; i += 2) {
+        const right = Math.min(i + 2, n - 1) - i;
         const a = j * n + i;
-        if ((i + j) % 2 === 0) {
-          tri(a, a + n, a + 1);
-          tri(a + 1, a + n, a + n + 1);
-        } else {
-          tri(a, a + n, a + n + 1);
-          tri(a, a + n + 1, a + 1);
-        }
+        tri(a, a + down, a + right);
+        tri(a + right, a + down, a + down + right);
       }
     }
     if (best === Infinity) return null;
     return { distance: best, point: [origin[0] + direction[0] * best, origin[1] + direction[1] * best, origin[2] + direction[2] * best] };
   }
 
-  /** 가장 높이 솟은 점의 높이 (테스트·디버그) */
+  /** 가장 높이 솟은 점의 높이 (확인·디버그) */
   highest(): number {
     let top = -Infinity;
-    for (let p = 1; p < this.pos.length; p += 3) top = Math.max(top, this.pos[p]);
+    for (let p = 1; p < this.pos.length; p += 4) top = Math.max(top, this.pos[p]);
     return top;
   }
 
-  /** 가로·세로 이웃 거리가 쉬는 길이에서 가장 늘어난 비 (테스트: 1 둘레여야 천이 찢어지지 않는다) */
+  /** 가로·세로 이웃 거리가 쉬는 길이에서 가장 늘어난 비 (1 둘레여야 천이 찢어지지 않는다) */
   maxStretch(): number {
+    const { pos, count: n } = this;
     let worst = 0;
-    const { pos, ca, cb, restLength, stiffness } = this;
-    for (let c = 0; c < this.bendStart; c++) {
-      if (stiffness[c] < 1) continue;
-      const a = ca[c] * 3;
-      const b = cb[c] * 3;
-      worst = Math.max(worst, Math.hypot(pos[b] - pos[a], pos[b + 1] - pos[a + 1], pos[b + 2] - pos[a + 2]) / restLength[c]);
+    const gap = (a: number, b: number) => (worst = Math.max(worst, Math.hypot(pos[b] - pos[a], pos[b + 1] - pos[a + 1], pos[b + 2] - pos[a + 2]) / this.spacing));
+    for (let j = 0; j < n; j++) {
+      for (let i = 0; i < n; i++) {
+        const a = (j * n + i) * 4;
+        if (i < n - 1) gap(a, a + 4);
+        if (j < n - 1) gap(a, a + n * 4);
+      }
     }
     return worst;
   }
-}
-
-/** 천 위 자리마다 들어 올리는 몫 (0~1): 서로 어긋난 느린 물결 둘 */
-function liftWave(x: number, z: number): number {
-  return 0.5 + 0.25 * (Math.sin(x * 11.3 + z * 6.1) + Math.sin(z * 12.7 - x * 7.9 + 1.7));
-}
-
-function hashCell(x: number, y: number, z: number, size: number): number {
-  return ((Math.imul(x, 92837111) ^ Math.imul(y, 689287499) ^ Math.imul(z, 283923481)) >>> 0) & (size - 1);
 }
 
 /** 광선-삼각형 (Möller–Trumbore). 닿으면 거리, 아니면 `null` */

@@ -6,7 +6,7 @@ import type { ControlHint } from '../../runtime/ui/screenCard';
 import { ScreenPassList } from '../../lib/shading/post';
 import { add, cross, normalize, scale, sub, type Vec3 } from '../../lib/math/math';
 import type { ScreenPass } from '../../lib/render';
-import { CrumpleCloth } from './objects/cloth';
+import { ClothShape } from './objects/cloth';
 import { Hand, type HandPress } from './objects/hand';
 import { PressControls } from './press';
 import type { HoloGpuScene } from './graphics/gpu/holoGpuScene';
@@ -42,7 +42,7 @@ const FAR = 30;
 /**
  * 홀로그래피 천 (docs/content/holo.md): 바닥에 깔린 무지개빛 호일 천의 일부를 가까이 보고, 마우스로 끌어 구기고 편다.
  * 2026-12-22 사용자 요청으로 구체 들판 안의 홀로그램 들판(`?content=holo`)을 떼어 내 이 씬으로 바꿨다 (주소는 그대로).
- * 천은 CPU 위치 기반 시뮬레이션(`objects/cloth.ts`), 손은 `objects/hand.ts`, 그리기는 순수 WebGPU 길(`graphics/gpu/`)이다.
+ * 천은 GPU 위치 기반 시뮬레이션(`graphics/gpu/clothSim.ts`), 손은 `objects/hand.ts`, 그리기는 순수 WebGPU 길(`graphics/gpu/`)이다.
  */
 export const holoContent: ContentDefinition = {
   id: 'holo',
@@ -93,7 +93,7 @@ export function screenRay(camera: CameraView, x: number, y: number, aspect: numb
 }
 
 class HoloContent implements ContentInstance {
-  private readonly cloth = new CrumpleCloth();
+  private readonly cloth = new ClothShape();
   private readonly hand = new Hand();
   private readonly press: PressControls;
   private readonly input: Input;
@@ -124,7 +124,7 @@ class HoloContent implements ContentInstance {
     };
     graphics.setScreenPasses(chain());
     ctx.own(HOLO_TUNING.onChange(() => graphics.setScreenPasses(chain()), 'post', 'chain'));
-    this.debug = { cloth: this.cloth, hand: this.hand };
+    this.debug = { cloth: this.cloth, hand: this.hand, sim: this.scene.sim };
   }
 
   beforeStep(): void {
@@ -148,7 +148,7 @@ class HoloContent implements ContentInstance {
   }
 
   fixedStep(dt: number): void {
-    this.hand.step(this.cloth, dt, this.aimed);
+    this.scene.sim.advance(this.hand.step(this.cloth, dt, this.aimed));
     this.time += dt;
   }
 

@@ -64,12 +64,14 @@ struct VertexOut {
 
 @vertex
 fn vs(v: VertexIn) -> VertexOut {
-  let world = modelMatrix(v) * vec4f(v.position, 1.0);
+  // 꼭짓점의 자리는 (면 버퍼의 번호, uv)다
+  let k = u32(v.position.x + 0.5) * 2u;
+  let world = modelMatrix(v) * vec4f(surfaceBuffer[k].xyz, 1.0);
   var out: VertexOut;
   out.clip = frame.viewProjection * world;
   out.world = world.xyz;
-  out.normal = normalMatrix(v) * vertexNormal(v);
-  out.uv = vertexUv(v);
+  out.normal = normalMatrix(v) * surfaceBuffer[k + 1u].xyz;
+  out.uv = v.position.yz;
   return out;
 }
 
@@ -153,7 +155,8 @@ export const CLOTH_MATERIAL: MaterialType = {
     { name: 'sparkleAmount', type: 'f32', default: 0 },
     { name: 'sparkleIntensity', type: 'f32', default: 0 },
   ],
-  vertex: ['position', 'normal', 'uv'],
+  buffers: ['surface'],
+  vertex: ['position'],
   state: { cull: 'none' },
   shader: CLOTH_SHADER,
 };

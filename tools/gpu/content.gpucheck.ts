@@ -5,7 +5,7 @@ import type { FrameView } from '../../src/runtime/frame';
 import { materialsView } from '../../src/content/materials';
 import { spheresEnvironment } from '../../src/content/spheres';
 import { holoCamera, holoEnvironment } from '../../src/content/holo';
-import { CrumpleCloth } from '../../src/content/holo/objects/cloth';
+import { ClothShape } from '../../src/content/holo/objects/cloth';
 import { Hand } from '../../src/content/holo/objects/hand';
 import { fieldSpec, splitField } from '../../src/content/spheres/field';
 import { buildSphereField } from '../../src/content/spheres/objects/sphereField';
@@ -354,17 +354,19 @@ const dawn = await loadDawn();
  * 2026-12-22 구체 들판 안의 홀로그램 들판을 떼어 내 천 씬으로 바꿨다. 옛 시험 `holo`·`holo-close`·`holo-near`는 지웠다.
  */
 {
-  const cloth = new CrumpleCloth();
-  const hand = new Hand();
-  for (let s = 0; s < 180; s++) hand.step(cloth, 1 / 120, { mode: 'crumple', x: -0.1 + s * 0.001, z: 0 });
-  for (let s = 0; s < 120; s++) hand.step(cloth, 1 / 120, null);
   const view = (): FrameView => ({ camera: holoCamera(2), environment: holoEnvironment() });
   CASES.push({
     name: 'holo',
     view,
     async gpu(render) {
       const { HoloGpuScene } = await import('../../src/content/holo/graphics/gpu/holoGpuScene');
+      const cloth = new ClothShape();
+      const hand = new Hand();
       const scene = new HoloGpuScene(render, cloth);
+      // 맡긴 걸음을 다 풀 때까지 시험이 다시 그린다 (`pending`)
+      scene.sim.keepBacklog = true;
+      for (let s = 0; s < 180; s++) scene.sim.advance(hand.step(cloth, 1 / 120, { mode: 'crumple', x: -0.1 + s * 0.001, z: 0 }));
+      for (let s = 0; s < 120; s++) scene.sim.advance(hand.step(cloth, 1 / 120, null));
       return { sync: () => scene.sync(2) };
     },
   });
