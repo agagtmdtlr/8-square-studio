@@ -11,6 +11,7 @@ import { Matrix4, Ray } from '../../../../../lib/math';
 import { deskEditing } from '../../look/deskEditing';
 import type { MainCamera } from '../../cameraLayout';
 import { HOME_LIGHT_PAGES, TUNED } from '../../tuning';
+import { stageName } from '../../../../../lib/stageView';
 
 /** gpu 길 메인 페이지 보기와 그 장면 (실행 틀이 프레임마다 `scene.view()`로 그린다) */
 export interface GpuHomeView {
@@ -28,6 +29,9 @@ const FLASH_MS = 140;
  */
 export function createGpuHandheldView(render: RenderContext, box: HTMLElement, options: HandheldViewOptions, setPasses: (passes: ScreenPass[]) => void): GpuHomeView {
   const scene = new HomeGpuScene(render, options.title, undefined, { lcdCanvas: options.lcdCanvas, titleCanvas: options.titleCanvas });
+  const stage = stageName();
+  // 단계 보기: 창을 여는 단계면 연다
+  if (stage !== null) void import('../../../stages').then(({ STAGE_WINDOW }) => scene.nodes.room.window.drag(STAGE_WINDOW[stage] ?? 0));
   // 메인 페이지 캔버스는 문서에 붙어 있지 않다 (틀에 넣어야 크기를 재고 보인다)
   const canvas = render.gpu.canvas;
   canvas.classList.add('handheld-canvas');

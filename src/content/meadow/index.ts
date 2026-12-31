@@ -6,14 +6,16 @@ import type { FrameView } from '../../runtime/frame';
 import type { PlaySession } from '../../runtime/session';
 import { PlayScreen } from '../../runtime/ui/playScreen';
 import type { ControlHint } from '../../runtime/ui/screenCard';
-import { FirstPersonCamera } from './firstPersonCamera';
+import { FIRST_PERSON, FirstPersonCamera } from './firstPersonCamera';
 import type { MeadowFrameInput, MeadowGpuScene } from './graphics/gpu/meadowGpuScene';
 import type { CamcorderHudPass } from './graphics/gpu/camcorderHud';
 import type { TapePass } from './graphics/gpu/tapePass';
 import { MeadowScreenPasses } from './graphics/screenPasses';
+import { stageName } from '../../lib/stageView';
 import { MEADOW_CENTER } from './objects/meadowTerrain';
 import { Soundscape, type SoundInput } from './objects/soundscape';
 import { SoundSwitch } from './sound/soundSwitch';
+import { STAGE_PLAY, STAGE_START, type StagePlay } from './stages';
 import { TUNED } from './tuning';
 import { MEADOW_GROUND_COLOR, MeadowWorld } from './world';
 import type { ScreenPass } from '../../lib/render';
@@ -27,6 +29,9 @@ const CONTROLS: readonly ControlHint[] = [
   [['M'], '소리 켜고 끄기'],
   [['Esc'], '일시 정지'],
 ];
+
+/** 단계 보기에서 앞당겨 흐르는 걸음 (초) */
+const STAGE_STEP = 1 / 60;
 
 /** 그림 코드 (`preload`가 받는다) */
 let gpuGraphics: {
@@ -49,6 +54,7 @@ const loadShapes = (): Promise<MeadowShapes> =>
  */
 export const meadowContent: ContentDefinition = {
   id: 'meadow',
+  stages: () => import('./stages').then((m) => m.STAGES),
   async preload() {
     void loadShapes();
     if (!gpuGraphics) {
@@ -78,6 +84,7 @@ class MeadowContent implements ContentInstance {
   private readonly session: PlaySession;
   private readonly sound: SoundSwitch;
   private readonly soundscape = new Soundscape();
+  private readonly stage = stageName();
   private readonly controls: WalkFlyControls;
 
   readonly loaded: Promise<void>;
@@ -106,6 +113,16 @@ class MeadowContent implements ContentInstance {
     ctx.own(this.screen);
     graphics.setScreenPasses(this.screen.passes());
     this.screen.watch((passes) => graphics.setScreenPasses(passes));
+    if (this.stage !== null) this.openStage(STAGE_PLAY[this.stage] ?? STAGE_START);
+  }
+
+  /** 단계 보기: 시작하기 전에도 시간이 흐르고, 정한 때와 보는 쪽에서 연다 */
+  private openStage({ at, yaw, pitch, fov }: StagePlay): void {
+    if (fov !== undefined) FIRST_PERSON.fovDegrees = fov;
+    const pixels = Math.PI / 180 / FIRST_PERSON.lookSensitivity;
+    this.camera.applyLook(yaw * pixels, -pitch * pixels);
+    for (let t = 0; t < at; t += STAGE_STEP) this.world.fixedStep(STAGE_STEP, { direction: [0, 0, 0] });
+    this.camera.follow(this.world.player.position, 1);
   }
 
   beforeStep(): void {
@@ -121,6 +138,7 @@ class MeadowContent implements ContentInstance {
   }
 
   update(seconds: number, alpha: number): void {
+    if (this.stage !== null && !this.session.playing && seconds > 0) this.world.fixedStep(seconds, { direction: [0, 0, 0] });
     if (this.session.playing) this.camera.follow(this.world.interpolatedPlayerPosition(alpha), seconds);
   }
 

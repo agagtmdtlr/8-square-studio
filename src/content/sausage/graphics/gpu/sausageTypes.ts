@@ -22,6 +22,8 @@ export const CASING_MATERIAL: MaterialType = {
   ],
   vertex: ['position', 'normal'],
   optionalVertex: ['uv1'],
+  /** 기술 페이지의 단계 보기 (`stages.ts`) */
+  defines: ['VIEW_NORMAL', 'VIEW_FLAT', 'VIEW_SHADE'],
   shader: /* wgsl */ `
 const HIGHLIGHT_DIRECTION = vec3f(${HIGHLIGHT_DIRECTION.map(f).join(', ')});
 const HIGHLIGHT_ABOVE = ${f(HIGHLIGHT_ABOVE)};
@@ -44,8 +46,11 @@ fn vs(v: VertexIn) -> VertexOut {
 @fragment
 fn fs(input: VertexOut) -> @location(0) vec4f {
   let n = normalize(input.normal);
+  if (VIEW_NORMAL) { return vec4f(outputFromSrgb(n * 0.5 + 0.5), 1.0); }
+  if (VIEW_FLAT) { return vec4f(outputFromSrgb(material.body), 1.0); }
   let ndl = dot(n, frame.lightDirection);
   var color = mix(material.shade, material.body, smoothstep(material.shadeEdge - 0.01, material.shadeEdge + 0.01, ndl));
+  if (VIEW_SHADE) { return vec4f(outputFromSrgb(color), 1.0); }
   let viewNormal = normalize((frame.view * vec4f(n, 0.0)).xyz);
   let away = 1.0 - dot(viewNormal, HIGHLIGHT_DIRECTION);
   let spot = (1.0 - smoothstep(material.highlightSize * 0.9, material.highlightSize, away)) * step(HIGHLIGHT_ABOVE, input.restHeight);

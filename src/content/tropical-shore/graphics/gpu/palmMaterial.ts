@@ -81,7 +81,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   let ka = abs(k);
   // 잎살 빗살: 가운데 줄은 남기고 양쪽을 비스듬한 이빨로 파낸다
   let tooth = fract(s * 24.0 - ka * 2.0);
-  if (ka > 0.1 && tooth > 0.62 * (1.0 - 0.45 * ka)) { discard; }
+  if (ka > 0.1 && tooth > 0.62 * (1.0 - 0.45 * ka) && !VIEW_RIBBON) { discard; }
   if (s > 0.985) { discard; }
   let sunAz = -0.9;
   let lit = 0.5 + 0.5 * cos(az - sunAz);
@@ -107,6 +107,8 @@ export const PALM_MATERIAL: MaterialType = {
     { name: 'gold', type: 'vec3f', default: [0.78, 0.62, 0.28] },
   ],
   vertex: ['position', 'color'],
+  /** 기술 페이지의 단계 보기: 잎살을 파내지 않은 리본 */
+  defines: ['VIEW_RIBBON'],
   state: () => ({ bucket: 'cutout', cull: 'none' }),
   shader: SHADER,
 };

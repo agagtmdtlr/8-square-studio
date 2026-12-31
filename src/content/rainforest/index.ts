@@ -24,6 +24,7 @@ const loadForest = (): Promise<ForestData> =>
 /** 물 건너 거대한 우림과 작은 사람 (docs/content/rainforest.md) */
 export const rainforestContent: ContentDefinition = {
   id: 'rainforest',
+  stages: () => import('./stages').then((m) => m.STAGES),
   async preload() {
     void loadForest();
     if (!gpuGraphics) gpuGraphics = { scene: await import('./graphics/gpu/forestGpuScene') };

@@ -3,6 +3,7 @@ import { fetchClayYouth } from '../../lib/clay';
 import { add, mat4LookAt, mat4Multiply, mat4PerspectiveZO, normalize, scale, sub, type Vec3 } from '../../lib/math/math';
 import type { ScreenPass } from '../../lib/render';
 import { ScreenPassList } from '../../lib/shading/post';
+import { stageName } from '../../lib/stageView';
 import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../runtime/content';
 import { PointerControls } from '../../runtime/controls/pointerControls';
 import type { FrameView } from '../../runtime/frame';
@@ -74,6 +75,7 @@ let earlyBase: Promise<ArrayBuffer> | null = null;
 /** 다큐 인터뷰의 카메라 구도를 연습하는 스튜디오 (docs/content/interviewStudio.md) */
 export const interviewStudioContent: ContentDefinition = {
   id: 'interview-studio',
+  stages: () => import('./stages').then((m) => m.STAGES),
   async preload() {
     earlyBase = fetchPart('base');
     // 실패는 씬이 받아 알린다. 씬을 만들기 전에 실패해도 처리 안 된 오류로 남지 않게 한다
@@ -176,6 +178,12 @@ class InterviewStudio implements ContentInstance {
     const camera = pick('camera', SHOTS.length);
     if (camera !== null) this.director.select(camera, false);
     if (camera !== null || combo !== null || sample !== null || query.get('camera') === '0') this.started = true;
+    // 단계 보기는 서재에서 첫 카메라로 본 그림이다 (`stages.ts`)
+    if (stageName() !== null) {
+      this.stage.index = SETS.findIndex(({ key }) => key === 'study');
+      this.director.select(0, false);
+      this.started = true;
+    }
     // 시작하면 전체 보기에서 첫 카메라로 옮겨 간다
     ctx.own(
       ctx.session.subscribe((phase) => {

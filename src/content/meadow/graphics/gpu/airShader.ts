@@ -18,6 +18,9 @@ export function setAir(material: Material, time: number): Material {
   return material.set('airGlow', air.glow).set('airMist', air.mist).set('airZenith', air.zenith).set('airCeiling', air.ceiling).set('airTime', time * air.cloudSpeed);
 }
 
+/** 렌더링 단계 보기(`stages.ts`)에서 켜는 변형: 공기 없이, 법선, 잔디 격자, 돌풍 */
+export const MEADOW_VIEWS = ['VIEW_CLEAR', 'VIEW_NORMAL', 'VIEW_RING', 'VIEW_GUST'] as const;
+
 /**
  * 초원의 음영과 공기 (WGSL). 색은 화면 값(sRGB)에서 섞는다.
  * 안개는 셋을 곱한다: 거리만큼 짙어지는 연무(`frame.fog.y`가 길이), 낮은 곳에 고인 물안개, 말려 올라간 땅을 삼키는 구름.
@@ -66,6 +69,9 @@ fn airFog(world: vec3f) -> f32 {
 
 // 선형 색을 톤 매핑해 sRGB로 만들고 공기와 섞어 낸다
 fn meadowFinish(color: vec3f, world: vec3f, fogScale: f32) -> vec4f {
+  if (VIEW_CLEAR) {
+    return vec4f(outputFromSrgb(toDisplay(color)), 1.0);
+  }
   let air = airSky(normalize(world - frame.cameraPosition));
   return vec4f(outputFromSrgb(mix(toDisplay(color), air, airFog(world) * fogScale)), 1.0);
 }

@@ -18,6 +18,10 @@ fn vs(v: VertexIn) -> VertexOut {
   out.world = world.xyz;
   out.normal = normalMatrix(v) * vertexNormal(v);
   out.color = select(material.color, instanceColor(v), INSTANCE_COLOR);
+  if (VIEW_INSTANCE && INSTANCE_COLOR) {
+    // 인스턴스 번호마다 다른 색상
+    out.color = 0.55 + 0.4 * cos(6.2832 * (fract(f32(v.instanceIndex) * 0.618034) + vec3f(0.0, 0.33, 0.67)));
+  }
   return out;
 }
 
@@ -25,6 +29,9 @@ fn vs(v: VertexIn) -> VertexOut {
 fn fs(input: VertexOut) -> @location(0) vec4f {
   let n = normalize(input.normal);
   let ndl = dot(n, frame.lightDirection);
+  if (VIEW_NORMAL) { return vec4f(outputFromSrgb(n * 0.5 + 0.5), 1.0); }
+  if (VIEW_FLAT || VIEW_INSTANCE) { return vec4f(outputFromSrgb(input.color), 1.0); }
+  if (VIEW_LAMBERT) { return vec4f(outputFromSrgb(input.color * mix(material.shadeLevels.z, material.shadeLevels.x, max(ndl, 0.0))), 1.0); }
   var shaded = input.color * toonShade(ndl, material.shadeEdges, material.shadeLevels);
   let toCamera = normalize(frame.cameraPosition - input.world);
   shaded = mix(shaded, vec3f(1.0), toonRim(n, toCamera, ndl, 0.72, 0.2) * material.rim);

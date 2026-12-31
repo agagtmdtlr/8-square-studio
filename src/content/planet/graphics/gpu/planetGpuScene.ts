@@ -283,11 +283,10 @@ export class PlanetGpuScene {
     this.forestDirty = true;
   }
 
-  /** 튜닝 값을 빛·재질·그림자에 쓰고, 구름을 돌리고 배를 움직인다. 그리기 전에 부른다 */
-  sync(sunDirection: Vec3): void {
+  /** 튜닝 값을 빛·재질·그림자에 쓰고, 구름을 돌리고 배를 움직인다. 그리기 전에 부른다. `now`는 구름·배·물결의 시각(밀리초)이다 */
+  sync(sunDirection: Vec3, now = performance.now()): void {
     const l = TUNED.light;
     const shadow = TUNED.shadow;
-    const now = performance.now();
     // 움직이는 것(해·구름·배)의 그림자는 정한 횟수로만 다시 그린다 (매 프레임 4096²를 그리면 무겁다)
     const redraw = now - this.movedShadowAt >= 1000 / TUNED.clouds.shadowRate;
     if (redraw) this.movedShadowAt = now;

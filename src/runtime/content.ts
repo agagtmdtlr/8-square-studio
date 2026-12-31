@@ -1,3 +1,4 @@
+import type { StageSet } from '../lib/stageView';
 import type { FrameView } from './frame';
 import type { Input } from './input';
 import type { Owned } from './owned';
@@ -77,4 +78,6 @@ export interface ContentDefinition {
   /** `create` 전에 한 번 부른다. 그림 코드를 따로 내려받을 때 쓴다. 실행 틀이 기다린 뒤 `create`를 부른다 */
   preload?(): Promise<void>;
   create(ctx: RuntimeContext): ContentInstance;
+  /** 렌더링 단계 보기의 자료 (docs/content/tech.md). 주소에 `&stage=`가 있을 때만 받는다 */
+  readonly stages?: () => Promise<StageSet>;
 }

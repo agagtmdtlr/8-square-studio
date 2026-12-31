@@ -1,0 +1,33 @@
+{
+  "resources": {
+    "bone matrices": {"kind":"buffer","usage":["storage"],"bytes":256,"count":1,"uploaded":0,"frameUpload":0},
+    "box indices": {"kind":"buffer","usage":["index"],"bytes":160,"count":2,"uploaded":144,"frameUpload":0},
+    "box vertices": {"kind":"buffer","usage":["vertex"],"bytes":576,"count":2,"uploaded":576,"frameUpload":0},
+    "capsule indices": {"kind":"buffer","usage":["index"],"bytes":1088,"count":1,"uploaded":1080,"frameUpload":0},
+    "capsule vertices": {"kind":"buffer","usage":["vertex"],"bytes":1328,"count":1,"uploaded":1320,"frameUpload":0},
+    "frame uniforms": {"kind":"buffer","usage":["uniform"],"bytes":544,"count":1,"uploaded":544,"frameUpload":4},
+    "material palms": {"kind":"buffer","usage":["uniform"],"bytes":64,"count":1,"uploaded":64,"frameUpload":0},
+    "material shore ground": {"kind":"buffer","usage":["uniform"],"bytes":160,"count":1,"uploaded":160,"frameUpload":4},
+    "material walker shirt": {"kind":"buffer","usage":["uniform"],"bytes":16,"count":1,"uploaded":16,"frameUpload":0},
+    "material walker skin": {"kind":"buffer","usage":["uniform"],"bytes":16,"count":1,"uploaded":16,"frameUpload":0},
+    "material walker trousers": {"kind":"buffer","usage":["uniform"],"bytes":16,"count":1,"uploaded":16,"frameUpload":0},
+    "no backdrop": {"kind":"texture","usage":["sampled"],"format":"rgba8unorm","sizes":["1×1"],"count":1,"uploaded":4,"frameUpload":0},
+    "no shadow": {"kind":"texture","usage":["sampled","target"],"format":"depth32float","sizes":["1×1"],"count":1,"uploaded":0,"frameUpload":0},
+    "no sky occlusion": {"kind":"texture","usage":["sampled","target"],"format":"depth32float","sizes":["1×1"],"count":1,"uploaded":0,"frameUpload":0},
+    "object uniforms": {"kind":"buffer","usage":["uniform"],"bytes":16384,"count":1,"uploaded":16384,"frameUpload":1536},
+    "palm indices": {"kind":"buffer","usage":["index"],"bytes":1952,"count":1,"uploaded":1944,"frameUpload":0},
+    "palm vertices": {"kind":"buffer","usage":["vertex"],"bytes":8736,"count":1,"uploaded":8736,"frameUpload":0},
+    "panel shadow uniforms (none)": {"kind":"buffer","usage":["uniform"],"bytes":336,"count":1,"uploaded":336,"frameUpload":0},
+    "pass uniforms (no shadow)": {"kind":"buffer","usage":["uniform"],"bytes":80,"count":1,"uploaded":80,"frameUpload":0},
+    "scene depth": {"kind":"texture","usage":["target"],"format":"depth24plus","sizes":["1600×900"],"samples":4,"count":1,"uploaded":0,"frameUpload":0},
+    "scene msaa color": {"kind":"texture","usage":["target"],"format":"bgra8unorm-srgb","sizes":["1600×900"],"samples":4,"count":1,"uploaded":0,"frameUpload":0},
+    "shore plane indices": {"kind":"buffer","usage":["index"],"bytes":1612800,"count":1,"uploaded":1612800,"frameUpload":0},
+    "shore plane vertices": {"kind":"buffer","usage":["vertex"],"bytes":812656,"count":1,"uploaded":812652,"frameUpload":0},
+    "sky occlusion uniforms (none)": {"kind":"buffer","usage":["uniform"],"bytes":1296,"count":1,"uploaded":1296,"frameUpload":0},
+    "sphere indices": {"kind":"buffer","usage":["index"],"bytes":5760,"count":1,"uploaded":5760,"frameUpload":0},
+    "sphere vertices": {"kind":"buffer","usage":["vertex"],"bytes":6736,"count":1,"uploaded":6732,"frameUpload":0}
+  },
+  "passes": [
+    {"label":"scene","kind":"render","when":"frame","passes":1,"calls":6,"writes":["scene msaa color","(캔버스)","scene depth"]}
+  ]
+}

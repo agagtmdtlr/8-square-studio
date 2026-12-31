@@ -3,6 +3,7 @@ import type { CameraView, Environment, FrameView } from '../../runtime/frame';
 import type { Input } from '../../runtime/input';
 import { PlayScreen, type PlayScreenText } from '../../runtime/ui/playScreen';
 import type { ControlHint } from '../../runtime/ui/screenCard';
+import { stageName } from '../../lib/stageView';
 import { ScreenPassList } from '../../lib/shading/post';
 import { add, cross, normalize, scale, sub, type Vec3 } from '../../lib/math/math';
 import type { ScreenPass } from '../../lib/render';
@@ -10,6 +11,7 @@ import { ClothShape } from './objects/cloth';
 import { Hand, type HandPress } from './objects/hand';
 import { PressControls } from './press';
 import type { HoloGpuScene } from './graphics/gpu/holoGpuScene';
+import { stagePress } from './stages';
 import { HOLO_PASS_OPTIONS, HOLO_TUNING, TUNED } from './tuning';
 
 /** 그림 코드 (`preload`가 받는다) */
@@ -46,6 +48,7 @@ const FAR = 30;
  */
 export const holoContent: ContentDefinition = {
   id: 'holo',
+  stages: () => import('./stages').then((m) => m.STAGES),
   async preload() {
     if (!gpuGraphics) {
       const [scene, post] = await Promise.all([import('./graphics/gpu/holoGpuScene'), import('../../lib/shading/post/gpu')]);
@@ -103,9 +106,12 @@ class HoloContent implements ContentInstance {
   private aimed: HandPress | null = null;
   private flattenHeld = false;
   private time = 0;
+  /** 단계 보기에서는 시작하기 전에도 천을 구기고 시계를 돌린다 (`stages.ts`) */
+  private readonly stage = stageName();
+  private staged = 0;
   readonly debug: Readonly<Record<string, unknown>>;
 
-  constructor(ctx: RuntimeContext) {
+  constructor(private readonly ctx: RuntimeContext) {
     const graphics = ctx.graphics;
     ctx.own(new PlayScreen(ctx.session, SCREEN_TEXT, CONTROLS));
     this.press = ctx.own(new PressControls(ctx));
@@ -152,9 +158,18 @@ class HoloContent implements ContentInstance {
     this.time += dt;
   }
 
-  update(): void {
+  update(seconds: number): void {
+    if (this.stage !== null && this.ctx.session.phase === 'ready') this.play(this.stage, seconds);
     // 필름 룩의 그레인은 일시 정지해도 움직이게 실제 시계를 쓴다.
     this.passes.tick({ clock: (performance.now() / 1000) % 1000, scene: this.time });
+  }
+
+  private play(stage: string, seconds: number): void {
+    const dt = 1 / 120;
+    for (this.staged += Math.min(seconds, 1 / 30); this.staged >= dt - 1e-6; this.staged -= dt) {
+      this.aimed = stagePress(stage, this.time);
+      this.fixedStep(dt);
+    }
   }
 
   render(): FrameView {

@@ -5,6 +5,8 @@ import { WalkFlyControls } from '../../runtime/controls/walkFlyControls';
 import { PlayScreen, type PlayScreenText } from '../../runtime/ui/playScreen';
 import { FlyCamera } from '../../lib/camera/flyCamera';
 import { add, scale } from '../../lib/math/math';
+import { stageName } from '../../lib/stageView';
+import { STAGE_CAMERA, stageThrow } from './stages';
 import { TUNED } from './tuning';
 import { BoxStackWorld } from './world';
 
@@ -30,6 +32,7 @@ let gpuGraphics: typeof import('./graphics/gpu/boxStackGpuScene') | null = null;
  */
 export const boxStackContent: ContentDefinition = {
   id: 'box-stack',
+  stages: () => import('./stages').then((m) => m.STAGES),
   async preload() {
     gpuGraphics ??= await import('./graphics/gpu/boxStackGpuScene');
   },
@@ -60,7 +63,7 @@ class KeyPress {
 /** 놀이: 카메라, 공 던지기, 다시 쌓기, 물리 걸음. 그리기는 모른다 */
 class BoxStackPlay {
   private readonly controls: WalkFlyControls;
-  readonly camera = new FlyCamera([0, 5, 22]);
+  readonly camera: FlyCamera = new FlyCamera([0, 5, 22]);
   world: BoxStackWorld;
   private readonly throwKey: KeyPress;
   private readonly resetKey: KeyPress;
@@ -76,6 +79,11 @@ class BoxStackPlay {
     this.resetKey = new KeyPress(ctx.input, ['KeyR']);
     // 피라미드 쪽을 조금 내려다보며 시작한다.
     this.camera.pitch = -0.12;
+    if (stageName() !== null) {
+      this.camera = new FlyCamera(STAGE_CAMERA.position);
+      this.camera.yaw = STAGE_CAMERA.yaw;
+      this.camera.pitch = STAGE_CAMERA.pitch;
+    }
     this.world = new BoxStackWorld(TUNED.stack);
     ctx.own(() => this.world.dispose());
     this.debug = { camera: this.camera, world: () => this.world };
@@ -104,6 +112,19 @@ class BoxStackPlay {
     this.world.step(dt);
   }
 
+  private staged = 0;
+  private stagedSteps = 0;
+
+  /** 단계 보기: 고정 걸음으로 정해 둔 공을 던진다 (`stages.ts`) */
+  stageStep(stage: string, seconds: number): void {
+    const dt = PHYSICS_STEP_SECONDS;
+    for (this.staged += Math.min(seconds, 1 / 30); this.staged >= dt - 1e-6; this.staged -= dt) {
+      const ball = stageThrow(stage, this.stagedSteps++);
+      if (ball) this.world.throwBall(ball.from, ball.to);
+      this.world.step(dt);
+    }
+  }
+
   /** 이번 프레임의 카메라와 빛 */
   view(alpha: number): FrameView {
     const e = TUNED.environment;
@@ -126,6 +147,7 @@ class BoxStackPlay {
  */
 class SceneBoxStack implements ContentInstance {
   readonly debug: Readonly<Record<string, unknown>>;
+  private readonly stage = stageName();
 
   constructor(
     private readonly play: BoxStackPlay,
@@ -142,7 +164,10 @@ class SceneBoxStack implements ContentInstance {
     this.play.fixedStep(dt);
   }
 
-  update(): void {}
+  /** 단계 보기에서는 시작하지 않아도 정해 둔 공이 날아간다 */
+  update(seconds: number): void {
+    if (this.stage !== null) this.play.stageStep(this.stage, seconds);
+  }
 
   render(alpha: number): FrameView {
     this.view.sync(this.play.world, alpha);

@@ -32,7 +32,8 @@ export const TOON_MATERIAL: MaterialType = {
   ],
   vertex: ['position'],
   optionalVertex: ['normal'],
-  defines: ['DOUBLE_SIDED'],
+  /** VIEW_*는 기술 페이지의 단계 보기 (docs/content/tech.md): 고른 색, 법선, 인스턴스 번호, 끊기 전의 빛 */
+  defines: ['DOUBLE_SIDED', 'VIEW_FLAT', 'VIEW_NORMAL', 'VIEW_INSTANCE', 'VIEW_LAMBERT'],
   state: (material) => (doubleSided(material) ? { cull: 'none' } : {}),
   shader: toonSource,
 };
@@ -55,6 +56,13 @@ export const OUTLINE_MATERIAL: MaterialType = {
 };
 
 const d = PBR_DEFAULTS;
+
+/**
+ * 채널 보기의 번호 (`channel` 값, 셰이더 `channelColor`). CHANNEL_VIEW 변형을 켠 재질은 음영 대신 이 중간 값 하나를 그린다
+ * (기술 페이지와 디버그용, docs/content/tech.md). 변형이라 켜지 않은 재질에는 비용이 없다.
+ */
+export const PBR_CHANNELS = { base: 1, faceNormal: 2, normal: 3, roughness: 4, metallic: 5, shadow: 6, sky: 7, bounce: 8, panelShadow: 9, lightMask: 10 } as const;
+export type PbrChannel = keyof typeof PBR_CHANNELS;
 
 const doubleSided = (material: Material) => material.defines().some(([name, value]) => name === 'DOUBLE_SIDED' && value !== false);
 
@@ -129,12 +137,14 @@ export const PBR_MATERIAL: MaterialType = {
     { name: 'envMaxLod', type: 'f32', default: 8 },
     /** 직사광 가림 그림의 자리 (월드 → 그림 uv). LIGHT_MASK 변형을 켜야 읽는다 */
     { name: 'lightMaskMatrix', type: 'mat4x4f', default: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] },
+    /** 보여 줄 중간 값 (`PBR_CHANNELS`). CHANNEL_VIEW 변형을 켜야 읽는다 */
+    { name: 'channel', type: 'f32', default: 0 },
   ],
   textures: [{ name: 'map' }, { name: 'metalRough' }, { name: 'normalMap' }, { name: 'wear' }, { name: 'env', dimension: 'cube' }, { name: 'lightMask', sampler: SAMPLERS.linearClamp }],
   vertex: ['position'],
   optionalVertex: ['normal', 'uv', 'color', 'localPosition', 'localNormal'],
   batch: true,
-  defines: ['MAP', 'MAP_BUMP', 'METAL_ROUGH_MAP', 'NORMAL_MAP', 'SURFACE', 'WEAR', 'SHEEN', 'TRANSLUCENCY', 'ALPHA_TEST', 'DOUBLE_SIDED', 'ENV_MAP', 'LIGHT_MASK'],
+  defines: ['MAP', 'MAP_BUMP', 'METAL_ROUGH_MAP', 'NORMAL_MAP', 'SURFACE', 'WEAR', 'SHEEN', 'TRANSLUCENCY', 'ALPHA_TEST', 'DOUBLE_SIDED', 'ENV_MAP', 'LIGHT_MASK', 'CHANNEL_VIEW'],
   state: (material) => {
     const opacity = material.get('opacity');
     const cull: GPUCullMode = doubleSided(material) ? 'none' : 'back';

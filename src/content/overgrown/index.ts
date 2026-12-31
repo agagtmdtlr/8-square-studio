@@ -55,6 +55,7 @@ type OvergrownPass = ScreenPass;
  */
 export const overgrownContent: ContentDefinition = {
   id: 'overgrown',
+  stages: () => import('./stages').then((m) => m.STAGES),
   async preload() {
     if (!gpuGraphics) {
       const [scene, post] = await Promise.all([import('./graphics/gpu/overgrownGpuScene'), import('../../lib/shading/post/gpu')]);

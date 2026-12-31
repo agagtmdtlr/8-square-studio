@@ -158,6 +158,8 @@ describe('계층 규칙', () => {
       for (const spec of imports(source).filter((s) => s.startsWith('.'))) {
         // 추상화 보기는 콘텐츠 등록부 파일(objects.ts)을 가져온다 (아래 규칙)
         if (file.startsWith('./layout/') || file === './main.ts' || file === './editorMain.ts') continue;
+        // 기술 페이지 등록부는 방 씬의 기술 페이지 자료만 가져온다 (docs/content/tech.md)
+        if (file === './content/techPages.ts' && spec === './home/tech') continue;
         expect(resolve(file, spec), `${file} → ${spec}`).not.toMatch(/^\.\/content\/home(\/|$)/);
       }
     }

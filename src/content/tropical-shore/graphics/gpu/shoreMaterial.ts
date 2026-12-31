@@ -41,6 +41,14 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   let uv = rsCoords(p);
   let u = uv.x;
   let v = uv.y;
+  if (VIEW_COORDS) {
+    // 해안선 좌표: 10m마다 줄, 바다는 푸르게 뭍은 누렇게
+    let line = min(fract(uv / 10.0), 1.0 - fract(uv / 10.0)) * 10.0;
+    let grid = smoothstep(0.35, 0.1, min(line.x, line.y));
+    let ground = mix(vec3f(0.16, 0.36, 0.55), vec3f(0.86, 0.76, 0.55), step(0.0, v)) * (0.75 + 0.25 * fract(u / 20.0));
+    return vec4f(outputFromSrgb(mix(ground, vec3f(1.0), max(grid * 0.6, smoothstep(0.7, 0.3, abs(v))))), 1.0);
+  }
+  if (VIEW_NORMAL) { return vec4f(outputFromSrgb(normalize(input.normal) * 0.5 + 0.5), 1.0); }
   let coarse = fbm3(vec3f(p * 0.07, 1.0));
   let mid = fbm3(vec3f(p * 0.45, 3.0));
   let fine = fbm3(vec3f(p * 2.4, 7.0));
@@ -101,6 +109,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
       wash += band;
       foam += band * (0.2 * sheet * (0.4 + 0.6 * near) + 0.14 * cells + 0.1 * speck) * material.foamAmount;
     }
+    if (VIEW_BASE) { foam = 0.0; wash = 0.0; face = 0.0; ridge = 0.0; lit = 0.0; shade = 0.0; }
     wash = clamp(wash, 0.0, 1.0);
     // 물가 가까운 얕은 물: 옅은 청록 위로 결 무늬
     let inner = smoothstep(size * 1.6, 1.0, d);
@@ -119,10 +128,13 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
       foam += smoothstep(0.42, 0.0, abs(d - off)) * (0.85 - 0.2 * f32(j)) * smoothstep(0.35, 0.65, mid + 0.15 * fine) * material.foamAmount;
     }
     foam = clamp(foam + rim * 0.95, 0.0, 1.0);
+    if (VIEW_FOAM) { return vec4f(outputFromSrgb(vec3f(foam)), 1.0); }
+    if (VIEW_BASE || VIEW_WAVES) { foam = 0.0; }
     water = mix(water, material.wetSand * vec3f(0.9, 1.0, 0.95), smoothstep(4.5, 0.0, d) * 0.4);
     col = mix(water, material.foam * (0.9 + 0.12 * fine), foam);
   } else {
     // ---- 뭍 ----
+    if (VIEW_FOAM) { return vec4f(outputFromSrgb(vec3f(0.0)), 1.0); }
     let h = input.world.y;
     var sand = material.sand * (1.02 + 0.14 * (mid - 0.5) + 0.06 * (fine - 0.5));
     sand = mix(sand, material.sand * vec3f(1.04, 1.0, 0.9), smoothstep(0.55, 0.8, coarse) * 0.5);
@@ -195,5 +207,7 @@ export const SHORE_MATERIAL: MaterialType = {
   name: 'shore.ground',
   params: GROUND_PARAMS,
   vertex: ['position'],
+  /** 기술 페이지의 단계 보기 (`stages.ts`) */
+  defines: ['VIEW_COORDS', 'VIEW_NORMAL', 'VIEW_BASE', 'VIEW_WAVES', 'VIEW_FOAM'],
   shader: SHADER,
 };

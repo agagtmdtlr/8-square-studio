@@ -1,3 +1,4 @@
+import { stageName } from '../../lib/stageView';
 import type { PlayPhase, PlaySession } from '../session';
 import { ScreenCard, type ControlHint } from './screenCard';
 
@@ -15,6 +16,7 @@ export const WALK_SCREEN_TEXT: PlayScreenText = {
  * 시작·멈춤 화면 모듈 (결정 R4: 실행 틀은 상태만 갖고 화면은 콘텐츠가 고른다).
  * 놀이 상태를 받아 가운데 카드(`#screen`: 안내, 조작 안내, 단추, "메인으로")를 바꾼다.
  * 카드 단추는 지금 상태에서 플레이로 가고(`session.play()`), Esc는 멈춘다.
+ * 렌더링 단계 보기(`?stage=`)에서는 카드를 띄우지 않고, 캔버스를 누르면 플레이한다 (기술 페이지 안에 작게 띄운 장면).
  * 포인터 잠금 중의 Esc는 브라우저가 잠금을 풀며 처리하고, 조작 모듈이 잠금 풀림으로 멈춘다.
  */
 export class PlayScreen {
@@ -27,16 +29,23 @@ export class PlayScreen {
     /** 걷기가 아닌 조작의 안내. 없으면 index.html의 걷기 안내를 그대로 쓴다 */
     controls?: readonly ControlHint[],
   ) {
-    if (controls) this.card.setControls(controls);
     const onAction = () => session.play();
     const onKey = (event: KeyboardEvent) => {
       if (event.code === 'Escape') session.pause();
     };
-    this.card.action.addEventListener('click', onAction);
     window.addEventListener('keydown', onKey);
+    this.stops.push(() => window.removeEventListener('keydown', onKey));
+    if (stageName() !== null) {
+      this.card.hide();
+      const canvas = document.getElementById('game');
+      canvas?.addEventListener('click', onAction);
+      this.stops.push(() => canvas?.removeEventListener('click', onAction));
+      return;
+    }
+    if (controls) this.card.setControls(controls);
+    this.card.action.addEventListener('click', onAction);
     this.stops.push(
       () => this.card.action.removeEventListener('click', onAction),
-      () => window.removeEventListener('keydown', onKey),
       session.subscribe((phase) => this.show(phase)),
     );
     this.show(session.phase);

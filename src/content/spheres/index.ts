@@ -5,6 +5,7 @@ import { PointerControls, type Tap } from '../../runtime/controls/pointerControl
 import { PlayScreen, WALK_SCREEN_TEXT, type PlayScreenText } from '../../runtime/ui/playScreen';
 import { FlyCamera } from '../../lib/camera/flyCamera';
 import { add, scale, type Vec3 } from '../../lib/math/math';
+import { stageName } from '../../lib/stageView';
 import { AimDot } from './aimDot';
 import type { CullStats } from './graphics/cullView';
 import { SpheresDebug } from './graphics/debugPanel';
@@ -15,6 +16,7 @@ import { BurstThread } from './objects/burstThread';
 import type { BurstPhysics } from './objects/burstPhysics';
 import { buildSphereField, type SphereField } from './objects/sphereField';
 import { PointerWake } from './objects/wake';
+import { OUTSIDE, STAGE_BURST, STAGE_CAMERA, STAGE_PLAY, stagePointer } from './stages';
 import { SPHERES_TUNING, TUNED } from './tuning';
 
 const SCREEN_TEXT: PlayScreenText = {
@@ -29,8 +31,8 @@ interface FieldParts {
   burst: BurstPool;
 }
 
-/** 충돌은 워커에서 푼다. 워커가 없는 자리(브라우저 밖 확인 도구)에서는 바로 푼다 */
-const ENGINE = typeof Worker === 'undefined' ? undefined : (...args: ConstructorParameters<typeof BurstPhysics>) => new BurstThread(args[0], args[1], args[2] ?? []);
+/** 충돌은 워커에서 푼다. 워커가 없는 자리(브라우저 밖 확인 도구)와 늘 같은 순간을 찍는 단계 보기에서는 바로 푼다 */
+const ENGINE = typeof Worker === 'undefined' || stageName() !== null ? undefined : (...args: ConstructorParameters<typeof BurstPhysics>) => new BurstThread(args[0], args[1], args[2] ?? []);
 
 /** 튜닝 값으로 들판을 뿌리고 빈 폭발 자리를 잡는다 */
 function buildField(): FieldParts {
@@ -61,6 +63,7 @@ interface FieldView {
  */
 export const spheresContent: ContentDefinition = {
   id: 'spheres',
+  stages: () => import('./stages').then((m) => m.STAGES),
   async preload() {
     gpuGraphics ??= await import('./graphics/gpu/spheresGpuScene');
   },
@@ -85,7 +88,7 @@ export function spheresEnvironment(): Environment {
 class SpheresContent implements ContentInstance {
   private readonly controls: WalkFlyControls;
   // 공간 한쪽 바깥에서 가운데를 보고 시작한다.
-  private readonly camera = new FlyCamera([0, 0, TUNED.field.halfSize + 40]);
+  private camera = new FlyCamera([0, 0, TUNED.field.halfSize + 40]);
   private readonly pointer: PointerControls;
   private readonly canvas: HTMLCanvasElement;
   private field: FieldParts;
@@ -95,9 +98,13 @@ class SpheresContent implements ContentInstance {
   private time = 0;
   /** 그린 인스턴스 수와 컬링 단추 (공용 디버그 패널에 붙는다) */
   private readonly panel: SpheresDebug;
+  /** 단계 보기에서는 시작하기 전에도 시간이 흐르고, 단계가 정한 일을 한다 (`stages.ts`) */
+  private readonly stage = stageName();
+  private readonly staging = STAGE_PLAY[this.stage ?? ''] ?? {};
+  private staged = 0;
   readonly debug: Readonly<Record<string, unknown>>;
 
-  constructor(ctx: RuntimeContext) {
+  constructor(private readonly ctx: RuntimeContext) {
     // 시작·멈춤 화면과 나는 조작 (앞뒤·옆·위아래 Q/E·Shift·시점)
     ctx.own(new PlayScreen(ctx.session, SCREEN_TEXT));
     this.controls = ctx.own(new WalkFlyControls(ctx));
@@ -107,6 +114,12 @@ class SpheresContent implements ContentInstance {
     this.field = buildField();
     ctx.own({ dispose: () => this.field.burst.dispose() });
     this.view = gpuView(ctx, this.field, this.wake);
+    if (this.stage !== null && !this.staging.outside) {
+      this.camera = new FlyCamera(STAGE_CAMERA.position);
+      this.camera.yaw = STAGE_CAMERA.yaw;
+      this.camera.pitch = STAGE_CAMERA.pitch;
+    }
+    if (this.staging.culling === false) this.view.culling = false;
     // 배치 값을 편집기에서 바꾸면 새로 뿌린다. 도는 빠르기(spinMax)는 다시 뿌리지 않고 다음 프레임에 보인다.
     const scatter = () => {
       this.field.burst.dispose();
@@ -143,7 +156,7 @@ class SpheresContent implements ContentInstance {
   }
 
   /** 화면의 한 점이 가리키는 월드 방향 */
-  private aim(at: Tap): Vec3 {
+  private aim(at: Pick<Tap, 'x' | 'y'>): Vec3 {
     const { fovDegrees, far } = TUNED.environment;
     const aspect = Math.max(1, this.canvas.clientWidth) / Math.max(1, this.canvas.clientHeight);
     return aimDirection(this.camera.view(1, fovDegrees, far), at.x, at.y, aspect);
@@ -164,8 +177,23 @@ class SpheresContent implements ContentInstance {
     burst.explode(add(eye, scale(direction, distance)), TUNED.burst);
   }
 
-  update(): void {
+  update(seconds: number): void {
+    if (this.stage !== null && this.ctx.session.phase === 'ready') this.stageStep(seconds);
     this.panel.frame();
+  }
+
+  /** 단계 보기: 고정 걸음으로 시간을 보내며 포인터로 쓸거나 터뜨린다 */
+  private stageStep(seconds: number): void {
+    const dt = 1 / 120;
+    for (this.staged += Math.min(seconds, 1 / 30); this.staged >= dt - 1e-6; this.staged -= dt) {
+      const before = this.time;
+      this.time += dt;
+      this.field.burst.step(dt);
+      if (this.staging.wake) this.wake.step(dt, this.camera.position, this.aim(stagePointer(this.time)), TUNED.wake.seconds);
+      if (this.staging.burst && before < STAGE_BURST.at && this.time >= STAGE_BURST.at) {
+        this.field.burst.explode(add(this.camera.position, scale(this.camera.look, STAGE_BURST.distance)), TUNED.burst);
+      }
+    }
   }
 
   render(alpha: number) {
@@ -174,7 +202,8 @@ class SpheresContent implements ContentInstance {
     this.field.burst.update();
     this.view.sync(view, this.time);
     return {
-      camera: view,
+      // 밖에서 볼 때도 컬링은 들판 안 카메라로 한다
+      camera: this.staging.outside ? { ...view, ...OUTSIDE } : view,
       environment: spheresEnvironment(),
     };
   }

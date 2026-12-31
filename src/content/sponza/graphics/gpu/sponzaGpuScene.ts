@@ -6,10 +6,11 @@ import { isLowQuality } from '../../../../lib/gpu/quality';
 import type { Vec3 } from '../../../../lib/math/math';
 import { ShadowFeature, SkyOcclusionFeature, type RenderContext } from '../../../../lib/render';
 import { Material, Mesh, Node, Scene, SceneLights } from '../../../../lib/scene';
-import { installShading } from '../../../../lib/shading/wgsl';
+import { installShading, PBR_CHANNELS } from '../../../../lib/shading/wgsl';
 import type { ImageTexture, TextureImage } from '../../../../lib/texture';
 import type { CameraView, FrameView } from '../../../../runtime/frame';
 import { GI, GI_LOW, giEnabled, OCCLUSION_TILE, SHADOW_SIZE, skyDirections } from '../../look';
+import type { SponzaStage } from '../../stages';
 import { TUNED } from '../../tuning';
 import { Shelter } from '../../objects/shelter';
 import type { WeatherFrame } from '../../objects/weather';
@@ -53,6 +54,8 @@ export interface SponzaGpuOptions {
   readonly decode: ImageDecoder | null;
   /** 바람에 움직이는 천 (`?cloth=off`·움직임 줄이기면 끈다) */
   readonly cloth: boolean;
+  /** 렌더링 단계 보기 (`?stage=`). 없으면 평소 장면 */
+  readonly stage?: SponzaStage | null;
   readonly onError: (error: unknown) => void;
 }
 
@@ -105,11 +108,13 @@ export class SponzaGpuScene {
   /** `advance`로 흐른 시간의 합 (초) */
   private elapsed = 0;
   private disposed = false;
+  private readonly stage: SponzaStage | null;
 
   constructor(
     private readonly render: RenderContext,
     options: SponzaGpuOptions,
   ) {
+    this.stage = options.stage ?? null;
     installShading(render);
     for (const type of [...SPONZA_TYPES, ...RAIN_TYPES]) render.materials.register(type);
     render.lights = this.lights;
@@ -352,6 +357,7 @@ export class SponzaGpuScene {
     const level = luminance(above);
     const cloudLight = above.map((v) => (mix(1, v / level, 0.5) * level) / FULL_DAYLIGHT);
     const clouded = (c: readonly number[], k: number): Vec3 => [c[0] * cloudLight[0] * k, c[1] * cloudLight[1] * k, c[2] * cloudLight[2] * k];
+    const { stage } = this;
     const sunLight = scale(daylight.sun, e.sunIntensity * mix(1, r.sunKeep, cloudy));
     const clearSky = scale(daylight.sky, e.sunIntensity * e.ambientIntensity);
     const skyLight = clearSky.map((v, c) => mix(v, clouded(r.skyColor, r.ambientIntensity)[c], cloudy)) as [number, number, number];
@@ -360,12 +366,16 @@ export class SponzaGpuScene {
     // 아침·저녁과 비에는 카메라를 연다: 마당이 받는 빛이 줄어든 만큼의 일부(`adapt`)를 되돌린다. 마당과 회랑의 밝기 비는 그대로다
     const outside = luminance(sunLight.map((v, c) => v * Math.max(sun[1], 0) + skyLight[c]));
     const exposure = e.exposure * (Math.max(1, (FULL_DAYLIGHT * e.sunIntensity) / Math.max(outside, 1e-3)) ** e.adapt);
-    this.lights.setSun(sun, sunLight).setAmbient(skyLight, groundLight);
+    // 단계 보기는 빛을 끄기만 한다. 노출과 간접광 계산은 평소 빛을 그대로 쓴다
+    this.lights.setSun(sun, stage?.sun === false ? DARK : sunLight);
+    if (stage?.sky === false) this.lights.setAmbient(DARK, DARK);
+    else this.lights.setAmbient(skyLight, groundLight);
     const b = this.bounds ?? WARM_BOUNDS;
     const shadow = { center: b.center, radius: b.radius, distance: b.radius * 2, range: [b.radius * 0.5, b.radius * 3.5] as const, bias: m.shadowBias, normalBias: m.shadowNormalBias, softness: 1.5 };
-    if (JSON.stringify(this.lights.sun.shadow) !== JSON.stringify(shadow)) this.lights.setShadow(shadow);
+    if (stage?.shadow === false) this.lights.setShadow(null);
+    else if (JSON.stringify(this.lights.sun.shadow) !== JSON.stringify(shadow)) this.lights.setShadow(shadow);
     this.gi?.setLighting({ sunDirection: sun, sun: sunLight, sky: skyLight, lift: TUNED.gi.lift, through: TUNED.gi.through });
-    this.occlusion.setReading(m.occlusionBias, m.occlusionStrength);
+    this.occlusion.setReading(m.occlusionBias, stage?.occlusion === false ? 0 : m.occlusionStrength);
     for (const material of [...this.materials, ...this.mirrors]) material.set('exposure', exposure).set('normalScale', m.normalScale);
     const film = this.showFilm(view.camera, weather);
     const films = this.floors.map((floor) => floor.film.material);
@@ -388,7 +398,8 @@ export class SponzaGpuScene {
     const { gi } = this;
     for (const material of [...this.materials, ...films, ...this.mirrors]) {
       if (gi) material.setBuffer('probes', gi.probes).set('giMin', [...gi.probeMin]).set('giSpacing', gi.spacing).set('giSize', [...gi.probeSize]);
-      material.set('giStrength', gi?.ready ? TUNED.gi.strength : 0);
+      material.set('giStrength', gi?.ready && stage?.gi !== false ? TUNED.gi.strength : 0);
+      if (stage?.channel) material.define('CHANNEL_VIEW', true).set('channel', PBR_CHANNELS[stage.channel]);
     }
     this.materials.forEach((material, index) => sponzaClothKind(index) && material.set('giThrough', TUNED.gi.through));
     this.rain.sync(weather, scale(skyLight, exposure));
@@ -401,6 +412,7 @@ export class SponzaGpuScene {
     }
     const radius = (e.sunDiscDegrees * Math.PI) / 180;
     this.skyMesh.setPosition(view.camera.position[0], view.camera.position[1], view.camera.position[2]);
+    this.skyMesh.visible = stage?.sky !== false && !stage?.channel;
     this.sky
       .setBuffer('skyTable', this.atmosphere.table)
       .set('cloudZenith', clouded(r.skyZenith.map(linear), r.skyBrightness * exposure))
@@ -467,6 +479,7 @@ const SUN_INTERVAL = 33;
 const FULL_DAYLIGHT = 0.92;
 /** 간접광 없이 그릴 때, 땅이 받은 빛 가운데 둘레로 고르게 되비친다고 보는 몫 */
 const PLAIN_BOUNCE = 0.07;
+const DARK: Vec3 = [0, 0, 0];
 const luminance = (c: readonly number[]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 /** sRGB 화면값 → 선형 */
 const linear = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);

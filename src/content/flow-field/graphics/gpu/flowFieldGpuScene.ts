@@ -20,6 +20,8 @@ export class FlowFieldGpuScene {
   readonly scene = new Scene('flow-field');
   readonly particles: FieldParticles;
   arrowsVisible: boolean = TUNED.arrows.visible;
+  /** 가운데 한 장(z = 0)의 화살표만 놓는다 (단계 보기) */
+  arrowSlice = false;
   private readonly streaks: Mesh;
   private readonly arrows: InstanceSet;
   /** 화살표를 마지막으로 놓은 때의 필드 판과 튜닝 값 */
@@ -78,12 +80,15 @@ export class FlowFieldGpuScene {
     const key = `${this.fields.name}/${this.fields.changing}/${this.fields.blend}/${perAxis}/${size}`;
     if (key === this.arrowsKey) return;
     this.arrowsKey = key;
-    this.arrows.setCount(perAxis ** 3);
+    const layers = this.arrowSlice ? 1 : perAxis;
+    const count = perAxis ** 2 * layers;
+    this.arrows.setCount(count);
     const { min, max } = BOUNDS;
-    for (let i = 0; i < perAxis ** 3; i++) {
+    for (let i = 0; i < count; i++) {
       const at = [i % perAxis, Math.floor(i / perAxis) % perAxis, Math.floor(i / perAxis ** 2)];
       // 상자 면에 붙지 않게 칸 가운데에 놓는다
-      const position = at.map((n, k) => min[k] + ((max[k] - min[k]) * (n + 0.5)) / perAxis) as unknown as Vec3;
+      const position = at.map((n, k) => min[k] + ((max[k] - min[k]) * (n + 0.5)) / perAxis) as [number, number, number];
+      if (this.arrowSlice) position[2] = 0;
       const v = this.fields.sample(position);
       const l = length(v);
       const direction: Vec3 = l > 1e-5 ? scale(v, 1 / l) : [0, 1, 0];

@@ -1,0 +1,40 @@
+{
+  "resources": {
+    "bloom down *": {"kind":"texture","usage":["sampled","target"],"format":"rgba16float","sizes":["800×450","25×15"],"count":6,"uploaded":0,"frameUpload":0},
+    "bloom up *": {"kind":"texture","usage":["sampled","target"],"format":"rgba16float","sizes":["800×450","50×29"],"count":5,"uploaded":0,"frameUpload":0},
+    "bloom.composite params": {"kind":"buffer","usage":["uniform"],"bytes":32,"count":1,"uploaded":32,"frameUpload":0},
+    "bloom.down params": {"kind":"buffer","usage":["uniform"],"bytes":160,"count":5,"uploaded":160,"frameUpload":0},
+    "bloom.prefilter params": {"kind":"buffer","usage":["uniform"],"bytes":32,"count":1,"uploaded":32,"frameUpload":0},
+    "bloom.up params": {"kind":"buffer","usage":["uniform"],"bytes":160,"count":5,"uploaded":160,"frameUpload":0},
+    "bone matrices": {"kind":"buffer","usage":["storage"],"bytes":256,"count":1,"uploaded":0,"frameUpload":0},
+    "field particles state": {"kind":"buffer","usage":["storage"],"bytes":5120000,"count":1,"uploaded":0,"frameUpload":0},
+    "field particles step": {"kind":"buffer","usage":["uniform"],"bytes":208,"count":1,"uploaded":208,"frameUpload":3},
+    "field particles surface": {"kind":"buffer","usage":["storage"],"bytes":2560000,"count":1,"uploaded":0,"frameUpload":0},
+    "frame uniforms": {"kind":"buffer","usage":["uniform"],"bytes":544,"count":1,"uploaded":544,"frameUpload":4},
+    "hdrCamera adapt *": {"kind":"texture","usage":["sampled","target"],"format":"rgba16float","sizes":["1×1"],"count":2,"uploaded":0,"frameUpload":0},
+    "hdrCamera.finish params": {"kind":"buffer","usage":["uniform"],"bytes":64,"count":1,"uploaded":64,"frameUpload":0},
+    "material particle streaks": {"kind":"buffer","usage":["uniform"],"bytes":128,"count":1,"uploaded":128,"frameUpload":0},
+    "no backdrop": {"kind":"texture","usage":["sampled"],"format":"rgba8unorm","sizes":["1×1"],"count":1,"uploaded":4,"frameUpload":0},
+    "no shadow": {"kind":"texture","usage":["sampled","target"],"format":"depth32float","sizes":["1×1"],"count":1,"uploaded":0,"frameUpload":0},
+    "no sky occlusion": {"kind":"texture","usage":["sampled","target"],"format":"depth32float","sizes":["1×1"],"count":1,"uploaded":0,"frameUpload":0},
+    "object uniforms": {"kind":"buffer","usage":["uniform"],"bytes":16384,"count":1,"uploaded":16384,"frameUpload":256},
+    "panel shadow uniforms (none)": {"kind":"buffer","usage":["uniform"],"bytes":336,"count":1,"uploaded":336,"frameUpload":0},
+    "pass uniforms (no shadow)": {"kind":"buffer","usage":["uniform"],"bytes":80,"count":1,"uploaded":80,"frameUpload":0},
+    "post bloom": {"kind":"texture","usage":["sampled","target"],"format":"rgba16float","sizes":["1600×900"],"count":1,"uploaded":0,"frameUpload":0},
+    "scene color": {"kind":"texture","usage":["sampled","target"],"format":"rgba16float","sizes":["1600×900"],"count":1,"uploaded":0,"frameUpload":0},
+    "scene depth": {"kind":"texture","usage":["target"],"format":"depth24plus","sizes":["1600×900"],"samples":4,"count":1,"uploaded":0,"frameUpload":0},
+    "scene msaa color": {"kind":"texture","usage":["target"],"format":"rgba16float","sizes":["1600×900"],"samples":4,"count":1,"uploaded":0,"frameUpload":0},
+    "sky occlusion uniforms (none)": {"kind":"buffer","usage":["uniform"],"bytes":1296,"count":1,"uploaded":1296,"frameUpload":0},
+    "streak quad vertices": {"kind":"buffer","usage":["vertex"],"bytes":80,"count":1,"uploaded":72,"frameUpload":0},
+    "vector field": {"kind":"buffer","usage":["storage"],"bytes":13409808,"count":1,"uploaded":13409808,"frameUpload":0}
+  },
+  "passes": [
+    {"label":"particles","kind":"compute","when":"frame","passes":1,"calls":1,"writes":["field particles state","field particles surface"]},
+    {"label":"scene","kind":"render","when":"frame","passes":1,"calls":1,"writes":["scene msaa color","scene color","scene depth"]},
+    {"label":"bloom.prefilter","kind":"render","when":"frame","passes":1,"calls":1,"writes":["bloom down *"]},
+    {"label":"bloom.down","kind":"render","when":"frame","passes":5,"calls":5,"writes":["bloom down *"]},
+    {"label":"bloom.up","kind":"render","when":"frame","passes":5,"calls":5,"writes":["bloom up *"]},
+    {"label":"bloom.composite","kind":"render","when":"frame","passes":1,"calls":1,"writes":["post bloom"]},
+    {"label":"hdrCamera.finish","kind":"render","when":"frame","passes":1,"calls":1,"writes":["(캔버스)"]}
+  ]
+}

@@ -1,8 +1,9 @@
 import { showBootCover } from './content/home/bootCover';
 import { startHomeResources } from './content/home/homeResources';
 import { HOME_CONTENT_ID, ROOM_CONTENT_ID, contentIdOf, isInContentFrame, modernizeContentUrl, routeHomeLinksToParent } from './lib/contentFrame';
-import { showHomeMenu } from './lib/contentFrame/homeButton';
-import { loadTrace, showFrameCounter } from './lib/profiler';
+import { showHomeMenu, showTechLink } from './lib/contentFrame/homeButton';
+import { currentVersion, loadTrace, showFrameCounter } from './lib/profiler';
+import { stageName } from './lib/stageView';
 import type { App } from './runtime/app';
 import './style.css';
 
@@ -26,6 +27,19 @@ const installEditor = (contentId: string, app: App): void => {
     );
 };
 
+/** 주소가 `?tech=<콘텐츠 id>`면 그 작품의 기술 페이지를 연다 (docs/content/tech.md). GPU와 실행 틀을 쓰지 않는 문서다 */
+async function openTech(): Promise<boolean> {
+  const id = new URLSearchParams(window.location.search).get('tech');
+  if (id === null) return false;
+  const { TECH_PAGES } = await import('./content/techPages');
+  if (!Object.hasOwn(TECH_PAGES, id)) return false;
+  document.documentElement.classList.add('is-tech');
+  const [page, { openTechPage }] = await Promise.all([TECH_PAGES[id](), import('./lib/techPage')]);
+  const version = currentVersion();
+  openTechPage(document.body, page, { repository: `https://github.com/agagtmdtlr/8-square-studio/blob/${version && !version.dev ? version.commit : 'main'}` });
+  return true;
+}
+
 /**
  * 주소의 `?content=<id>` 콘텐츠를 실행 틀(`runtime/`)에 올린다. 없으면 진입 콘텐츠인 메인 페이지(`studio`, `src/content/home/studio/`)를 연다.
  * 등록부(`content/index.ts`)는 연 콘텐츠의 코드만 내려받는다 (메인 페이지는 씬 코드를 받지 않는다).
@@ -40,6 +54,7 @@ const installEditor = (contentId: string, app: App): void => {
  * 대신 배포 사이트에는 룩 값만 바꿔 보는 룩 패널(`lib/lookPanel`, 디버그 패널의 `look` 단추)을 붙인다 (2026-12-21 사용자 요청).
  */
 async function main(): Promise<void> {
+  if (await openTech()) return;
   if (isInContentFrame()) routeHomeLinksToParent();
   const modern = modernizeContentUrl(window.location.href);
   if (modern) history.replaceState(history.state, '', modern);
@@ -48,7 +63,14 @@ async function main(): Promise<void> {
   // 왼쪽 위에 지금 프레임 수와 디버그 패널을 띄운다 (2026-12-06 사용자 요청, 배포 사이트에도).
   // 메인 페이지는 숨긴 채 열고 F2로 켠다 (2026-12-31 사용자 요청: 프로파일러는 작품에서 주로 쓴다).
   showFrameCounter({ startHidden: isHome });
-  if (!isHome) showHomeMenu();
+  // 기술 페이지 안에 띄운 단계 보기(`&stage=`)에는 돌아가기 단추가 바깥에 있다
+  if (stageName() !== null) document.documentElement.classList.add('is-stage');
+  else if (!isHome) {
+    showHomeMenu();
+    void import('./content/techPages').then(({ TECH_PAGES }) => {
+      if (Object.hasOwn(TECH_PAGES, contentId)) showTechLink(contentId);
+    });
+  }
   if (isHome) document.documentElement.classList.add('is-studio');
   const isRoom = contentId === ROOM_CONTENT_ID;
   if (isRoom) {

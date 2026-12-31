@@ -83,6 +83,8 @@ fn fs(input: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4
   let v = normalize(frame.cameraPosition - input.world);
   let l = normalize(frame.lightDirection);
 
+  if (VIEW_SHAPE) { return vec4f(outputFromLinear(srgbToLinear(geometryNormal * 0.5 + 0.5)), 1.0); }
+
   // 흐르는 물결: 천 면을 따라 붙어 구겨도 천과 함께 움직인다. 물결이 화면에서 픽셀보다 잘아지면 뺀다
   let rp = vec3f(input.uv * material.rippleScale, 0.37);
   let ripple = holoRipple(rp, material.time * material.rippleFlow);
@@ -96,6 +98,8 @@ fn fs(input: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4
   let keep = 1.0 - smoothstep(0.15, 0.5, length(fwidth(w)));
   let n = surfaceBump(rippled, bumpAt, weave, keep * material.weaveDepth * HOLO_BUMP_SCALE);
 
+  if (VIEW_NORMAL) { return vec4f(outputFromLinear(srgbToLinear(n * 0.5 + 0.5)), 1.0); }
+
   let ndv = clamp(dot(n, v), 0.0, 1.0);
   let tilt = 1.0 - abs(dot(geometryNormal, frame.up));
   let phase = material.filmAngle * (1.0 - ndv)
@@ -105,11 +109,13 @@ fn fs(input: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4
     + material.filmRipple * ripple * rippleKeep
     + material.time * material.filmFlow;
   let film = mix(material.filmSilver, holoHue(phase), material.filmSaturation);
+  if (VIEW_FILM) { return vec4f(outputFromLinear(film), 1.0); }
 
   let shadow = receivedShadow(input.world, geometryNormal);
   let r = reflect(-v, n);
   let fresnel = mix(0.55, 1.0, pow(1.0 - ndv, 5.0));
   var color = film * holoStudio(r) * material.envIntensity * fresnel * mix(material.shadowReflect, 1.0, shadow);
+  if (VIEW_REFLECT) { return vec4f(outputFromLinear(toneMap(film * holoStudio(r) * material.envIntensity * fresnel)), 1.0); }
   // 부드러운 천: 빛이 비탈 뒤로 조금 감아 돌고, 비스듬한 면(접힌 능선의 어깨)에 솜털 같은 옅은 빛이 돈다
   let wrapped = max((dot(geometryNormal, l) + 0.4) / 1.4, 0.0);
   color += film * material.diffuse * wrapped * frame.lightColor * mix(0.35, 1.0, shadow);
@@ -118,6 +124,7 @@ fn fs(input: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4
   // 정반사 반짝임은 흰빛에 가깝게 (조금만 물든다)
   let spec = pow(max(dot(r, l), 0.0), material.specPower) * material.specIntensity * shadow;
   color += mix(vec3f(1.0), film, 0.25) * frame.lightColor * spec;
+  if (VIEW_LIT) { return vec4f(outputFromLinear(toneMap(color)), 1.0); }
   // 반짝이: 칸마다 하나의 점이 저마다의 박자와 보는 각으로 반짝인다. 칸이 화면에서 너무 잘아지면 뺀다
   let su = input.uv * material.sparkleScale;
   let cell = floor(su);
@@ -160,6 +167,8 @@ export const CLOTH_MATERIAL: MaterialType = {
     { name: 'sparkleIntensity', type: 'f32', default: 0 },
   ],
   buffers: ['surface'],
+  /** 기술 페이지의 단계 보기 (`stages.ts`) */
+  defines: ['VIEW_SHAPE', 'VIEW_NORMAL', 'VIEW_FILM', 'VIEW_REFLECT', 'VIEW_LIT'],
   vertex: ['position'],
   state: { cull: 'none' },
   shader: CLOTH_SHADER,
