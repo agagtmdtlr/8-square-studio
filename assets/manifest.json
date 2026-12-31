@@ -312,6 +312,61 @@
       "bytes": 7128,
       "kind": "texture"
     },
+    "tech/flow-field/advect": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/flow-field/arrows": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/flow-field/attractor": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/flow-field/bunny": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/flow-field/face": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/flow-field/final": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/flow-field/lit": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/flow-field/loose": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/flow-field/open": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/flow-field/tornado": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/flow-field/visible": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
     "tech/holo/film": {
       "draft": true,
       "kind": "texture",

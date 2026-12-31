@@ -6,12 +6,14 @@ import { FlyCamera } from '../../lib/camera/flyCamera';
 import type { Vec3 } from '../../lib/math/math';
 import { debugControls } from '../../lib/profiler';
 import type { ScreenPass } from '../../lib/render';
+import { stageName } from '../../lib/stageView';
 import { ScreenPassList } from '../../lib/shading/post';
 import { FlowBrush, rayThrough } from './brush';
 import { ControlBar, FLOW_CONTROLS } from './controlBar';
 import { FIELD_SHAPES, FieldSequence } from './fields';
 import { LifecycleOverlay } from './lifecycleOverlay';
 import type { FlowFieldGpuScene } from './graphics/gpu/flowFieldGpuScene';
+import { stageShape } from './stages';
 import { FLOW_FIELD_TUNING, FLOW_PASS_OPTIONS, TUNED } from './tuning';
 import { WheelNotches } from './wheel';
 
@@ -34,6 +36,7 @@ let gpuGraphics: { scene: typeof import('./graphics/gpu/flowFieldGpuScene'); pos
  */
 export const flowFieldContent: ContentDefinition = {
   id: 'flow-field',
+  stages: () => import('./stages').then((m) => m.STAGES),
   async preload() {
     if (!gpuGraphics) {
       const [scene, post] = await Promise.all([import('./graphics/gpu/flowFieldGpuScene'), import('../../lib/shading/post/gpu')]);
@@ -47,10 +50,21 @@ export const flowFieldContent: ContentDefinition = {
 
 /** 시작 자리: 필드 상자 바깥에서 가운데를 조금 내려다본다 */
 export const startCamera = (): FlyCamera => {
-  const camera = new FlyCamera([0, 3.5, 32], { speed: 12 });
+  const stage = stageName();
+  // 단계 보기는 결이 보이게 다가간다
+  const near = stage !== null && stageShape(stage) === 'teapot';
+  const camera = new FlyCamera(near ? [0, 2, 17] : [0, 3.5, 32], { speed: 12 });
   camera.pitch = -0.1;
   return camera;
 };
+
+/** 단계 보기에서는 보여 줄 모양을 미리 다 구워 단계마다 같은 때에 모이게 한다 (`stages.ts`) */
+function startFields(): FieldSequence {
+  const stage = stageName();
+  const fields = new FieldSequence(stage === null ? 0 : FIELD_SHAPES.findIndex((shape) => shape.name === stageShape(stage)));
+  if (stage !== null) fields.finish();
+  return fields;
+}
 
 /** 이번 프레임의 카메라와 배경 */
 export function flowFieldView(camera: FlyCamera, alpha: number): FrameView {
@@ -64,7 +78,7 @@ export function flowFieldView(camera: FlyCamera, alpha: number): FrameView {
 class FlowFieldContent implements ContentInstance {
   private readonly controls: WalkFlyControls;
   private readonly camera = startCamera();
-  private readonly fields = new FieldSequence();
+  private readonly fields = startFields();
   private readonly scene: FlowFieldGpuScene;
   private readonly lifecycle: LifecycleOverlay;
   private readonly bar: ControlBar;
@@ -83,6 +97,7 @@ class FlowFieldContent implements ContentInstance {
     if (!gpuGraphics || !ctx.graphics.renderContext) throw new Error('flow-field: gpu 길의 그림 코드를 먼저 받아야 한다 (preload)');
     const scene = new gpuGraphics.scene.FlowFieldGpuScene(ctx.graphics.renderContext, this.fields);
     this.scene = scene;
+    scene.arrowSlice = stageName() === 'arrows';
     this.bar = ctx.own(new ControlBar(ctx.session, this.fields));
     const lifecycle = ctx.own(new LifecycleOverlay(scene.particles));
     this.lifecycle = lifecycle;

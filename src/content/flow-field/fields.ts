@@ -176,6 +176,11 @@ export class FieldSequence {
     this.held = 0;
   }
 
+  /** 지금 모양을 기다리지 않고 끝까지 굽는다 (단계 보기) */
+  finish(): void {
+    while (!this.bake(this.index, 1000));
+  }
+
   /** `index`번 모양을 `milliseconds`쯤 굽는다. 다 구워졌으면 참 */
   private bake(index: number, milliseconds: number): boolean {
     if (this.baked.has(index)) return true;

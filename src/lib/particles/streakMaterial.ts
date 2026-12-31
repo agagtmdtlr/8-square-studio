@@ -33,6 +33,8 @@ export const STREAK_MATERIAL: MaterialType = {
     { name: 'lit', type: 'vec3f', default: [1, 0.8, 0.6] },
   ],
   buffers: ['particles', 'surfaces'],
+  /** 기술 페이지의 단계 보기: 빠르기 색만, 가림 값만, 빠르기 색 × 가림 */
+  defines: ['VIEW_SPEED', 'VIEW_OPEN', 'VIEW_VISIBLE'],
   vertex: ['position'],
   state: { bucket: 'transparent', blend: 'additive', depthWrite: false, cull: 'none', castShadow: false },
   shader: /* wgsl */ `
@@ -73,6 +75,9 @@ fn vs(v: VertexIn) -> VertexOut {
   let even = clamp(facing * 1.4, 0.12, 1.0);
   let shaded = tint * (material.ambient + material.rim * edge) + mix(tint, material.lit, 0.9 * light) * material.key * light * light;
   out.color = mix(tint, shaded * even, attached) * surface.w * material.brightness * shown * material.width / width;
+  if (VIEW_SPEED || VIEW_OPEN || VIEW_VISIBLE) {
+    out.color = select(tint, vec3f(0.5), VIEW_OPEN) * select(surface.w, 1.0, VIEW_SPEED) * material.brightness * shown * material.width / width;
+  }
   out.across = v.position.xy;
   // 아직 태어나지 않은 칸은 한 점으로 접어 그리지 않는다
   out.clip = select(vec4f(0.0, 0.0, 2.0, 1.0), frame.viewProjection * object.world * vec4f(world, 1.0), life > 0.0);

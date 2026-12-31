@@ -137,3 +137,27 @@ export const CHAPMAN: TechReference = {
   url: 'https://john-chapman.github.io/2017/11/05/pseudo-lens-flare.html',
   about: '화면을 뒤집어 읽어 만드는 Ghost와 Halo',
 };
+export const CURL_NOISE: TechReference = {
+  title: 'Curl-Noise for Procedural Fluid Flow (PDF)',
+  by: 'Bridson, Hourihan, Nordenstam, SIGGRAPH 2007',
+  url: 'https://www.cs.ubc.ca/~rbridson/docs/bridson-siggraph2007-curlnoise.pdf',
+  about: 'Noise의 Curl로 모이거나 흩어지지 않는 흐름을 만드는 방법',
+};
+export const IQ_SDF: TechReference = {
+  title: 'distance functions',
+  by: 'Inigo Quilez',
+  url: 'https://iquilezles.org/articles/distfunctions/',
+  about: '도형까지의 거리를 식으로 쓴 SDF 모음',
+};
+export const IQ_SMIN: TechReference = {
+  title: 'smooth minimum',
+  by: 'Inigo Quilez',
+  url: 'https://iquilezles.org/articles/smin/',
+  about: '두 SDF를 이음매 없이 붙이는 Smooth Min',
+};
+export const IQ_SHADOWS: TechReference = {
+  title: 'soft shadows in raymarched SDFs',
+  by: 'Inigo Quilez',
+  url: 'https://iquilezles.org/articles/rmshadows/',
+  about: 'SDF를 따라 걸어가며 가림을 재는 방법',
+};
