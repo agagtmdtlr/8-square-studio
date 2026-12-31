@@ -31,7 +31,7 @@ export function showTechLink(contentId: string, host: HTMLElement = document.bod
   link.className = `${HOME_MENU_CLASS} ${TECH_LINK_CLASS}`;
   link.href = techHref(contentId);
   link.target = '_top';
-  link.textContent = '기술 페이지';
+  link.textContent = '기술 문서';
   link.title = '이 작품을 어떻게 그리는지 보기';
   host.append(link);
   return link;

@@ -82,7 +82,17 @@ function tile(work: Work): HTMLElement {
     a.rel = 'noopener noreferrer';
   }
   a.append(previewOf(work), el('b', undefined, work.title));
-  return a;
+  if (work.tech === null) return a;
+  // 작품을 여는 링크 안에 링크를 또 넣을 수 없어 나란히 두고, 제목 줄 오른쪽에 겹쳐 놓는다
+  const cell = el('div', 'st-cell');
+  const tech = el('a', 'st-tech', '기술 문서');
+  tech.href = work.tech;
+  // 새 탭: 같은 탭에서 갔다 돌아오면 보던 목록 자리를 잃는다
+  tech.target = '_blank';
+  tech.rel = 'noopener';
+  tech.setAttribute('aria-label', `${work.title} 기술 문서`);
+  cell.append(a, tech);
+  return cell;
 }
 
 function sectionHead(id: string | null, name: string, count?: string): HTMLElement {

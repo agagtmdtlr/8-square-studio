@@ -94,6 +94,12 @@ describe('studio 블록 밭', () => {
     expect(toneFromSearch('')).toBe('light');
     expect(studioWorks().length).toBeGreaterThan(0);
   });
+
+  it('기술 페이지가 있는 작품에만 그 주소가 붙는다', () => {
+    const works = studioWorks();
+    expect(works.find((w) => w.href === '?content=sponza')?.tech).toBe('?tech=sponza');
+    for (const w of works) if (w.tech !== null) expect(w.tech).toBe(w.href.replace('content=', 'tech='));
+  });
 });
 
 describe('studio 방 사진 첫 화면', () => {
