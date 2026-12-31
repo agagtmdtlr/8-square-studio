@@ -112,8 +112,9 @@ export class FirstPersonCamera {
       target: add(this.eye, this.look),
       up: this.up,
       fovY: (FIRST_PERSON.fovDegrees * Math.PI) / 180,
-      near: 0.05,
-      far: 400,
+      near: 0.08,
+      // 머리 위로 말려 올라간 땅(약 700)과 먼 초원까지
+      far: 2400,
     };
   }
 }

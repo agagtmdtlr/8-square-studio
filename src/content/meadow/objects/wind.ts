@@ -75,12 +75,20 @@ export class Wind {
   private previousTime = WIND.startTime;
   private previousTravel = 0;
 
-  step(dt: number): void {
+  /** 정적(0~1). 바람 세기를 이만큼 재운다 */
+  private hush = 0;
+  private previousHush = 0;
+
+  /** @param hush 정적 (`hush.ts`). 시간도 느려져 잎의 떨림과 돌풍 띠가 함께 선다 */
+  step(dt: number, hush = 0): void {
+    this.previousHush = this.hush;
+    this.hush = hush;
+    const slowed = dt * (1 - hush);
     this.previousTime = this.time;
     this.previousTravel = this.travel;
     const [slow, fast] = WIND.gustSpeed;
-    this.travel += dt * (slow + (fast - slow) * windStrength(this.time));
-    this.time += dt;
+    this.travel += slowed * (slow + (fast - slow) * windStrength(this.time));
+    this.time += slowed;
   }
 
   /** 지난 단계와 이번 단계 사이(`alpha`)의 바람 */
@@ -88,7 +96,7 @@ export class Wind {
     const time = this.previousTime + (this.time - this.previousTime) * alpha;
     return {
       direction: windDirection(time),
-      strength: windStrength(time),
+      strength: windStrength(time) * (1 - (this.previousHush + (this.hush - this.previousHush) * alpha)),
       gustTravel: this.previousTravel + (this.travel - this.previousTravel) * alpha,
       time,
     };

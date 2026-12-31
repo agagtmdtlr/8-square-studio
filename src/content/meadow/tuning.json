@@ -1,13 +1,12 @@
 {
   "environment": {
-    "lightDirection": [0.35, 0.75, -0.55],
-    "lightColor": [0.85, 0.85, 0.86],
-    "skyColor": [0.32, 0.335, 0.35],
-    "groundColor": [0.12, 0.125, 0.12],
-    "background": [0.41, 0.43, 0.445],
-    "fogNear": 6,
-    "fogFar": 125,
-    "groundAlbedo": [0.06, 0.15, 0.045],
+    "lightDirection": [0.52, 0.72, 0.5],
+    "lightColor": [1.7, 1.66, 1.45],
+    "skyColor": [0.24, 0.3, 0.31],
+    "groundColor": [0.06, 0.075, 0.07],
+    "background": [0.42, 0.485, 0.48],
+    "fogFar": 620,
+    "groundAlbedo": [0.062, 0.088, 0.04],
     "windHeading": -2.2,
     "windHeadingSwing": 0.6,
     "windHeadingPeriod": 90,
@@ -21,19 +20,29 @@
     "lightningBackgroundBoost": 0.22,
     "lightningDirectionPull": 0.75
   },
-  "ground": {
-    "swellStrength": 0.15
+  "air": {
+    "glow": [0.38, 0.385, 0.3],
+    "zenith": [0.5, 0.56, 0.62],
+    "cloudSpeed": 0.012,
+    "mist": 0.55,
+    "ceiling": [170, 620]
+  },
+  "hush": {
+    "first": 48,
+    "every": 96,
+    "length": 13
   },
   "grass": {
-    "height": [0.9, 1.6],
-    "tallHeight": [1.8, 2.5],
-    "tallChance": 0.12,
-    "width": [0.06, 0.11],
+    "height": [0.36, 0.7],
+    "tallHeight": [0.95, 1.45],
+    "tallChance": 0.07,
+    "width": [0.013, 0.026],
+    "flowers": 0.006,
     "pushReach": 1.6,
-    "rootColor": [0.017, 0.069, 0.014],
-    "tipColor": [0.06662593864377289, 0.14412847085805777, 0.028426039504420793],
-    "saturation": 0.664,
-    "colorFade": [80, 130]
+    "rootColor": [0.012, 0.03, 0.012],
+    "tipColor": [0.085, 0.128, 0.05],
+    "saturation": 0.8,
+    "colorFade": [70, 170]
   },
   "skyTv": {
     "bodyColor": [0.016, 0.016, 0.018],
@@ -41,22 +50,25 @@
     "darkColor": [0.007, 0.007, 0.008],
     "saturation": 0.8,
     "screenGlow": 1.5,
+    "landLight": 5,
     "spill": 0.55
   },
   "skyTvGlow": {
     "glow": 0.5
   },
   "skyTvString": {
-    "length": 220,
-    "width": 0.2,
-    "minPixels": 3,
+    "length": 420,
+    "width": 0.05,
+    "minPixels": 1.3,
     "color": [0.02, 0.02, 0.022]
+  },
+  "poles": {
+    "color": [0.03, 0.028, 0.026],
+    "wireWidth": 0.05
   },
   "giant": {
     "color": [0.035, 0.036, 0.04],
-    "haze": 0.8,
-    "hazeFar": 0.88,
-    "fadeOut": [340, 390]
+    "clarity": 0.25
   },
   "lightning": {
     "boltWidth": [0.6, 5],
@@ -76,13 +88,35 @@
     "drift": [1.6, 10],
     "streakSeconds": 0.039,
     "width": 0.021,
-    "opacity": 0.362,
+    "opacity": 0.24,
     "brighten": 0.548
   },
   "camcorder": {
     "margin": 39,
-    "exposureKick": 55,
+    "opacity": 0.72,
     "blinkSeconds": 1
+  },
+  "tape": {
+    "enabled": true,
+    "softness": 0.8,
+    "chroma": 7,
+    "ringing": 0.12,
+    "jitter": 0.7,
+    "noise": 0.05,
+    "headSwitch": 0.8,
+    "dropout": 0.02
+  },
+  "sound": {
+    "master": 0.65,
+    "wind": 0.6,
+    "grass": 0.3,
+    "rain": 0.3,
+    "drone": 0.16,
+    "tv": 1.4,
+    "thunder": 0.8,
+    "giant": 0.8,
+    "steps": 0.35,
+    "motor": 0.006
   },
   "post": {
     "chain": ["lensDistortion", "wetLens", "filmLook"]
@@ -97,7 +131,7 @@
     "blur": 0.7,
     "density": 0.0125,
     "layers": 4,
-    "chance": 0.08,
+    "chance": 0.03,
     "refraction": 0.299
   },
   "filmLook": {

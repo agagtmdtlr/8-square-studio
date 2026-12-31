@@ -1,342 +1,52 @@
 import type { MaterialType } from '../../../../lib/render';
-import { MEADOW } from '../../objects/meadowTerrain';
+import { SKY_TVS } from '../../objects/skyTvs';
 import { SCREEN_CENTER, SCREEN_HALF, STRING_ATTACH } from '../look';
+import { AIR_PARAMS, MEADOW_SHADING } from './airShader';
+import { GRASS_MATERIAL, GROUND_MATERIAL } from './landTypes';
+import { f } from './terrainShader';
 
 /**
- * 초원의 재질 타입 (docs/content/meadow.md "그리기 길").
+ * 초원의 재질 타입 (docs/content/meadow.md "그리기 길"). 땅과 풀은 `landTypes.ts`, 음영과 공기는 `airShader.ts`에 있다.
  * 카메라·빛·하늘·땅·안개·배경은 프레임 uniform(`frame.cameraPosition`·`lightDirection`·`fog`·`background` …)에서,
  * 그 밖의 값은 재질 값에서 읽는다. 잔디·비는 인스턴스 버퍼 없이 `v.instanceIndex`로 갈라 그리고(`Mesh.instanceCount`),
  * 하늘 텔레비전·거인은 `InstanceSet`의 `instanceData`·`instanceData1`·`instanceTag`를 쓴다. 번개 마디는 꼭짓점 속성 자리를 빌린다
  * (`normal` 마디 끝, `uv` 모서리, `uv1` 줄기 무게·번짐).
  */
 
-const f = (n: number): string => {
-  const s = `${n}`;
-  return /[.e]/.test(s) ? s : `${s}.0`;
-};
-
-/** 툰 단계·흐린 날 음영·안개 마감 (공용 `DistanceFogFrame`) */
-const MEADOW_SHADING = /* wgsl */ `#import color, hash, fog
-const MEADOW_PI = ${f(Math.PI)};
-
-fn meadowAaStep(edge: f32, x: f32) -> f32 {
-  let w = max(fwidth(x), 1e-4);
-  return smoothstep(edge - w, edge + w, x);
-}
-
-fn meadowToonDiffuse(x: f32) -> f32 {
-  return dot(vec3f(0.4, 0.35, 0.25), vec3f(meadowAaStep(0.06, x), meadowAaStep(0.32, x), meadowAaStep(0.68, x)));
-}
-
-// 흐린 날 빛을 받는 툰 음영 (선형): 해 빛의 툰 단계 + 땅 0.4·하늘 0.6 둘레 빛
-fn meadowToonLit(albedo: vec3f, n: vec3f) -> vec3f {
-  let NoL = max(dot(n, frame.lightDirection), 0.0);
-  let ambient = frame.groundColor * 0.4 + frame.skyColor * 0.6;
-  return albedo * (frame.lightColor / MEADOW_PI * meadowToonDiffuse(NoL) + ambient);
-}
-
-fn meadowFog(dist: f32) -> f32 {
-  return distanceFog(frame.fog, dist);
-}
-
-// 선형 색을 톤 매핑해 sRGB로 만들고 거리 안개와 섞어 낸다 (DistanceFogFrame.finish)
-fn meadowFinish(color: vec3f, dist: f32, fogScale: f32) -> vec4f {
-  let fog = meadowFog(dist) * fogScale;
-  return vec4f(outputFromSrgb(mix(toDisplay(color), frame.background, fog)), 1.0);
-}
-
-// 화면 출력값(sRGB)을 낸다 (DistanceFogFrame.emit)
-fn meadowEmit(srgb: vec3f, alpha: f32) -> vec4f {
-  return vec4f(outputFromSrgb(srgb), alpha);
-}
-
-fn rotateByQuat(q: vec4f, v: vec3f) -> vec3f {
-  return v + cross(q.xyz, cross(q.xyz, v) + v * q.w) * 2.0;
-}
-`;
-
-/** 땅 높이·너울·땅 위의 점 (CPU `meadowTerrain.ts`와 같은 식). 재질 값 `swellTime`·`swellStrength`를 읽는다 */
-const TERRAIN = (() => {
-  const R = MEADOW.curvature;
-  const swell = MEADOW.swells
-    .map(([amplitude, wavelength, heading, speed, phase]) => {
-      const k = (2 * Math.PI) / wavelength;
-      return `  h = h + sin((p.x * ${f(Math.cos(heading))} + p.y * ${f(Math.sin(heading))} - time * ${f(speed)}) * ${f(k)} + ${f(phase)}) * ${f(amplitude)};`;
-    })
-    .join('\n');
-  const waves = MEADOW.waves.map(([amplitude, kx, kz, phase]) => `  h = h + sin(p.x * ${f(kx)} + p.y * ${f(kz)} + ${f(phase)}) * ${f(amplitude)};`).join('\n');
-  const { start, end, height } = MEADOW.rim;
-  return /* wgsl */ `
-const MEADOW_CURVATURE = ${f(R)};
-
-fn meadowSwell(p: vec2f, time: f32) -> f32 {
-  var h = 0.0;
-${swell}
-  return h * material.swellStrength;
-}
-
-fn meadowHeight(p: vec2f) -> f32 {
-  var h = 0.0;
-${waves}
-  let s = smoothstep(${f(start)}, ${f(end)}, length(p));
-  return h + s * s * ${f(height)};
-}
-
-fn meadowSurface(p: vec2f) -> f32 {
-  return meadowHeight(p) + meadowSwell(p, material.swellTime);
-}
-
-// 수평 좌표 p, 지금 너울 위의 점을 위쪽으로 lift만큼 띄운 자리
-fn meadowPoint(p: vec2f, lift: f32) -> vec3f {
-  let R = MEADOW_CURVATURE;
-  let q = dot(p, p) / (R * R);
-  let s = sqrt(max(1.0 - q, 0.0));
-  let h = meadowSurface(p) + lift;
-  return vec3f(p.x * (h / R + 1.0), h * s - q * R / (s + 1.0), p.y * (h / R + 1.0));
-}
-`;
-})();
-
-const TERRAIN_PARAMS = [
-  { name: 'swellTime', type: 'f32' },
-  { name: 'swellStrength', type: 'f32', default: 1 },
-] as const;
-
-/** 카메라 둘레 땅 격자: 칸 번호(`position` xy)를 지금 너울 위로 올린다 */
-export const GROUND_MATERIAL: MaterialType = {
-  name: 'meadow.ground',
-  params: [...TERRAIN_PARAMS, { name: 'gridCenter', type: 'vec2f' }, { name: 'spacing', type: 'f32', default: 1 }, { name: 'albedo', type: 'vec3f' }, { name: 'saturation', type: 'f32', default: 1 }],
+/**
+ * 하늘: 카메라를 감싼 큰 구. 지평선의 창백한 빛, 말려 올라간 쪽으로 어두워지는 하늘, 결이 흐르는 구름.
+ */
+export const SKY_MATERIAL: MaterialType = {
+  name: 'meadow.sky',
+  params: [...AIR_PARAMS],
   vertex: ['position'],
-  state: { castShadow: false },
-  shader: /* wgsl */ `${MEADOW_SHADING}${TERRAIN}
+  state: { cull: 'none', castShadow: false, depthWrite: false },
+  shader: /* wgsl */ `${MEADOW_SHADING}
 struct VertexOut {
   @builtin(position) clip: vec4f,
-  @location(0) world: vec3f,
-  @location(1) normal: vec3f,
+  @location(0) dir: vec3f,
 }
 
 @vertex
 fn vs(v: VertexIn) -> VertexOut {
-  let xz = (material.gridCenter + v.position.xy) * material.spacing;
-  let world = meadowPoint(xz, 0.0);
-  // 이웃 높이 차로 법선을 구한다. 땅이 이루는 구는 아주 커서 이 범위에서는 위쪽을 +Y로 본다
-  let e = material.spacing;
-  let hx = meadowSurface(xz + vec2f(e, 0.0)) - meadowSurface(xz - vec2f(e, 0.0));
-  let hz = meadowSurface(xz + vec2f(0.0, e)) - meadowSurface(xz - vec2f(0.0, e));
   var out: VertexOut;
-  out.normal = normalize(vec3f(-hx, e * 2.0, -hz));
-  out.world = world;
-  out.clip = frame.viewProjection * vec4f(world, 1.0);
+  out.dir = v.position;
+  out.clip = frame.viewProjection * vec4f(frame.cameraPosition + v.position * (frame.far * 0.9), 1.0);
   return out;
 }
 
 @fragment
 fn fs(input: VertexOut) -> @location(0) vec4f {
-  let color = meadowToonLit(material.albedo, normalize(input.normal));
-  return meadowFinish(adjustSaturation(color, material.saturation), length(frame.cameraPosition - input.world), 1.0);
+  let dir = normalize(input.dir);
+  return meadowEmit(airSky(dir) * airCloud(dir), 1.0);
 }
 `,
 };
 
-/** 정수 칸에서 0~1 둘 (pcg2d, 소금 × 7919·104729) */
-const grassRandom = (cell: string, salt: number): string => `vec2f(pcg2d(vec2u(${cell}) + vec2u(${salt * 7919}u, ${salt * 104729}u))) * (1.0 / 4294967296.0)`;
-
-/**
- * 잔디 한 격자. 인스턴스 번호 → 격자 칸 → 해시로 잎을 만들고, 바람과 몸 쪽으로 곡률이 일정한 호로 휜다.
- * 격자 값(`ringSize`·`spacing`·`band`·`widthScale`)은 격자마다 다른 재질 값이다.
- */
-export const GRASS_MATERIAL: MaterialType = {
-  name: 'meadow.grass',
-  params: [
-    ...TERRAIN_PARAMS,
-    { name: 'band', type: 'vec4f' },
-    { name: 'height', type: 'vec4f' },
-    { name: 'pusher', type: 'vec4f' },
-    { name: 'rootColor', type: 'vec3f' },
-    { name: 'ringSize', type: 'f32', default: 1 },
-    { name: 'tipColor', type: 'vec3f' },
-    { name: 'spacing', type: 'f32', default: 1 },
-    { name: 'fadeColor', type: 'vec3f' },
-    { name: 'widthScale', type: 'f32', default: 1 },
-    { name: 'cameraForward', type: 'vec2f', default: [0, -1] },
-    { name: 'gridCenter', type: 'vec2f' },
-    { name: 'width', type: 'vec2f' },
-    { name: 'colorFade', type: 'vec2f' },
-    { name: 'windDir', type: 'vec2f', default: [1, 0] },
-    { name: 'tallChance', type: 'f32' },
-    { name: 'pushReach', type: 'f32' },
-    { name: 'saturation', type: 'f32', default: 1 },
-    { name: 'time', type: 'f32' },
-    { name: 'windStrength', type: 'f32' },
-    { name: 'gustTravel', type: 'f32' },
-  ],
-  vertex: ['position'],
-  state: { cull: 'none', castShadow: false },
-  shader: /* wgsl */ `${MEADOW_SHADING}${TERRAIN}
-const MAX_BEND = 1.35;
-const DRY_TINT = vec3f(1.2, 1.05, 0.7);
-const COOL_TINT = vec3f(0.8, 1.0, 1.05);
-const FLOWER_WHITE = vec3f(0.95, 0.93, 0.88);
-const FLOWER_YELLOW = vec3f(1.0, 0.75, 0.08);
-const FLOWER_PINK = vec3f(0.95, 0.38, 0.62);
-
-struct VertexOut {
-  @builtin(position) clip: vec4f,
-  @location(0) world: vec3f,
-  @location(1) normal: vec3f,
-  @location(2) up: vec3f,
-  @location(3) t: f32,
-  @location(4) seed: f32,
-  @location(5) gust: f32,
-  @location(6) pressed: f32,
-  @location(7) flower: f32,
-}
-
-@vertex
-fn vs(v: VertexIn) -> VertexOut {
-  let size = i32(material.ringSize + 0.5);
-  let index = i32(v.instanceIndex);
-  let i = index % size;
-  let j = index / size;
-  let cell = vec2i(material.gridCenter) + vec2i(i, j) - (size / 2);
-  let r0 = ${grassRandom('cell', 1)};
-  let r1 = ${grassRandom('cell', 2)};
-  let r2 = ${grassRandom('cell', 3)};
-  let xz = (vec2f(cell) + r0) * material.spacing;
-
-  // 카메라 뒤는 보이지 않고, 격자 몫 밖의 칸은 그리지 않는다
-  let fromCamera = xz - frame.cameraPosition.xz;
-  let behind = dot(fromCamera, material.cameraForward) < -3.0;
-  let dist = length(fromCamera);
-  let band = material.band;
-  let share = smoothstep(band.x, band.y, dist) * (1.0 - smoothstep(band.z, band.w, dist));
-  let hidden = behind || r1.x >= share;
-
-  let seed = r1.y;
-  let yaw = r2.x * ${f(2 * Math.PI)};
-  let normalHeight = mix(material.height.x, material.height.y, r1.y);
-  let tallHeight = mix(material.height.z, material.height.w, r1.y);
-  let height = select(normalHeight, tallHeight, r2.y < material.tallChance) * (1.0 - smoothstep(material.colorFade.x, material.colorFade.y + 10.0, dist) * 0.7);
-  let width = mix(material.width.x, material.width.y, r0.x) * material.widthScale;
-
-  let root = meadowPoint(xz, -0.06);
-  let up = normalize(vec3f(root.x, root.y + MEADOW_CURVATURE, root.z));
-  let helper = select(vec3f(1.0, 0.0, 0.0), vec3f(0.0, 1.0, 0.0), abs(up.y) < 0.9);
-  let e1 = normalize(cross(helper, up));
-  let e2 = cross(up, e1);
-  let side = e1 * cos(yaw) + e2 * sin(yaw);
-  let facing = cross(side, up);
-
-  // 바람 방향 (접평면에 맞춘다)
-  let wind3 = vec3f(material.windDir.x, 0.0, material.windDir.y);
-  let windDir = normalize(wind3 - up * dot(wind3, up));
-
-  // 돌풍 띠: 바람 방향으로 나아가는 물결 두 겹
-  let perp = vec2f(-material.windDir.y, material.windDir.x);
-  let along = dot(xz, material.windDir) - material.gustTravel;
-  let across = dot(xz, perp);
-  let wave = sin(along * 0.11 + sin(across * 0.045 + material.gustTravel * 0.02) * 1.6) + sin(along * 0.23 + across * 0.07 + seed * 0.8) * 0.5;
-  let gust = smoothstep(0.1, 1.3, wave) * material.windStrength;
-
-  let sway = sin(material.time * (seed * 1.6 + 2.3) + seed * 40.0 + dot(xz, vec2f(0.9, 0.75)) * 1.4);
-  let lean = material.windStrength * 0.38 + gust * 0.85 + sway * (material.windStrength * 0.2 + 0.06 + gust * 0.25);
-  var bend = windDir * lean + facing * (seed - 0.5) * 0.5;
-
-  // 몸이 지나가면 잎이 바깥으로 눕는다
-  var pressed = 0.0;
-  let pusher = material.pusher;
-  if (pusher.w > 0.0) {
-    let d = root - pusher.xyz;
-    let vertical = dot(d, up);
-    let flat = d - up * vertical;
-    let r = length(flat);
-    let s = (1.0 - smoothstep(pusher.w * 0.35, pusher.w * material.pushReach, r)) * (1.0 - smoothstep(pusher.w * 1.2, pusher.w * 2.2, abs(vertical)));
-    if (s > 0.0) {
-      bend = bend + select(side, flat / r, r > 1e-3) * s * 1.6;
-      pressed = s;
-    }
-  }
-
-  let m = min(length(bend), MAX_BEND);
-  let bendDir = select(facing, normalize(bend), length(bend) > 1e-4);
-
-  // 곡률이 일정한 호
-  let t = v.position.y;
-  let mt = m * t;
-  let rise = select(t, sin(mt) / m, m > 1e-3);
-  let outward = select(0.0, (1.0 - cos(mt)) / m, m > 1e-3);
-  let spine = root + (up * rise + bendDir * outward) * height;
-  let taper = width * (1.0 - t * t * 0.85);
-  let world = spine + side * v.position.x * taper;
-
-  let tangent = up * cos(mt) + bendDir * sin(mt);
-  let r3 = ${grassRandom('cell', 4)};
-  var out: VertexOut;
-  out.normal = normalize(cross(side, tangent));
-  out.up = up;
-  out.world = world;
-  out.t = t;
-  out.seed = seed;
-  out.gust = gust;
-  out.pressed = pressed;
-  out.flower = select(0.0, floor(r3.y * 3.0) + 1.0, r3.x < 0.012);
-  out.clip = select(frame.viewProjection * vec4f(world, 1.0), vec4f(2.0, 2.0, 2.0, 1.0), hidden);
-  return out;
-}
-
-@fragment
-fn fs(input: VertexOut) -> @location(0) vec4f {
-  let p = input.world.xz;
-  let patchA = sin(p.x * 0.07 + 0.4) * sin(p.y * 0.06 - 1.2) + sin((p.x + p.y) * 0.13) * 0.5;
-  let patchB = sin(p.x * 0.045 - p.y * 0.08 + 2.0);
-
-  var green = mix(material.rootColor, material.tipColor, pow(smoothstep(0.0, 1.0, input.t), 1.7));
-  green = green * (input.seed * 0.36 + 0.82);
-  green = green * mix(vec3f(1.0), DRY_TINT, smoothstep(0.4, 1.3, patchA) * 0.7);
-  green = green * mix(vec3f(1.0), COOL_TINT, smoothstep(0.3, 1.0, patchB) * 0.6);
-  let flower = select(select(FLOWER_PINK, FLOWER_YELLOW, input.flower < 2.5), FLOWER_WHITE, input.flower < 1.5);
-  let bloom = smoothstep(0.82, 0.9, input.t) * select(0.0, 1.0, input.flower > 0.5);
-  var albedo = mix(green, flower, bloom);
-  albedo = albedo * mix(0.4, 1.0, smoothstep(0.0, 0.7, input.t));
-  albedo = albedo * (1.0 - input.pressed * 0.3);
-
-  // 잎은 얇으므로 면 법선과 위쪽을 섞어 둥근 덤불처럼 빛을 받게 한다
-  let V = normalize(frame.cameraPosition - input.world);
-  let n = normalize(input.normal);
-  let faced = select(n, -n, dot(n, V) < 0.0);
-  let N = normalize(mix(input.up, faced, 0.35));
-  let L = frame.lightDirection;
-
-  let NoL = max(dot(N, L), 0.0);
-  var color = albedo / MEADOW_PI * frame.lightColor * meadowToonDiffuse(NoL);
-  color = color + albedo * mix(frame.groundColor, frame.skyColor, 0.6);
-
-  // 역광: 해를 마주 보면 잎 끝이 비쳐 빛난다
-  let back = pow(max(dot(-V, L), 0.0), 4.0) * smoothstep(0.4, 1.0, input.t);
-  color = color + material.tipColor * frame.lightColor * back * 0.1;
-
-  // 돌풍이 지나는 잎은 옅은 면이 반짝인다
-  let sheen = input.gust * smoothstep(0.3, 1.0, input.t);
-  color = color + mix(material.tipColor, frame.skyColor, 0.5) * sheen * 0.3;
-
-  let gray = adjustSaturation(color, material.saturation);
-  let far = smoothstep(material.colorFade.x, material.colorFade.y, length(input.world.xz - frame.cameraPosition.xz));
-  return meadowFinish(mix(gray, material.fadeColor, far), length(frame.cameraPosition - input.world), 1.0);
-}
-`,
-};
-
-/**
- * 거인의 캡슐 마디. 한 변 1인 캡슐을 마디의 두 끝점 사이로 늘이고 반지름만큼 굵힌다.
- * 인스턴스: `instanceData` (끝점 a, 반지름), `instanceData1` (끝점 b). 안개를 `haze`까지만 받아 실루엣으로 남고 `fadeOut`에서 사라진다.
- */
-export const GIANT_MATERIAL: MaterialType = {
-  name: 'meadow.giant',
-  params: [
-    { name: 'albedo', type: 'vec3f' },
-    { name: 'haze', type: 'vec2f' },
-    { name: 'fadeOut', type: 'vec2f' },
-  ],
+/** 전봇대: CPU가 한 번 세운 메시 */
+export const POLE_MATERIAL: MaterialType = {
+  name: 'meadow.pole',
+  params: [...AIR_PARAMS, { name: 'albedo', type: 'vec3f' }],
   vertex: ['position', 'normal'],
   state: { castShadow: false },
   shader: /* wgsl */ `${MEADOW_SHADING}
@@ -348,20 +58,90 @@ struct VertexOut {
 
 @vertex
 fn vs(v: VertexIn) -> VertexOut {
-  let ar = instanceData(v);
-  let iA = ar.xyz;
-  let radius = ar.w;
-  let iB = instanceData1(v).xyz;
-  let axis = iB - iA;
+  var out: VertexOut;
+  out.world = v.position;
+  out.normal = vertexNormal(v);
+  out.clip = frame.viewProjection * vec4f(v.position, 1.0);
+  return out;
+}
+
+@fragment
+fn fs(input: VertexOut) -> @location(0) vec4f {
+  return meadowFinish(meadowLit(material.albedo, normalize(input.normal)), input.world, 0.65);
+}
+`,
+};
+
+/** 전선: 마디마다 카메라를 향한 띠, 멀면 최소 픽셀 폭으로 넓히고 옅게. 꼭짓점: `position` 마디 시작, `normal` 끝, `uv` 모서리 */
+export const WIRE_MATERIAL: MaterialType = {
+  name: 'meadow.wire',
+  params: [...AIR_PARAMS, { name: 'albedo', type: 'vec3f' }, { name: 'width', type: 'f32' }, { name: 'pixelSize', type: 'f32', default: 0.001 }],
+  vertex: ['position', 'normal', 'uv'],
+  state: { bucket: 'transparent', blend: 'alpha', depthWrite: false, cull: 'none', castShadow: false },
+  shader: /* wgsl */ `${MEADOW_SHADING}
+struct VertexOut {
+  @builtin(position) clip: vec4f,
+  @location(0) world: vec3f,
+  @location(1) across: f32,
+  @location(2) coverage: f32,
+}
+
+@vertex
+fn vs(v: VertexIn) -> VertexOut {
+  let start = v.position;
+  let end = vertexNormal(v);
+  let corner = vertexUv(v);
+  let at = mix(start, end, corner.y);
+  let toCamera = frame.cameraPosition - at;
+  let sideRaw = cross(end - start, toCamera);
+  let width = max(material.width, material.pixelSize * 1.4 * length(toCamera));
+  var out: VertexOut;
+  out.world = at + sideRaw / max(length(sideRaw), 1e-4) * corner.x * width * 0.5;
+  out.across = corner.x;
+  out.coverage = material.width / width;
+  out.clip = frame.viewProjection * vec4f(out.world, 1.0);
+  return out;
+}
+
+@fragment
+fn fs(input: VertexOut) -> @location(0) vec4f {
+  let edge = 1.0 - smoothstep(0.4, 1.0, abs(input.across));
+  return meadowEmit(linearToSrgb(material.albedo * frame.skyColor), edge * sqrt(input.coverage) * (1.0 - airFog(input.world)));
+}
+`,
+};
+
+/**
+ * 거인의 마디. 한 변 1인 캡슐을 마디의 두 끝점 사이로 늘이고 끝점마다 다른 반지름으로 굵힌다.
+ * 인스턴스: `instanceData` (끝점 a, 반지름), `instanceData1` (끝점 b, 반지름). 공기를 `clarity`만큼 덜 받아 실루엣으로 남는다.
+ */
+export const GIANT_MATERIAL: MaterialType = {
+  name: 'meadow.giant',
+  params: [...AIR_PARAMS, { name: 'albedo', type: 'vec3f' }, { name: 'clarity', type: 'f32' }],
+  vertex: ['position', 'normal'],
+  state: { castShadow: false },
+  shader: /* wgsl */ `${MEADOW_SHADING}
+struct VertexOut {
+  @builtin(position) clip: vec4f,
+  @location(0) world: vec3f,
+  @location(1) normal: vec3f,
+}
+
+@vertex
+fn vs(v: VertexIn) -> VertexOut {
+  let a = instanceData(v);
+  let b = instanceData1(v);
+  let axis = b.xyz - a.xyz;
   let len = length(axis);
   let Y = select(vec3f(0.0, 1.0, 0.0), axis / len, len > 1e-5);
   let helper = select(vec3f(1.0, 0.0, 0.0), vec3f(0.0, 1.0, 0.0), abs(Y.y) < 0.95);
   let X = normalize(cross(helper, Y));
   let Z = cross(X, Y);
   let p = v.position;
+  let radius = mix(a.w, b.w, clamp(p.y + 0.5, 0.0, 1.0));
   // 반구는 늘이지 않는다: 위 반구는 끝점 b 위로, 아래 반구는 a 아래로, 가운데 원기둥만 마디 길이로
   let along = select(select((p.y + 0.5) * len, (p.y + 0.5) * radius, p.y < -0.5), len + (p.y - 0.5) * radius, p.y > 0.5);
-  let world = iA + X * (p.x * radius) + Z * (p.z * radius) + Y * along;
+  let world = a.xyz + (X * p.x + Z * p.z) * radius + Y * along;
   let n = vertexNormal(v);
   var out: VertexOut;
   out.normal = X * n.x + Y * n.y + Z * n.z;
@@ -372,18 +152,16 @@ fn vs(v: VertexIn) -> VertexOut {
 
 @fragment
 fn fs(input: VertexOut) -> @location(0) vec4f {
-  let lit = toDisplay(meadowToonLit(material.albedo, normalize(input.normal)));
-  let range = frame.fog;
-  let d = length(frame.cameraPosition - input.world);
-  let inFog = smoothstep(range.x, range.y, d) * material.haze.x + smoothstep(range.y, material.fadeOut.x, d) * (material.haze.y - material.haze.x);
-  let fog0 = select(0.0, inFog, range.y > range.x);
-  let fog = mix(fog0, 1.0, smoothstep(material.fadeOut.x, material.fadeOut.y, d));
-  return meadowEmit(mix(lit, frame.background, fog), 1.0);
+  // 비에 젖어 세로로 흘러내린 얼룩
+  let w = input.world;
+  let streak = valueNoise3(vec3f(w.x * 0.5, w.y * 0.09, w.z * 0.5)) * 0.7 + valueNoise3(w * 0.9) * 0.3;
+  let color = meadowLit(material.albedo * (streak * 1.1 + 0.45), normalize(input.normal));
+  return meadowFinish(color, w, 1.0 - material.clarity);
 }
 `,
 };
 
-/** 하늘 텔레비전 셋(본체·빛 번짐·줄)이 같이 쓰는 인스턴스 읽기와 둥실거림·방송 빛 */
+/** 하늘 텔레비전 셋(본체·빛 번짐·줄)이 같이 쓰는 인스턴스 읽기 */
 const SKY_TV_COMMON = /* wgsl */ `
 const SCREEN_CENTER = vec3f(${SCREEN_CENTER.map(f).join(', ')});
 const SCREEN_HALF = vec2f(${SCREEN_HALF.map(f).join(', ')});
@@ -395,32 +173,22 @@ struct SkyTvInstance {
   rotation: vec4f,
   tint: f32,
   phase: f32,
+  signal: vec3f,
 }
 
-// 인스턴스: instanceData (자리 xyz, 크기), instanceData1 (사원수), instanceTag (몸통 색 몫, 위상)
+// 인스턴스: instanceData (자리 xyz, 크기), instanceData1 (사원수), instanceTag (몸통 색 몫, 위상), instanceColor (지금 내는 빛, 선형)
 fn skyTvInstance(v: VertexIn) -> SkyTvInstance {
   let d = instanceData(v);
   let tag = instanceTag(v);
-  return SkyTvInstance(d.xyz, d.w, instanceData1(v), tag.x, tag.y);
+  return SkyTvInstance(d.xyz, d.w, instanceData1(v), tag.x, tag.y, instanceColor(v));
 }
 
-// 위아래로 둥실거리는 높이. 크기가 클수록 느리다
-fn tvBob(time: f32, scale: f32, phase: f32) -> f32 {
-  return sin(time * ((1.0 / (scale * 0.2 + 0.6)) * 0.9) + phase) * scale * ${f(0.35 * 0.25)};
+// 스폰 반경 끝에서 공기로 녹는 몫 (0 보임 ~ 1 사라짐)
+fn tvFade(position: vec3f) -> f32 {
+  return smoothstep(${f(SKY_TVS.fadeRadius[0])}, ${f(SKY_TVS.fadeRadius[1])}, length(position.xz - frame.cameraPosition.xz));
 }
 
-// 텔레비전마다 송출되는 화면의 빛 (선형 RGB). phase는 0~2π
-fn tvSignal(time: f32, phase: f32) -> vec3f {
-  let k = time * (sinHash(phase * 7.1) * 0.2 + 0.15) + phase * 3.0;
-  let id = floor(k);
-  let fr = fract(k);
-  let h = sinHash(id * 1.37 + phase * 19.3);
-  let hue = select(select(select(vec3f(1.0, 0.68, 0.42), vec3f(0.4, 0.95, 0.85), h < 0.82), vec3f(0.82, 0.88, 1.0), h < 0.62), vec3f(0.42, 0.6, 1.0), h < 0.35);
-  let level = sinHash(id * 2.71 + phase * 5.3) * 0.6 + 0.4;
-  let cut = smoothstep(0.0, 0.02, fr) * (1.0 - smoothstep(0.99, 1.0, fr));
-  let flicker = sin(time * 47.0 + phase * 13.0) * sin(time * 11.0 + phase * 3.0) * 0.07 + 0.93;
-  return hue * level * cut * flicker;
-}
+
 `;
 
 /**
@@ -430,6 +198,8 @@ fn tvSignal(time: f32, phase: f32) -> vec3f {
 export const SKY_TV_MATERIAL: MaterialType = {
   name: 'meadow.skyTv',
   params: [
+    ...AIR_PARAMS,
+    { name: 'hush', type: 'f32' },
     { name: 'bodyColor', type: 'vec3f' },
     { name: 'time', type: 'f32' },
     { name: 'trimColor', type: 'vec3f' },
@@ -452,15 +222,15 @@ struct VertexOut {
   @location(5) localNormal: vec3f,
   @location(6) phase: f32,
   @location(7) signal: vec3f,
+  @location(8) fade: f32,
 }
 
 @vertex
 fn vs(v: VertexIn) -> VertexOut {
   let tv = skyTvInstance(v);
   let part = vertexUv1(v).x;
-  let bob = tvBob(material.time, tv.scale, tv.phase);
   let normal = vertexNormal(v);
-  let world = tv.position + rotateByQuat(tv.rotation, v.position * tv.scale) + vec3f(0.0, bob, 0.0);
+  let world = tv.position + rotateByQuat(tv.rotation, v.position * tv.scale);
   let partColor = select(select(select(material.screenColor, material.darkColor, part < 2.5), material.trimColor, part < 1.5), material.bodyColor, part < 0.5);
   var out: VertexOut;
   out.world = world;
@@ -471,7 +241,8 @@ fn vs(v: VertexIn) -> VertexOut {
   out.local = v.position;
   out.localNormal = normal;
   out.phase = tv.phase;
-  out.signal = tvSignal(material.time, tv.phase);
+  out.fade = tvFade(tv.position);
+  out.signal = tv.signal;
   out.clip = frame.viewProjection * vec4f(world, 1.0);
   return out;
 }
@@ -485,9 +256,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   let L = frame.lightDirection;
 
   let albedo = input.color;
-  let NoL = max(dot(N, L), 0.0);
-  var color = albedo / MEADOW_PI * frame.lightColor * meadowToonDiffuse(NoL);
-  color = color + albedo * mix(frame.groundColor, frame.skyColor, 0.6);
+  var color = meadowLit(albedo, N);
   // 검은 플라스틱의 광택: 흐린 하늘 반사와 빛 쪽의 또렷한 하이라이트
   let NoV = max(dot(N, V), 0.0);
   let fresnel = pow(1.0 - NoV, 5.0) * 0.96 + 0.04;
@@ -495,7 +264,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   color = color + frame.skyColor * fresnel * 0.55 * gloss;
   let H = normalize(L + V);
   let hx = pow(max(dot(N, H), 0.0), 48.0);
-  let highlight = meadowAaStep(0.5, hx);
+  let highlight = smoothstep(0.15, 0.9, hx);
   color = color + frame.lightColor * highlight * 0.05 * gloss;
 
   let base = adjustSaturation(color, material.saturation);
@@ -510,7 +279,17 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   let picture = sin(uv.x * 2.6 + input.phase * 4.0 + material.time * 0.4) * sin(uv.y * 2.1 - input.phase * 2.0 - material.time * 0.25) * 0.25 + 0.75;
   let scan = sin(local.y * 520.0) * 0.18 + 0.82;
   let vignette = 1.0 - dot(uv * uv, vec2f(0.7, 0.9)) * 0.35;
-  let screenColor = base * 0.4 + input.signal * material.screenGlow * picture * scan * vignette * (noise * 0.2 + 0.8) + input.signal * band * 0.25;
+  // 정적의 방송: 창백한 들판에 서서 이쪽을 보는 사람. 텔레비전마다 조금씩 가깝고 멀다
+  let near = sin(input.phase * 5.0) * 0.25 + 1.0;
+  let fig = vec2f(uv.x + sin(input.phase * 3.0) * 0.18, uv.y + 0.12) * near;
+  let headShape = length((fig - vec2f(0.0, 0.31)) * vec2f(1.15, 0.95)) - 0.1;
+  let halfWidth = mix(0.1, 0.17, smoothstep(0.16, 0.02, fig.y)) - smoothstep(-0.1, -0.9, fig.y) * 0.05;
+  let bodyShape = max(abs(fig.x) - halfWidth, fig.y - 0.19);
+  let person = 1.0 - smoothstep(-0.02, 0.05, min(headShape, bodyShape) + (noise - 0.5) * 0.04);
+  let field = mix(1.0, 0.5, smoothstep(-0.28, -0.4, uv.y));
+  let still = field * (1.0 - person * 0.93);
+  let shown = mix(picture, still, material.hush);
+  let screenColor = base * 0.4 + input.signal * material.screenGlow * shown * scan * vignette * (noise * 0.2 + 0.8) + input.signal * band * 0.25 * (1.0 - material.hush);
 
   // 화면 빛이 앞면에 번진다
   let outside = max(abs(local.xy - SCREEN_CENTER.xy) - SCREEN_HALF, vec2f(0.0));
@@ -520,7 +299,9 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   let facing = max(dot(normalize(input.localNormal), toScreen), 0.0) * 0.75 + 0.25;
   let bodyColor = base + input.signal * material.spill * falloff * front * facing;
 
-  return meadowFinish(select(bodyColor, screenColor, isScreen), length(frame.cameraPosition - input.world), select(1.0, 0.8, isScreen));
+  let fogged = airFog(input.world) * select(1.0, 0.72, isScreen);
+  let air = airSky(-V);
+  return meadowEmit(mix(toDisplay(select(bodyColor, screenColor, isScreen)), air, max(fogged, input.fade)), 1.0);
 }
 `,
 };
@@ -528,10 +309,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
 /** 하늘 텔레비전 화면 앞의 빛 번짐 (가산 혼합) */
 export const SKY_TV_GLOW_MATERIAL: MaterialType = {
   name: 'meadow.skyTvGlow',
-  params: [
-    { name: 'time', type: 'f32' },
-    { name: 'glow', type: 'f32' },
-  ],
+  params: [...AIR_PARAMS, { name: 'glow', type: 'f32' }],
   vertex: ['position'],
   state: { bucket: 'transparent', blend: 'additive', depthWrite: false, cull: 'none', castShadow: false },
   shader: /* wgsl */ `${MEADOW_SHADING}${SKY_TV_COMMON}
@@ -539,7 +317,7 @@ struct VertexOut {
   @builtin(position) clip: vec4f,
   @location(0) uv: vec2f,
   @location(1) strength: f32,
-  @location(2) dist: f32,
+  @location(2) fog: f32,
   @location(3) signal: vec3f,
 }
 
@@ -547,7 +325,7 @@ struct VertexOut {
 fn vs(v: VertexIn) -> VertexOut {
   let corner = v.position.xy;
   let tv = skyTvInstance(v);
-  let center = tv.position + rotateByQuat(tv.rotation, (SCREEN_CENTER + vec3f(0.0, 0.0, 0.06)) * tv.scale) + vec3f(0.0, tvBob(material.time, tv.scale, tv.phase), 0.0);
+  let center = tv.position + rotateByQuat(tv.rotation, (SCREEN_CENTER + vec3f(0.0, 0.0, 0.06)) * tv.scale);
   let toCamera = normalize(frame.cameraPosition - center);
   let screenNormal = rotateByQuat(tv.rotation, vec3f(0.0, 0.0, 1.0));
   let right = normalize(cross(vec3f(0.0, 1.0, 0.0), toCamera));
@@ -557,8 +335,8 @@ fn vs(v: VertexIn) -> VertexOut {
   var out: VertexOut;
   out.uv = corner;
   out.strength = smoothstep(-0.15, 0.8, dot(screenNormal, toCamera));
-  out.dist = length(frame.cameraPosition - center);
-  out.signal = tvSignal(material.time, tv.phase);
+  out.fog = max(airFog(center) * 0.7, tvFade(tv.position));
+  out.signal = tv.signal;
   out.clip = frame.viewProjection * vec4f(world, 1.0);
   return out;
 }
@@ -567,8 +345,7 @@ fn vs(v: VertexIn) -> VertexOut {
 fn fs(input: VertexOut) -> @location(0) vec4f {
   let r2 = dot(input.uv, input.uv);
   let falloff = max(exp(r2 * -3.2) - ${f(Math.exp(-3.2))}, 0.0);
-  let fog = meadowFog(input.dist);
-  let glow = input.signal * falloff * input.strength * material.glow * (1.0 - fog * 0.7);
+  let glow = input.signal * falloff * input.strength * material.glow * (1.0 - input.fog);
   if (max(glow.r, max(glow.g, glow.b)) < 0.002) {
     discard;
   }
@@ -581,8 +358,8 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
 export const SKY_TV_STRING_MATERIAL: MaterialType = {
   name: 'meadow.skyTvString',
   params: [
+    ...AIR_PARAMS,
     { name: 'stringColor', type: 'vec3f' },
-    { name: 'time', type: 'f32' },
     { name: 'stringLength', type: 'f32' },
     { name: 'stringWidth', type: 'f32' },
     { name: 'stringMinPixels', type: 'f32' },
@@ -596,13 +373,14 @@ struct VertexOut {
   @location(0) world: vec3f,
   @location(1) across: f32,
   @location(2) coverage: f32,
+  @location(3) fade: f32,
 }
 
 @vertex
 fn vs(v: VertexIn) -> VertexOut {
   let corner = v.position.xy;
   let tv = skyTvInstance(v);
-  let attach = tv.position + rotateByQuat(tv.rotation, STRING_ATTACH * tv.scale) + vec3f(0.0, tvBob(material.time, tv.scale, tv.phase), 0.0);
+  let attach = tv.position + rotateByQuat(tv.rotation, STRING_ATTACH * tv.scale);
   let up = vec3f(0.0, 1.0, 0.0);
   let center = attach + up * (corner.y * material.stringLength);
   let toCamera = frame.cameraPosition - center;
@@ -615,6 +393,7 @@ fn vs(v: VertexIn) -> VertexOut {
   out.world = world;
   out.across = corner.x;
   out.coverage = material.stringWidth / width;
+  out.fade = 1.0 - tvFade(tv.position);
   out.clip = frame.viewProjection * vec4f(world, 1.0);
   return out;
 }
@@ -622,9 +401,8 @@ fn vs(v: VertexIn) -> VertexOut {
 @fragment
 fn fs(input: VertexOut) -> @location(0) vec4f {
   let color = linearToSrgb(material.stringColor * (frame.skyColor + frame.lightColor / MEADOW_PI));
-  let fogged = mix(color, frame.background, meadowFog(length(frame.cameraPosition - input.world)));
   let edge = 1.0 - smoothstep(0.4, 1.0, abs(input.across));
-  return meadowEmit(fogged, edge * sqrt(clamp(input.coverage, 0.0, 1.0)));
+  return meadowEmit(color, edge * sqrt(clamp(input.coverage, 0.0, 1.0)) * input.fade * (1.0 - airFog(input.world)));
 }
 `,
 };
@@ -633,6 +411,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
 export const RAIN_MATERIAL: MaterialType = {
   name: 'meadow.rain',
   params: [
+    ...AIR_PARAMS,
     { name: 'boxMin', type: 'vec3f' },
     { name: 'fall', type: 'f32' },
     { name: 'boxSize', type: 'vec3f' },
@@ -672,7 +451,9 @@ fn vs(v: VertexIn) -> VertexOut {
   let head = origin + local;
 
   let velocity = vec3f(material.velocity.x, material.velocity.y * speed, material.velocity.z);
-  let tail = head - velocity * material.streakSeconds;
+  // 정적에는 줄기가 짧아져 허공에 멈춘 방울이 된다
+  let speedNow = max(length(velocity), 1e-3);
+  let tail = head - velocity / speedNow * max(speedNow * material.streakSeconds, material.width * 1.6);
   var world = mix(head, tail, corner.y);
 
   let toCamera = frame.cameraPosition - head;
@@ -706,6 +487,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
 
 /** 번개 줄기와 구름 속 번쩍임이 같이 쓰는 값: 심·번짐 폭, 빛 색 (sRGB), 밝기, 번쩍임 자리·크기·세기 */
 const LIGHTNING_PARAMS = [
+  ...AIR_PARAMS,
   { name: 'color', type: 'vec3f' },
   { name: 'flash', type: 'f32' },
   { name: 'center', type: 'vec3f' },
@@ -728,7 +510,7 @@ struct VertexOut {
   @location(0) across: f32,
   @location(1) glow: f32,
   @location(2) weight: f32,
-  @location(3) dist: f32,
+  @location(3) fog: f32,
 }
 
 @vertex
@@ -747,7 +529,7 @@ fn vs(v: VertexIn) -> VertexOut {
   out.across = corner.x;
   out.glow = tag.y;
   out.weight = tag.x;
-  out.dist = length(toCamera);
+  out.fog = airFog(world);
   out.clip = frame.viewProjection * vec4f(world, 1.0);
   return out;
 }
@@ -759,7 +541,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   let halo = edge * edge * edge * 0.22;
   let shape = mix(core, halo, input.glow);
   let tint = mix(vec3f(1.0), material.color, input.glow * 0.8 + 0.2);
-  let light = tint * shape * material.flash * mix(0.6, 1.0, input.weight) * (1.0 - meadowFog(input.dist) * 0.35);
+  let light = tint * shape * material.flash * mix(0.6, 1.0, input.weight) * (1.0 - input.fog * 0.5);
   if (max(light.r, max(light.g, light.b)) < 0.002) {
     discard;
   }
@@ -809,8 +591,11 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
 
 /** 초원의 재질 타입 모두 (확인 도구가 셰이더를 컴파일해 본다) */
 export const MEADOW_TYPES: readonly MaterialType[] = [
+  SKY_MATERIAL,
   GROUND_MATERIAL,
   GRASS_MATERIAL,
+  POLE_MATERIAL,
+  WIRE_MATERIAL,
   GIANT_MATERIAL,
   SKY_TV_MATERIAL,
   SKY_TV_GLOW_MATERIAL,
@@ -819,3 +604,5 @@ export const MEADOW_TYPES: readonly MaterialType[] = [
   BOLT_MATERIAL,
   CLOUD_GLOW_MATERIAL,
 ];
+
+export { GRASS_MATERIAL, GROUND_MATERIAL };

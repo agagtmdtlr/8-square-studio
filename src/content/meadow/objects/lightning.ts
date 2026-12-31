@@ -20,9 +20,9 @@ export const LIGHTNING = {
   /** 첫 번개까지의 시간(초) */
   firstDelay: 2.5,
   /** 플레이어에서 번개까지의 수평 거리 범위 */
-  distance: [60, 150] as const,
+  distance: [90, 230] as const,
   /** 번개가 시작하는 구름 높이 범위 (땅 위) */
-  cloudHeight: [55, 80] as const,
+  cloudHeight: [95, 140] as const,
   /** 줄기가 땅까지 내리꽂힐 확률. 나머지는 구름 속에서만 번쩍인다. */
   get boltChance() {
     return tuned.boltChance;
@@ -153,11 +153,20 @@ export function strikeFlash(strike: LightningStrike, time: number): number {
 /** 씬 시간에 맞춰 번개를 친다. `MeadowWorld`가 고정 단계마다 부른다. */
 export class Lightning {
   private index = 0;
+  private wasHeld = false;
   private nextTime: number = LIGHTNING.firstDelay;
   /** 마지막으로 친 번개. 끝났어도 다음 번개가 칠 때까지 남는다. */
   current: LightningStrike | undefined;
 
-  step(time: number, player: Vec3): void {
+  /** @param held 정적이 이어지는 동안은 치지 않는다 (`hush.ts`) */
+  step(time: number, player: Vec3, held = false): void {
+    if (held) {
+      this.wasHeld = true;
+      return;
+    }
+    // 정적이 끝나는 순간에는 꼭 하나 친다
+    if (this.wasHeld) this.nextTime = time;
+    this.wasHeld = false;
     if (time < this.nextTime) return;
     this.current = lightningStrike(this.index, this.nextTime, player);
     const r = random(Math.imul(this.index + 7, 0x85ebca6b) ^ LIGHTNING.seed);

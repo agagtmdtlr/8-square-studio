@@ -3,13 +3,14 @@ import type { Environment } from '../../runtime/frame';
 import { PLAYER_RADIUS, Player, type MoveCommand } from '../../lib/character/player';
 import { Giants, type GiantSegment } from './objects/giants';
 import { Lightning, LIGHTNING } from './objects/lightning';
-import { keepInside, MeadowGround, meadowPoint } from './objects/meadowTerrain';
-import { SkyTvField, type SkyTv } from './objects/skyTvs';
+import { hushLevel } from './objects/hush';
+import { keepInside, MEADOW_GROUND, meadowPoint } from './objects/meadowTerrain';
+import { fallenTvs, SkyTvField, type SkyTv } from './objects/skyTvs';
 import { Wind, type WindFrame } from './objects/wind';
 import { TUNED } from './tuning';
 
-/** 분지 한가운데, 시작할 때(시각 0)의 너울 위에서 시작한다. */
-export const MEADOW_SPAWN: Vec3 = meadowPoint(0, 0, PLAYER_RADIUS, 0);
+/** 초원 한가운데에서 시작한다. */
+export const MEADOW_SPAWN: Vec3 = meadowPoint(0, 0, PLAYER_RADIUS);
 
 /**
  * 잔디 아래 땅의 색 (선형 RGB). 멀리 잔디가 사라진 곳도 잔디밭처럼 보이도록 풀빛이다. 땅은 `graphics/gpu/meadowGpuScene.ts`가 그린다.
@@ -42,9 +43,9 @@ export const MEADOW_ENVIRONMENT: Environment = {
   get background() {
     return env.background as Vec3;
   },
-  // 빗속이라 가까이서부터 뿌옇고, 먼 언덕은 회색 하늘빛 안개로 사라진다. 땅 메시 끝(260)보다 훨씬 앞에서 다 덮는다.
+  // near는 쓰지 않는다. far는 안개가 짙어지는 거리로, 말려 올라간 먼 땅이 실루엣으로 남을 만큼 옅다 (`graphics/gpu/airShader.ts`)
   get fog() {
-    return { near: env.fogNear, far: env.fogFar };
+    return { near: 0, far: env.fogFar };
   },
 };
 
@@ -54,13 +55,13 @@ const SKY_TV_RESPAWN_STEP = 4;
 /** 초원 씬의 상태와 규칙. GPU와 DOM에 의존하지 않는다. */
 export class MeadowWorld {
   readonly player = new Player(MEADOW_SPAWN);
-  /** 플레이어가 걷는 땅. 너울이 굽이치므로 씬 시간을 따라간다. */
-  readonly ground = new MeadowGround();
   readonly wind = new Wind();
   /** 플레이어 둘레 하늘에 스폰되는 텔레비전 */
   readonly skyTvs = new SkyTvField();
   /** 하늘 곳곳에 치는 번개 */
   readonly lightning = new Lightning();
+  /** 풀밭에 떨어진 텔레비전 */
+  private readonly fallen = fallenTvs();
   /** 원경을 걸어 다니는 거인들 */
   readonly giants = new Giants();
   /** 씬이 흐른 시간(초). 일시 정지하면 멈춘다. */
@@ -75,18 +76,18 @@ export class MeadowWorld {
 
   fixedStep(dt: number, command: MoveCommand): void {
     this.time += dt;
-    this.ground.time = this.time;
-    this.wind.step(dt);
-    this.player.step(dt, command, this.ground);
-    // 분지 가장자리 너머로는 가지 못한다. 바깥으로 가는 속도를 지운다.
+    const hush = this.hush();
+    this.wind.step(dt, hush);
+    this.player.step(dt, command, MEADOW_GROUND);
+    // 갈 수 있는 곳 너머로는 가지 못한다. 바깥으로 가는 속도를 지운다.
     const inside = keepInside(this.player.position);
     if (inside) {
       this.player.position = inside.position;
       const out = dot(this.player.velocity, inside.outward);
       if (out > 0) this.player.velocity = sub(this.player.velocity, scale(inside.outward, out));
     }
-    this.lightning.step(this.time, this.player.position);
-    this.giants.step(dt, this.time, this.player.position);
+    this.lightning.step(this.time, this.player.position, hush > 0.05);
+    this.giants.step(dt * (1 - hush), this.time, this.player.position);
     const [ax, , az] = this.skyTvAnchor;
     const [px, , pz] = this.player.position;
     if (Math.hypot(px - ax, pz - az) > SKY_TV_RESPAWN_STEP) {
@@ -95,14 +96,19 @@ export class MeadowWorld {
     }
   }
 
+  /** 정적 (0 보통 ~ 1 다 멈춤, `objects/hush.ts`) */
+  hush(): number {
+    return hushLevel(this.time);
+  }
+
   /** 거인들의 캡슐 마디 */
   giantSegments(): GiantSegment[] {
     return this.giants.segments(this.time);
   }
 
-  /** 지금 떠 있는 하늘 텔레비전 */
+  /** 지금 떠 있는 하늘 텔레비전과 풀밭에 떨어진 텔레비전 */
   skyTvList(): SkyTv[] {
-    return [...this.skyTvs.tvs];
+    return [...this.fallen, ...this.skyTvs.tvs];
   }
 
   interpolatedPlayerPosition(alpha: number): Vec3 {

@@ -5,15 +5,16 @@ import { MEADOW_PASS_OPTIONS, MEADOW_TUNING, TUNED } from '../tuning';
 /** 스크린 패스 모듈 하나 (이름·켜짐·지우기) */
 interface MeadowPass {
   readonly name: string;
+  readonly kind: 'linear' | 'display';
   readonly enabled: boolean;
   dispose(): void;
 }
 
 /**
- * 초원 화면의 스크린 패스 (docs/lib/screenPass.md): 처음 순서는 캠코더 렌즈 왜곡 → 젖은 렌즈(흐림, 빗방울) → 필름 룩(그레인·주사선·비네트·바랜 색).
+ * 초원 화면의 스크린 패스 (docs/lib/screenPass.md): 처음 순서는 캠코더 렌즈 왜곡 → 젖은 렌즈(흐림, 빗방울) → HUD → 테이프 열화 → 필름 룩(그레인·주사선·비네트·바랜 색).
  * 순서와 들어가는 모듈은 튜닝 `post.chain`이 정하고(docs/tools/editor.md), 모듈 값은 페이지 `lensDistortion`, `wetLens`, `filmLook`을 매 프레임 읽는다.
  * 모듈을 만드는 함수는 콘텐츠가 넘긴다 (`standaloneGpuPassFactories`).
- * `tail`은 체인 맨 끝에 늘 붙는 모듈이다 (캠코더 HUD).
+ * `recorded`는 렌즈를 지난 뒤 테이프에 찍히는 모듈이다 (캠코더 HUD, 테이프 열화). 선형 모듈의 맨 끝, 필름 룩 같은 `display` 모듈의 앞에 늘 붙는다.
  * 모듈은 `Graphics.setScreenPasses`로 엔진에 맡기므로 엔진이 지운다.
  */
 export class MeadowScreenPasses<P extends MeadowPass> {
@@ -22,7 +23,7 @@ export class MeadowScreenPasses<P extends MeadowPass> {
 
   constructor(
     factories: Partial<Record<PassModuleName, PassFactory<P>>>,
-    private readonly tail: P | null = null,
+    private readonly recorded: readonly P[] = [],
   ) {
     this.list = new ScreenPassList<P>(factories, false);
   }
@@ -32,7 +33,7 @@ export class MeadowScreenPasses<P extends MeadowPass> {
     const chain = TUNED.post.chain;
     for (const name of MEADOW_PASS_OPTIONS) MEADOW_TUNING.setActive(name, chain.includes(name));
     const passes = this.list.update(chain);
-    return this.tail ? [...passes, this.tail] : passes;
+    return [...passes.filter((p) => p.kind === 'linear'), ...this.recorded, ...passes.filter((p) => p.kind === 'display')];
   }
 
   /** 순서 값이 바뀔 때마다 새 모듈 배열로 부른다 (편집기). */

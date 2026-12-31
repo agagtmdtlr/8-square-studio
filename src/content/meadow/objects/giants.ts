@@ -1,4 +1,4 @@
-import { add, cross, normalize, scale, sub, type Vec3 } from '../../../lib/math/math';
+import { add, cross, dot, normalize, scale, sub, type Vec3 } from '../../../lib/math/math';
 import { MEADOW_CENTER, meadowPoint } from './meadowTerrain';
 
 /**
@@ -12,13 +12,13 @@ export const GIANTS = {
   /** 서서 움직이지 않는 거인의 몫 */
   standingShare: 0.3,
   /** 거인이 머무는 고리: 분지 가운데에서의 수평 거리 */
-  ring: [200, 300] as const,
+  ring: [232, 330] as const,
   /** 플레이어에게 이보다 가까이 오면 비켜 간다 (수평 거리) */
-  keepAway: 140,
+  keepAway: 150,
   /** 키 범위 */
-  height: [55, 95] as const,
+  height: [85, 165] as const,
   /** 걷는 빠르기 = 키 × 이 값 (단위/초) */
-  speedPerHeight: 0.032,
+  speedPerHeight: 0.026,
   /** 보폭 = 키 × 이 값 */
   stridePerHeight: 0.5,
   /** 방향을 바꾸는 가장 빠른 각속도 (라디안/초) */
@@ -39,11 +39,13 @@ export interface Giant {
   wander: [number, number, number];
 }
 
-/** 캡슐 마디 하나: 두 끝점과 반지름. 머리처럼 두 끝이 같으면 구다. */
+/** 캡슐 마디 하나: 두 끝점과 끝점마다의 반지름. */
 export interface GiantSegment {
   a: Vec3;
   b: Vec3;
   radius: number;
+  /** 끝점 b의 반지름 (마디가 가늘어진다) */
+  radiusB: number;
 }
 
 function random(seed: number): () => number {
@@ -104,7 +106,7 @@ export function stepGiant(giant: Giant, dt: number, time: number, player: Vec3):
 }
 
 /**
- * 거인의 몸을 캡슐 마디로: 몸통, 목, 머리, 두 다리(허벅지·정강이), 두 팔(위팔·아래팔). 땅은 너울 없는 높이다.
+ * 거인의 몸을 캡슐 마디로: 골반·가슴, 머리, 목, 두 다리(허벅지·정강이·발), 두 팔(어깨·위팔·아래팔·손).
  * 걷는 거인은 다리와 팔을 엇갈려 흔들고 몸이 오르내린다. 서 있는 거인은 `time`에 따라 아주 천천히 흔들린다.
  */
 export function giantSegments(giant: Giant, time: number): GiantSegment[] {
@@ -122,31 +124,49 @@ export function giantSegments(giant: Giant, time: number): GiantSegment[] {
   const sway = giant.walking ? 0 : 0.03 * Math.sin(time * 0.3 + giant.wander[1]);
   const bob = giant.walking ? Math.abs(Math.sin(phase)) * 0.015 * H : 0;
   const segments: GiantSegment[] = [];
+  /** 굵기가 `from`에서 `to`로 바뀌는 마디 (키의 몫) */
+  const limb = (a: Vec3, b: Vec3, from: number, to = from) => segments.push({ a, b, radius: from * H, radiusB: to * H });
 
-  const pelvis = at(0, 0.52 * H + bob, 0);
-  const chest = at((0.03 + sway) * H, 0.77 * H + bob, 0);
-  segments.push({ a: pelvis, b: chest, radius: 0.12 * H });
-  const head = at((0.05 + sway * 1.5) * H, 0.92 * H + bob, 0);
-  segments.push({ a: chest, b: head, radius: 0.04 * H });
-  segments.push({ a: head, b: head, radius: 0.075 * H });
+  // 앞으로 굽은 몸, 작은 머리, 무릎까지 늘어진 팔
+  const pelvis = at(0, 0.5 * H + bob, 0);
+  const waist = at((0.012 + sway * 0.5) * H, 0.62 * H + bob, 0);
+  const chest = at((0.035 + sway) * H, 0.765 * H + bob, 0);
+  const neck = at((0.06 + sway * 1.2) * H, 0.845 * H + bob, 0);
+  const jaw = at((0.092 + sway * 1.5) * H, 0.895 * H + bob, 0);
+  const crown = at((0.082 + sway * 1.6) * H, 0.937 * H + bob, 0);
+  limb(pelvis, waist, 0.082, 0.066);
+  limb(waist, chest, 0.066, 0.1);
+  limb(jaw, crown, 0.034, 0.044);
+  limb(chest, neck, 0.06, 0.028);
+  limb(neck, jaw, 0.028, 0.03);
 
   for (const side of [-1, 1]) {
     const opposite = side > 0 ? 0 : Math.PI;
     const legSwing = giant.walking ? 0.42 * Math.sin(phase + opposite) : 0;
     // 다리가 뒤로 갈 때 무릎이 접힌다.
     const bend = giant.walking ? 0.55 * Math.max(0, Math.sin(phase + opposite - Math.PI / 2)) : 0;
-    const hip = at(0, 0.5 * H + bob, side * 0.08 * H);
-    const knee = swing(hip, legSwing, 0.25 * H);
-    const foot = swing(knee, legSwing - bend, 0.25 * H);
-    segments.push({ a: hip, b: knee, radius: 0.06 * H }, { a: knee, b: foot, radius: 0.05 * H });
+    const hip = at(0, 0.49 * H + bob, side * 0.055 * H);
+    const knee = swing(hip, legSwing, 0.24 * H);
+    const ankle = swing(knee, legSwing - bend, 0.235 * H);
+    limb(hip, knee, 0.058, 0.034);
+    limb(knee, ankle, 0.036, 0.02);
+    limb(ankle, add(ankle, scale(forward, 0.065 * H)), 0.021, 0.015);
 
-    const armSwing = giant.walking ? -0.35 * Math.sin(phase + opposite) : 0.04 + sway;
-    const shoulder = at(sway * H, 0.8 * H + bob, side * 0.17 * H);
-    const elbow = add(swing(shoulder, armSwing, 0.18 * H), scale(right, side * 0.015 * H));
-    const hand = swing(elbow, armSwing + 0.25, 0.17 * H);
-    segments.push({ a: shoulder, b: elbow, radius: 0.045 * H }, { a: elbow, b: hand, radius: 0.04 * H });
+    const armSwing = giant.walking ? -0.3 * Math.sin(phase + opposite) : 0.04 + sway;
+    const shoulder = at((0.03 + sway) * H, 0.795 * H + bob, side * 0.125 * H);
+    const elbow = add(swing(shoulder, armSwing, 0.21 * H), scale(right, side * 0.02 * H));
+    const wrist = swing(elbow, armSwing + 0.2, 0.2 * H);
+    const fingers = swing(wrist, armSwing + 0.3, 0.075 * H);
+    limb(chest, shoulder, 0.07, 0.042);
+    limb(shoulder, elbow, 0.036, 0.023);
+    limb(elbow, wrist, 0.024, 0.014);
+    limb(wrist, fingers, 0.018, 0.007);
   }
-  return segments;
+  // 딛은 발이 땅에 닿게 몸을 통째로 내린다 (걸음마다 다리의 높이가 다르다). 발은 물안개 속에 조금 묻힌다
+  const heightOf = (p: Vec3) => dot(sub(p, base), up);
+  const lowest = Math.min(...segments.flatMap(({ a, b, radius, radiusB }) => [heightOf(a) - radius, heightOf(b) - radiusB]));
+  const settle = scale(up, -lowest - 0.01 * H);
+  return segments.map((s) => ({ ...s, a: add(s.a, settle), b: add(s.b, settle) }));
 }
 
 /** 원경의 거인 무리. `MeadowWorld`가 고정 단계마다 걷게 한다. */
