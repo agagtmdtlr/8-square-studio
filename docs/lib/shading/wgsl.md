@@ -44,6 +44,8 @@ const wood = new Material(PBR_MATERIAL.name, { baseColor: [0.4, 0.25, 0.1], roug
 
 꼭짓점 막(`world` 옵션)은 `fn pbrWorld(v: VertexIn) -> vec4f`로 꼭짓점의 월드 자리를 낸다 (템플릿의 `//#world` 자리). 인스턴스 행렬은 `instanceTransform(v)`, 객체 행렬은 `object.world`로 읽고, 깊이 맛(`DEPTH_PASS`)에서도 불린다. 막 없는 PBR은 `modelMatrix(v)`를 곱한다. 이끼 낀 게임기의 잎·풀 바람이 쓴다 ([../../content/overgrown.md](../../content/overgrown.md) "그리기 길").
 
+비친 그림(`coatMirror`)은 막이 적는 전역 값이다: rgb는 노출 전 선형 빛, a는 하늘·땅 반사를 이것으로 바꾸는 몫. 적지 않으면 0이라 그대로다. `mirror: true`는 y = 0 아래로 뒤집어 그리는 타입을 만든다 (템플릿의 `//#view` 자리, 컬링을 뒤집고 그림자는 드리우지 않는다). Sponza의 젖은 바닥이 둘을 함께 쓴다 ([../../content/sponza.md](../../content/sponza.md) "날씨").
+
 ## 재질 타입
 
 | 타입 | 값 (재질 `set` 이름) | 변형 | 상태 |

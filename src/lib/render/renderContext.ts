@@ -58,6 +58,7 @@ export class RenderContext {
   private drawnOnce = false;
   private readyWaiters: (() => void)[] = [];
   private everComplete = false;
+  private lastPending = 0;
 
   constructor(
     gpu: GpuContext,
@@ -137,6 +138,7 @@ export class RenderContext {
     const elements = this.renderer.camera.viewProjection.elements;
     for (let i = 0; i < 16; i++) this.lastViewProjection[i] = elements[i];
     this.drawnOnce = true;
+    this.lastPending = stats.pending;
     if (stats.pending === 0 && stats.draws > 0) {
       this.everComplete = true;
       const waiters = this.readyWaiters;
@@ -150,6 +152,11 @@ export class RenderContext {
   pipelinesReady(): Promise<void> {
     if (this.everComplete) return Promise.resolve();
     return new Promise((resolve) => this.readyWaiters.push(resolve));
+  }
+
+  /** 지난 프레임에 파이프라인을 기다리느라 빠진 그리기 수. 새로 보인 것이 다 준비됐는지 볼 때 읽는다 */
+  get pendingDraws(): number {
+    return this.lastPending;
   }
 
   /** 지난 프레임의 투영 × 뷰 (열 우선 16개). 아직 그리지 않았으면 `null` */

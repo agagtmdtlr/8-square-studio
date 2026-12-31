@@ -1,20 +1,38 @@
-import { sphereGeometry } from '../../../../lib/geometry';
+import { Geometry, sphereGeometry } from '../../../../lib/geometry';
 import { buildGltfScene, gltfTextures, parseGlb, readMaterials, type GltfDocument, type GltfMaterialInfo, type GltfTextureInfo, type ImageDecoder } from '../../../../lib/gltf';
 import { normalize, type Vec3 } from '../../../../lib/math/math';
 import { ShadowFeature, SkyOcclusionFeature, type RenderContext } from '../../../../lib/render';
-import { Material, Mesh, Scene, SceneLights } from '../../../../lib/scene';
-import { installShading, PBR_MATERIAL } from '../../../../lib/shading/wgsl';
+import { Material, Mesh, Node, Scene, SceneLights } from '../../../../lib/scene';
+import { installShading } from '../../../../lib/shading/wgsl';
 import type { ImageTexture } from '../../../../lib/texture';
 import type { CameraView, FrameView } from '../../../../runtime/frame';
 import { OCCLUSION_TILE, SHADOW_SIZE, skyDirections } from '../../look';
 import { TUNED } from '../../tuning';
+import { Shelter } from '../../objects/shelter';
+import type { WeatherFrame } from '../../objects/weather';
 import { SPONZA_CLOTH, SponzaCloth, sponzaClothKind } from '../sponzaCloth';
+import { RainParts } from './rainParts';
+import { FLOOR_MATERIAL, MIRROR_MATERIAL, RAIN_TYPES, STONE_MATERIAL } from './rainTypes';
 import { SKY_MATERIAL, SPONZA_TYPES } from './sponzaTypes';
 
 /** 하늘 구 반지름 (미터). 카메라 먼 면(120m)보다 안쪽이어야 잘리지 않는다 */
 const SKY_RADIUS = 100;
 /** 그림을 올릴 때 비스듬히 읽는 정도 (WebGPU는 16까지) */
 const ANISOTROPY = 16;
+
+const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
+/** 비가 오지 않는 날씨 */
+const CLEAR: WeatherFrame = { rain: 0, wet: 0, overcast: 0, time: 0 };
+/** 1층 바닥(y = 0)으로 볼 메시: 이만큼 평평하고 이만큼 넓다 (m, m²) */
+const FLOOR = { flatness: 0.05, area: 100 };
+/** 바닥 밑에 깔린 판으로 볼 높이 (m). 거울상을 가리므로 물막을 그리는 동안 감춘다 */
+const UNDER_FLOOR = -0.5;
+
+/** 월드 상자 */
+interface Box {
+  readonly min: Vec3;
+  readonly max: Vec3;
+}
 
 export interface SponzaGpuOptions {
   /** 모델 바이트 (GLB) */
@@ -44,6 +62,20 @@ export class SponzaGpuScene {
   private readonly shadow = new ShadowFeature({ size: SHADOW_SIZE, depthBias: 0, slopeBias: 0, redraw: 'changed', cull: 'none' });
   private readonly occlusion = new SkyOcclusionFeature({ size: OCCLUSION_TILE, directions: skyDirections(), cull: 'none' });
   private readonly materials: Material[] = [];
+  /** 거울상 재질 (젖은 바닥에 비칠 건물) */
+  private readonly mirrors: Material[] = [];
+  private readonly rain = new RainParts();
+  /** 1층 바닥 (모델에는 2cm 떨어진 두 겹이다): 마른 것(`dry`)과 물막이 덮인 것(`film`). 물막은 비가 올 때만 보인다 */
+  private readonly floors: { readonly dry: Mesh; readonly film: Mesh }[] = [];
+  /** 거울상을 그려도 되는 건물 안 (월드 상자) */
+  private inside: Box | null = null;
+  private readonly reflected = new Node('sponza reflection');
+  private readonly underFloor: Mesh[] = [];
+  /** 물막·거울상의 파이프라인이 다 준비됐다. 그 전에는 마른 바닥을 남겨 바닥이 비지 않게 한다 */
+  private filmReady = false;
+  private filmShown = false;
+  /** 지붕 높이 격자 (소리가 읽는다). 모델을 읽기 전에는 없다 */
+  shelter: Shelter | null = null;
   private readonly sky = new Material(SKY_MATERIAL.name, {}, 'sponza sky');
   private readonly skyMesh: Mesh;
   private bounds: { center: Vec3; radius: number } | null = null;
@@ -58,7 +90,7 @@ export class SponzaGpuScene {
     options: SponzaGpuOptions,
   ) {
     installShading(render);
-    for (const type of SPONZA_TYPES) render.materials.register(type);
+    for (const type of [...SPONZA_TYPES, ...RAIN_TYPES]) render.materials.register(type);
     render.lights = this.lights;
     render.enable(this.shadow);
     render.enable(this.occlusion);
@@ -67,6 +99,9 @@ export class SponzaGpuScene {
     this.skyMesh.frustumCulled = false;
     this.skyMesh.renderOrder = -8;
     this.scene.add(this.skyMesh);
+    this.scene.add(this.rain.node);
+    this.reflected.visible = false;
+    this.scene.add(this.reflected);
     render.addScene(this.scene);
     this.ready = options
       .source()
@@ -78,23 +113,34 @@ export class SponzaGpuScene {
     const infos = readMaterials(doc);
     const textures = await this.textures(doc, infos, decode);
     if (this.disposed) return;
-    for (const info of infos) this.materials.push(this.material(info, textures));
-    const fallback = new Material(PBR_MATERIAL.name, { roughness: 1, metallic: 1, exposure: TUNED.environment.exposure }, 'sponza default');
+    for (const info of infos) {
+      this.materials.push(this.material(info, textures, STONE_MATERIAL.name));
+      this.mirrors.push(this.material(info, textures, MIRROR_MATERIAL.name));
+    }
+    const fallback = new Material(STONE_MATERIAL.name, { roughness: 1, metallic: 1, exposure: TUNED.environment.exposure }, 'sponza default');
     const model = buildGltfScene(doc, (index) => this.materials[index] ?? fallback, 'sponza');
     const min = [Infinity, Infinity, Infinity];
     const max = [-Infinity, -Infinity, -Infinity];
     model.root.updateWorld();
+    const boxes: Box[] = [];
     for (const { mesh, material } of model.parts) {
       mesh.castShadow = mesh.receiveShadow = true;
       // 경계: 메시 상자의 꼭짓점 여덟을 월드로 옮긴 상자 (three `Box3.setFromObject`)
       const box = mesh.geometry.boundingBox;
+      const low: [number, number, number] = [Infinity, Infinity, Infinity];
+      const high: [number, number, number] = [-Infinity, -Infinity, -Infinity];
       for (let corner = 0; corner < 8; corner++) {
         const p = mesh.worldMatrix.transformPoint([corner & 1 ? box.max.x : box.min.x, corner & 2 ? box.max.y : box.min.y, corner & 4 ? box.max.z : box.min.z]);
         for (let c = 0; c < 3; c++) {
-          min[c] = Math.min(min[c], p[c]);
-          max[c] = Math.max(max[c], p[c]);
+          low[c] = Math.min(low[c], p[c]);
+          high[c] = Math.max(high[c], p[c]);
         }
       }
+      for (let c = 0; c < 3; c++) {
+        min[c] = Math.min(min[c], low[c]);
+        max[c] = Math.max(max[c], high[c]);
+      }
+      boxes.push({ min: low, max: high });
       const kind = sponzaClothKind(material);
       if (kind && this.cloth) this.addCloth(mesh, kind);
       this.stats.meshes++;
@@ -103,7 +149,63 @@ export class SponzaGpuScene {
     const center: Vec3 = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];
     this.bounds = { center, radius: Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) / 2 };
     this.occlusion.setArea(this.bounds);
+    this.prepareRain(model.parts, boxes, { min: [min[0], min[1], min[2]], max: [max[0], max[1], max[2]] }, (index) => this.material(infos[index], textures, FLOOR_MATERIAL.name));
     this.scene.add(model.root);
+  }
+
+  /** 비에 쓸 것을 모델에서 고른다: 지붕 높이 격자, 물막을 덮을 1층 바닥, 거기 비칠 거울상, 거울상을 가리는 바닥 밑 판 */
+  private prepareRain(parts: readonly { readonly mesh: Mesh; readonly material?: number }[], boxes: readonly Box[], all: Box, film: (material: number) => Material): void {
+    const shelter = new Shelter([all.min[0], all.min[2]], [all.max[0], all.max[2]]);
+    parts.forEach(({ mesh, material }, at) => {
+      const box = boxes[at];
+      const world = worldPositions(mesh);
+      const index = mesh.geometry.index;
+      const count = mesh.geometry.drawCount;
+      const under: number[] = [];
+      const rest: number[] = [];
+      for (let k = 0; k + 2 < count; k += 3) {
+        const [a, b, c] = index ? [index[k], index[k + 1], index[k + 2]] : [k, k + 1, k + 2];
+        const [p, q, r] = [world(a), world(b), world(c)];
+        shelter.addTriangle(p, q, r);
+        (Math.max(p[1], q[1], r[1]) < UNDER_FLOOR ? under : rest).push(a, b, c);
+      }
+      const area = (box.max[0] - box.min[0]) * (box.max[2] - box.min[2]);
+      const isFloor = Math.max(Math.abs(box.min[1]), Math.abs(box.max[1])) < FLOOR.flatness && area > FLOOR.area;
+      if (isFloor && material !== undefined && this.materials[material]) {
+        const wet = this.twin(mesh, film(material), 'sponza wet floor');
+        wet.castShadow = wet.receiveShadow = true;
+        wet.renderOrder = -4;
+        wet.visible = false;
+        this.floors.push({ dry: mesh, film: wet });
+        return;
+      }
+      if (under.length > 0 && rest.length > 0) {
+        const plate = new Geometry(`${mesh.geometry.label} under floor`);
+        for (const [name, attribute] of mesh.geometry.attributes) plate.setAttribute(name, attribute);
+        const below = this.twin(mesh, mesh.material, 'sponza under floor', plate.setIndex(under));
+        below.castShadow = below.receiveShadow = true;
+        this.underFloor.push(below);
+        mesh.geometry.setIndex(rest);
+      } else if (under.length > 0) this.underFloor.push(mesh);
+      const mirror = material === undefined ? undefined : this.mirrors[material];
+      if (mirror && box.max[1] > 0) {
+        const twin = this.twin(mesh, mirror, 'sponza mirror', mesh.geometry, this.reflected);
+        twin.receiveShadow = true;
+        // 경계 구는 바닥 위 제자리 것이라 화면 고르기에 쓸 수 없다. 진짜 건물 뒤에 그려 가린 곳은 깊이로 거른다
+        twin.frustumCulled = false;
+        twin.renderOrder = 6;
+      }
+    });
+    this.shelter = shelter;
+    this.inside = all;
+  }
+
+  /** 같은 자리에 다른 재질로 한 번 더 그리는 메시 */
+  private twin(mesh: Mesh, material: Material, name: string, geometry = mesh.geometry, parent: Node = this.scene): Mesh {
+    const twin = new Mesh(geometry, material, name);
+    twin.setLocalMatrix(mesh.worldMatrix.elements);
+    parent.add(twin);
+    return twin;
   }
 
   /** 재질이 쓰는 glTF 그림을 모두 풀어 텍스처로 */
@@ -113,11 +215,11 @@ export class SponzaGpuScene {
     return out;
   }
 
-  /** glTF 재질을 같은 그림과 값을 쓰는 공용 PBR 재질로 */
-  private material(info: GltfMaterialInfo, textures: ReadonlyMap<number, ImageTexture>): Material {
+  /** glTF 재질을 같은 그림과 값을 쓰는 PBR 재질로 (`type`: 공용 PBR에 비의 막을 단 타입) */
+  private material(info: GltfMaterialInfo, textures: ReadonlyMap<number, ImageTexture>, type: string): Material {
     const m = TUNED.material;
     const material = new Material(
-      PBR_MATERIAL.name,
+      type,
       {
         baseColor: [info.baseColor[0], info.baseColor[1], info.baseColor[2]],
         metallic: info.metallic,
@@ -166,21 +268,45 @@ export class SponzaGpuScene {
     if (this.bounds) this.cloth?.update(this.elapsed, this.camera);
   }
 
-  /** 튜닝 값을 빛·재질·하늘에 쓴다. 그리기 전에 부른다 (`hdr`: HDR 카메라로 볼지) */
-  sync(view: FrameView, hdr: boolean): void {
+  /** 튜닝 값과 날씨를 빛·재질·하늘에 쓴다. 그리기 전에 부른다 (`hdr`: HDR 카메라로 볼지) */
+  sync(view: FrameView, hdr: boolean, weather: WeatherFrame = CLEAR): void {
     this.camera = view.camera;
     const e = TUNED.environment;
     const m = TUNED.material;
+    const r = TUNED.rain;
+    const cloudy = weather.overcast;
+    const blend = (a: readonly number[], b: readonly number[]): Vec3 => [mix(a[0], b[0], cloudy), mix(a[1], b[1], cloudy), mix(a[2], b[2], cloudy)];
+    const sunKeep = mix(1, r.sunKeep, cloudy);
+    const ambient = mix(e.ambientIntensity, r.ambientIntensity, cloudy);
+    const skyColor = blend(e.skyColor, r.skyColor);
     const scale = (c: readonly number[], k: number): Vec3 => [c[0] * k, c[1] * k, c[2] * k];
     const sun = normalize(e.sunDirection) as Vec3;
-    this.lights.setSun(sun, scale(e.sunColor, e.sunIntensity)).setAmbient(scale(e.skyColor, e.ambientIntensity), scale(e.groundColor, e.ambientIntensity));
+    this.lights.setSun(sun, scale(e.sunColor, e.sunIntensity * sunKeep)).setAmbient(scale(skyColor, ambient), scale(blend(e.groundColor, r.groundColor), ambient));
     const b = this.bounds;
     if (b) {
       const shadow = { center: b.center, radius: b.radius, distance: b.radius * 2, range: [b.radius * 0.5, b.radius * 3.5] as const, bias: m.shadowBias, normalBias: m.shadowNormalBias, softness: 1.5 };
       if (JSON.stringify(this.lights.sun.shadow) !== JSON.stringify(shadow)) this.lights.setShadow(shadow);
     }
     this.occlusion.setReading(m.occlusionBias, m.occlusionStrength);
-    for (const material of this.materials) material.set('exposure', e.exposure).set('normalScale', m.normalScale);
+    for (const material of [...this.materials, ...this.mirrors]) material.set('exposure', e.exposure).set('normalScale', m.normalScale);
+    const film = this.showFilm(view.camera, weather);
+    const films = this.floors.map((floor) => floor.film.material);
+    for (const material of films) material.set('exposure', e.exposure).set('normalScale', m.normalScale);
+    for (const material of [...this.materials, ...films]) {
+      material
+        .set('wet', weather.wet)
+        .set('rain', weather.rain)
+        // 물결 해시가 큰 수에서 흐려지지 않게 되감는다
+        .set('rainTime', weather.time % 600)
+        .set('darken', r.darken)
+        .set('wetRoughness', r.wetRoughness)
+        .set('puddle', r.puddle)
+        .set('puddleScale', r.puddleScale)
+        .set('ripple', r.ripple)
+        .set('reflection', r.reflection)
+        .set('edge', r.edge);
+    }
+    this.rain.sync(weather, scale(skyColor, ambient * e.exposure));
     // 천이 움직이는 동안 햇빛 그림자를 `shadowInterval`마다 다시 그린다
     const now = performance.now();
     if (this.cloth?.changed && now - this.clothShadowAt >= SPONZA_CLOTH.shadowInterval * 1000) {
@@ -191,15 +317,37 @@ export class SponzaGpuScene {
     const radius = (e.sunDiscDegrees * Math.PI) / 180;
     this.skyMesh.setPosition(view.camera.position[0], view.camera.position[1], view.camera.position[2]);
     this.sky
-      .set('zenith', [...e.skyZenith])
-      .set('horizon', [...e.skyHorizon])
+      .set('zenith', blend(e.skyZenith, r.skyZenith))
+      .set('horizon', blend(e.skyHorizon, r.skyHorizon))
+      .set('mirror', film ? 1 : 0)
       .set('hdr', hdr ? 1 : 0)
       // 하늘도 재질과 같은 장면 밝기 배율(`exposure`)을 받는다. 그래야 하늘과 마당의 밝기 비가 노출과 상관없다.
-      .set('brightness', e.skyBrightness * e.exposure)
+      .set('brightness', mix(e.skyBrightness, r.skyBrightness, cloudy) * e.exposure)
       .set('sunDirection', sun)
-      .set('sunColor', scale(e.sunColor, e.sunDisc * e.exposure))
+      .set('sunColor', scale(e.sunColor, e.sunDisc * e.exposure * (1 - cloudy)))
       .set('sunInner', Math.cos(radius * 0.8))
       .set('sunOuter', Math.cos(radius * 1.25));
+  }
+
+  /**
+   * 젖은 동안 1층 바닥을 물막으로 바꾸고 그 아래에 거울상을 그린다. 거울상은 바닥으로만 보여야 하므로 카메라가 건물 안 바닥 위에 있을 때만이다.
+   * 처음 켤 때는 파이프라인이 다 준비될 때까지 마른 바닥을 함께 둔다.
+   */
+  private showFilm(camera: CameraView, weather: WeatherFrame): boolean {
+    if (!this.inside || this.floors.length === 0) return false;
+    const [x, y, z] = camera.position;
+    const { min, max } = this.inside;
+    const shown = weather.wet > 0 && y > FLOOR.flatness && x > min[0] && x < max[0] && z > min[2] && z < max[2];
+    if (shown && this.filmShown && this.render.pendingDraws === 0) this.filmReady = true;
+    this.filmShown = shown;
+    const film = shown && this.filmReady;
+    this.reflected.visible = shown;
+    for (const floor of this.floors) {
+      floor.film.visible = shown;
+      floor.dry.visible = !film;
+    }
+    for (const mesh of this.underFloor) mesh.visible = !film;
+    return film;
   }
 
   dispose(): void {
@@ -208,4 +356,18 @@ export class SponzaGpuScene {
     this.render.disable(this.shadow.name);
     this.render.disable(this.occlusion.name);
   }
+}
+
+/** 메시 꼭짓점의 월드 자리를 읽는 함수 */
+function worldPositions(mesh: Mesh): (vertex: number) => Vec3 {
+  const position = mesh.geometry.attribute('position');
+  const cache = new Map<number, Vec3>();
+  return (vertex) => {
+    let p = cache.get(vertex);
+    if (!p) {
+      const w = mesh.worldMatrix.transformPoint([position.get(vertex, 0), position.get(vertex, 1), position.get(vertex, 2)]);
+      cache.set(vertex, (p = [w[0], w[1], w[2]]));
+    }
+    return p;
+  };
 }

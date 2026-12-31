@@ -60,8 +60,8 @@
 받아 온 소리 파일은 없다. 모두 Web Audio로 짓는다.
 
 - `objects/soundscape.ts`가 월드에서 크기·방향·때를 정한다 (Web Audio 없음, 테스트 있음): 번개까지의 거리만큼 늦는 천둥, 거인이 발을 디딜 때, 내 보폭, 가까운 텔레비전 셋, 듣는 자리를 지나는 돌풍.
-- `sound/buffers.ts`가 재료 파형(분홍·갈색 잡음, 빗방울, 말이 아닌 웅얼거림)을 고정 시드로 짓고, `sound/meadowSound.ts`가 섞는다. 끝에서 캠코더 마이크처럼 48~5200Hz만 남기고 큰 소리를 누른다. 고음의 치직거림이 나지 않게 비는 1.7kHz 아래로 둔다.
-- `sound/soundSwitch.ts`: 브라우저가 누르기 전 소리를 막으므로 플레이가 시작될 때 만든다. 멈추면 잦아든 뒤 쉰다. M으로 켜고 끄며 브라우저에 남긴다 (`gameblog.meadow.sound`).
+- 재료 파형은 고정 시드로 짓는다. 잡음과 빗방울은 공용 [lib/sound.md](../lib/sound.md), 말이 아닌 웅얼거림은 `sound/buffers.ts`에 있고, `sound/meadowSound.ts`가 섞는다. 끝에서 캠코더 마이크처럼 48~5200Hz만 남기고 큰 소리를 누른다. 고음의 치직거림이 나지 않게 비는 1.7kHz 아래로 둔다.
+- `sound/soundSwitch.ts`(공용 `SoundSwitch`에 마이크 눈금을 더한 것): 브라우저가 누르기 전 소리를 막으므로 플레이가 시작될 때 만든다. 멈추면 잦아든 뒤 쉰다. M으로 켜고 끄며 브라우저에 남긴다 (`gameblog.meadow.sound`).
 - `MeadowSound`는 `BaseAudioContext`를 받아 `OfflineAudioContext`로 크기와 높낮이를 잴 수 있다.
 
 ## 텔레비전 모양 (`lib/tv`)
