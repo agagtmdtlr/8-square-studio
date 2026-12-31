@@ -97,7 +97,7 @@ export class Soundscape {
     this.strike = input.strike;
 
     input.giants.forEach(({ x, z, height, phase }, i) => {
-      const step = Math.floor(phase / Math.PI + 0.5);
+      const step = Math.floor(phase / Math.PI);
       const before = this.giantSteps[i];
       this.giantSteps[i] = step;
       if (before === undefined || step === before) return;
