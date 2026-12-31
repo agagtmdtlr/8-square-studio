@@ -1,15 +1,19 @@
 import { Geometry, sphereGeometry } from '../../../../lib/geometry';
 import { buildGltfScene, gltfTextures, parseGlb, readMaterials, type GltfDocument, type GltfMaterialInfo, type GltfTextureInfo, type ImageDecoder } from '../../../../lib/gltf';
-import { normalize, type Vec3 } from '../../../../lib/math/math';
+import { SkyTable } from '../../../../lib/sky';
+import { VoxelGi, voxelColor, VoxelScene } from '../../../../lib/gi';
+import { isLowQuality } from '../../../../lib/gpu/quality';
+import type { Vec3 } from '../../../../lib/math/math';
 import { ShadowFeature, SkyOcclusionFeature, type RenderContext } from '../../../../lib/render';
 import { Material, Mesh, Node, Scene, SceneLights } from '../../../../lib/scene';
 import { installShading } from '../../../../lib/shading/wgsl';
-import type { ImageTexture } from '../../../../lib/texture';
+import type { ImageTexture, TextureImage } from '../../../../lib/texture';
 import type { CameraView, FrameView } from '../../../../runtime/frame';
-import { OCCLUSION_TILE, SHADOW_SIZE, skyDirections } from '../../look';
+import { GI, GI_LOW, giEnabled, OCCLUSION_TILE, SHADOW_SIZE, skyDirections } from '../../look';
 import { TUNED } from '../../tuning';
 import { Shelter } from '../../objects/shelter';
 import type { WeatherFrame } from '../../objects/weather';
+import { sunAt } from '../../objects/daytime';
 import { SPONZA_CLOTH, SponzaCloth, sponzaClothKind } from '../sponzaCloth';
 import { RainParts } from './rainParts';
 import { FLOOR_MATERIAL, MIRROR_MATERIAL, RAIN_TYPES, STONE_MATERIAL } from './rainTypes';
@@ -65,6 +69,10 @@ export class SponzaGpuScene {
   /** 거울상 재질 (젖은 바닥에 비칠 건물) */
   private readonly mirrors: Material[] = [];
   private readonly rain = new RainParts();
+  /** 해 높이로 정해지는 하늘빛. 해 색·둘레 빛·간접광이 모두 여기서 나온다 */
+  private readonly atmosphere: SkyTable;
+  /** 실시간 간접광. 꺼져 있으면 `null` */
+  private readonly gi: VoxelGi | null;
   /** 1층 바닥 (모델에는 2cm 떨어진 두 겹이다): 마른 것(`dry`)과 물막이 덮인 것(`film`). 물막은 비가 올 때만 보인다 */
   private readonly floors: { readonly dry: Mesh; readonly film: Mesh }[] = [];
   /** 거울상을 그려도 되는 건물 안 (월드 상자) */
@@ -94,6 +102,10 @@ export class SponzaGpuScene {
     render.lights = this.lights;
     render.enable(this.shadow);
     render.enable(this.occlusion);
+    this.atmosphere = new SkyTable(render.buffers);
+    render.enable(this.atmosphere);
+    this.gi = giEnabled() ? new VoxelGi(render.buffers, isLowQuality() ? GI_LOW : GI) : null;
+    if (this.gi) render.enable(this.gi);
     this.cloth = options.cloth ? new SponzaCloth() : null;
     this.skyMesh = new Mesh(sphereGeometry({ radius: SKY_RADIUS, widthSegments: 48, heightSegments: 24 }), this.sky, 'sponza sky');
     this.skyMesh.frustumCulled = false;
@@ -150,7 +162,31 @@ export class SponzaGpuScene {
     this.bounds = { center, radius: Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) / 2 };
     this.occlusion.setArea(this.bounds);
     this.prepareRain(model.parts, boxes, { min: [min[0], min[1], min[2]], max: [max[0], max[1], max[2]] }, (index) => this.material(infos[index], textures, FLOOR_MATERIAL.name));
+    this.prepareGi(model.parts, { min: [min[0], min[1], min[2]], max: [max[0], max[1], max[2]] }, infos, textures);
     this.scene.add(model.root);
+  }
+
+  /** 간접광이 쓸 복셀 장면: 면마다 재질의 평균 색을 칸에 담는다. 알파로 자르는 잎은 성겨서 뺀다 */
+  private prepareGi(parts: readonly { readonly mesh: Mesh; readonly material?: number }[], all: Box, infos: readonly GltfMaterialInfo[], textures: ReadonlyMap<number, ImageTexture>): void {
+    if (!this.gi) return;
+    const pad = GI.cell;
+    const voxels = new VoxelScene([all.min[0] - pad, all.min[1] - pad, all.min[2] - pad], [all.max[0] + pad, all.max[1] + pad, all.max[2] + pad], GI.cell);
+    const colors = infos.map((info) => {
+      const picture = info.baseColorTexture && textures.get(info.baseColorTexture.image);
+      const average = (picture && averageColor(picture.image)) ?? [0.5, 0.5, 0.5];
+      return average.map((v, c) => v * info.baseColor[c]);
+    });
+    for (const { mesh, material } of parts) {
+      if (material !== undefined && infos[material]?.alphaCutoff > 0) continue;
+      const world = worldPositions(mesh);
+      const { index, drawCount } = mesh.geometry;
+      const color = material === undefined ? voxelColor([0.5, 0.5, 0.5]) : voxelColor(colors[material], sponzaClothKind(material) !== null);
+      for (let k = 0; k + 2 < drawCount; k += 3) {
+        const [a, b, c] = index ? [index[k], index[k + 1], index[k + 2]] : [k, k + 1, k + 2];
+        voxels.addTriangle(world(a), world(b), world(c), color);
+      }
+    }
+    this.gi.setScene(voxels);
   }
 
   /** 비에 쓸 것을 모델에서 고른다: 지붕 높이 격자, 물막을 덮을 1층 바닥, 거기 비칠 거울상, 거울상을 가리는 바닥 밑 판 */
@@ -269,29 +305,39 @@ export class SponzaGpuScene {
   }
 
   /** 튜닝 값과 날씨를 빛·재질·하늘에 쓴다. 그리기 전에 부른다 (`hdr`: HDR 카메라로 볼지) */
-  sync(view: FrameView, hdr: boolean, weather: WeatherFrame = CLEAR): void {
+  sync(view: FrameView, hdr: boolean, weather: WeatherFrame = CLEAR, sun: Vec3 = sunAt(TUNED.environment.startHour)): void {
     this.camera = view.camera;
     const e = TUNED.environment;
     const m = TUNED.material;
     const r = TUNED.rain;
     const cloudy = weather.overcast;
-    const blend = (a: readonly number[], b: readonly number[]): Vec3 => [mix(a[0], b[0], cloudy), mix(a[1], b[1], cloudy), mix(a[2], b[2], cloudy)];
-    const sunKeep = mix(1, r.sunKeep, cloudy);
-    const ambient = mix(e.ambientIntensity, r.ambientIntensity, cloudy);
-    const skyColor = blend(e.skyColor, r.skyColor);
     const scale = (c: readonly number[], k: number): Vec3 => [c[0] * k, c[1] * k, c[2] * k];
-    const sun = normalize(e.sunDirection) as Vec3;
-    this.lights.setSun(sun, scale(e.sunColor, e.sunIntensity * sunKeep)).setAmbient(scale(skyColor, ambient), scale(blend(e.groundColor, r.groundColor), ambient));
+    const daylight = this.atmosphere.update(sun, e.haze);
+    // 비구름은 그 위에 닿은 빛만큼 밝다. 낮은 해에는 어둡고, 구름이 섞어 붉은 기는 반만 남는다
+    const above = daylight.sun.map((v, c) => v * Math.max(sun[1], 0) + daylight.sky[c]);
+    const level = luminance(above);
+    const cloudLight = above.map((v) => (mix(1, v / level, 0.5) * level) / FULL_DAYLIGHT);
+    const clouded = (c: readonly number[], k: number): Vec3 => [c[0] * cloudLight[0] * k, c[1] * cloudLight[1] * k, c[2] * cloudLight[2] * k];
+    const sunLight = scale(daylight.sun, e.sunIntensity * mix(1, r.sunKeep, cloudy));
+    const clearSky = scale(daylight.sky, e.sunIntensity * e.ambientIntensity);
+    const skyLight = clearSky.map((v, c) => mix(v, clouded(r.skyColor, r.ambientIntensity)[c], cloudy)) as [number, number, number];
+    // 간접광이 꺼졌거나 아직 준비되지 않았을 때의 고른 땅 빛
+    const groundLight = skyLight.map((v, c) => (sunLight[c] * Math.max(sun[1], 0) + v) * PLAIN_BOUNCE) as [number, number, number];
+    // 아침·저녁과 비에는 카메라를 연다: 마당이 받는 빛이 줄어든 만큼의 일부(`adapt`)를 되돌린다. 마당과 회랑의 밝기 비는 그대로다
+    const outside = luminance(sunLight.map((v, c) => v * Math.max(sun[1], 0) + skyLight[c]));
+    const exposure = e.exposure * (Math.max(1, (FULL_DAYLIGHT * e.sunIntensity) / Math.max(outside, 1e-3)) ** e.adapt);
+    this.lights.setSun(sun, sunLight).setAmbient(skyLight, groundLight);
     const b = this.bounds;
     if (b) {
       const shadow = { center: b.center, radius: b.radius, distance: b.radius * 2, range: [b.radius * 0.5, b.radius * 3.5] as const, bias: m.shadowBias, normalBias: m.shadowNormalBias, softness: 1.5 };
       if (JSON.stringify(this.lights.sun.shadow) !== JSON.stringify(shadow)) this.lights.setShadow(shadow);
     }
+    this.gi?.setLighting({ sunDirection: sun, sun: sunLight, sky: skyLight, lift: TUNED.gi.lift, through: TUNED.gi.through });
     this.occlusion.setReading(m.occlusionBias, m.occlusionStrength);
-    for (const material of [...this.materials, ...this.mirrors]) material.set('exposure', e.exposure).set('normalScale', m.normalScale);
+    for (const material of [...this.materials, ...this.mirrors]) material.set('exposure', exposure).set('normalScale', m.normalScale);
     const film = this.showFilm(view.camera, weather);
     const films = this.floors.map((floor) => floor.film.material);
-    for (const material of films) material.set('exposure', e.exposure).set('normalScale', m.normalScale);
+    for (const material of films) material.set('exposure', exposure).set('normalScale', m.normalScale);
     for (const material of [...this.materials, ...films]) {
       material
         .set('wet', weather.wet)
@@ -307,7 +353,13 @@ export class SponzaGpuScene {
         .set('reflection', r.reflection)
         .set('edge', r.edge);
     }
-    this.rain.sync(weather, scale(skyColor, ambient * e.exposure));
+    const { gi } = this;
+    for (const material of [...this.materials, ...films, ...this.mirrors]) {
+      if (gi) material.setBuffer('probes', gi.probes).set('giMin', [...gi.probeMin]).set('giSpacing', gi.spacing).set('giSize', [...gi.probeSize]);
+      material.set('giStrength', gi?.ready ? TUNED.gi.strength : 0);
+    }
+    this.materials.forEach((material, index) => sponzaClothKind(index) && material.set('giThrough', TUNED.gi.through));
+    this.rain.sync(weather, scale(skyLight, exposure));
     // 천이 움직이는 동안 햇빛 그림자를 `shadowInterval`마다 다시 그린다
     const now = performance.now();
     if (this.cloth?.changed && now - this.clothShadowAt >= SPONZA_CLOTH.shadowInterval * 1000) {
@@ -318,14 +370,16 @@ export class SponzaGpuScene {
     const radius = (e.sunDiscDegrees * Math.PI) / 180;
     this.skyMesh.setPosition(view.camera.position[0], view.camera.position[1], view.camera.position[2]);
     this.sky
-      .set('zenith', blend(e.skyZenith, r.skyZenith))
-      .set('horizon', blend(e.skyHorizon, r.skyHorizon))
+      .setBuffer('skyTable', this.atmosphere.table)
+      .set('cloudZenith', clouded(r.skyZenith.map(linear), r.skyBrightness * exposure))
+      .set('cloudHorizon', clouded(r.skyHorizon.map(linear), r.skyBrightness * exposure))
+      .set('cloudy', cloudy)
       .set('mirror', film ? 1 : 0)
       .set('hdr', hdr ? 1 : 0)
       // 하늘도 재질과 같은 장면 밝기 배율(`exposure`)을 받는다. 그래야 하늘과 마당의 밝기 비가 노출과 상관없다.
-      .set('brightness', mix(e.skyBrightness, r.skyBrightness, cloudy) * e.exposure)
+      .set('brightness', e.sunIntensity * exposure)
       .set('sunDirection', sun)
-      .set('sunColor', scale(e.sunColor, e.sunDisc * e.exposure * (1 - cloudy)))
+      .set('sunColor', scale(daylight.sun, e.sunDisc * exposure * (1 - cloudy)))
       .set('sunInner', Math.cos(radius * 0.8))
       .set('sunOuter', Math.cos(radius * 1.25));
   }
@@ -356,6 +410,8 @@ export class SponzaGpuScene {
     this.render.removeScene(this.scene);
     this.render.disable(this.shadow.name);
     this.render.disable(this.occlusion.name);
+    this.render.disable(this.atmosphere.name);
+    if (this.gi) this.render.disable(this.gi.name);
   }
 }
 
@@ -371,4 +427,31 @@ function worldPositions(mesh: Mesh): (vertex: number) => Vec3 {
     }
     return p;
   };
+}
+
+/** 처음 시각의 맑은 하늘 아래 평평한 땅이 받는 빛 (대기 밖 해 1): 비구름 색을 맞춘 밝기 */
+const FULL_DAYLIGHT = 0.92;
+/** 간접광 없이 그릴 때, 땅이 받은 빛 가운데 둘레로 고르게 되비친다고 보는 몫 */
+const PLAIN_BOUNCE = 0.07;
+const luminance = (c: readonly number[]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+/** sRGB 화면값 → 선형 */
+const linear = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+
+/** 그림의 평균 색 (선형). 작은 캔버스에 줄여 그려 읽는다. 캔버스가 없으면 `null` */
+function averageColor(image: TextureImage): number[] | null {
+  if (typeof OffscreenCanvas === 'undefined') return null;
+  const size = 16;
+  const context = new OffscreenCanvas(size, size).getContext('2d', { willReadFrequently: true });
+  if (!context) return null;
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(image, 0, 0, size, size);
+  const { data } = context.getImageData(0, 0, size, size);
+  const sum = [0, 0, 0];
+  let weight = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    const alpha = data[i + 3] / 255;
+    for (let c = 0; c < 3; c++) sum[c] += (data[i + c] / 255) ** 2.2 * alpha;
+    weight += alpha;
+  }
+  return weight > 0 ? sum.map((v) => v / weight) : null;
 }

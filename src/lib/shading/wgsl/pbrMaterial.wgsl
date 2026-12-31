@@ -62,6 +62,8 @@ struct CoatSurface {
 
 /// 콘텐츠 막이 적는 비친 그림 (물막에 비친 장면 따위): rgb는 노출 전 선형 빛, a는 반구 반사를 이것으로 바꾸는 몫. 적지 않으면 0이라 그대로다
 var<private> coatMirror: vec4f = vec4f(0.0);
+/// 콘텐츠 막이 적는 간접광 (GI 프로브): rgb는 다른 면에서 튕겨 온 빛, a가 1이면 고른 땅 빛 대신 이것을 쓴다. 하늘 빛은 하늘 가림 그대로다
+var<private> coatBounce: vec4f = vec4f(0.0);
 
 //#coat
 
@@ -179,8 +181,16 @@ fn fs(input: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4
       ambient += pbrSheenAmbient(n, v, material.sheen, mix(groundLight, skyLight, dot(n, frame.up) * 0.5 + 0.5));
     }
   }
+  let upward = dot(n, frame.up) * 0.5 + 0.5;
+  var hemi = mix(groundLight, skyLight, upward);
+  if (coatBounce.a > 0.0) {
+    // 하늘 빛은 하늘을 향한 몫만, 나머지는 실제로 튕겨 온 빛으로 채운다. 반사도 비친 쪽의 하늘 또는 둘레에서 튕긴 빛이다
+    let toSky = smoothstep(-0.25, 0.25, dot(reflect(-v, n), frame.up));
+    hemi = mix(hemi, skyLight * upward + coatBounce.rgb, coatBounce.a);
+    let shine = mix(coatBounce.rgb, skyLight, mix(toSky, upward, clamp(roughness, 0.0, 1.0)));
+    ambient = mix(ambient, pbrAmbientLit(n, v, base, metallic, roughness, hemi, shine), coatBounce.a);
+  }
   if (coatMirror.a > 0.0) {
-    let hemi = mix(groundLight, skyLight, dot(n, frame.up) * 0.5 + 0.5);
     ambient = mix(ambient, pbrAmbientLit(n, v, base, metallic, roughness, hemi, coatMirror.rgb), coatMirror.a);
   }
   var color = (direct + ambient + material.emissive) * material.exposure;

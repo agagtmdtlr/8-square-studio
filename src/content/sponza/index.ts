@@ -8,6 +8,7 @@ import { debugControls } from '../../lib/profiler';
 import { ScreenPassList } from '../../lib/shading/post';
 import type { SponzaGpuScene } from './graphics/gpu/sponzaGpuScene';
 import { clothEnabled } from './look';
+import { Daytime, startHour, sunAt } from './objects/daytime';
 import { startRain, Weather } from './objects/weather';
 import { RainSound, type RainSoundFrame } from './sound/rainSound';
 import { SPONZA_PASS_OPTIONS, SPONZA_TUNING, TUNED } from './tuning';
@@ -27,6 +28,7 @@ const CONTROLS: readonly ControlHint[] = [
   [['마우스'], '시점 돌리기'],
   [['R'], '맑음 ⇄ 비'],
   [['휠', '[', ']'], '비의 세기'],
+  [[',', '.'], '해의 시각'],
   [['M'], '소리 켜고 끄기'],
   [['Esc'], '일시 정지'],
 ];
@@ -74,15 +76,14 @@ export function hdrActive(chain: readonly string[], hdrCameraEnabled: boolean, p
   return post && hdrCameraEnabled && chain.includes('hdrCamera');
 }
 
-/** 튜닝 `environment` 값으로 만든 엔진 환경 */
+/** 엔진 환경: 해와 둘레 빛은 장면이 대기산란 하늘에서 정해 덮는다 (`SponzaGpuScene.sync`) */
 export function sponzaEnvironment(): Environment {
-  const e = TUNED.environment;
   return {
-    lightDirection: e.sunDirection,
-    lightColor: e.sunColor,
-    skyColor: e.skyColor,
-    groundColor: e.groundColor,
-    background: e.skyZenith,
+    lightDirection: sunAt(TUNED.environment.startHour),
+    lightColor: [1, 1, 1],
+    skyColor: [0.4, 0.55, 0.8],
+    groundColor: [0.4, 0.35, 0.3],
+    background: [0.36, 0.58, 0.9],
   };
 }
 
@@ -94,6 +95,7 @@ class SponzaContent implements ContentInstance {
   private readonly passes: ScreenPassList<SponzaPass>;
   private hdr = false;
   private readonly weather = new Weather(startRain());
+  private readonly daytime = new Daytime(startHour());
   private readonly sound: SoundSwitch<RainSoundFrame, RainSound>;
   readonly debug: Readonly<Record<string, unknown>>;
 
@@ -101,7 +103,7 @@ class SponzaContent implements ContentInstance {
     const graphics = ctx.graphics;
     // 시작·멈춤 화면과 나는 조작 (앞뒤·옆·위아래 Q/E·Shift·시점)
     ctx.own(new PlayScreen(ctx.session, undefined, CONTROLS));
-    ctx.own(new WeatherBar(this.weather, ctx.session));
+    ctx.own(new WeatherBar(this.weather, this.daytime, ctx.session));
     this.sound = ctx.own(new SoundSwitch(ctx.session, storageKey('gameblog.sponza.sound'), (context) => new RainSound(context)));
     this.controls = ctx.own(new WalkFlyControls(ctx));
     this.camera.yaw = SPONZA_START.yaw;
@@ -146,8 +148,9 @@ class SponzaContent implements ContentInstance {
         applyTone();
       }, 'post', 'chain'),
     );
+    ctx.own(SPONZA_TUNING.onChange(() => (this.daytime.target = TUNED.environment.startHour), 'environment', 'startHour'));
     ctx.own(SPONZA_TUNING.onChange(applyTone, 'hdrCamera', 'enabled'));
-    this.debug = { camera: this.camera, weather: this.weather, sponza: this.sponza, passes: this.passes };
+    this.debug = { camera: this.camera, weather: this.weather, daytime: this.daytime, sponza: this.sponza, passes: this.passes };
   }
 
   beforeStep(): void {
@@ -163,6 +166,7 @@ class SponzaContent implements ContentInstance {
   update(seconds: number): void {
     this.sponza.advance(seconds);
     this.weather.advance(seconds);
+    this.daytime.advance(seconds);
     // 자동 노출 적응·필름 그레인은 일시 정지해도 흐르는 실제 시계를 따른다.
     this.passes.tick({ clock: (performance.now() / 1000) % 1000, scene: this.sponza.seconds });
   }
@@ -173,7 +177,7 @@ class SponzaContent implements ContentInstance {
       camera: view,
       environment: sponzaEnvironment(),
     };
-    this.sponza.sync(frame, this.hdr, this.weather);
+    this.sponza.sync(frame, this.hdr, this.weather, this.daytime.sun);
     this.sound.update({ rain: this.weather.rain, wet: this.weather.wet, openness: this.sponza.shelter?.openness(view.position) ?? 1 });
     return frame;
   }

@@ -4,6 +4,7 @@ import type { Vec3 } from '../../lib/math/math';
 import { inView, sponzaClothKind } from './graphics/sponzaCloth';
 import { clothEnabled, skyDirections } from './look';
 import { Shelter } from './objects/shelter';
+import { Daytime, FIRST_HOUR, hourText, LAST_HOUR, startHour, sunAt } from './objects/daytime';
 import { DEFAULT_RAIN, startRain, Weather } from './objects/weather';
 import { rainMix } from './sound/rainSound';
 import { SPONZA_TUNING } from './tuning';
@@ -101,6 +102,28 @@ describe('Sponza 날씨', () => {
     expect(weather.target).toBe(0.3);
     expect(changes).toBe(4);
     stop();
+  });
+
+  it('해는 +X에서 떠 한낮에 가장 높고 −X로 진다. 처음 시각은 예전 해 방향이다', () => {
+    expect(sunAt(7)[0]).toBeGreaterThan(0.9);
+    expect(sunAt(17)[0]).toBeLessThan(-0.9);
+    expect(sunAt(12)[1]).toBeGreaterThan(sunAt(9)[1]);
+    const before = [0.15, 1, 0.2].map((v) => v / Math.hypot(0.15, 1, 0.2));
+    sunAt(SPONZA_TUNING.values.environment.startHour).forEach((v, i) => expect(v).toBeCloseTo(before[i], 2));
+  });
+
+  it('고른 시각을 부드럽게 따라가고 해가 떠 있는 동안으로 자른다', () => {
+    const day = new Daytime(12);
+    day.target = 40;
+    expect(day.target).toBe(LAST_HOUR);
+    day.advance(0.1);
+    expect(day.hour).toBeGreaterThan(12);
+    expect(day.hour).toBeLessThan(LAST_HOUR);
+    for (let i = 0; i < 300; i++) day.advance(1 / 60);
+    expect(day.hour).toBe(LAST_HOUR);
+    expect(startHour('?hour=2')).toBe(FIRST_HOUR);
+    expect(startHour('')).toBe(SPONZA_TUNING.values.environment.startHour);
+    expect([hourText(9.25), hourText(12), hourText(17.5)]).toEqual(['오전 9:15', '오후 12:00', '오후 5:30']);
   });
 
   it('`?rain=`은 비가 이미 내린 채로 연다', () => {
@@ -275,7 +298,8 @@ describe('Sponza gpu 길', () => {
       return names;
     };
     const draw = async (weather?: Weather) => {
-      for (let i = 0; i < 4; i++) {
+      // 간접광 프로브가 처음 자리 잡을 때까지(여덟 프레임 남짓) 물막은 기다린다
+      for (let i = 0; i < 16; i++) {
         scene.sync(view, true, weather);
         render.render(view);
         await flush();

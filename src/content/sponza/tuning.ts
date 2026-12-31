@@ -24,24 +24,11 @@ export const SPONZA_TUNING = defineTuning(
     environment: {
       label: '환경',
       params: {
-        sunDirection: { type: 'vec3', default: [0.15, 1, 0.2], min: -1, max: 1, label: '해 방향', help: '해가 있는 쪽 (정규화해서 쓴다). 바꾸면 그림자를 다시 그린다', group: '해' },
-        sunColor: { type: 'color', default: [1, 0.9, 0.76], space: 'linear', label: '햇빛 색', group: '해' },
-        sunIntensity: { type: 'number', default: 6, min: 0, max: 20, step: 0.1, label: '햇빛 세기', group: '해' },
-        skyColor: { type: 'color', default: [0.42, 0.55, 0.78], space: 'linear', label: '하늘 빛', help: '위를 보는 면이 받는 둘레 빛', group: '둘레 빛' },
-        groundColor: { type: 'color', default: [0.42, 0.32, 0.22], space: 'linear', label: '되비친 빛', help: '아래를 보는 면이 받는 둘레 빛 (햇빛 받은 바닥·벽에서 튀는 빛)', group: '둘레 빛' },
-        ambientIntensity: { type: 'number', default: 1.3, min: 0, max: 5, step: 0.05, label: '둘레 빛 세기', group: '둘레 빛' },
-        skyZenith: { type: 'color', default: [0.36, 0.58, 0.9], space: 'srgb', label: '하늘 꼭대기 색', help: '뚫린 지붕 위로 보이는 하늘 (화면 출력값)', group: '하늘' },
-        skyHorizon: { type: 'color', default: [0.78, 0.86, 0.95], space: 'srgb', label: '하늘 지평선 색', group: '하늘' },
-        skyBrightness: {
-          type: 'number',
-          default: 2.5,
-          min: 0.25,
-          max: 10,
-          step: 0.05,
-          label: '하늘 밝기 (HDR)',
-          help: 'HDR 카메라로 볼 때 하늘 색에 곱한다. 맑은 하늘은 햇빛 받은 흰 벽의 1/5~1/10쯤 밝다',
-          group: '하늘',
-        },
+        startHour: { type: 'number', default: 11.43, min: 6.25, max: 17.75, step: 0.01, label: '처음 시각(시)', help: '씬을 열 때의 시각. 보는 사람이 막대로 바꾼다', group: '해' },
+        sunTilt: { type: 'number', default: 11.3, min: -60, max: 60, step: 0.1, label: '한낮 해의 기울기(도)', help: '한낮의 해가 천정에서 옆 회랑 쪽으로 기운 각도', group: '해' },
+        sunIntensity: { type: 'number', default: 6.5, min: 0, max: 20, step: 0.1, label: '햇빛 세기', help: '대기에 들기 전의 세기. 땅에 닿는 색과 세기, 하늘색은 대기산란이 해 높이로 정한다', group: '해' },
+        haze: { type: 'number', default: 1, min: 0, max: 8, step: 0.1, label: '공기의 먼지', help: '1이 맑은 날. 클수록 하늘이 희고 해 둘레가 뿌옇다', group: '하늘' },
+        ambientIntensity: { type: 'number', default: 1, min: 0, max: 5, step: 0.05, label: '하늘빛 세기', help: '하늘이 면을 비추는 세기. 1이 실제 비율', group: '하늘' },
         sunDisc: { type: 'number', default: 400, min: 0, max: 5000, step: 10, label: '해 원반 밝기 (HDR)', help: '하늘에 보이는 해의 밝기 (햇빛 색에 곱한다). 0이면 해를 그리지 않는다', group: '하늘' },
         sunDiscDegrees: { type: 'number', default: 0.6, min: 0.1, max: 3, step: 0.05, label: '해 원반 크기(도)', help: '반지름 각도. 실제 해는 0.27도', group: '하늘' },
         exposure: {
@@ -54,6 +41,7 @@ export const SPONZA_TUNING = defineTuning(
           help: '재질과 하늘의 밝기에 곱한다. HDR 카메라가 켜져 있으면 화면 밝기는 HDR 카메라 노출이 정한다',
           group: '카메라',
         },
+        adapt: { type: 'number', default: 0.8, min: 0, max: 1, step: 0.05, label: '어두운 때 카메라 열기', help: '아침·저녁과 비에 마당이 어두워진 만큼 되돌리는 몫. 0이면 한낮 노출 그대로, 1이면 늘 한낮 밝기', group: '카메라' },
         fovDegrees: { type: 'number', default: 65, min: 30, max: 110, step: 1, label: '세로 시야각(도)', group: '카메라' },
       },
     },
@@ -66,6 +54,14 @@ export const SPONZA_TUNING = defineTuning(
         occlusionBias: { type: 'number', default: 0.06, min: 0, max: 0.5, step: 0.005, label: '하늘 가림 밀기', help: '법선 쪽으로 밀어 읽는 거리(m). 작으면 얼룩, 크면 구석이 밝다' },
         shadowBias: { type: 'number', default: 0.0004, min: 0, max: 0.01, step: 0.0001, label: '그림자 깊이 치우침' },
         shadowNormalBias: { type: 'number', default: 0.03, min: 0, max: 0.3, step: 0.005, label: '그림자 법선 밀기', help: '법선 쪽으로 밀어 읽는 거리(m)' },
+      },
+    },
+    gi: {
+      label: '간접광 (GI)',
+      params: {
+        strength: { type: 'number', default: 1.2, min: 0, max: 4, step: 0.05, label: '튕긴 빛 세기', help: '1이 실제 세기. 0이면 끄고 고른 땅 빛을 쓴다' },
+        through: { type: 'number', default: 0.5, min: 0, max: 1, step: 0.01, label: '천을 지나는 빛', help: '아치에 걸린 천에 닿은 빛 가운데 천 색으로 물들어 회랑으로 드는 몫' },
+        lift: { type: 'number', default: 2.5, min: 1, max: 5, step: 0.05, label: '되비치는 색 밝히기', help: '빛이 튕길 때만 면 색에 곱한다. 모델 그림의 돌이 실제 석회암보다 어두워서 올린다' },
       },
     },
     rain: {
@@ -151,11 +147,11 @@ export const SPONZA_TUNING = defineTuning(
   {
     // 핵심 룩 (배포 사이트 룩 패널, docs/tools/lookPanel.md): Sponza 햇빛과 HDR 카메라
     look: [
-      { ref: 'environment.sunDirection', group: '빛', label: '해 방향' },
-      { ref: 'environment.sunColor', group: '빛', label: '햇빛 색' },
+      { ref: 'environment.startHour', group: '빛', label: '해의 시각' },
+      { ref: 'environment.haze', group: '빛', label: '공기의 먼지' },
       { ref: 'environment.sunIntensity', group: '빛', label: '햇빛 세기' },
-      { ref: 'environment.skyColor', group: '둘레 빛', label: '하늘 빛' },
-      { ref: 'environment.ambientIntensity', group: '둘레 빛', label: '둘레 빛 세기' },
+      { ref: 'gi.strength', group: '둘레 빛', label: '튕긴 빛 세기' },
+      { ref: 'environment.ambientIntensity', group: '둘레 빛', label: '하늘빛 세기' },
       { ref: 'environment.exposure', group: '색', label: '장면 밝기' },
       { ref: 'hdrCamera.compensation', group: '색', label: '노출 보정' },
       { ref: 'hdrCamera.contrast', group: '색', label: '대비' },

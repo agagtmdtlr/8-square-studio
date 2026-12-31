@@ -1,10 +1,40 @@
 import type { MaterialType } from '../../../../lib/render';
+import { GI_LOOKUP_WGSL } from '../../../../lib/gi';
 import { pbrCoatMaterial } from '../../../../lib/shading/wgsl/materials';
 
 /**
  * Sponza의 비 재질 타입 (docs/content/sponza.md "날씨"): 젖는 돌 `sponza.stone`, 물막에 비칠 거울상 `sponza.mirror`, 물막이 덮인 바닥 `sponza.floor`,
  * 빗줄기 `sponza.rain`, 바닥에 튀는 물 `sponza.splash`. 어디에 비가 닿는지는 모두 `rainOpen` 하나로 정해 서로 어긋나지 않는다.
  */
+
+/** 간접광: 프로브에서 둘레 면이 튕긴 빛을 읽어 공용 PBR에 넘긴다 (docs/lib/gi.md) */
+const BOUNCE = /* wgsl */ `
+fn giProbe(i: u32) -> vec4f {
+  return probesBuffer[i];
+}
+${GI_LOOKUP_WGSL}
+fn bounceLight(world: vec3f, face: vec3f, n: vec3f) {
+  if (material.giStrength > 0.0) {
+    let grid = GiGrid(material.giMin, material.giSpacing, material.giSize);
+    var light = giLight(world + face * 0.15, n, grid).bounce;
+    if (material.giThrough > 0.0) {
+      // 천은 뒤쪽에서 받은 빛도 비쳐 보인다
+      light += giLight(world - face * 0.15, -n, grid).bounce * material.giThrough;
+    }
+    coatBounce = vec4f(light * material.giStrength, 1.0);
+  }
+}
+`;
+
+const GI_PARAMS: NonNullable<Parameters<typeof pbrCoatMaterial>[0]['params']> = [
+  { name: 'giMin', type: 'vec3f' },
+  { name: 'giSpacing', type: 'f32', default: 1 },
+  { name: 'giSize', type: 'vec3f', default: [1, 1, 1] },
+  /** 0이면 프로브가 아직 없거나 껐다 (고른 땅 빛을 쓴다) */
+  { name: 'giStrength', type: 'f32', default: 0 },
+  /** 천: 뒤쪽 빛이 비치는 몫 */
+  { name: 'giThrough', type: 'f32', default: 0 },
+];
 
 /**
  * 비가 닿는 자리: 하늘 가림 깊이 그림의 0번 방향이 곧장 위다 (`skyDirections`). 그 그림에서 이 자리 위에 아무것도 없으면 1, 지붕·처마·천이 있으면 0.
@@ -148,9 +178,11 @@ const WET_PARAMS: NonNullable<Parameters<typeof pbrCoatMaterial>[0]['params']> =
 /** 모델의 모든 재질: 공용 PBR에 젖는 막. 맑으면(`wet` 0) 공용 PBR과 같은 값이다 */
 export const STONE_MATERIAL: MaterialType = pbrCoatMaterial({
   name: 'sponza.stone',
-  params: WET_PARAMS,
-  coat: /* wgsl */ `${WET}
+  params: [...WET_PARAMS, ...GI_PARAMS],
+  buffers: ['probes'],
+  coat: /* wgsl */ `${WET}${BOUNCE}
 fn pbrCoat(surface: CoatSurface, input: VertexOut, world: vec3f, normal: vec3f) -> CoatSurface {
+  bounceLight(world, normal, surface.normal);
   if (material.wet <= 0.0 && material.overcast <= 0.0) {
     return surface;
   }
@@ -162,20 +194,25 @@ fn pbrCoat(surface: CoatSurface, input: VertexOut, world: vec3f, normal: vec3f) 
 export const MIRROR_MATERIAL: MaterialType = pbrCoatMaterial({
   name: 'sponza.mirror',
   mirror: true,
-  coat: /* wgsl */ `
+  params: GI_PARAMS,
+  buffers: ['probes'],
+  coat: /* wgsl */ `${BOUNCE}
 fn pbrCoat(surface: CoatSurface, input: VertexOut, world: vec3f, normal: vec3f) -> CoatSurface {
   if (world.y < 0.01) {
     discard;
   }
+  bounceLight(world, normal, surface.normal);
   return surface;
 }`,
 });
 
 const floor = pbrCoatMaterial({
   name: 'sponza.floor',
-  params: WET_PARAMS,
-  coat: /* wgsl */ `${WET}
+  params: [...WET_PARAMS, ...GI_PARAMS],
+  buffers: ['probes'],
+  coat: /* wgsl */ `${WET}${BOUNCE}
 fn pbrCoat(surface: CoatSurface, input: VertexOut, world: vec3f, normal: vec3f) -> CoatSurface {
+  bounceLight(world, normal, surface.normal);
   let w = wetness(world, normal);
   let s = wetSurface(overcastSurface(surface), w, world, normal);
   let film = smoothstep(0.0, 0.3, max(w.soak, w.puddle));

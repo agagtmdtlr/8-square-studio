@@ -11,6 +11,16 @@ export const OCCLUSION_TILE = 512;
 /** 하늘 가림이 쓰는 방향의 최대 수 (셰이더가 받는 수, `PBR_OCCLUSION_VIEWS`) */
 const OCCLUSION_VIEWS = 16;
 
+/** 간접광 (docs/lib/gi.md): 복셀 한 변과 프로브 간격(미터), 프로브마다 한 번에 쏘는 광선 수 */
+export const GI = { cell: 0.25, spacing: 1, rays: 32 } as const;
+/** 간소화판: 프로브를 성기게, 광선을 적게 */
+export const GI_LOW = { cell: 0.25, spacing: 1.6, rays: 16 } as const;
+
+/** 간접광을 쓰는지: `?gi=off`면 고른 땅 빛으로 그린다 (견주기용) */
+export function giEnabled(search = typeof location === 'undefined' ? '' : location.search): boolean {
+  return new URLSearchParams(search).get('gi') !== 'off';
+}
+
 /**
  * 천이 바람에 움직이는지: 주소에 `?cloth=off`를 붙이거나 움직임 줄이기를 켜 두면 천이 모델 모양 그대로 멈춘다.
  */
