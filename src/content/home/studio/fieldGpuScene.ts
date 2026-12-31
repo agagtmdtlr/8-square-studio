@@ -59,7 +59,7 @@ export class FieldGpuScene {
     this.blocks.receiveShadow = true;
     this.scene.add(this.blocks);
     this.title = titled ? addTitle(render, this.scene) : [];
-    render.enable(new ShadowFeature({ area: { center: [0, 0, 0], radius: 15 } }));
+    render.enable(new ShadowFeature({ area: { center: [0, 0, 0], radius: titled ? 26 : 15 } }));
     render.setScreenPasses([createBloomGpu(this.bloom)]);
     render.addScene(this.scene);
   }
