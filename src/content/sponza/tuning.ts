@@ -41,7 +41,7 @@ export const SPONZA_TUNING = defineTuning(
           help: '재질과 하늘의 밝기에 곱한다. HDR 카메라가 켜져 있으면 화면 밝기는 HDR 카메라 노출이 정한다',
           group: '카메라',
         },
-        adapt: { type: 'number', default: 0.9, min: 0, max: 1, step: 0.05, label: '어두운 때 카메라 열기', help: '아침·저녁과 비에 마당이 어두워진 만큼 되돌리는 몫. 0이면 한낮 노출 그대로, 1이면 늘 한낮 밝기', group: '카메라' },
+        adapt: { type: 'number', default: 1.9, min: 0, max: 3, step: 0.05, label: '어두운 때 카메라 열기', help: '아침·저녁과 비에 마당이 어두워진 만큼 되돌리는 몫. 0이면 한낮 노출 그대로, 1이면 마당에 닿는 빛이 한낮만큼 보인다. 1을 넘기면 회랑이 더 밝아지고 마당은 자동 노출이 도로 맞춘다', group: '카메라' },
         fovDegrees: { type: 'number', default: 65, min: 30, max: 110, step: 1, label: '세로 시야각(도)', group: '카메라' },
       },
     },

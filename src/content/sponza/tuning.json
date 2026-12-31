@@ -8,7 +8,7 @@
     "sunDisc": 400,
     "sunDiscDegrees": 0.6,
     "exposure": 0.8,
-    "adapt": 0.9,
+    "adapt": 1.9,
     "fovDegrees": 65
   },
   "material": {
@@ -76,7 +76,7 @@
     "auto": true,
     "compensation": -1,
     "key": 0.18,
-    "minEv": -6.3,
+    "minEv": -4.5,
     "maxEv": 3,
     "centerWeight": 0.6,
     "brightenSpeed": 1.2,
