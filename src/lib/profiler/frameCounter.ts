@@ -1,5 +1,5 @@
 import { storageKey } from '../storage/namespace';
-import { debugControls, flagHref } from './debugControls';
+import { debugControls, flagHref, type DebugSlider } from './debugControls';
 import { FrameGraph } from './frameGraph';
 import { FrameMeter, formatFrameStats, type FrameStats } from './meter';
 import { loadTrace } from './loadTrace';
@@ -318,20 +318,41 @@ function createPanel(label: HTMLElement, version: BuildVersion | null, onHide: (
 }
 
 /** 단추 줄 하나. 맨 앞에 줄 이름(`scene`, `url`)을 적고, 단추가 없으면 숨는다 */
-function createRow(parent: HTMLElement, name: string): { set(buttons: HTMLButtonElement[]): void } {
+function createRow(parent: HTMLElement, name: string): { set(items: HTMLElement[]): void } {
   const row = document.createElement('div');
   row.className = 'frame-counter-toggles';
   row.hidden = true;
   parent.append(row);
   return {
-    set(buttons) {
+    set(items) {
       const tag = document.createElement('span');
       tag.className = 'frame-counter-row-name';
       tag.textContent = name;
-      row.replaceChildren(tag, ...buttons);
-      row.hidden = buttons.length === 0;
+      row.replaceChildren(tag, ...items);
+      row.hidden = items.length === 0;
     },
   };
+}
+
+/** 이름·막대·지금 값 한 줄. `sync`가 밖에서 바뀐 값을 막대에 옮긴다 */
+function sliderRow({ name, min, max, step, get, set }: DebugSlider): { readonly element: HTMLElement; sync(): void } {
+  const element = document.createElement('label');
+  element.className = 'frame-counter-slider';
+  const input = document.createElement('input');
+  Object.assign(input, { type: 'range', min: String(min), max: String(max), step: String(step) });
+  const value = document.createElement('output');
+  const digits = (String(step).split('.')[1] ?? '').length;
+  const sync = () => {
+    input.value = String(get());
+    value.value = get().toFixed(digits);
+  };
+  input.addEventListener('input', () => {
+    set(Number(input.value));
+    value.value = get().toFixed(digits);
+  });
+  element.append(name, input, value);
+  sync();
+  return { element, sync };
 }
 
 function toggleButton(name: string, on: boolean, onClick: () => void): HTMLButtonElement {
@@ -384,15 +405,25 @@ function createTraceButton(parent: HTMLElement, version: BuildVersion | null): v
 }
 
 /**
- * 씬이 올린 단추 (`debugControls.ts`): `scene` 줄은 바로 켜고 끄는 값, `url` 줄은 주소 쿼리 값(누르면 쿼리를 바꿔 다시 불러온다).
+ * 씬이 올린 막대와 단추 (`debugControls.ts`): `value` 줄은 끌어서 바꾸는 수, `scene` 줄은 바로 켜고 끄는 값, `url` 줄은 주소 쿼리 값(누르면 쿼리를 바꿔 다시 불러온다).
  * 목록이 바뀌었거나 바로 단추의 값이 바뀌었을 때만 다시 만든다.
  */
 function createControlRows(parent: HTMLElement): { refresh(): void } {
+  const values = createRow(parent, 'value');
+  let sliders: ReturnType<typeof sliderRow>[] = [];
+  let slidersVersion = -1;
   const scene = createRow(parent, 'scene');
   const url = createRow(parent, 'url');
   let shownVersion = -1;
   let shownState = '';
   const refresh = () => {
+    // 끄는 도중에 막대를 다시 만들지 않게 목록이 바뀔 때만 새로 짓는다
+    if (slidersVersion !== debugControls.version) {
+      slidersVersion = debugControls.version;
+      sliders = debugControls.sliderList().map(sliderRow);
+      values.set(sliders.map(({ element }) => element));
+    }
+    for (const slider of sliders) slider.sync();
     const toggles = debugControls.toggleList();
     const state = toggles.map((t) => (t.get() ? 1 : 0)).join('');
     if (shownVersion === debugControls.version && shownState === state) return;

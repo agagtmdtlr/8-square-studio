@@ -64,7 +64,7 @@ export class LifecycleOverlay {
     const context = canvas.getContext('2d');
     if (!context) return;
     const image = context.createImageData(COLUMNS, rows);
-    const { min, max } = this.particles.field;
+    const { min, max } = this.particles.bounds ?? this.particles.field;
     const counts = paintLifecycle(state, count, min, max, image.data);
     context.putImageData(image, 0, 0);
     const pct = (n: number) => ((100 * n) / count).toFixed(1);

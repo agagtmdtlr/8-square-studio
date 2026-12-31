@@ -283,6 +283,52 @@ kbd {
   outline-offset: 2px;
 }
 
+/* 흐르는 빛의 하단 조작 안내 (src/content/flow-field/controlBar.ts). "메인으로" 단추 위에 놓는다 */
+.flow-controls {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 50px);
+  translate: -50% 0;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 18px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 8px 16px;
+  border-radius: 14px;
+  background: rgba(10, 10, 20, 0.55);
+  color: #e6e6f0;
+  font: 13px/1.6 system-ui, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}
+
+.flow-controls[hidden] {
+  display: none;
+}
+
+.flow-controls strong {
+  min-width: 4.5em;
+  color: #ffb27a;
+}
+
+.flow-controls b {
+  color: #ffb27a;
+  font-variant-numeric: tabular-nums;
+}
+
+.flow-controls kbd {
+  margin-right: 5px;
+  padding: 1px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 5px;
+  font: inherit;
+  font-size: 12px;
+}
+
 /* 메인 페이지 (진입 콘텐츠 studio, src/content/home/studio/studio.css). 코드를 받는 동안 빈 화면의 바탕을 먼저 칠한다 */
 .is-studio #screen {
   display: none !important;
@@ -1017,6 +1063,22 @@ kbd {
   background: #2a2a3a;
   color: #e6e6f0;
   font: 11px/13px ui-monospace, Consolas, monospace;
+  cursor: pointer;
+}
+
+.frame-counter-slider {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+}
+
+.frame-counter-slider input {
+  flex: 1;
+  min-width: 90px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--accent);
   cursor: pointer;
 }
 

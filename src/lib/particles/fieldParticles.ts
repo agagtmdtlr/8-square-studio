@@ -3,11 +3,13 @@ import type { FeatureFrame, RenderFeature } from '../render';
 import { BufferRef } from '../scene';
 import type { VectorField } from '../vectorField';
 import { PARTICLE_STEP_WGSL, STEP_LAYOUT, WORKGROUP_SIZE } from './particles.wgsl';
-import { MAX_STEP_SECONDS, PARTICLE_STRIDE, type ParticleMotion } from './simulation';
+import { MAX_STEP_SECONDS, NO_BRUSH, PARTICLE_STRIDE, type ParticleBounds, type ParticleBrush, type ParticleMotion } from './simulation';
 
 const GROUP: BindGroupLayoutDesc = [
   { kind: 'uniform', visibility: ShaderStage.COMPUTE },
   { kind: 'read-only-storage', visibility: ShaderStage.COMPUTE },
+  { kind: 'read-only-storage', visibility: ShaderStage.COMPUTE },
+  { kind: 'storage', visibility: ShaderStage.COMPUTE },
   { kind: 'storage', visibility: ShaderStage.COMPUTE },
 ];
 
@@ -30,18 +32,27 @@ export class FieldParticles implements RenderFeature {
   readonly name = 'field-particles';
   /** 파티클 상태 버퍼의 이름표 (파티클마다 `vec4f` 둘) */
   readonly particles = new BufferRef('field particles');
+  /** 파티클마다 표면의 방향과 보이는 정도 (`vec4f` 하나, 표면 필드가 아니면 방향이 0) */
+  readonly surfaces = new BufferRef('field particles surface');
   field: VectorField;
+  /** 넘어가는 중인 다음 필드. `blend`(0~1)만큼 섞어 흐른다 */
+  next: VectorField | null = null;
+  blend = 0;
+  /** 이 상자를 벗어나면 다시 태어난다. 없으면 `field`의 상자 */
+  bounds: ParticleBounds | null = null;
+  brush: ParticleBrush = NO_BRUSH;
   motion: ParticleMotion;
   count: number;
   private readonly warmup: number;
   private block = new UniformBlock(STEP_LAYOUT);
   private gpu: GpuContext | null = null;
   private uniforms: GpuBuffer | null = null;
-  private fieldBuffer: GpuBuffer | null = null;
+  /** 올려 둔 필드. 흐르는 필드와 다음 필드만 남긴다 */
+  private readonly fieldBuffers = new Map<VectorField, { readonly buffer: GpuBuffer; version: number }>();
+  private surface: GpuBuffer | null = null;
   private state: GpuBuffer | null = null;
   private group: GPUBindGroup | null = null;
   private groupKey = '';
-  private uploaded: { field: VectorField; version: number } | null = null;
   private seconds = 0;
   private started = false;
   private waiting = false;
@@ -79,19 +90,35 @@ export class FieldParticles implements RenderFeature {
       this.state?.destroy();
       this.state = gpu.buffer(BufferUsage.STORAGE | BufferUsage.COPY_SRC, bytes, 'field particles state');
       this.buffers.set(this.particles, this.state);
+      this.surface?.destroy();
+      this.surface = gpu.buffer(BufferUsage.STORAGE, this.count * 16, 'field particles surface');
+      this.buffers.set(this.surfaces, this.surface);
       this.started = false;
     }
-    if (this.uploaded?.field !== this.field || this.uploaded.version !== this.field.version) {
-      this.fieldBuffer ??= gpu.buffer(BufferUsage.STORAGE, this.field.data.byteLength, 'vector field');
-      this.fieldBuffer.write(this.field.data);
-      this.uploaded = { field: this.field, version: this.field.version };
+    for (const [field, { buffer }] of this.fieldBuffers) {
+      if (field === this.field || field === this.next) continue;
+      buffer.destroy();
+      this.fieldBuffers.delete(field);
     }
+    this.upload(gpu, this.field);
+    if (this.next) this.upload(gpu, this.next);
+  }
+
+  private upload(gpu: GpuContext, field: VectorField): void {
+    const held = this.fieldBuffers.get(field);
+    if (held?.version === field.version) return;
+    const buffer = held?.buffer ?? gpu.buffer(BufferUsage.STORAGE, field.data.byteLength, 'vector field');
+    buffer.write(field.data);
+    this.fieldBuffers.set(field, { buffer, version: field.version });
   }
 
   beforeScene(frame: FeatureFrame): void {
     this.stepRead(frame);
-    const { gpu, state, uniforms, fieldBuffer } = this;
-    if (!gpu || !state || !uniforms || !fieldBuffer) return;
+    const { gpu, state, surface, uniforms, field, motion, brush } = this;
+    const next = this.next ?? field;
+    const fieldBuffer = this.fieldBuffers.get(field)?.buffer;
+    const nextBuffer = this.fieldBuffers.get(next)?.buffer;
+    if (!gpu || !state || !surface || !uniforms || !fieldBuffer || !nextBuffer) return;
     const pipeline = gpu.computePipelines.get(PIPELINE);
     this.waiting = pipeline === null;
     if (!pipeline) return;
@@ -100,16 +127,24 @@ export class FieldParticles implements RenderFeature {
     this.seconds = 0;
     if (steps === 0) return;
     this.started = true;
-    const { field, motion } = this;
-    const values = { fieldMin: field.min, fieldMax: field.max, fieldSize: field.size, dt, count: this.count, ...motion };
+    const bounds = this.bounds ?? field;
+    const values = {
+      fieldMin: field.min, fieldMax: field.max, fieldSize: field.size, fieldSurface: field.surface ? 1 : 0,
+      nextMin: next.min, nextMax: next.max, nextSize: next.size, nextSurface: next.surface ? 1 : 0,
+      blend: this.next ? this.blend : 0, boundsMin: bounds.min, boundsMax: bounds.max,
+      dt, count: this.count, freedom: 0, ...motion, eye: frame.camera.position,
+      brushRadius: brush.radius, brushHold: brush.hold, brushOrigin: brush.origin, brushDirection: brush.direction,
+      brushSweep: brush.sweep, brushPush: brush.push, brushSwirl: brush.swirl,
+    };
     for (const [name, value] of Object.entries(values)) this.block.set(name, value);
     this.block.flush(uniforms);
-    const key = `${uniforms.id}#${uniforms.version}|${fieldBuffer.id}#${fieldBuffer.version}|${state.id}#${state.version}`;
+    const bound = [uniforms, fieldBuffer, nextBuffer, state, surface];
+    const key = bound.map((buffer) => `${buffer.id}#${buffer.version}`).join('|');
     if (!this.group || this.groupKey !== key) {
       this.group = gpu.device.createBindGroup({
         label: 'field particles',
         layout: gpu.bindGroupLayouts.get(GROUP),
-        entries: [uniforms, fieldBuffer, state].map((buffer, binding) => ({ binding, resource: { buffer: buffer.gpu } })),
+        entries: bound.map((buffer, binding) => ({ binding, resource: { buffer: buffer.gpu } })),
       });
       this.groupKey = key;
     }
@@ -191,9 +226,12 @@ export class FieldParticles implements RenderFeature {
   detach(): void {
     this.finishRead(null);
     this.uniforms?.destroy();
-    this.fieldBuffer?.destroy();
+    for (const { buffer } of this.fieldBuffers.values()) buffer.destroy();
+    this.fieldBuffers.clear();
     this.state?.destroy();
+    this.surface?.destroy();
     this.buffers.delete(this.particles);
-    this.gpu = this.uniforms = this.fieldBuffer = this.state = this.group = this.uploaded = null;
+    this.buffers.delete(this.surfaces);
+    this.gpu = this.uniforms = this.state = this.surface = this.group = null;
   }
 }

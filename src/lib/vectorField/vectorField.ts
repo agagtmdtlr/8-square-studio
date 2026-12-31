@@ -11,13 +11,13 @@ export interface VectorFieldDesc {
   readonly max: Vec3;
 }
 
-/** 격자점 하나의 수 개수. GPU 저장 버퍼의 `array<vec4f>`와 같게 xyz 뒤에 한 칸을 비운다 */
+/** 격자점 하나의 수 개수. GPU 저장 버퍼의 `array<vec4f>`와 같게 xyz 뒤에 한 칸이 더 있다. 표면 필드(`surface`)는 그 칸에 표면까지의 거리를 담는다 */
 export const FIELD_STRIDE = 4;
 
 /**
  * 3D 벡터 필드 (docs/lib/vectorField.md): 상자 안 고른 격자점마다 벡터 하나를 담고, 사이는 여덟 점을 섞어(삼선형 보간) 읽는다.
  * 점의 차례는 x가 가장 빠르고 z가 가장 느리다 (`x + nx · (y + ny · z)`). `data`를 그대로 GPU 저장 버퍼에 올리며,
- * 셰이더 조각 `SAMPLE_FIELD_WGSL`이 `sample`과 같은 식으로 읽는다. 값을 고치면 `version`이 올라 GPU 쪽이 다시 올린다.
+ * 셰이더 조각 `sampleFieldWgsl`이 `sample`과 같은 식으로 읽는다. 값을 고치면 `version`이 올라 GPU 쪽이 다시 올린다.
  * GPU와 DOM에 의존하지 않는다.
  */
 export class VectorField {
@@ -26,6 +26,8 @@ export class VectorField {
   readonly max: Vec3;
   readonly data: Float32Array<ArrayBuffer>;
   version = 0;
+  /** 넷째 칸에 표면까지의 부호 있는 거리가 있는 필드인가 (`surface.ts`) */
+  surface = false;
 
   constructor(desc: VectorFieldDesc) {
     for (let k = 0; k < 3; k++) {
@@ -76,6 +78,12 @@ export class VectorField {
 
   /** `p`의 벡터 (삼선형 보간). 상자 밖은 가장 가까운 가장자리 값이다 */
   sample(p: Vec3): Vec3 {
+    const [x, y, z] = this.sample4(p);
+    return [x, y, z];
+  }
+
+  /** `p`의 네 칸을 모두 읽는다 (넷째는 표면까지의 거리) */
+  sample4(p: Vec3): [number, number, number, number] {
     const cell = [0, 0, 0];
     const t = [0, 0, 0];
     for (let k = 0; k < 3; k++) {
@@ -84,14 +92,14 @@ export class VectorField {
       cell[k] = Math.min(last - 1, Math.floor(g));
       t[k] = g - cell[k];
     }
-    const out: [number, number, number] = [0, 0, 0];
+    const out: [number, number, number, number] = [0, 0, 0, 0];
     for (let corner = 0; corner < 8; corner++) {
       const x = corner & 1;
       const y = (corner >> 1) & 1;
       const z = corner >> 2;
       const w = (x ? t[0] : 1 - t[0]) * (y ? t[1] : 1 - t[1]) * (z ? t[2] : 1 - t[2]);
       const o = this.offset(cell[0] + x, cell[1] + y, cell[2] + z);
-      for (let k = 0; k < 3; k++) out[k] += this.data[o + k] * w;
+      for (let k = 0; k < 4; k++) out[k] += this.data[o + k] * w;
     }
     return out;
   }
@@ -124,10 +132,10 @@ export class VectorField {
 }
 
 /**
- * `VectorField.sample`과 같은 식의 WGSL. 부르는 셰이더가 `fieldData`(`array<vec4f>` 저장 버퍼)를 선언하고
+ * `VectorField.sample4`와 같은 식의 WGSL 함수. `buffer`(`array<vec4f>` 저장 버퍼)는 부르는 셰이더가 선언하고
  * 상자와 격자점 수를 넘긴다.
  */
-export const SAMPLE_FIELD_WGSL = /* wgsl */ `fn sampleField(p: vec3f, lo: vec3f, hi: vec3f, size: vec3f) -> vec3f {
+export const sampleFieldWgsl = (name: string, buffer: string): string => /* wgsl */ `fn ${name}(p: vec3f, lo: vec3f, hi: vec3f, size: vec3f) -> vec4f {
   let last = size - 1.0;
   let g = clamp((p - lo) / (hi - lo) * last, vec3f(0.0), last);
   let cell = min(floor(g), last - 1.0);
@@ -136,8 +144,8 @@ export const SAMPLE_FIELD_WGSL = /* wgsl */ `fn sampleField(p: vec3f, lo: vec3f,
   let row = u32(size.x);
   let slice = row * u32(size.y);
   let o = c.x + row * c.y + slice * c.z;
-  let near = mix(mix(fieldData[o].xyz, fieldData[o + 1u].xyz, t.x), mix(fieldData[o + row].xyz, fieldData[o + row + 1u].xyz, t.x), t.y);
+  let near = mix(mix(${buffer}[o], ${buffer}[o + 1u], t.x), mix(${buffer}[o + row], ${buffer}[o + row + 1u], t.x), t.y);
   let q = o + slice;
-  let away = mix(mix(fieldData[q].xyz, fieldData[q + 1u].xyz, t.x), mix(fieldData[q + row].xyz, fieldData[q + row + 1u].xyz, t.x), t.y);
+  let away = mix(mix(${buffer}[q], ${buffer}[q + 1u], t.x), mix(${buffer}[q + row], ${buffer}[q + row + 1u], t.x), t.y);
   return mix(near, away, t.z);
 }`;
