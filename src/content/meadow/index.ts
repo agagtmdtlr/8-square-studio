@@ -5,20 +5,32 @@ import { WalkFlyControls } from '../../runtime/controls/walkFlyControls';
 import type { FrameView } from '../../runtime/frame';
 import type { PlaySession } from '../../runtime/session';
 import { PlayScreen } from '../../runtime/ui/playScreen';
+import type { ControlHint } from '../../runtime/ui/screenCard';
 import { FirstPersonCamera } from './firstPersonCamera';
 import type { MeadowFrameInput, MeadowGpuScene } from './graphics/gpu/meadowGpuScene';
 import type { CamcorderHudPass } from './graphics/gpu/camcorderHud';
+import type { TapePass } from './graphics/gpu/tapePass';
 import { MeadowScreenPasses } from './graphics/screenPasses';
 import { MEADOW_CENTER } from './objects/meadowTerrain';
+import { Soundscape, type SoundInput } from './objects/soundscape';
+import { SoundSwitch } from './sound/soundSwitch';
 import { TUNED } from './tuning';
 import { MEADOW_GROUND_COLOR, MeadowWorld } from './world';
 import type { ScreenPass } from '../../lib/render';
+
+/** 시작 화면의 조작 안내 */
+const CONTROLS: readonly ControlHint[] = [
+  [['W', 'A', 'S', 'D'], '걷기'],
+  [['마우스'], '시점 돌리기'],
+  [['M'], '소리 켜고 끄기'],
+  [['Esc'], '일시 정지'],
+];
 
 /** 그림 코드 (`preload`가 받는다) */
 let gpuGraphics: {
   scene: typeof import('./graphics/gpu/meadowGpuScene');
   hud: typeof import('./graphics/gpu/camcorderHud');
-  atlas: typeof import('./graphics/hudAtlas');
+  tape: typeof import('./graphics/gpu/tapePass');
   post: typeof import('../../lib/shading/post/gpu');
 } | null = null;
 
@@ -32,13 +44,13 @@ export const meadowContent: ContentDefinition = {
   id: 'meadow',
   async preload() {
     if (!gpuGraphics) {
-      const [scene, hud, atlas, post] = await Promise.all([
+      const [scene, hud, tape, post] = await Promise.all([
         import('./graphics/gpu/meadowGpuScene'),
         import('./graphics/gpu/camcorderHud'),
-        import('./graphics/hudAtlas'),
+        import('./graphics/gpu/tapePass'),
         import('../../lib/shading/post/gpu'),
       ]);
-      gpuGraphics = { scene, hud, atlas, post };
+      gpuGraphics = { scene, hud, tape, post };
     }
   },
   create(ctx) {
@@ -51,10 +63,13 @@ class MeadowContent implements ContentInstance {
   private readonly camera = new FirstPersonCamera(this.world.player.position, MEADOW_CENTER, PLAYER_RADIUS);
   private readonly scene: MeadowGpuScene;
   private readonly hud: CamcorderHudPass;
+  private readonly tape: TapePass;
   private readonly screen: MeadowScreenPasses<ScreenPass>;
   private readonly drawCanvas: HTMLCanvasElement;
   private direction: Vec3 = [0, 0, 0];
   private readonly session: PlaySession;
+  private readonly sound: SoundSwitch;
+  private readonly soundscape = new Soundscape();
   private readonly controls: WalkFlyControls;
 
   readonly debug = { world: this.world, camera: this.camera };
@@ -64,16 +79,18 @@ class MeadowContent implements ContentInstance {
     this.session = ctx.session;
     this.drawCanvas = graphics.canvas;
     // 시작·멈춤 화면과 걷기 조작 (1인칭: 앞뒤·옆·시점만 쓴다)
-    ctx.own(new PlayScreen(ctx.session));
+    ctx.own(new PlayScreen(ctx.session, undefined, CONTROLS));
+    this.sound = ctx.own(new SoundSwitch(ctx.session));
     this.controls = ctx.own(new WalkFlyControls(ctx));
     const render = graphics.renderContext;
     if (!gpuGraphics || !render) throw new Error('meadow: gpu 길의 그림 코드를 먼저 받아야 한다 (preload)');
     const scene = new gpuGraphics.scene.MeadowGpuScene(render, MEADOW_GROUND_COLOR);
     this.scene = scene;
     ctx.own({ dispose: () => scene.dispose() });
-    // 캠코더 HUD는 체인 맨 끝의 덧입히기 모듈이다
-    this.hud = gpuGraphics.hud.createCamcorderHud(new gpuGraphics.atlas.HudAtlas());
-    this.screen = new MeadowScreenPasses(gpuGraphics.post.standaloneGpuPassFactories(TUNED), this.hud);
+    // HUD는 렌즈를 지난 영상에 찍히고, 테이프 열화를 영상과 함께 겪는다
+    this.hud = gpuGraphics.hud.createCamcorderHud();
+    this.tape = gpuGraphics.tape.createTapePass();
+    this.screen = new MeadowScreenPasses(gpuGraphics.post.standaloneGpuPassFactories(TUNED), [this.hud, this.tape]);
     // 렌즈 왜곡, 젖은 렌즈, 필름 룩은 스크린 패스로 한다. 순서는 튜닝 `post.chain`이고, 편집기에서 바꾸면 새 순서로 다시 넘긴다 (빠진 모듈은 엔진이 지운다).
     ctx.own(this.screen);
     graphics.setScreenPasses(this.screen.passes());
@@ -96,10 +113,29 @@ class MeadowContent implements ContentInstance {
     if (this.session.playing) this.camera.follow(this.world.interpolatedPlayerPosition(alpha), seconds);
   }
 
+  /** 지금 듣는 자리에서 본 초원 (소리가 읽는다) */
+  private soundInput(input: MeadowFrameInput): SoundInput {
+    const { velocity } = this.world.player;
+    return {
+      time: input.time,
+      hush: input.hush,
+      wind: input.wind,
+      ear: this.camera.view.position,
+      right: this.camera.right,
+      speed: Math.hypot(velocity[0], velocity[2]),
+      strike: input.strike,
+      tvs: input.tvs,
+      giants: this.world.giants.list,
+    };
+  }
+
   render(alpha: number): FrameView {
     const input = meadowFrameInput(this.world, alpha);
-    this.hud.set(input.time, input.flash);
-    this.screen.set(input.time);
+    if (this.session.playing) this.sound.update(this.soundscape.frame(this.soundInput(input)));
+    this.hud.set({ time: input.time, level: this.sound.level(), muted: this.sound.muted, lost: input.hush > 0.5 });
+    this.tape.set((performance.now() / 1000) % 1000, input.hush);
+    // 렌즈의 빗방울은 바람 시간을 따라가 정적에 함께 멈춘다
+    this.screen.set(input.wind.time);
     const view = { camera: this.camera.view, environment: this.world.environment(alpha) };
     this.scene.sync(input, view, this.drawCanvas.height);
     return view;
@@ -110,11 +146,12 @@ class MeadowContent implements ContentInstance {
 export function meadowFrameInput(world: MeadowWorld, alpha: number): MeadowFrameInput {
   return {
     time: world.time,
+    hush: world.hush(),
     wind: world.windFrame(alpha),
     pusher: world.grassPusher(alpha),
     strike: world.lightning.current,
     flash: world.lightningFlash(),
     tvs: world.skyTvList(),
-    giants: world.giantSegments(),
+    giants: world.giantPoses(),
   };
 }

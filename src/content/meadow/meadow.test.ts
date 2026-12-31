@@ -1,16 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { dot, length, normalize, sub, type Vec3 } from '../../lib/math/math';
+import { dot, length, normalize, quatRotateVec3, sub, type Vec3 } from '../../lib/math/math';
 import { groundNormal, groundRadius } from '../../lib/physics/collision';
 import { PLAYER_RADIUS } from '../../lib/character/player';
-import { keepInside, MEADOW, MEADOW_CENTER, MEADOW_GROUND, MeadowGround, meadowHeight, meadowPoint, meadowSwell } from './objects/meadowTerrain';
+import { HUSH, hushLevel } from './objects/hush';
+import { FOLD_DIRECTION, keepInside, MEADOW, MEADOW_CENTER, MEADOW_GROUND, meadowHeight, meadowPoint } from './objects/meadowTerrain';
+import { createPoles, POLES, poleWires } from './objects/poleLine';
+import { gustAt, panOf, Soundscape, SOUNDSCAPE, type SoundInput } from './objects/soundscape';
 import { CAMCORDER, formatTimecode, hudTextRects, hudUnit, recDotOn } from './objects/camcorder';
 import { filmLookUnit } from '../../lib/shading/post/passes/filmLook/params';
 import { createPassRandom } from '../../lib/shading/post/passes/random';
 import { createRandom } from '../../lib/math/random';
-import { createGiants, GIANTS, giantSegments, stepGiant } from './objects/giants';
+import { giantBodyArrays } from './objects/giantBody';
+import { ankleLift, createGiants, giantPose, giantReach, GIANTS, stepGiant } from './objects/giants';
 import { Lightning, LIGHTNING, lightningStrike, strikeFlash } from './objects/lightning';
 import { RAIN, rainVelocity } from './objects/rain';
-import { growScale, SKY_TVS, SkyTvField, skyTvAt } from './objects/skyTvs';
+import { fallenTvs, growScale, SKY_TVS, SkyTvField, skyTvAt, tvFacing, tvSignal } from './objects/skyTvs';
 import { Wind, windDirection, windStrength, WIND } from './objects/wind';
 import { FIRST_PERSON, FirstPersonCamera } from './firstPersonCamera';
 import { MEADOW_SPAWN, MeadowWorld } from './world';
@@ -29,7 +33,7 @@ describe('초원 땅', () => {
     }
   });
 
-  it('분지 안은 걸어 오를 수 있을 만큼 완만하다', () => {
+  it('갈 수 있는 곳은 걸어 오를 수 있을 만큼 완만하다', () => {
     let steepest = 0;
     for (let x = -MEADOW.bound; x <= MEADOW.bound; x += 3.7) {
       for (let z = -MEADOW.bound; z <= MEADOW.bound; z += 3.7) {
@@ -41,36 +45,65 @@ describe('초원 땅', () => {
     expect((steepest * 180) / Math.PI).toBeLessThan(35);
   });
 
-  it('가장자리가 분지 안쪽보다 높이 솟는다', () => {
-    const inner = Math.max(...[0, 1, 2, 3].map((k) => meadowHeight(60 * Math.cos(k), 60 * Math.sin(k))));
-    expect(meadowHeight(0, 200)).toBeGreaterThan(inner + 8);
+  it('먼 땅이 구의 곡면을 이기고 들려 눈에 들어온다', () => {
+    const mean = (r: number) => Array.from({ length: 24 }, (_, i) => meadowHeight(r * Math.cos(i), r * Math.sin(i)) - (r * r) / (2 * MEADOW.curvature)).reduce((a, b) => a + b, 0) / 24;
+    expect(mean(700)).toBeGreaterThan(mean(100) + 40);
   });
 
-  it('분지 밖으로 나간 자리를 안으로 되돌린다', () => {
+  it('접히는 쪽 땅은 이음매 없이 말려 올라가 머리 위에서 뒤집힌다', () => {
+    const [fx, fz] = FOLD_DIRECTION;
+    const at = (u: number, lift = 0) => meadowPoint(u * fx, u * fz, lift);
+    // 접히는 줄 앞뒤가 이어진다
+    const { start } = MEADOW.fold;
+    expect(length(sub(at(start + 0.01), at(start - 0.01)))).toBeLessThan(0.05);
+    // 같은 거리를 가면 땅 위에서도 비슷한 거리를 간다 (늘어나거나 찢어지지 않는다)
+    for (let u = 0; u < 1300; u += 20) {
+      const step = length(sub(at(u + 5), at(u)));
+      expect(step).toBeGreaterThan(3.5);
+      expect(step).toBeLessThan(8);
+    }
+    // 끝에서는 땅의 위쪽이 아래를 본다
+    expect(sub(at(1250, 5), at(1250))[1]).toBeLessThan(-4);
+    expect(at(1250)[1]).toBeGreaterThan(400);
+    // 갈 수 있는 곳은 접히는 줄 앞이다
+    expect(MEADOW.bound).toBeLessThan(start);
+  });
+
+  it('전봇대가 휜 땅을 따라 서고, 전선이 이웃을 잇는다', () => {
+    const poles = createPoles();
+    for (const { base, top } of poles) expect(length(sub(top, base))).toBeCloseTo(POLES.height + 0.6, 0);
+    expect(poles[0].top[1]).toBeGreaterThan(poles[0].base[1]);
+    const last = poles[poles.length - 1];
+    expect(last.top[1]).toBeLessThan(last.base[1]);
+    const wires = poleWires(poles);
+    expect(wires).toHaveLength((poles.length - 1) * 2);
+    expect(wires[0][0]).toEqual(poles[0].arms[0]);
+  });
+
+  it('갈 수 있는 곳 밖으로 나간 자리를 안으로 되돌린다', () => {
     expect(keepInside([10, 0, 20])).toBeNull();
     const back = keepInside([300, 5, 0]);
-    expect(back?.position).toEqual([MEADOW.bound, 5, 0]);
+    expect(back?.position[0]).toBeCloseTo(MEADOW.bound, 9);
+    expect(back?.position.slice(1)).toEqual([5, 0]);
     expect(back?.outward).toEqual([1, 0, 0]);
   });
 });
 
 describe('초원 월드', () => {
-  it('시작 지점 캐릭터가 너울 치는 땅 위에 서 있다', () => {
-    expect(length(sub(MEADOW_SPAWN, meadowPoint(0, 0, 0, 0)))).toBeCloseTo(PLAYER_RADIUS, 4);
+  it('시작 지점 캐릭터가 땅 위에 서 있다', () => {
+    expect(length(sub(MEADOW_SPAWN, meadowPoint(0, 0)))).toBeCloseTo(PLAYER_RADIUS, 4);
     const world = new MeadowWorld();
-    // 너울이 오르내리는 동안 캐릭터가 땅에서 크게 떨어지거나 파묻히지 않는다.
     for (let i = 0; i < 1200; i++) {
       world.fixedStep(1 / 120, { direction: [0, 0, 0] });
       if (i < 120) continue;
       const p = world.player.position;
-      const above = length(sub(p, MEADOW_CENTER)) - groundRadius(world.ground, normalize(sub(p, MEADOW_CENTER)));
+      const above = length(sub(p, MEADOW_CENTER)) - groundRadius(MEADOW_GROUND, normalize(sub(p, MEADOW_CENTER)));
       expect(above).toBeGreaterThan(PLAYER_RADIUS * 0.8);
-      // 물마루가 빠르게 내려갈 때는 잠깐 살짝 뜬다.
-      expect(above).toBeLessThan(PLAYER_RADIUS * 2);
+      expect(above).toBeLessThan(PLAYER_RADIUS * 1.2);
     }
   });
 
-  it('걸어서 분지 밖으로 나가지 못한다', () => {
+  it('걸어서 갈 수 있는 곳 밖으로 나가지 못한다', () => {
     const world = new MeadowWorld();
     world.player.position = meadowPoint(MEADOW.bound - 2, 0, PLAYER_RADIUS);
     world.player.previousPosition = world.player.position;
@@ -129,8 +162,8 @@ describe('하늘 텔레비전', () => {
           if (!tv) continue;
           filled++;
           expect(tv.size).toBeGreaterThanOrEqual(SKY_TVS.size[0]);
-          expect(tv.size).toBeLessThanOrEqual(SKY_TVS.size[1]);
-          expect(Math.hypot(...tv.rotation)).toBeCloseTo(1, 6);
+          expect(tv.size).toBeLessThanOrEqual(SKY_TVS.huge.size[1]);
+          expect(Math.hypot(...tvFacing(tv, [0, 0, 0], 3, 0.4))).toBeCloseTo(1, 6);
           // 높이를 더하면 수평 자리도 h/R만큼 바깥으로 밀리므로 비탈에서 조금 어긋난다.
           const ground = meadowPoint(tv.position[0], tv.position[2]);
           const altitude = length(sub(tv.position, MEADOW_CENTER)) - length(sub(ground, MEADOW_CENTER));
@@ -147,7 +180,7 @@ describe('하늘 텔레비전', () => {
   it('플레이어 둘레에 스폰하고, 멀어지면 없앤다', () => {
     const field = new SkyTvField();
     const first = field.update(at(0, 0), 0);
-    expect(first.spawned).toBeGreaterThan(300);
+    expect(first.spawned).toBeGreaterThan(200);
     for (const tv of field.tvs) expect(horizontal(tv.position, [0, 0, 0])).toBeLessThan(SKY_TVS.despawnRadius);
 
     const keysBefore = new Set([...field.tvs].map((tv) => tv.key));
@@ -164,11 +197,30 @@ describe('하늘 텔레비전', () => {
     expect(field.update(player, 11)).toEqual({ spawned: 0, despawned: 0 });
   });
 
+  it('정적에는 하늘의 텔레비전이 모두 켜져 플레이어를 마주 보고 같은 빛을 낸다', () => {
+    const player = at(0, 0);
+    const field = new SkyTvField();
+    field.update(player, 0);
+    const tvs = [...field.tvs];
+    expect(tvs.some((tv) => tv.dead)).toBe(true);
+    for (const tv of tvs) {
+      const front = quatRotateVec3(tvFacing(tv, player, 60, 1), [0, 0, 1]);
+      const to = normalize(sub(player, tv.position));
+      const flat = Math.hypot(front[0], front[2]) * Math.hypot(to[0], to[2]);
+      if (Math.hypot(to[0], to[2]) > 0.3) expect((front[0] * to[0] + front[2] * to[2]) / flat).toBeGreaterThan(0.8);
+      expect(tvSignal(tv, 60, 1)).toEqual(tvSignal(tvs[0], 60, 1));
+      if (tv.dead) expect(tvSignal(tv, 60, 0)).toEqual([0, 0, 0]);
+    }
+    // 떨어진 텔레비전은 돌지 않는다
+    const [fallen] = fallenTvs();
+    expect(tvFacing(fallen, player, 60, 1)).toEqual(tvFacing(fallen, player, 3, 0));
+  });
+
   it('돌아오면 같은 자리에 같은 텔레비전이 있다', () => {
     const field = new SkyTvField();
     field.update(at(0, 0), 0);
     const original = new Map([...field.tvs].map((tv) => [tv.key, tv.position]));
-    field.update(at(400, 0), 1);
+    field.update(at(700, 0), 1);
     field.update(at(0, 0), 2);
     for (const tv of field.tvs) if (original.has(tv.key)) expect(tv.position).toEqual(original.get(tv.key));
     expect(field.count).toBe(original.size);
@@ -183,7 +235,7 @@ describe('하늘 텔레비전', () => {
 
   it('월드가 플레이어를 따라 하늘 텔레비전을 스폰한다', () => {
     const world = new MeadowWorld();
-    expect(world.skyTvs.count).toBeGreaterThan(300);
+    expect(world.skyTvs.count).toBeGreaterThan(200);
     for (const tv of world.skyTvList()) expect(growScale(world.time - tv.spawnedAt)).toBe(1);
   });
 });
@@ -209,7 +261,8 @@ describe('번개', () => {
       expect(lightningStrike(i, 10, player)).toEqual(a);
       const distance = Math.hypot(a.cloud[0] - player[0], a.cloud[2] - player[2]);
       expect(distance).toBeGreaterThan(LIGHTNING.distance[0] - 1);
-      expect(distance).toBeLessThan(LIGHTNING.distance[1] + 1);
+      // 구름 높이만큼 구의 바깥으로 벌어진다 (거리 × 높이 / 반지름)
+      expect(distance).toBeLessThan(LIGHTNING.distance[1] * (1 + (LIGHTNING.cloudHeight[1] + 40) / MEADOW.curvature));
       expect(a.cloud[1]).toBeGreaterThan(LIGHTNING.cloudHeight[0] - 30);
       if (a.bolt.length > 0) {
         expect(a.bolt).toHaveLength(LIGHTNING.segments + 1);
@@ -255,28 +308,88 @@ describe('번개', () => {
   });
 });
 
-describe('땅 너울', () => {
-  it('너울이 시간에 따라 흘러가고, 높이는 정해진 폭 안이다', () => {
-    const peak = MEADOW.swells.reduce((sum, [a]) => sum + a, 0) * MEADOW.swellStrength;
-    let changed = 0;
-    for (const [x, z] of [[0, 0], [12, -30], [-70, 44]]) {
-      for (let t = 0; t < 20; t += 0.7) {
-        const h = meadowSwell(x, z, t);
-        expect(Math.abs(h)).toBeLessThanOrEqual(peak + 1e-9);
-        if (Math.abs(h - meadowSwell(x, z, t + 0.5)) > 0.05) changed++;
-      }
-    }
-    expect(changed).toBeGreaterThan(30);
+describe('정적', () => {
+  const { first, every, length: span } = HUSH;
+
+  it('정한 때에 잦아들었다가 되풀이한다', () => {
+    expect(hushLevel(first - 0.1)).toBe(0);
+    expect(hushLevel(first + span / 2)).toBe(1);
+    expect(hushLevel(first + span + 0.1)).toBe(0);
+    expect(hushLevel(first + every + span / 2)).toBe(1);
   });
 
-  it('걷는 땅의 높이가 너울을 더한 땅 위의 점과 맞는다', () => {
-    const ground = new MeadowGround();
-    ground.time = 7.3;
-    for (const [x, z] of [[0, 0], [37, -12], [-80, 64]]) {
-      const p = meadowPoint(x, z, 0, ground.time);
-      const fromCenter = sub(p, MEADOW_CENTER);
-      expect(length(fromCenter)).toBeCloseTo(groundRadius(ground, normalize(fromCenter)), 3);
-      expect(meadowPoint(x, z, 0, 0)).not.toEqual(meadowPoint(x, z, 0, 3));
+  it('바람과 거인이 멈추고 번개가 없다가, 끝나는 순간 번개가 친다', () => {
+    const world = new MeadowWorld();
+    const until = (t: number) => {
+      while (world.time < t) world.fixedStep(1 / 60, { direction: [0, 0, 0] });
+    };
+    until(first + span / 2);
+    const wind = world.windFrame(1);
+    const phases = world.giants.list.map((g) => g.phase);
+    const strike = world.lightning.current;
+    expect(wind.strength).toBeCloseTo(0, 6);
+    until(first + span - 0.6);
+    expect(world.windFrame(1).time).toBeCloseTo(wind.time, 6);
+    expect(world.giants.list.map((g) => g.phase)).toEqual(phases);
+    expect(world.lightning.current).toBe(strike);
+    until(first + span + 0.05);
+    expect(world.lightning.current).not.toBe(strike);
+  });
+});
+
+describe('초원 소리', () => {
+  const input = (world: MeadowWorld, speed = 0): SoundInput => ({
+    time: world.time, hush: world.hush(), wind: world.windFrame(1), ear: world.player.position, right: [1, 0, 0], speed,
+    strike: world.lightning.current, tvs: world.skyTvList(), giants: world.giants.list,
+  });
+
+  it('번개 하나에 천둥 하나가 거리만큼 늦게 울리고, 거인의 발소리가 들린다', () => {
+    const world = new MeadowWorld();
+    const soundscape = new Soundscape();
+    let strikes = 0;
+    let last: unknown;
+    const heard: Record<string, number> = {};
+    for (let i = 0; i < 60 * 40; i++) {
+      world.fixedStep(1 / 60, { direction: [0, 0, 0] });
+      if (world.lightning.current !== last) strikes++;
+      last = world.lightning.current;
+      for (const event of soundscape.frame(input(world)).events) {
+        heard[event.kind] = (heard[event.kind] ?? 0) + 1;
+        if (event.kind === 'thunder') expect(event.delay).toBeGreaterThan(0.8);
+      }
+    }
+    expect(heard.thunder).toBe(strikes);
+    expect(heard.giantStep).toBeGreaterThan(2);
+    expect(heard.footstep).toBeUndefined();
+  });
+
+  it('걸으면 보폭마다 발소리가 난다', () => {
+    const world = new MeadowWorld();
+    const soundscape = new Soundscape();
+    let steps = 0;
+    for (let i = 0; i < 300; i++) {
+      world.fixedStep(1 / 60, { direction: [0, 0, 0] });
+      steps += soundscape.frame(input(world, 6)).events.filter((e) => e.kind === 'footstep').length;
+    }
+    expect(Math.abs(steps - (5 * 6) / SOUNDSCAPE.stride)).toBeLessThanOrEqual(1.5);
+  });
+
+  it('오른쪽에 있는 것은 오른쪽에서 들리고, 돌풍은 바람 세기를 넘지 않는다', () => {
+    expect(panOf([0, 0, 0], [1, 0, 0], [5, 0, 0])).toBeGreaterThan(0.5);
+    expect(panOf([0, 0, 0], [1, 0, 0], [-5, 0, 0])).toBeLessThan(-0.5);
+    const wind = { direction: [1, 0] as [number, number], strength: 0.4, gustTravel: 12, time: 0 };
+    for (let x = 0; x < 200; x += 7) expect(gustAt(wind, x, 3)).toBeLessThanOrEqual(0.4);
+  });
+
+  it('소리 재료가 끊김 없이 이어지고 한도를 넘지 않는다', async () => {
+    const { brownNoise, murmur, pinkNoise, rainPatter } = await import('./sound/buffers');
+    const rate = 8000;
+    for (const [name, data] of Object.entries({ pink: pinkNoise(rate * 2, 11), brown: brownNoise(rate * 2, 23), rain: rainPatter(rate, 2, 120, 37), murmur: murmur(rate, 3, 5) })) {
+      const peak = data.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+      expect(peak, name).toBeGreaterThan(0.05);
+      expect(peak, name).toBeLessThan(3);
+      const widest = data.reduce((m, v, i) => (i ? Math.max(m, Math.abs(v - data[i - 1])) : 0), 0);
+      expect(Math.abs(data[0] - data[data.length - 1]), name).toBeLessThanOrEqual(widest + 1e-6);
     }
   });
 });
@@ -289,7 +402,7 @@ describe('원경의 거인', () => {
     for (const g of giants) {
       const r = Math.hypot(g.x, g.z);
       expect(r).toBeGreaterThanOrEqual(GIANTS.ring[0]);
-      expect(r).toBeLessThanOrEqual(GIANTS.ring[1]);
+      expect(r).toBeLessThanOrEqual(giantReach(Math.atan2(g.z, g.x)) + 1e-6);
       expect(g.height).toBeGreaterThanOrEqual(GIANTS.height[0]);
     }
     expect(giants.some((g) => g.walking)).toBe(true);
@@ -310,8 +423,8 @@ describe('원경의 거인', () => {
         stepGiant(g, 1 / 60, i / 60, player);
         moved += Math.hypot(g.x - before[0], g.z - before[1]);
         const r = Math.hypot(g.x, g.z);
-        expect(r).toBeGreaterThan(GIANTS.ring[0] - 60);
-        expect(r).toBeLessThan(GIANTS.ring[1] + 60);
+        expect(r).toBeGreaterThan(GIANTS.ring[0] - 90);
+        expect(r).toBeLessThan(GIANTS.ring[1] + 90);
       }
     }
     expect(moved).toBeGreaterThan(1000);
@@ -319,19 +432,44 @@ describe('원경의 거인', () => {
     // 10분(36,000걸음)을 흉내 내 혼자서도 3초쯤 걸린다. 전체 테스트를 함께 돌리면 기본 5초를 넘기므로 넉넉히 둔다 (2026-12-03).
   }, 20_000);
 
-  it('거인의 몸은 땅에 선 사람 모양이다: 발이 땅 가까이, 머리가 키만큼 위에 있다', () => {
-    for (const g of createGiants()) {
-      const segments = giantSegments(g, 3);
-      expect(segments).toHaveLength(11);
+  it('거인은 땅에 곧게 서고, 걸음마다 딛은 발이 땅에 닿는다', () => {
+    const [giant] = createGiants();
+    for (let k = 0; k < 12; k++) {
+      const g = { ...giant, walking: true, phase: (k / 12) * Math.PI * 2 };
+      const pose = giantPose(g, 3);
       const ground = meadowPoint(g.x, g.z);
       const up = normalize(sub(ground, MEADOW_CENTER));
-      const heightOf = (p: Vec3) => dot(sub(p, ground), up);
-      const head = segments[2];
-      expect(heightOf(head.a)).toBeGreaterThan(g.height * 0.85);
-      expect(heightOf(head.a) + head.radius).toBeLessThan(g.height * 1.05);
-      const feet = [segments[4].b, segments[8].b].map(heightOf);
-      for (const f of feet) expect(Math.abs(f)).toBeLessThan(g.height * 0.08);
+      const drop = dot(sub(ground, pose.base), up) / g.height;
+      const lifts = [-1, 1].map((side) => ankleLift(g.phase, 1, side));
+      expect(Math.min(...lifts) - drop).toBeCloseTo(-0.006, 6);
+      expect(Math.max(...lifts)).toBeLessThan(0.12);
+      expect(dot(quatRotateVec3(pose.rotation, [0, 1, 0]), up)).toBeCloseTo(1, 6);
+      expect(quatRotateVec3(pose.rotation, [0, 0, 1])[0]).toBeCloseTo(Math.cos(g.heading), 1);
     }
+  });
+
+  it('거인의 몸 메시는 키 1에 구멍 없이 닫혀 있고 겉을 바깥으로 둔다', () => {
+    const { positions, normals, indices } = giantBodyArrays(0.01);
+    const ys = positions.filter((_, i) => i % 3 === 1);
+    expect(Math.min(...ys)).toBeCloseTo(0, 1);
+    expect(Math.max(...ys)).toBeCloseTo(1, 1);
+    // 모서리마다 반대 방향의 짝이 있다
+    const edges = new Map<string, number>();
+    let outward = 0;
+    for (let t = 0; t < indices.length; t += 3) {
+      const tri = [indices[t], indices[t + 1], indices[t + 2]];
+      const [a, b, c] = tri.map((v): Vec3 => [positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]]);
+      const n: Vec3 = [normals[tri[0] * 3], normals[tri[0] * 3 + 1], normals[tri[0] * 3 + 2]];
+      const [u, v] = [sub(b, a), sub(c, a)];
+      if (u[0] * (v[1] * n[2] - v[2] * n[1]) - u[1] * (v[0] * n[2] - v[2] * n[0]) + u[2] * (v[0] * n[1] - v[1] * n[0]) > 0) outward++;
+      for (let e = 0; e < 3; e++) {
+        const [from, to] = [tri[e], tri[(e + 1) % 3]];
+        const key = from < to ? `${from},${to}` : `${to},${from}`;
+        edges.set(key, (edges.get(key) ?? 0) + (from < to ? 1 : -1));
+      }
+    }
+    expect([...edges.values()].every((v) => v === 0)).toBe(true);
+    expect(outward / (indices.length / 3)).toBeGreaterThan(0.95);
   });
 });
 
@@ -461,8 +599,8 @@ describe('초원 gpu 길', () => {
     GRASS_RINGS.forEach((ring, i) => expect(meshes.get(`meadow-grass-${i}`)?.instanceCount).toBe(ring.size * ring.size));
     expect(meshes.get('meadow-rain')?.instanceCount).toBe(RAIN.count);
     expect(sets.get('meadow-sky-tv')?.count).toBe(input.tvs.length);
-    expect(sets.get('meadow-sky-tv-string')?.count).toBe(input.tvs.length);
-    expect(sets.get('meadow-giants')?.count).toBe(input.giants.length);
+    expect(sets.get('meadow-sky-tv-string')?.count).toBe(input.tvs.filter((t) => !t.fallen).length);
+    expect(sets.get('meadow-giants-1')?.count).toBe(input.giants.length);
     expect(input.strike).toBeDefined();
     const bolt = meshes.get('meadow-bolt')!;
     expect(bolt.geometry.hasAttribute('uv1')).toBe(input.strike!.bolt.length > 0);

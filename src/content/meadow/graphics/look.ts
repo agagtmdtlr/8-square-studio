@@ -1,6 +1,6 @@
-import type { Vec3 } from '../../../lib/math/math';
-import type { Environment } from '../../../runtime/frame';
+import { cross, normalize, sub, type Vec3 } from '../../../lib/math/math';
 import { TV_CABINET_BOTTOM, TV_SHAPE, tvScreenDepths } from '../../../lib/tv/tvShape';
+import { FOLD_DIRECTION, meadowPoint } from '../objects/meadowTerrain';
 import { RAIN, rainVelocity } from '../objects/rain';
 import type { LightningStrike } from '../objects/lightning';
 import type { WindFrame } from '../objects/wind';
@@ -12,69 +12,87 @@ import { TUNED } from '../tuning';
  */
 
 /**
- * 땅 격자: 칸 크기와 한 변의 칸 수. 카메라 둘레 ±150을 덮어 안개 끝(125) 너머까지 간다.
- * 그 밖은 하늘색(안개 색)이라 땅이 끝나는 곳이 보이지 않는다.
+ * 땅 격자의 한 축에 놓는 눈금 (펼친 땅의 수평 좌표). 걸을 수 있는 곳(±`inner`)은 `spacing`으로 촘촘하고, 밖은 `growth`배씩 성겨져 `outer`까지 간다.
+ * 두 축은 땅이 접히는 쪽과 접히는 줄이다 (`FOLD_DIRECTION`).
  */
-export const GROUND_GRID = { spacing: 1.25, size: 240 };
+export const GROUND_GRID = { spacing: 2.6, inner: 240, outer: 1500, growth: 1.06, maxStep: 24 };
 
-/** 칸 번호 격자: 꼭짓점마다 칸 번호 (x, z)와 위에서 보아 반시계 방향 삼각형 색인. 정점 셰이더가 칸 번호를 월드 좌표와 너울 높이로 옮긴다 */
-export function groundGridArrays(): { positions: Float32Array; indices: Uint32Array } {
-  const { size } = GROUND_GRID;
-  const row = size + 1;
-  const half = size / 2;
-  const positions = new Float32Array(row * row * 2);
-  for (let j = 0; j <= size; j++) {
-    for (let i = 0; i <= size; i++) positions.set([i - half, j - half], (j * row + i) * 2);
+export function groundTicks(): number[] {
+  const { spacing, inner, outer, growth, maxStep } = GROUND_GRID;
+  const half = [0];
+  for (let step = spacing; half[half.length - 1] < outer; ) {
+    const at = half[half.length - 1];
+    if (at >= inner) step = Math.min(maxStep, step * growth);
+    half.push(at + step);
   }
-  const indices = new Uint32Array(size * size * 6);
+  return [...half.slice(1).map((v) => -v).reverse(), ...half];
+}
+
+/** 휜 땅의 메시: 자리, 법선, 펼친 땅의 수평 좌표(uv), 위에서 보아 반시계 방향 색인. 땅은 움직이지 않으므로 한 번만 짓는다 */
+export function groundArrays(): { positions: Float32Array; normals: Float32Array; lands: Float32Array; indices: Uint32Array } {
+  const ticks = groundTicks();
+  const n = ticks.length;
+  const [fx, fz] = FOLD_DIRECTION;
+  const positions = new Float32Array(n * n * 3);
+  const normals = new Float32Array(n * n * 3);
+  const lands = new Float32Array(n * n * 2);
+  const e = 1.2;
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) {
+      const x = ticks[i] * fx - ticks[j] * fz;
+      const z = ticks[i] * fz + ticks[j] * fx;
+      const k = j * n + i;
+      const normal = normalize(cross(sub(meadowPoint(x, z + e), meadowPoint(x, z - e)), sub(meadowPoint(x + e, z), meadowPoint(x - e, z))));
+      positions.set(meadowPoint(x, z), k * 3);
+      normals.set(normal, k * 3);
+      lands.set([x, z], k * 2);
+    }
+  }
+  const indices = new Uint32Array((n - 1) * (n - 1) * 6);
   let k = 0;
-  for (let j = 0; j < size; j++) {
-    for (let i = 0; i < size; i++) {
-      const a = j * row + i;
-      // 위에서 보아 반시계 방향이 앞면이다 (+Z가 아래쪽 줄).
-      indices.set([a, a + row, a + 1, a + 1, a + row, a + row + 1], k);
+  for (let j = 0; j + 1 < n; j++) {
+    for (let i = 0; i + 1 < n; i++) {
+      const a = j * n + i;
+      indices.set([a, a + n, a + 1, a + 1, a + n, a + n + 1], k);
       k += 6;
     }
   }
-  return { positions, indices };
+  return { positions, normals, lands, indices };
 }
 
 /**
- * 잎의 모양. 키는 캐릭터 몸(중심 높이 약 1.3)에 닿는 풀숲 높이다 (2026-11-28 사용자 요청, 0.35~0.8에서 키움).
+ * 잎의 모양. 키는 무릎에서 허리쯤이라 먼 땅이 풀 위로 보인다 (2026-12-31, 화면 절반을 가리던 0.9~1.6에서 낮추고 가늘게 했다).
  * `pushReach`는 몸이 잎을 눕히는 수평 거리(몸 반지름의 배수)로, 캐릭터 둘레가 풀숲 속에서 트여 보이게 한다.
- * 잎 색의 채도(`saturation`)는 흐린 날의 회색 빛에 맞춰 낮춘다. 먼 잎이 녹아드는 땅 색도 같이 낮춘다.
+ * 잎 색의 채도(`saturation`)는 흐린 날의 회색 빛에 맞춰 낮춘다. 먼 잎은 같은 채도의 땅 색으로 녹는다.
  * 값은 튜닝(`tuning.ts`의 grass: 키·폭·밀어내기·색·채도·녹는 거리)이고, 층이 프레임마다 재질 값으로 옮긴다.
  */
 export const GRASS_BLADE = TUNED.grass;
 
-/** 잎 하나의 마디 수. 마디마다 정점 두 개, 끝에 하나다. 키가 커서 휜 모양이 매끄럽도록 5마디다. */
-export const GRASS_SEGMENTS = 5;
-
 /**
- * 잔디 격자. 가까울수록 촘촘하고, 멀수록 성기고 잎이 넓다. 이웃 격자는 카메라 거리 `band`로 몫을 나눠 맞물린다.
+ * 잔디 격자. 가까울수록 촘촘하고, 멀수록 성기고 잎이 넓고 마디(`segments`)가 적다. 이웃 격자는 카메라 거리 `band`로 몫을 나눠 맞물린다.
  * 격자 가운데는 카메라에서 바라보는 쪽으로 `ahead`만큼 앞이다.
  */
 export const GRASS_RINGS = [
-  { spacing: 0.13, size: 320, ahead: 15, band: [-2, -1, 16, 21], widthScale: 1 },
-  { spacing: 0.4, size: 260, ahead: 40, band: [16, 21, 46, 54], widthScale: 2.6 },
-  { spacing: 1.0, size: 220, ahead: 90, band: [46, 54, 110, 130], widthScale: 6 },
+  { spacing: 0.085, size: 400, ahead: 13, band: [-2, -1, 14, 20], widthScale: 1, segments: 5 },
+  { spacing: 0.27, size: 330, ahead: 34, band: [14, 20, 50, 64], widthScale: 2.6, segments: 3 },
+  { spacing: 0.85, size: 280, ahead: 95, band: [50, 64, 140, 190], widthScale: 7, segments: 2 },
 ] as const;
 
 /** 밑동에서 끝으로 가며 가늘어지는 잎 하나: 자리 (x 폭 방향 -0.5~0.5, y 밑동 0~끝 1, z 0)와 색인 */
-export function bladeArrays(): { positions: Float32Array; indices: Uint16Array } {
+export function bladeArrays(segments: number): { positions: Float32Array; indices: Uint16Array } {
   const position: number[] = [];
-  for (let i = 0; i < GRASS_SEGMENTS; i++) {
-    const t = i / GRASS_SEGMENTS;
+  for (let i = 0; i < segments; i++) {
+    const t = i / segments;
     position.push(-0.5, t, 0, 0.5, t, 0);
   }
   position.push(0, 1, 0);
   const index: number[] = [];
-  for (let i = 0; i < GRASS_SEGMENTS - 1; i++) {
+  for (let i = 0; i < segments - 1; i++) {
     const a = i * 2;
     index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
   }
-  const last = (GRASS_SEGMENTS - 1) * 2;
-  index.push(last, last + 1, GRASS_SEGMENTS * 2);
+  const last = (segments - 1) * 2;
+  index.push(last, last + 1, segments * 2);
   return { positions: new Float32Array(position), indices: new Uint16Array(index) };
 }
 
@@ -89,14 +107,6 @@ export function cameraForward(position: readonly number[], target: readonly numb
   const fz = target[2] - position[2];
   const fl = Math.hypot(fx, fz) || 1;
   return [fx / fl, fz / fl];
-}
-
-/** 먼 잎이 녹아드는 색: 해를 정면으로 받은 땅의 툰 색 (밝은 단계 + 앰비언트)을 잎과 같은 채도로 (선형) */
-export function grassFadeColor(groundColor: Vec3, environment: Environment): Vec3 {
-  const lit = [0, 1, 2].map((i) => groundColor[i] * (environment.lightColor[i] / Math.PI + (environment.groundColor[i] * 0.4 + environment.skyColor[i] * 0.6)));
-  const luma = 0.2126 * lit[0] + 0.7152 * lit[1] + 0.0722 * lit[2];
-  const fade = (c: number) => luma + (c - luma) * GRASS_BLADE.saturation;
-  return [fade(lit[0]), fade(lit[1]), fade(lit[2])];
 }
 
 /** 프레임 사이 시간이 이보다 길면(탭을 숨겼다 돌아옴 등) 이만큼만 흐른 것으로 친다. */
@@ -132,6 +142,26 @@ export class RainMotion {
     const k = RAIN.brighten;
     return [background[0] + (1 - background[0]) * k, background[1] + (1 - background[1]) * k, background[2] + (1 - background[2]) * k];
   }
+}
+
+/** 화소 하나가 거리 1에서 덮는 폭 */
+export const pixelSize = (fovY: number, drawHeight: number): number => (2 * Math.tan(fovY / 2)) / Math.max(1, drawHeight);
+
+/** 점들의 줄을 마디마다 사각형으로: 마디 시작·끝, 모서리 (폭 방향, 시작→끝) */
+export function wireArrays(wires: readonly (readonly Vec3[])[]): { start: Float32Array; end: Float32Array; corner: Float32Array } {
+  const start: number[] = [];
+  const end: number[] = [];
+  const corner: number[] = [];
+  for (const points of wires) {
+    for (let i = 0; i + 1 < points.length; i++) {
+      for (const [x, y] of QUAD) {
+        start.push(...points[i]);
+        end.push(...points[i + 1]);
+        corner.push(x, y);
+      }
+    }
+  }
+  return { start: new Float32Array(start), end: new Float32Array(end), corner: new Float32Array(corner) };
 }
 
 /** 사각형 하나의 여섯 모서리 (폭 방향, 시작→끝) */

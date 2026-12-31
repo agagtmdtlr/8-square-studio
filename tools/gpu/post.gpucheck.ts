@@ -28,6 +28,7 @@ import { TITLE_CARD_DEPTH_PROGRAM, TITLE_CARD_PROGRAM } from '../../src/lib/shad
 import { PostProgram, PostRunner, RenderGraph, ShaderLibrary } from '../../src/lib/render';
 import { installShading } from '../../src/lib/shading/wgsl';
 import { createCamcorderHud } from '../../src/content/meadow/graphics/gpu/camcorderHud';
+import { createTapePass } from '../../src/content/meadow/graphics/gpu/tapePass';
 import { headlessGpu, readTexture } from './headless';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { loadDawn } from './headless';
@@ -253,7 +254,8 @@ describe.skipIf(!dawn)('후처리 모듈: 예전 three 길 기록값과 gpu 길�
     expect(covered[(16 * 64 + 32) * 4]).toBe(0);
   });
 
-  it('초원 캠코더 HUD (덧입히기 모듈, 글자 없이): 검은 화면 위에 흰 테·눈금과 빨간 REC 점만 덮는다', async () => {
+  /** 초원의 모듈 하나를 단색 화면 위에 그려 읽는다 */
+  async function drawMeadowPass(name: string, pass: { record: ReturnType<typeof createTapePass>['record']; dispose(): void }, level: (x: number) => number) {
     const errors: string[] = [];
     const [w, h] = [1280, 720];
     const gpu = await headlessGpu(w, h, errors);
@@ -261,14 +263,12 @@ describe.skipIf(!dawn)('후처리 모듈: 예전 three 길 기록값과 gpu 길�
     installShading({ shaders: library, materials: { register() {} } } as unknown as Parameters<typeof installShading>[0]);
     const runner = new PostRunner(gpu, library, (e) => errors.push(String(e)));
     const graph = new RenderGraph(gpu);
-    const black = gpu.texture({ width: 4, height: 4, format: 'rgba8unorm', usage: TextureUsage.TEXTURE_BINDING | TextureUsage.COPY_DST });
-    black.write(new Uint8Array(64).fill(0).map((_, i) => (i % 4 === 3 ? 255 : 0)), 16);
-    const hud = createCamcorderHud(null);
-    hud.set(0.1, 0);
+    const scene = gpu.texture({ width: 1280, height: 4, format: 'rgba8unorm', usage: TextureUsage.TEXTURE_BINDING | TextureUsage.COPY_DST });
+    scene.write(new Uint8Array(1280 * 4 * 4).map((_, i) => (i % 4 === 3 ? 255 : level(Math.floor(i / 4) % 1280))), 1280 * 4);
     for (let tries = 0; tries < 200; tries++) {
       runner.beginFrame();
       const context = { gpu, graph, post: runner, size: [w, h] as const, depth: null, camera: null as never };
-      hud.record(context, { input: black as never, output: graph.canvasTexture() });
+      pass.record(context, { input: scene as never, output: graph.canvasTexture() });
       const frame = gpu.beginFrame();
       graph.execute(frame);
       frame.submit();
@@ -277,26 +277,53 @@ describe.skipIf(!dawn)('후처리 모듈: 예전 three 길 기록값과 gpu 길�
       await new Promise((r) => setTimeout(r, 5));
     }
     const pixels = await readTexture(gpu.device, gpu.currentTexture());
-    hud.dispose();
+    pass.dispose();
     if (process.env.GPU_DUMP) {
       const { writeFileSync } = await import('node:fs');
       const rgb = new Uint8Array(w * h * 3);
       for (let i = 0; i < w * h; i++) rgb.set(pixels.subarray(i * 4, i * 4 + 3), i * 3);
-      writeFileSync(`${process.env.GPU_DUMP}/meadow-hud.ppm`, Buffer.concat([Buffer.from(`P6 ${w} ${h} 255\n`), Buffer.from(rgb)]));
+      writeFileSync(`${process.env.GPU_DUMP}/${name}.ppm`, Buffer.concat([Buffer.from(`P6 ${w} ${h} 255\n`), Buffer.from(rgb)]));
     }
     expect(errors).toEqual([]);
-    let white = 0;
+    return { pixels, w, h };
+  }
+
+  it('초원 캠코더 HUD: 검은 화면 위에 바랜 흰 글자·테와 빨간 REC 점만 덮는다', async () => {
+    const hud = createCamcorderHud();
+    hud.set({ time: 0.1, level: 0.5, muted: false, lost: false });
+    const { pixels, w, h } = await drawMeadowPass('meadow-hud', hud, () => 0);
+    let ink = 0;
     let red = 0;
+    let brightest = 0;
     for (let i = 0; i < w * h; i++) {
       const [r, g, b] = [pixels[i * 4], pixels[i * 4 + 1], pixels[i * 4 + 2]];
-      if (r > 200 && g > 200 && b > 200) white++;
-      if (r > 200 && g < 80 && b < 80) red++;
+      brightest = Math.max(brightest, g);
+      if (r > 100 && g > 100 && b > 90) ink++;
+      if (r > 80 && g < r * 0.4 && b < r * 0.4) red++;
     }
-    expect(white).toBeGreaterThan(200);
-    expect(white).toBeLessThan(w * h * 0.05);
+    expect(ink).toBeGreaterThan(200);
+    expect(ink).toBeLessThan(w * h * 0.05);
     expect(red).toBeGreaterThan(20);
-    // 가운데 조준 십자의 가로줄 (화면 가운데)
-    const center = ((h / 2) * w + w / 2) * 4;
-    expect(pixels[center]).toBeGreaterThan(200);
+    // 영상보다 튀지 않게 순백까지 가지 않는다
+    expect(brightest).toBeLessThan(225);
+  });
+
+  it('초원 테이프: 고른 회색은 밝기를 지키고, 또렷한 세로줄은 옆으로 번진다', async () => {
+    const tape = createTapePass();
+    tape.set(3, 0);
+    const flat = await drawMeadowPass('meadow-tape-flat', tape, () => 60);
+    const mean = (p: { pixels: Uint8Array; w: number }, x0: number, x1: number) => {
+      let sum = 0;
+      for (let y = 100; y < 600; y++) for (let x = x0; x < x1; x++) sum += p.pixels[(y * p.w + x) * 4 + 1];
+      return sum / (500 * (x1 - x0));
+    };
+    const level = mean(flat, 100, 1100);
+    const line = await drawMeadowPass('meadow-tape-line', createTapePass(), (x) => (x === 640 || x === 641 ? 255 : 0));
+    const peak = mean(line, 640, 642);
+    // 선형 60/255는 화면 값(sRGB) 132다
+    expect(level).toBeGreaterThan(122);
+    expect(level).toBeLessThan(144);
+    expect(peak).toBeLessThan(235);
+    expect(mean(line, 643, 646)).toBeGreaterThan(mean(line, 700, 720) + 4);
   });
 });
