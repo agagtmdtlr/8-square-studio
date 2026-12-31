@@ -1,7 +1,7 @@
 // 공용 PBR 재질 템플릿 (재질 타입 `pbr`, `materials.ts`). TSL판 `styles/pbr/pbrNodeMaterial.ts`의 식을 따른다 (docs/lib/shading/wgsl.md):
 // 금속성·거칠기 직사광(해, 그림자 받기) + 판 광원 + 하늘·땅 반구 앰비언트 + 스스로 내는 빛, 노출, 프레임 톤 매핑.
 // 변형: MAP(바탕색 그림, sRGB), NORMAL_MAP, METAL_ROUGH_MAP(초록 거칠기·파랑 금속), SURFACE(절차 무늬, `material.surface` 번호),
-// WEAR(해진 느낌, 그림 `wear`), SHEEN(천 광택), TRANSLUCENCY(뒤에서 비침), ALPHA_TEST(바탕색 그림 알파로 버리기), MAP_BUMP(그림 밝기 요철).
+// WEAR(해진 느낌, 그림 `wear`), SHEEN(천 광택), TRANSLUCENCY(뒤에서 비침), ALPHA_TEST(바탕색 그림 알파로 버리기), MAP_BUMP(그림 밝기 요철), CHANNEL_VIEW(중간 값 하나만 보기).
 // 콘텐츠 막(`pbrCoatMaterial`)이 바탕색·거칠기·금속성·음영 법선을, 꼭짓점 막(`pbrWorld`)이 월드 자리(바람 같은 흔들림)를 고칠 수 있다.
 // 하늘 가림(`SkyOcclusionFeature`, 머리의 `skyVisibility`)이 앰비언트를 줄인다. 깊이 보기에서 ALPHA_TEST 재질은 `fsDepth`로 자른다.
 // 화면에는 톤 매핑한 선형 색을 sRGB로 바꿔 낸다 (gpu 길 캔버스는 sRGB 형식이 아니다).
@@ -68,6 +68,20 @@ var<private> coatBounce: vec4f = vec4f(0.0);
 var<private> coatSkyLimit: f32 = 1.0;
 
 //#coat
+
+/// 채널 보기 (`CHANNEL_VIEW` 변형, 번호는 `materials.ts`의 `PBR_CHANNELS`): 빛을 섞기 전후의 값 하나를 그대로 색으로 낸다. 값(0~1)은 화면 값으로, 색은 선형으로 낸다
+fn channelColor(surface: CoatSurface, geometryNormal: vec3f, shadow: f32, sky: f32, bounce: vec3f) -> vec3f {
+  switch (i32(material.channel + 0.5)) {
+    case 1: { return outputFromLinear(surface.base); }
+    case 2: { return outputFromSrgb(geometryNormal * 0.5 + 0.5); }
+    case 3: { return outputFromSrgb(surface.normal * 0.5 + 0.5); }
+    case 4: { return outputFromSrgb(vec3f(surface.roughness)); }
+    case 5: { return outputFromSrgb(vec3f(surface.metallic)); }
+    case 6: { return outputFromSrgb(vec3f(shadow)); }
+    case 7: { return outputFromSrgb(vec3f(sky)); }
+    default: { return outputFromLinear(saturate(bounce * material.exposure)); }
+  }
+}
 
 @fragment
 fn fs(input: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
@@ -139,7 +153,8 @@ fn fs(input: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4
 
   let l = frame.lightDirection;
   // 재질마다 해를 받는 배율 (three 길 `lightColor` 덮어쓰기와 같다: 해 색 × 배율)
-  var lightColor = frame.lightColor * material.lightScale * receivedShadow(world, geometryNormal);
+  let shadow = receivedShadow(world, geometryNormal);
+  var lightColor = frame.lightColor * material.lightScale * shadow;
   if (LIGHT_MASK) {
     // 직사광 가림 그림 (창 구멍·커튼, three 길 `PbrOptions.lightMask`): 행렬이 월드 자리를 그림 uv로 옮기고, 그림 밖은 가린다
     let maskUv = (material.lightMaskMatrix * vec4f(world, 1.0)).xy;
@@ -212,6 +227,9 @@ fn fs(input: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4
   }
   if (ALPHA_TEST && alpha < material.alphaTest) {
     discard;
+  }
+  if (CHANNEL_VIEW) {
+    return vec4f(channelColor(CoatSurface(base, roughness, metallic, n), geometryNormal, shadow, sky, coatBounce.rgb), 1.0);
   }
   let mapped = toneMap(color);
   // 반투명은 three 길처럼 sRGB로 바꾼 값을 선형 값처럼 내고, three 노드 재질의 미리 곱한 알파 출력처럼 알파를 한 번 더 곱한다

@@ -311,6 +311,96 @@
       "file": "3d540b1409434573dce53fb36e648ac5017bebda50fd276725d31917076dd031.webp",
       "bytes": 7128,
       "kind": "texture"
+    },
+    "tech/sponza/base": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/sponza/bloom": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/sponza/camera": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/sponza/dry": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/sponza/geometry": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/sponza/gi": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/sponza/gi-view": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/sponza/normal": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/sponza/occlusion": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/sponza/occlusion-view": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/sponza/rain": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/sponza/rain-view": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/sponza/roughness": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/sponza/shadow": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/sponza/shadow-view": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/sponza/sky": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/sponza/sky-view": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/sponza/sun": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
     }
   },
   "sources": {

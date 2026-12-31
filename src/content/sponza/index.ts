@@ -1,6 +1,7 @@
 import type { Environment, FrameView } from '../../runtime/frame';
 import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../runtime/content';
 import { WalkFlyControls } from '../../runtime/controls/walkFlyControls';
+import { ClickToPlay } from '../../runtime/ui/clickToPlay';
 import { PlayScreen } from '../../runtime/ui/playScreen';
 import { assetUrl } from '../../lib/assets/assetUrl';
 import { FlyCamera } from '../../lib/camera/flyCamera';
@@ -11,6 +12,7 @@ import { clothEnabled } from './look';
 import { Daytime, startHour, sunAt } from './objects/daytime';
 import { startRain, Weather } from './objects/weather';
 import { RainSound, type RainSoundFrame } from './sound/rainSound';
+import { stageOf } from './stages';
 import { SPONZA_PASS_OPTIONS, SPONZA_TUNING, TUNED } from './tuning';
 import type { ScreenPass } from '../../lib/render';
 import { SoundSwitch } from '../../lib/sound';
@@ -102,12 +104,14 @@ export function sponzaEnvironment(): Environment {
 
 class SponzaContent implements ContentInstance {
   private readonly controls: WalkFlyControls;
-  private readonly camera = new FlyCamera(SPONZA_START.position, SPONZA_FLY);
+  private readonly camera: FlyCamera;
   /** gpu 길 장면 (천을 `advance`로 움직인다) */
   private readonly sponza: SponzaGpuScene;
   private readonly passes: ScreenPassList<SponzaPass>;
   private hdr = false;
-  private readonly weather = new Weather(startRain());
+  /** 렌더링 단계 보기 (`?stage=`, docs/content/tech.md). 평소에는 없다 */
+  private readonly stage = stageOf();
+  private readonly weather = new Weather(this.stage?.rain ?? startRain());
   private readonly daytime = new Daytime(startHour());
   private readonly sound: SoundSwitch<RainSoundFrame, RainSound>;
   readonly loaded: Promise<void>;
@@ -116,18 +120,24 @@ class SponzaContent implements ContentInstance {
   constructor(ctx: RuntimeContext) {
     const graphics = ctx.graphics;
     // 시작·멈춤 화면과 나는 조작 (앞뒤·옆·위아래 Q/E·Shift·시점)
-    ctx.own(new PlayScreen(ctx.session, undefined, CONTROLS));
-    ctx.own(new WeatherBar(this.weather, this.daytime, ctx.session));
+    if (this.stage) ctx.own(new ClickToPlay(ctx.session, ctx.canvas));
+    else {
+      ctx.own(new PlayScreen(ctx.session, undefined, CONTROLS));
+      ctx.own(new WeatherBar(this.weather, this.daytime, ctx.session));
+    }
     this.sound = ctx.own(new SoundSwitch(ctx.session, storageKey('gameblog.sponza.sound'), (context) => new RainSound(context)));
     this.controls = ctx.own(new WalkFlyControls(ctx));
-    this.camera.yaw = SPONZA_START.yaw;
-    this.camera.pitch = SPONZA_START.pitch;
+    const start = this.stage?.view ?? SPONZA_START;
+    this.camera = new FlyCamera(start.position, SPONZA_FLY);
+    this.camera.yaw = start.yaw;
+    this.camera.pitch = start.pitch;
     const render = graphics.renderContext;
     if (!gpuGraphics || !render) throw new Error('sponza: gpu 길의 그림 코드를 먼저 받아야 한다 (preload)');
     const scene = new gpuGraphics.scene.SponzaGpuScene(render, {
       source: takeModel,
       decode: gpuGraphics.scene.decodeImage,
       cloth: clothEnabled(),
+      stage: this.stage,
       onError: ctx.onError,
     });
     this.sponza = scene;
@@ -140,18 +150,18 @@ class SponzaContent implements ContentInstance {
     };
 
     // 후처리: 순서는 튜닝 `post.chain`(처음 블룸 → HDR 카메라). 편집기에서 바꾸면 새 순서로 다시 넘긴다 (빠진 모듈은 엔진이 지운다).
-    const post = postEnabled();
+    const post = this.stage ? this.stage.post.length > 0 : postEnabled();
     // 디버그 패널 `url` 줄: `?post=off`·`?cloth=off`를 바꿔 다시 불러온다 (docs/lib/profiler/debugPanel.md "디버그 패널")
     debugControls.flag({ param: 'post', on: post });
     debugControls.flag({ param: 'cloth', on: new URLSearchParams(location.search).get('cloth') !== 'off' });
     const chain = () => {
-      const names = post ? TUNED.post.chain : [];
+      const names = this.stage?.post ?? (post ? TUNED.post.chain : []);
       for (const name of SPONZA_PASS_OPTIONS) SPONZA_TUNING.setActive(name, names.includes(name));
       return this.passes.update(names);
     };
     // HDR 카메라를 쓰면 재질은 톤 매핑하지 않은 밝기(HDR)를 내고 노출·톤은 HDR 카메라가 맡는다. 안 쓰면 예전처럼 재질이 ACES로 누른다.
     const applyTone = () => {
-      this.hdr = hdrActive(TUNED.post.chain, TUNED.hdrCamera.enabled, post);
+      this.hdr = hdrActive(this.stage?.post ?? TUNED.post.chain, TUNED.hdrCamera.enabled, post);
       setTone(this.hdr);
     };
     ctx.own(this.passes);
@@ -190,7 +200,7 @@ class SponzaContent implements ContentInstance {
     const view = this.camera.view(alpha, TUNED.environment.fovDegrees, FAR);
     const frame: FrameView = {
       camera: view,
-      environment: sponzaEnvironment(),
+      environment: this.stage ? { ...sponzaEnvironment(), background: [0, 0, 0] } : sponzaEnvironment(),
     };
     this.sponza.sync(frame, this.hdr, this.weather, this.daytime.sun);
     this.sound.update({ rain: this.weather.rain, wet: this.weather.wet, openness: this.sponza.shelter?.openness(view.position) ?? 1 });
