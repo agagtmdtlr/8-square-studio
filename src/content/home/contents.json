@@ -33,7 +33,7 @@
       "title": "무너지는 상자들",
       "added": "2026-12-14",
       "updated": "2026-12-14T22:27",
-      "preview": { "draw": "box-stack" },
+      "preview": { "image": "preview/box-stack" },
       "open": { "content": "box-stack" }
     },
     {
@@ -75,7 +75,7 @@
       "title": "아홉 대의 카메라",
       "added": "2026-12-29",
       "updated": "2026-12-29T17:30",
-      "preview": { "draw": "interview-studio" },
+      "preview": { "image": "preview/interview-studio" },
       "open": { "content": "interview-studio" }
     },
     {
