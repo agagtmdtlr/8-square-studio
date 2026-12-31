@@ -21,7 +21,15 @@ export interface ParticleMotion {
   readonly life: readonly [number, number];
   /** 태어나는 곳: 필드 상자에 꼭 맞는 타원체의 몇 배 안 (0~1) */
   readonly spawn: number;
+  /**
+   * 필드에 매인 데서 풀려나는 몫 (0~1, 없으면 0). 0이면 필드를 그대로 타고, 커질수록 표면으로 끌려가는 힘이 풀리고
+   * 필드 벡터 대신 잔잔한 소용돌이(`wander`)를 타고 떠다닌다. 1이면 끌어당김이 없다
+   */
+  readonly freedom?: number;
 }
+
+/** 다 풀려났을 때도 남는 필드의 몫 */
+export const FREE_FLOW = 0.4;
 
 /** 흐름을 휘젓는 붓: 눈에서 뻗은 시선 둘레의 파티클에 힘을 준다 */
 export interface ParticleBrush {
@@ -66,6 +74,8 @@ export function stepParticles(state: Float32Array, field: VectorField, motion: P
   const { min, max } = flow.bounds ?? field;
   const blend = flow.next ? (flow.blend ?? 0) : 0;
   const main = flow.next && blend >= 0.5 ? flow.next : field;
+  // 섞는 두 필드 가운데 표면 필드가 차지하는 몫
+  const share = main.surface ? (main === field ? 1 - blend : blend) : 0;
   const read = (p: Vec3): Vec3 => {
     const a = field.sample(p);
     if (!flow.next || blend <= 0) return a;
@@ -85,7 +95,7 @@ export function stepParticles(state: Float32Array, field: VectorField, motion: P
     // 반 걸음 앞의 필드를 읽어(중점법) 굽은 흐름에서 바깥으로 새지 않게 한다
     const velocity: Vec3 = [state[o + 4], state[o + 5], state[o + 6]];
     const middle = add(position, scale(velocity, dt * 0.5));
-    const wish = brushed(i, middle, scale(read(middle), motion.speed), flow.brush ?? NO_BRUSH);
+    const wish = brushed(i, middle, scale(loosened(i, middle, read(middle), main, share, motion.freedom ?? 0), motion.speed), flow.brush ?? NO_BRUSH);
     for (let k = 0; k < 3; k++) {
       const v = wish[k] + (velocity[k] - wish[k]) * keep;
       state[o + k] = position[k] + v * dt;
@@ -93,6 +103,25 @@ export function stepParticles(state: Float32Array, field: VectorField, motion: P
     }
     state[o + 3] = age;
   }
+}
+
+/** 필드의 제약을 푼다: 표면으로 끌어당기는 몫을 줄이고, 필드를 덜 따르는 대신 소용돌이를 더한다 */
+function loosened(index: number, p: Vec3, flow: Vec3, main: VectorField, share: number, freedom: number): Vec3 {
+  if (freedom <= 0) return flow;
+  let v = flow;
+  if (share > 0) {
+    const n = outward(main, p);
+    v = sub(v, scale(n, dot(v, n) * share * (1 - (1 - freedom) ** 2)));
+  }
+  return add(scale(v, 1 - (1 - FREE_FLOW) * freedom), scale(wander(p, (6.283185307 * pcg(index)) / 4294967296), freedom));
+}
+
+/** 크고 작은 소용돌이 둘을 겹친 흐름 (어디서도 모이거나 비지 않는 ABC 흐름). `phase`로 파티클마다 다른 길을 가, 형태가 통째로 휘지 않고 가장자리부터 풀린다 */
+function wander(p: Vec3, phase: number): Vec3 {
+  const swirl = (q: Vec3): Vec3 => [Math.sin(q[2]) + Math.cos(q[1]), Math.sin(q[0]) + Math.cos(q[2]), Math.sin(q[1]) + Math.cos(q[0])];
+  const big = swirl([p[0] * 0.55 + phase, p[1] * 0.55 + phase, p[2] * 0.55 + phase]);
+  const small = swirl([p[0] * 1.3 + phase * 3, p[1] * 1.3 + phase * 3, p[2] * 1.3 + phase * 3]);
+  return add(scale(big, 0.5), scale(small, 0.25));
 }
 
 function brushed(index: number, p: Vec3, wish: Vec3, brush: ParticleBrush): Vec3 {

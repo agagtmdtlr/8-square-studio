@@ -132,7 +132,7 @@ export class FieldParticles implements RenderFeature {
       fieldMin: field.min, fieldMax: field.max, fieldSize: field.size, fieldSurface: field.surface ? 1 : 0,
       nextMin: next.min, nextMax: next.max, nextSize: next.size, nextSurface: next.surface ? 1 : 0,
       blend: this.next ? this.blend : 0, boundsMin: bounds.min, boundsMax: bounds.max,
-      dt, count: this.count, ...motion, eye: frame.camera.position,
+      dt, count: this.count, freedom: 0, ...motion, eye: frame.camera.position,
       brushRadius: brush.radius, brushHold: brush.hold, brushOrigin: brush.origin, brushDirection: brush.direction,
       brushSweep: brush.sweep, brushPush: brush.push, brushSwirl: brush.swirl,
     };

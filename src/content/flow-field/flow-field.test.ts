@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PARTICLE_STRIDE, stepParticles } from '../../lib/particles';
-import type { VectorField } from '../../lib/vectorField';
+import { SurfaceBake, type VectorField } from '../../lib/vectorField';
 import { FlowBrush, rayThrough } from './brush';
 import { bakeFlow, FIELD_SHAPES, FieldSequence } from './fields';
 import { bunny } from './shapes/bunny';
@@ -92,6 +92,22 @@ describe('벡터 필드 파티클', () => {
     const before = fields.sample([3, 1, 2]);
     fields.show(RING);
     fields.sample([3, 1, 2]).forEach((v, k) => expect(v).toBeCloseTo(before[k], 5));
+  });
+});
+
+describe('자유도', () => {
+  it('클수록 표면에서 멀리 떠난다. 0이면 표면에 붙어 있다', () => {
+    const ball = new SurfaceBake({ size: [33, 33, 33], min: [-8, -8, -8], max: [8, 8, 8] }, { distance: (x, y, z) => Math.hypot(x, y, z) - 5, guide: ([x, , z]) => [-z / 5, 0, x / 5], pull: 2.4, reach: 1.7 }).finish();
+    const away = [0, 0.3, 0.6, 1].map((freedom) => {
+      const state = new Float32Array(400 * PARTICLE_STRIDE);
+      for (let i = 0; i < 90; i++) stepParticles(state, ball, { speed: 2.8, response: 0.05, life: [20, 20], spawn: 1, freedom }, 1 / 30);
+      let sum = 0;
+      for (let o = 0; o < state.length; o += PARTICLE_STRIDE) sum += Math.abs(Math.hypot(state[o], state[o + 1], state[o + 2]) - 5);
+      return sum / 400;
+    });
+    expect(away[0]).toBeLessThan(0.1);
+    for (let i = 1; i < away.length; i++) expect(away[i]).toBeGreaterThan(away[i - 1] * 1.3);
+    expect(away[3]).toBeGreaterThan(0.8);
   });
 });
 

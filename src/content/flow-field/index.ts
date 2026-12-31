@@ -15,6 +15,11 @@ import type { FlowFieldGpuScene } from './graphics/gpu/flowFieldGpuScene';
 import { FLOW_FIELD_TUNING, FLOW_PASS_OPTIONS, TUNED } from './tuning';
 import { WheelNotches } from './wheel';
 
+/** [ ] 키 한 번에 바뀌는 자유도 */
+const FREEDOM_STEP = 0.05;
+/** 멈춘 화면에서 자유도를 바꾼 뒤 흐르는 시간 (초) */
+const SHOW_SECONDS = 4;
+
 const SCREEN_TEXT: PlayScreenText = {
   ...WALK_SCREEN_TEXT,
   ready: ['흐르는 빛', '빛의 흐름이 모양을 그립니다. 휠을 굴려 모양을 바꿔 보세요.', '시작하기'],
@@ -68,6 +73,8 @@ class FlowFieldContent implements ContentInstance {
   /** 창 안의 포인터 (-1~1, 위가 +). 아직 움직이지 않았으면 없다 */
   private pointer: readonly [number, number] | null = null;
   private buttons = 0;
+  /** 멈춰 있어도 더 흐를 시간 (초) */
+  private showing = 0;
   readonly debug: Readonly<Record<string, unknown>>;
 
   constructor(private readonly ctx: RuntimeContext) {
@@ -79,6 +86,7 @@ class FlowFieldContent implements ContentInstance {
     this.bar = ctx.own(new ControlBar(ctx.session, this.fields));
     const lifecycle = ctx.own(new LifecycleOverlay(scene.particles));
     this.lifecycle = lifecycle;
+    ctx.own(debugControls.slider({ name: 'freedom', min: 0, max: 1, step: 0.01, get: () => TUNED.flow.freedom, set: (value) => this.setFreedom(value) }));
     ctx.own(debugControls.toggle('particle lifecycle', () => lifecycle.on, (on) => (lifecycle.on = on)));
     ctx.own(debugControls.toggle('field arrows', () => scene.arrowsVisible, (on) => (scene.arrowsVisible = on)));
 
@@ -92,7 +100,10 @@ class FlowFieldContent implements ContentInstance {
     ctx.own(FLOW_FIELD_TUNING.onChange(applyChain, 'post', 'chain'));
 
     const onKey = (event: KeyboardEvent) => {
-      if (event.repeat || !ctx.session.playing) return;
+      if (!ctx.session.playing) return;
+      if (event.code === 'BracketLeft') this.setFreedom(TUNED.flow.freedom - FREEDOM_STEP);
+      if (event.code === 'BracketRight') this.setFreedom(TUNED.flow.freedom + FREEDOM_STEP);
+      if (event.repeat) return;
       if (event.code === 'Space') this.fields.turn(1);
       const digit = /^Digit([1-9])$/.exec(event.code);
       if (digit && Number(digit[1]) <= FIELD_SHAPES.length) this.fields.pick(Number(digit[1]) - 1);
@@ -103,6 +114,12 @@ class FlowFieldContent implements ContentInstance {
     ctx.own(() => window.removeEventListener('keydown', onKey));
     this.listenPointer();
     this.debug = { camera: this.camera, fields: this.fields, scene };
+  }
+
+  /** 자유도를 바꾼다. 멈춘 화면에서 패널로 바꾸면 달라진 흐름이 보이게 잠깐 흐른다 */
+  private setFreedom(value: number): void {
+    FLOW_FIELD_TUNING.set('flow', 'freedom', Math.round(Math.min(1, Math.max(0, value)) * 100) / 100);
+    this.showing = SHOW_SECONDS;
   }
 
   /** 마우스 자리와 단추, 휠을 듣는다. 단추와 휠은 플레이 중에만 쓴다 (시작 화면의 단추를 누를 때 흩어지지 않게) */
@@ -150,7 +167,8 @@ class FlowFieldContent implements ContentInstance {
 
   /** 흐름은 프레임 시간으로 간다. 시작 화면 뒤에서도 흐르고, 일시 정지하면 멈춘다 */
   update(seconds: number): void {
-    if (this.ctx.session.phase === 'paused') return;
+    if (this.ctx.session.phase === 'paused' && this.showing <= 0) return;
+    this.showing = Math.max(0, this.showing - seconds);
     this.fields.step(seconds, TUNED.flow.blendSeconds, TUNED.flow.holdSeconds, TUNED.flow.pickSeconds);
     this.bar.update();
     this.scene.particles.brush = this.brush.step(seconds, this.camera.position, this.pointerRay(), this.buttons, TUNED.brush);

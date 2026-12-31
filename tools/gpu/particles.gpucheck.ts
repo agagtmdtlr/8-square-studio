@@ -56,7 +56,8 @@ describe.skipIf(!(await loadDawn()))('벡터 필드 파티클', () => {
 
 /** 표면 필드(거리·새 자리), 두 필드 섞기, 붓까지 함께 돌린 두 판 */
 describe.skipIf(!(await loadDawn()))('표면을 따라 흐르는 파티클', () => {
-  it('섞는 두 필드와 붓이 있어도 GPU판과 CPU판이 같은 길을 간다', async () => {
+  it.each([0, 0.6])('섞는 두 필드와 붓이 있어도 GPU판과 CPU판이 같은 길을 간다 (자유도 %s)', async (freedom) => {
+    const motion = { ...MOTION, freedom };
     const errors: string[] = [];
     const gpu = await headlessGpu(64, 64, errors);
     const render = new RenderContext(gpu, { onError: (e) => errors.push(String(e)) });
@@ -72,7 +73,7 @@ describe.skipIf(!(await loadDawn()))('표면을 따라 흐르는 파티클', () 
       bounds: { min: [-12, -12, -12], max: [12, 12, 12] },
       brush: { radius: 2, hold: 0.8, origin: [0, 0, 25], direction: [0, 0, -1], sweep: [0.1, 0, 0], push: 3, swirl: 2 },
     } as const;
-    const particles = new FieldParticles(render.buffers, { field, motion: MOTION, count: COUNT });
+    const particles = new FieldParticles(render.buffers, { field, motion, count: COUNT });
     Object.assign(particles, flow);
     render.enable(particles);
     const scene = new Scene('surface particles');
@@ -81,11 +82,11 @@ describe.skipIf(!(await loadDawn()))('표면을 따라 흐르는 파티클', () 
     const view = flowFieldView(new FlyCamera([0, 0, 25]), 1);
     for (let i = 0; i < 3000 && render.render(view).pending > 0; i++) await new Promise((r) => setTimeout(r, 5));
     const cpu = new Float32Array(COUNT * PARTICLE_STRIDE);
-    stepParticles(cpu, field, MOTION, 1 / 20, flow);
+    stepParticles(cpu, field, motion, 1 / 20, flow);
     for (let i = 0; i < 30; i++) {
       particles.advance(1 / 60);
       render.render(view);
-      stepParticles(cpu, field, MOTION, 1 / 60, flow);
+      stepParticles(cpu, field, motion, 1 / 60, flow);
     }
     const state = await readFloats(gpu.device, particles.stateBuffer!.gpu, cpu.length);
     // 껍질의 경계에 걸친 자리는 마지막 자릿수 차이로 다른 곳을 뽑을 수 있어 몇 개는 뺀다

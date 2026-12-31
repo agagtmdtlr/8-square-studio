@@ -22,6 +22,7 @@ export const FLOW_FIELD_TUNING = defineTuning(
     flow: {
       label: '흐름',
       params: {
+        freedom: { type: 'number', default: 0.4, min: 0, max: 1, step: 0.01, label: '자유도', help: '0이면 입자가 모양에 꼭 붙어 흐르고, 1이면 붙드는 힘 없이 떠다닌다' },
         count: { type: 'int', default: 160000, min: 1000, max: 1000000, label: '파티클 수' },
         speed: { type: 'number', default: 4.5, min: 0, max: 20, step: 0.1, label: '빠르기', help: '필드 벡터의 평균 길이가 이 빠르기(월드/초)가 된다' },
         response: { type: 'number', default: 0.18, min: 0.01, max: 2, step: 0.01, label: '관성(초)', help: '필드의 속도를 따라잡는 데 걸리는 시간. 크면 굽은 곳에서 바깥으로 밀린다' },

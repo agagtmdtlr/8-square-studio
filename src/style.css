@@ -315,6 +315,11 @@ kbd {
   color: #ffb27a;
 }
 
+.flow-controls b {
+  color: #ffb27a;
+  font-variant-numeric: tabular-nums;
+}
+
 .flow-controls kbd {
   margin-right: 5px;
   padding: 1px 6px;
@@ -1058,6 +1063,22 @@ kbd {
   background: #2a2a3a;
   color: #e6e6f0;
   font: 11px/13px ui-monospace, Consolas, monospace;
+  cursor: pointer;
+}
+
+.frame-counter-slider {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+}
+
+.frame-counter-slider input {
+  flex: 1;
+  min-width: 90px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--accent);
   cursor: pointer;
 }
 

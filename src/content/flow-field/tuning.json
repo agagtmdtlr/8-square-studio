@@ -4,6 +4,7 @@
     "fovDegrees": 55
   },
   "flow": {
+    "freedom": 0.4,
     "count": 160000,
     "speed": 4.5,
     "response": 0.18,

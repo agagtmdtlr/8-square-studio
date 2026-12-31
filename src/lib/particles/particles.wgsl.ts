@@ -1,6 +1,6 @@
 import { UniformLayout } from '../gpu';
 import { sampleFieldWgsl } from '../vectorField';
-import { SPAWN_BAND, SPAWN_TRIES } from './simulation';
+import { FREE_FLOW, SPAWN_BAND, SPAWN_TRIES } from './simulation';
 
 /** 작업 묶음 하나의 파티클 수 */
 export const WORKGROUP_SIZE = 64;
@@ -32,6 +32,7 @@ export const STEP_LAYOUT = new UniformLayout('Step', [
   { name: 'brushDirection', type: 'vec3f' },
   { name: 'brushSwirl', type: 'f32' },
   { name: 'brushSweep', type: 'vec3f' },
+  { name: 'freedom', type: 'f32' },
   { name: 'eye', type: 'vec3f' },
 ]);
 
@@ -155,6 +156,30 @@ fn spawned(index: u32, old: Particle) -> Particle {
   return out;
 }
 
+fn swirl(q: vec3f) -> vec3f {
+  return sin(q.zxy) + cos(q.yzx);
+}
+
+/** 크고 작은 소용돌이 둘을 겹친 흐름 */
+fn wander(p: vec3f, phase: f32) -> vec3f {
+  return swirl(p * 0.55 + phase) * 0.5 + swirl(p * 1.3 + phase * 3.0) * 0.25;
+}
+
+/** 필드의 제약을 푼다: 표면으로 끌어당기는 몫을 줄이고, 필드를 덜 따르는 대신 소용돌이를 더한다 */
+fn loosened(index: u32, p: vec3f, flow: vec3f) -> vec3f {
+  let freedom = stepData.freedom;
+  if (freedom <= 0.0) {
+    return flow;
+  }
+  var v = flow;
+  let share = select(stepData.fieldSurface * (1.0 - stepData.blend), stepData.nextSurface * stepData.blend, mainly());
+  if (share > 0.0) {
+    let n = outward(p);
+    v -= n * dot(v, n) * share * (1.0 - (1.0 - freedom) * (1.0 - freedom));
+  }
+  return v * (1.0 - ${(1 - FREE_FLOW).toFixed(3)} * freedom) + wander(p, 6.283185307 * f32(pcg(index)) / 4294967296.0) * freedom;
+}
+
 /** 붓: 시선 둘레의 흐름을 휘젓는다. 바라는 속도 \`wish\`를 고쳐 돌려준다 */
 fn brushed(index: u32, p: vec3f, wish: vec3f) -> vec3f {
   if (stepData.brushRadius <= 0.0) {
@@ -213,7 +238,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   } else {
     // 반 걸음 앞의 필드를 읽는다 (중점법)
     let middle = p.position + p.velocity * dt * 0.5;
-    let wish = brushed(id.x, middle, fieldAt(middle) * stepData.speed);
+    let wish = brushed(id.x, middle, loosened(id.x, middle, fieldAt(middle)) * stepData.speed);
     p.velocity = wish + (p.velocity - wish) * exp(-dt / max(stepData.response, 1e-4));
     p.position += p.velocity * dt;
     p.age = age;

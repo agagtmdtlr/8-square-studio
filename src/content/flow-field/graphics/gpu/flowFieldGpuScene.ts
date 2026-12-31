@@ -57,7 +57,9 @@ export class FlowFieldGpuScene {
     particles.field = fields.field;
     particles.next = fields.next;
     particles.blend = fields.blend;
-    particles.motion = { speed: mix(flow.speed, surface.speed, share), response: mix(flow.response, surface.response, share), life: [mix(flow.life[0], surface.life[0], share), mix(flow.life[1], surface.life[1], share)], spawn: flow.spawn };
+    // 풀려난 만큼 오래 살아 표면에서 멀리까지 떠난다
+    const roam = 1 + 1.5 * flow.freedom * share;
+    particles.motion = { speed: mix(flow.speed, surface.speed, share), response: mix(flow.response, surface.response, share), life: [mix(flow.life[0], surface.life[0], share) * roam, mix(flow.life[1], surface.life[1], share) * roam], spawn: flow.spawn, freedom: flow.freedom };
     this.particles.count = this.streaks.instanceCount = flow.count;
     for (const name of ['slow', 'mid', 'fast', 'speedRange', 'brightness', 'width', 'trail', 'fade'] as const) this.streaks.material.set(name, streak[name]);
     for (const name of ['keyDirection', 'ambient', 'rim', 'key', 'lit'] as const) this.streaks.material.set(name, surface[name]);
