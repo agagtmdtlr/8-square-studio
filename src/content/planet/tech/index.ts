@@ -185,9 +185,9 @@ export const planetTech: TechPage = {
       why: [
         {
           title: '칸을 어떻게 붓자국처럼 늘이나',
-          formula: [tex`d^2 = |\mathbf{\delta}|^2 + (\mathbf{\delta} \cdot \mathbf{f})^2 \left( \frac{1}{k^2} - 1 \right)`],
+          formula: [tex`d^2 = |\delta|^2 + (\delta \cdot \mathbf{f})^2 \left( \frac{1}{k^2} - 1 \right)`],
           symbols: [
-            { tex: tex`\mathbf{\delta}`, code: 'let delta', means: '칸의 점까지' },
+            { tex: tex`\delta`, code: 'let delta', means: '칸의 점까지' },
             { tex: tex`\mathbf{f}`, code: 'let f = normalize(flow)', means: '붓이 가는 방향. 산허리를 따라간다' },
             { tex: 'k', code: 'stretch', means: '늘이는 배수 2.4' },
           ],
