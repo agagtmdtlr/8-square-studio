@@ -1,12 +1,15 @@
 import { contentHref } from '../contentFrame';
+import { el, link } from './dom';
 import { takeExcerpt } from './excerpt';
 import { bytesText, kindText, shapeText, sourceText, type GpuRecord } from './gpu';
 import { highlight } from './highlight';
 import { mathElement } from './math';
+import { PASSES, PREPARE, SOURCES, partId, tocOf, tocPanel } from './toc';
 import type { TechExcerpt, TechPage, TechPrepare, TechReference, TechResource, TechShot, TechStage, TechWhy } from './types';
 import './techPage.css';
 
 export { takeExcerpt } from './excerpt';
+export { tocOf } from './toc';
 export type { GpuRecord } from './gpu';
 export type * from './types';
 
@@ -18,23 +21,6 @@ export interface TechPageOptions {
   /** 소스 링크가 가리킬 저장소의 커밋 (또는 브랜치) 주소. 끝에 `/`가 없다 */
   readonly repository: string;
 }
-
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, ...children: (Node | string)[]): HTMLElementTagNameMap[K] => {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  node.append(...children);
-  return node;
-};
-
-const link = (href: string, text: string, external = true): HTMLAnchorElement => {
-  const a = el('a', undefined, text);
-  a.href = href;
-  if (external) {
-    a.target = '_blank';
-    a.rel = 'noopener';
-  }
-  return a;
-};
 
 const picture = (shot: TechShot, lazy = true): HTMLImageElement => {
   const img = el('img');
@@ -124,8 +110,9 @@ class StageFigure {
   }
 }
 
-function why({ title, text, formula, symbols }: TechWhy): HTMLElement {
+function why({ title, text, formula, symbols }: TechWhy, id: string): HTMLElement {
   const box = el('div', 'tp-why', el('h3', undefined, title));
+  box.id = id;
   if (formula) box.append(el('div', 'tp-formula', ...formula.map((tex) => mathElement(tex, 'block'))));
   if (symbols) {
     const body = el('tbody');
@@ -153,9 +140,11 @@ function resources(list: readonly TechResource[], gpu: GpuRecord): HTMLElement {
 
 /** 준비 작업: CPU에서 만들어 GPU로 올리기까지 */
 function prepare(page: TechPage, options: TechPageOptions): HTMLElement {
-  const step = ({ title, where, when, text, fills, code: excerpts }: TechPrepare) => {
+  const step = ({ title, where, when, text, fills, code: excerpts }: TechPrepare, index: number) => {
     const uploads = (fills ?? []).map((label) => el('li', undefined, el('code', undefined, label), ` ${kindText(page.gpu.resources[label])}, ${shapeText(page.gpu.resources[label])}`));
-    return el('li', undefined, el('h3', undefined, title), el('p', 'tp-when', `${where}, ${when}`), ...text.map((t) => el('p', undefined, t)), ...(uploads.length > 0 ? [el('ul', 'tp-fills', ...uploads)] : []), ...(excerpts ?? []).map((c) => code(c, options.repository)));
+    const item = el('li', undefined, el('h3', undefined, title), el('p', 'tp-when', `${where}, ${when}`), ...text.map((t) => el('p', undefined, t)), ...(uploads.length > 0 ? [el('ul', 'tp-fills', ...uploads)] : []), ...(excerpts ?? []).map((c) => code(c, options.repository)));
+    item.id = partId(PREPARE.id, index);
+    return item;
   };
   const total = Object.values(page.gpu.resources).reduce((sum, r) => sum + r.uploaded, 0);
   const frame = Object.values(page.gpu.resources).reduce((sum, r) => sum + r.frameUpload, 0);
@@ -165,14 +154,14 @@ function prepare(page: TechPage, options: TechPageOptions): HTMLElement {
     el(
       'div',
       'tp-text',
-      el('h2', undefined, 'CPU에서 GPU로'),
+      el('h2', undefined, PREPARE.title),
       el('p', undefined, '첫 화면을 그리기 전에 CPU가 준비해 GPU로 올리는 것과, 그 뒤 프레임마다 새로 쓰는 것입니다.'),
       el('p', undefined, `준비하면서 모두 ${bytesText(total)}, 그 뒤로는 프레임당 평균 ${bytesText(frame)}를 올립니다.`),
       el('p', 'tp-note', '형식과 크기, 올린 양은 1600×900 화면에서 WebGPU 호출을 기록한 값입니다.'),
     ),
     el('ol', 'tp-prepare', ...page.prepare.map(step)),
   );
-  section.id = 'prepare';
+  section.id = PREPARE.id;
   return section;
 }
 
@@ -184,10 +173,10 @@ function passes(gpu: GpuRecord): HTMLElement {
   const section = el(
     'section',
     'tp-stage',
-    el('div', 'tp-text', el('h2', undefined, 'Pass와 결과물'), el('p', undefined, '완성 화면을 그릴 때 GPU가 도는 Pass입니다. 위에서부터 실행하고, 앞 Pass가 쓴 것을 뒤 Pass가 읽습니다.')),
+    el('div', 'tp-text', el('h2', undefined, PASSES.title), el('p', undefined, '완성 화면을 그릴 때 GPU가 도는 Pass입니다. 위에서부터 실행하고, 앞 Pass가 쓴 것을 뒤 Pass가 읽습니다.')),
     table('tp-symbols', ['Pass', '종류', '언제', '일의 양', '쓰는 곳'], rows),
   );
-  section.id = 'passes';
+  section.id = PASSES.id;
   return section;
 }
 
@@ -207,7 +196,7 @@ function stageSection(page: TechPage, stage: TechStage, number: number, options:
   const text = el('div', 'tp-text', el('h2', undefined, el('span', 'tp-number', String(number)), stage.title), ...stage.text.map((t) => el('p', undefined, t)));
   if (stage.used?.length) text.append(el('h3', undefined, '참고한 자료'), el('ul', 'tp-refs', ...stage.used.map(reference)));
   if (stage.related?.length) text.append(el('h3', undefined, '관련 자료'), el('ul', 'tp-refs', ...stage.related.map(reference)));
-  const work = el('div', 'tp-work', new StageFigure(page.content, stage).root, ...stage.why.map(why), resources(stage.resources, page.gpu), ...stage.code.map((c) => code(c, options.repository)));
+  const work = el('div', 'tp-work', new StageFigure(page.content, stage).root, ...stage.why.map((w, i) => why(w, partId(stage.id, i))), resources(stage.resources, page.gpu), ...stage.code.map((c) => code(c, options.repository)));
   const section = el('section', 'tp-stage', text, work);
   section.id = stage.id;
   return section;
@@ -221,7 +210,8 @@ export function openTechPage(host: HTMLElement, page: TechPage, options: TechPag
   document.title = `${page.title} 렌더링 해설 | 8 Square Studio`;
   const root = el('main', 'tp-page');
   root.id = 'tech';
-  const nav = el('nav', 'tp-nav', link('./', '8 Square Studio', false), link(contentHref(page.content), `${page.title} 열기`, false));
+  const toc = tocPanel(tocOf(page), root);
+  const nav = el('nav', 'tp-nav', toc.button, link('./', '8 Square Studio', false), link(contentHref(page.content), `${page.title} 열기`, false));
 
   const strip = el('ol', 'tp-strip');
   page.stages.forEach((stage, i) => {
@@ -235,7 +225,7 @@ export function openTechPage(host: HTMLElement, page: TechPage, options: TechPag
   const head = el('header', 'tp-head', el('h1', undefined, page.title), el('div', 'tp-intro', ...page.intro.map((t) => el('p', undefined, t))));
 
   const sources = el('section', 'tp-sources');
-  sources.id = 'references';
+  sources.id = SOURCES.id;
   const list = (title: string, note: string, refs: readonly TechReference[]) => {
     if (refs.length > 0) sources.append(el('div', undefined, el('h2', undefined, title), el('p', undefined, note), el('ul', 'tp-refs', ...refs.map(reference))));
   };
@@ -246,7 +236,8 @@ export function openTechPage(host: HTMLElement, page: TechPage, options: TechPag
   if (page.credits.length > 0) sources.append(el('div', undefined, el('h2', undefined, '모델 출처와 라이선스'), credits));
 
   root.append(nav, head, cover, strip, prepare(page, options), passes(page.gpu), ...page.stages.map((stage, i) => stageSection(page, stage, i + 1, options)), sources);
-  host.append(root);
+  host.append(toc.panel, root);
   // 주소의 #단계로 바로 연다 (문서를 다 지은 뒤라야 자리가 있다)
   if (location.hash.length > 1) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  toc.follow();
 }

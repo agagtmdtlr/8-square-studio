@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { StageSet } from '../lib/stageView';
 import { takeExcerpt } from '../lib/techPage/excerpt';
 import { parseMath } from '../lib/techPage/math';
+import { tocOf } from '../lib/techPage/toc';
 import { SPONZA_STAGES } from './sponza/stages';
 import { TECH_PAGES } from './techPages';
 
@@ -41,6 +42,14 @@ describe.each(Object.entries(TECH_PAGES))('기술 페이지 %s', (id, open) => {
     const page = await open();
     const names = await stageNames(id);
     for (const shot of [page.cover, ...page.stages.flatMap((s) => [s.after, ...(s.before ? [s.before] : []), ...(s.buffers ?? [])])]) expect(names).toContain(shot.stage);
+  });
+
+  it('목차가 모든 단계를 담고 자리의 id가 겹치지 않는다', async () => {
+    const page = await open();
+    const toc = tocOf(page);
+    expect(toc.filter((item) => item.number !== undefined).map((item) => item.id)).toEqual(page.stages.map((s) => s.id));
+    const ids = ['tech', ...toc.flatMap((item) => [item.id, ...item.items.map((part) => part.id)])];
+    expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
   });
 
   it('참고한 자료와 관련 자료를 겹쳐 적지 않고 링크가 있다', async () => {

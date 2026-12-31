@@ -12,13 +12,14 @@
 |---|---|
 | `src/main.ts` `openTech` | `?tech=<id>`면 실행 틀과 GPU 없이 문서로 연다. 모르는 id는 메인 페이지 |
 | `src/content/techPages.ts` | 등록부: id → 자료 |
-| `src/lib/techPage/` | 자료 타입, 페이지 그리기, 소스 떼어 내기(`excerpt.ts`), 코드 색칠(`highlight.ts`), 버퍼 기록 읽기(`gpu.ts`), 작품들이 나눠 쓰는 참고 자료(`references.ts`), 그림과 소스를 짧게 적는 도우미(`kit.ts`) |
+| `src/lib/techPage/` | 자료 타입, 페이지 그리기, 소스 떼어 내기(`excerpt.ts`), 코드 색칠(`highlight.ts`), 버퍼 기록 읽기(`gpu.ts`), 작품들이 나눠 쓰는 참고 자료(`references.ts`), 그림과 소스를 짧게 적는 도우미(`kit.ts`), 목차(`toc.ts`) |
 | `src/content/<id>/tech/` | 작품의 단계·설명(`index.ts`), 버퍼 기록(`gpu.json`) |
 | `src/content/<id>/stages.ts` | 단계마다 평소와 다른 것 (`STAGES`. Sponza만 제 꼴 `SPONZA_STAGES`) |
 | `src/lib/stageView/` | 단계를 장면에 입히기, 멈추는 시계 |
 | `src/content/techPages.test.ts` | 등록한 모든 페이지 검사: 보이는 코드·식·기호·이름표·그림·링크 |
 
 - **그림:** 미리 찍은 그림을 앞 단계와 겹쳐 견주고, "직접 둘러보기"를 누를 때만 같은 단계를 iframe으로 돌린다. 그림은 WebGPU가 없어도 보이고 바로 뜨며, 장면은 한 번에 하나만 돈다.
+- **목차 (2027-01-01 사용자 요청):** 왼쪽에 숨겨 두고 위 막대의 단추로 펴는 패널이다. 큰 자리와 작은 제목을 보이고 지금 읽는 자리를 표시하며, 펴면 본문이 옆으로 비켜선다. 단계 자료에서 저절로 만들므로(`tocOf`) 작품마다 따로 적지 않는다.
 - **왜 이 식인가 (`why`):** 단계마다 무엇을 했는지만이 아니라 왜 그 식·알고리즘이고 그것이 화면의 무엇으로 이어지는지 적고, 도움이 되면 식을 넣는다 (2026-12-31 사용자 요청). 고른 이유가 주석·문서·커밋에 없으면 당시의 이유처럼 쓰지 않고 방법의 성질로 설명한다. 실제와 다르게 키운 값은 그렇다고 적는다.
 - **수식:** TeX의 작은 부분을 `math.ts`가 MathML로 바꿔 브라우저가 그린다 (꾸러미 없음). 모르는 명령은 예외다. 기호 표의 코드는 그 단계가 보이는 셰이더에 그대로 있어야 한다 (`techPages.test.ts`).
 - **용어:** 업계에서 쓰는 기술 용어는 직역하지 않고 그대로 쓴다: Normal Map, Shadow Map, Realtime GI, Sky Visibility (2026-12-31 사용자 요청).
