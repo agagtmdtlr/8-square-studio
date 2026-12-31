@@ -16,8 +16,9 @@ export const FOREST_TUNING = defineTuning(
       label: '우림과 사람',
       files: ['./graphics/gpu/forestMaterial.ts', './graphics/gpu/forestGpuScene.ts'],
       params: {
-        tall: { type: 'number', default: 1, min: 0.5, max: 1.4, step: 0.01, label: '숲 키', help: '줄기와 덩어리 높이 배율. 작을수록 사람과의 대비가 줄어든다' },
+        tall: { type: 'number', default: 1, min: 0.5, max: 1.4, step: 0.01, label: '숲 키', help: '줄기와 숲 덩어리 높이 배율. 작을수록 사람과의 대비가 줄어든다' },
         haze: { type: 'number', default: 1, min: 0, max: 1, step: 0.01, label: '먼 안개 숲' },
+        wind: { type: 'number', default: 1, min: 0, max: 3, step: 0.05, label: '바람', help: '잎과 야자 잎이 흔들리는 세기' },
         vines: { type: 'number', default: 1, min: 0, max: 1.5, step: 0.01, label: '덩굴 커튼 양' },
         leaf: { type: 'color', default: [1, 1, 1], space: 'linear', label: '잎 색 곱', help: '흰색이면 그린 그대로, 다른 색을 곱해 숲의 분위기를 바꾼다' },
         person: { type: 'color', default: [0.04, 0.06, 0.07], space: 'srgb', label: '사람 색' },
