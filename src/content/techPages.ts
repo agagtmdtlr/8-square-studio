@@ -6,6 +6,7 @@ export const TECH_PAGES: Readonly<Record<string, () => Promise<TechPage>>> = {
   'clay-set': () => import('./clay-set/tech').then((m) => m.claySetTech),
   'flow-field': () => import('./flow-field/tech').then((m) => m.flowFieldTech),
   holo: () => import('./holo/tech').then((m) => m.holoTech),
+  overgrown: () => import('./overgrown/tech').then((m) => m.overgrownTech),
   rainforest: () => import('./rainforest/tech').then((m) => m.rainforestTech),
   'ripple-pond': () => import('./ripple-pond/tech').then((m) => m.ripplePondTech),
   sausage: () => import('./sausage/tech').then((m) => m.sausageTech),

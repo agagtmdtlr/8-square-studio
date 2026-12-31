@@ -502,6 +502,66 @@
       "kind": "texture",
       "ext": "webp"
     },
+    "tech/overgrown/base": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/overgrown/clean": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/overgrown/final": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/overgrown/grown": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/overgrown/occlusion": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/overgrown/shadow": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/overgrown/shadow-view": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/overgrown/shapes": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/overgrown/still": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/overgrown/sun": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/overgrown/weathered": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/overgrown/windy": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
     "tech/rainforest/cards": {
       "draft": true,
       "kind": "texture",
