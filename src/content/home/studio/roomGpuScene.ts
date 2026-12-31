@@ -9,7 +9,7 @@ import { ROOM_MATERIAL } from './roomMaterial';
 import { LAYOUTS, SCREENS, roomView, screenMatrix, type RoomShape, type RoomView } from './roomLayout';
 
 /**
- * 첫 화면 시안 (`?title=room`): 사용자의 방 사진 책상 위에 큐브 글자가 서 있다. 글자는 미리 렌더링해 사진에 구웠고
+ * 첫 화면 (docs/content/home/studio.md): 사용자의 방 사진 책상 위에 큐브 글자가 서 있다. 글자는 미리 렌더링해 사진에 구웠고
  * (바탕·틈 빛·모니터가 보이는 자리의 세 겹), 여기서 틈 빛의 박자와 모니터 속 그림, 캐릭터의 눈을 움직인다.
  */
 
@@ -49,7 +49,8 @@ export class RoomGpuScene {
   private readonly look: [number, number] = [0, 0];
   private tapAge = 99;
 
-  constructor(render: RenderContext) {
+  /** `onMissing`: 그림을 받지 못했을 때 (HTML 제목을 되살린다) */
+  constructor(render: RenderContext, private readonly onMissing: () => void) {
     installShading(render);
     render.materials.register(ROOM_MATERIAL);
     this.material = new Material(ROOM_MATERIAL.name, {}, 'studio room');
@@ -123,7 +124,8 @@ export class RoomGpuScene {
     this.shape = shape;
     this.mesh.visible = false;
     void Promise.all(LAYERS.map((n) => loadImage(`studio/room-${shape}-${n}`, n === 'vis' ? 'linear' : 'srgb'))).then((maps) => {
-      if (this.shape !== shape || maps.some((t) => !t)) return;
+      if (this.shape !== shape) return;
+      if (maps.some((t) => !t)) return this.onMissing();
       LAYERS.forEach((n, i) => this.material.setTexture(n, maps[i]));
       const { canvas, eyes } = LAYOUTS[shape];
       this.material.set('canvas', [...canvas]).set('eye0', [...eyes[0]]).set('eye1', [...eyes[1]]);

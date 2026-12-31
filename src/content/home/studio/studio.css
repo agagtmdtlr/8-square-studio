@@ -52,7 +52,8 @@ a.st-tile:hover .st-thumb { transform: translateY(-4px); box-shadow: 0 14px 24px
 /* 회사 이름을 밭 위의 큐브 글자가 대신한다 (글자는 화면 낭독기에 남긴다) */
 .st-blocks .st-title { top: auto; bottom: 7vh; transform: none; }
 .st-blocks .st-title h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-/* 방 사진 첫 화면 시안: 글자 아래의 어두운 책상 앞에 한 줄로 둔다 */
+/* 방 사진 첫 화면: 글자 아래의 어두운 책상 앞에 한 줄로 둔다 */
+.is-studio:has(.st-room) { background: #0c0c0a; }
 .st-room .st-title { left: 0; right: 0; bottom: 2.6vh; padding: 0 7vw; display: flex; justify-content: space-between; align-items: baseline; }
 .st-room .st-title p, .st-room .st-jump { margin: 0; line-height: 1.4; }
 @media (max-aspect-ratio: 18/25) { .st-room .st-title { bottom: 8vh; } }

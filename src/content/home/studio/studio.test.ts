@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { CameraView } from '../../../runtime/frame';
 import { BlockField, cellNoise, planePoint, targetHeight, visibleRange } from './field';
-import { toneFromSearch } from './index';
+import { roomFromSearch, toneFromSearch } from './index';
+import { LAYOUTS, roomView, screenMatrix, SCREENS } from './roomLayout';
 import { titleCalm, titleCamera, titleCells, titleShape, TITLE_LEVEL } from './titleScene';
 import { STUDIO_TUNING } from './tuning';
 import { studioWorks } from './works';
@@ -92,5 +93,41 @@ describe('studio 블록 밭', () => {
     expect(toneFromSearch('?tone=dark')).toBe('dark');
     expect(toneFromSearch('')).toBe('light');
     expect(studioWorks().length).toBeGreaterThan(0);
+  });
+});
+
+describe('studio 방 사진 첫 화면', () => {
+  it('기본이고, ?title=field면 블록 밭이다', () => {
+    expect(roomFromSearch('')).toBe(true);
+    expect(roomFromSearch('?title=field')).toBe(false);
+  });
+
+  it('어느 창 비율에서도 글자가 화면 안에 들어온다', () => {
+    // 글자가 차지하는 네모 (사진 픽셀)
+    const wide = [200, 1290, 3760, 2130];
+    const tall = [1640, -240, 3440, 2110];
+    for (const aspect of [0.43, 0.46, 0.56, 0.6, 0.8, 1, 1.33, 1.6, 1.78, 2.37]) {
+      const view = roomView(aspect);
+      const [x0, y0, x1, y1] = view.shape === 'wide' ? wide : tall;
+      expect(view.x).toBeLessThanOrEqual(x0);
+      expect(view.x + view.width).toBeGreaterThanOrEqual(x1);
+      expect(view.y).toBeLessThanOrEqual(y0);
+      expect(view.y + view.height).toBeGreaterThanOrEqual(y1);
+      expect(view.width / view.height).toBeCloseTo(aspect);
+      const [, top, , height] = LAYOUTS[view.shape].canvas;
+      expect(view.y + view.height).toBeLessThanOrEqual(top + height);
+    }
+  });
+
+  it('모니터 귀퉁이가 그림의 귀퉁이로 간다', () => {
+    const uv = [[0, 0], [1, 0], [1, 1], [0, 1]];
+    for (const corners of SCREENS) {
+      const m = screenMatrix(corners);
+      corners.forEach(([x, y], k) => {
+        const w = m[6] * x + m[7] * y + m[8];
+        expect((m[0] * x + m[1] * y + m[2]) / w).toBeCloseTo(uv[k][0]);
+        expect((m[3] * x + m[4] * y + m[5]) / w).toBeCloseTo(uv[k][1]);
+      });
+    }
   });
 });
