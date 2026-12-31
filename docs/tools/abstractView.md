@@ -7,11 +7,11 @@
 - **기준:** 2026-12-15 (배치 앱을 편집기에 합침)
 - **규칙:** [rules.md](../rules.md)의 "구조"(가져오기 규칙)
 
-배치 파일과 스폰 구조는 [sceneObjects.md](../lib/sceneObjects.md), 패널은 [editor.md](editor.md)와 [editor/objects.md](editor/objects.md), 메인 페이지 카메라는 [home/room.md](../content/home/room.md)에 있다.
+배치 파일과 스폰 구조는 [sceneObjects.md](../lib/sceneObjects.md), 패널은 [editor.md](editor.md)와 [editor/objects.md](editor/objects.md), 방 씬 카메라는 [home/room.md](../content/home/room.md)에 있다.
 
 ## 쓰는 법
 
-편집기([editor.md](editor.md) "실행하기")를 열고 씬 화면 위 보기 막대의 **그래픽스 | 추상화**를 누른다. 단추는 추상화 보기가 있는 콘텐츠에서만 보인다 (지금은 메인 페이지뿐).
+편집기([editor.md](editor.md) "실행하기")를 열고 씬 화면 위 보기 막대의 **그래픽스 | 추상화**를 누른다. 단추는 추상화 보기가 있는 콘텐츠에서만 보인다 (지금은 방 씬뿐).
 
 - **그대로 이어지는 것:** 페이지를 다시 불러오지 않는다. 고른 소품, 씬 화면의 도구, 자유 카메라 시점, 저장 안 한 값, 실행 취소 기록이 남는다. 두 모드에서 고칠 수 있는 값은 같다 (셰이더 값, 자리·돌림·크기, 카메라 숫자). 셰이더·재질 값은 추상화에 보이지 않으니 그래픽스에서 확인한다.
 - **여는 모드:** 처음은 그래픽스, 다음부터는 마지막에 쓴 모드다 (이 브라우저에 기억). 주소의 `&view=abstract`·`&view=graphics`가 먼저다.
@@ -21,7 +21,7 @@
 **화면**
 
 - **작업 화면 (위):** 고르기·손잡이·자유 카메라가 여기서만 된다. 카메라는 편집기 자유 카메라 > 평면도 > 콘텐츠 카메라 차례다.
-- **비율 띠 (아래, 높이 30%, 최소 150px):** PC 화면 비율 4:3(메인 페이지 틀)·16:9·16:10에서 콘텐츠 카메라가 보이는 모습을 같은 높이로 나란히 그린다 (`frames.ts`의 `RATIOS`·`stripCells`). 카메라 자리는 하나이고 비율만 다르다. 손에 든 카메라의 흔들림·확대는 넣지 않는다.
+- **비율 띠 (아래, 높이 30%, 최소 150px):** PC 화면 비율 4:3(방 씬 틀)·16:9·16:10에서 콘텐츠 카메라가 보이는 모습을 같은 높이로 나란히 그린다 (`frames.ts`의 `RATIOS`·`stripCells`). 카메라 자리는 하나이고 비율만 다르다. 손에 든 카메라의 흔들림·확대는 넣지 않는다.
 - **단추 (위쪽 가운데, 보기 막대 아래):** **평면도**(놓이는 판을 법선 쪽에서 내려다봄, 등록부의 `plan()`. 켤 때 카메라 개체까지 들어오게 물러나고 그때의 시야각으로 고정한다), **안내선**(삼분할 점선·짧은 변 5% 안전 여백·가운데 ✕, 작업 화면은 콘텐츠 카메라일 때만), **지금 시점을 카메라로**(자유 카메라 시점을 콘텐츠 카메라 값으로 넣음, 등록부의 `setCamera`. 겨누는 곳은 시선 위에서 모니터 화면 가운데에 가장 가까운 점. 자유 카메라가 아니면 단추 글로 알리고 넣지 않음).
 
 ## 카메라 개체
@@ -43,12 +43,12 @@
 | `src/layout/graphics/cameraRig.ts` | 카메라 개체 모양 (몸체·절두체·겨누는 곳)과 경계 상자 |
 | `src/layout/frames.ts` | 비율 틀 놓기, 안내선, 클립 → 틀 픽셀, 평면도 카메라 (three.js 없음) |
 | `src/layout/layout.css` | 화면 배치 (`<html>`의 `is-abstract`일 때만 보인다) |
-| `src/content/home/handheld/graphics/objects.ts` | 메인 페이지 등록부: 가벼운 장면(scene 노드 `look/deskNodes.ts`, 모델은 `gpu/homeModels.ts`), 구도, 튜닝 따라가기 (`look/deskEditing.ts`) |
+| `src/content/home/handheld/graphics/objects.ts` | 방 씬 등록부: 가벼운 장면(scene 노드 `look/deskNodes.ts`, 모델은 `gpu/homeModels.ts`), 구도, 튜닝 따라가기 (`look/deskEditing.ts`) |
 | `src/content/home/handheld/look/deskNodes.ts` | 책상 장면 트리 (게임기 보기와 추상화 보기가 함께 쓴다) |
 
 **잇는 법:** `main.ts`가 개발 서버에서만 편집기와 이 폴더를 함께 불러 `installEditor(id, { abstract })`로 넘긴다. 편집기는 이 폴더를 모르고 `AbstractScreen`(`show`·`hide`)만 안다.
 
-**덮는 장면:** 켜져 있는 동안 편집 장면을 `cover: true`로 올린다. `findEditScene`은 덮은 장면을 먼저 돌려주고, 내리면 콘텐츠 장면이 돌아온다. 콘텐츠는 `isContentCovered(id)`인 동안 그리지 않는다 (메인 페이지 three 길 `handheldView.ts`의 `hidden`이 쓰던 것이고, 단계 8d에 지웠다).
+**덮는 장면:** 켜져 있는 동안 편집 장면을 `cover: true`로 올린다. `findEditScene`은 덮은 장면을 먼저 돌려주고, 내리면 콘텐츠 장면이 돌아온다. 콘텐츠는 `isContentCovered(id)`인 동안 그리지 않는다 (방 씬 three 길 `handheldView.ts`의 `hidden`이 쓰던 것이고, 단계 8d에 지웠다).
 
 **등록부 (`objects.ts`):** 콘텐츠마다 하나, 추상화 보기는 콘텐츠 중 이 파일만 가져온다 (L7). `LAYOUT_CONTENT`(튜닝·편집 장면 id), `LAYOUT_LABEL`(이름), `ready()`, `createLayoutScene()`(장면 `LayoutSceneView`: 뿌리, 편집 대상, 콘텐츠 카메라 `frame()`, 값 넣기 `setFrame`·`setCamera`, 숫자 페이지 `cameraPage`, 안내선 ✕ 자리 `focus()`, 평면도 `plan()`, `follow`, `dispose`)을 낸다. 뿌리와 고르기 대상은 scene 노드다 (WebGPU 포팅 단계 7부터, three.js 없음).
 
@@ -61,7 +61,7 @@
 ## 새 콘텐츠를 붙이는 절차
 
 1. 그 콘텐츠를 배치 파일 구조로 옮긴다 ([sceneObjects.md](../lib/sceneObjects.md) "새 콘텐츠를 붙이는 절차").
-2. 장면 만들기를 보기 코드에서 떼어 보기와 등록부가 함께 쓰게 한다 (메인 페이지 `look/deskNodes.ts`).
+2. 장면 만들기를 보기 코드에서 떼어 보기와 등록부가 함께 쓰게 한다 (방 씬 `look/deskNodes.ts`).
 3. 콘텐츠의 `graphics/objects.ts`에 등록부를 둔다. `layers.test.ts`가 그 파일을 받는지 본다.
 4. `src/layout/contents.ts`의 `LAYOUT_CONTENTS`에 id를 더한다. 그때부터 전환 단추가 보인다.
 5. 콘텐츠의 그리기가 `isContentCovered(id)`인 동안 쉬고, `onEditScenesChanged`로 다시 그리게 한다.
@@ -71,7 +71,7 @@
 - 추상화 보기(`src/layout/`)는 `lib/`와 콘텐츠 등록부(`…/objects.ts`)만 가져오고, `main.ts`만 이 폴더를 가져온다. 단계 7부터 three.js를 가져오지 않는다.
 - 한 번 만든 장면은 버리지 않고 숨긴다. 책상 그림·재질 일부를 모듈에서 실제 화면과 나눠 쓰므로 `dispose`하면 실제 화면이 깨진다. 처음 켤 때만 장면을 짓느라 잠깐 걸리고, 편집하는 동안 메모리를 더 쓴다 (개발 서버에서만).
 - 꺼져 있는 동안에도 등록부의 `follow`는 값을 따라간다. 그래픽스에서 옮긴 자리가 켜는 순간 맞아 있게 하려는 것이다.
-- 끄는 동안 `pointermove`마다 튜닝 값이 바뀌고 `follow`가 그 자리에서(동기로) 돈다. 메인 페이지는 잡지·게임기·디스크를 옮기면 디스크 무더기를 다시 쌓으므로(`look/discPile.ts`의 `dropPile`) 그 계산이 한 번에 몇 ms를 넘으면 소품이 손보다 늦게 따라온다. 추상화를 한 번 켠 뒤에는 두 장면이 함께 따라가는데, 가장 무거운 잡지 끌기가 이벤트당 추상화 3.0ms·그래픽스 2.5ms(가운데값)다 (2026-12-15). 무거운 계산을 `follow`에 더하면 같은 끌기로 다시 잰다 ([editor.md](editor.md) "함정·한계").
+- 끄는 동안 `pointermove`마다 튜닝 값이 바뀌고 `follow`가 그 자리에서(동기로) 돈다. 방 씬은 잡지·게임기·디스크를 옮기면 디스크 무더기를 다시 쌓으므로(`look/discPile.ts`의 `dropPile`) 그 계산이 한 번에 몇 ms를 넘으면 소품이 손보다 늦게 따라온다. 추상화를 한 번 켠 뒤에는 두 장면이 함께 따라가는데, 가장 무거운 잡지 끌기가 이벤트당 추상화 3.0ms·그래픽스 2.5ms(가운데값)다 (2026-12-15). 무거운 계산을 `follow`에 더하면 같은 끌기로 다시 잰다 ([editor.md](editor.md) "함정·한계").
 - WebGPU 뷰포트는 위에서 아래로 잰다. 비율 띠 칸에 WebGL처럼 아래에서 잰 값을 넣으면 그림과 안내선이 어긋난다.
 
 ## 결정
@@ -80,7 +80,7 @@
 
 | 번호 | 결정 (날짜) |
 |---|---|
-| L1 | 공용 모듈은 `src/lib/sceneObjects/` (엔진 코어가 아니라 `lib/`: 엔진 없는 메인 페이지도 쓴다) (2026-12-09) |
+| L1 | 공용 모듈은 `src/lib/sceneObjects/` (엔진 코어가 아니라 `lib/`: 그때 엔진 없이 돌던 방 씬도 쓴다) (2026-12-09) |
 | L2 | 배치 파일은 콘텐츠 폴더의 `layout.json` (2026-12-09) |
 | L3 | (L9로 바뀜) 따로 된 입구 `layout.html`과 앱 창 (2026-12-09) |
 | L4 | 재질 값은 튜닝(`tuning.json`)에 남긴다. 배치 파일은 재질 슬롯 이름만 가리킨다 (2026-12-09) |
@@ -94,4 +94,4 @@
 
 ## 남은 일
 
-- 추상화 보기가 있는 콘텐츠는 메인 페이지뿐이다. 다른 콘텐츠에 정적인 오브젝트 배치가 생기면 위 절차로 붙인다.
+- 추상화 보기가 있는 콘텐츠는 방 씬뿐이다. 다른 콘텐츠에 정적인 오브젝트 배치가 생기면 위 절차로 붙인다.

@@ -31,14 +31,14 @@
 ## 장치 얻기
 
 - `App.create(canvas, definition)`는 `navigator.gpu`가 있으면(`lib/gpu/available.ts`) `lib/gpu`와 `runtime/render/gpuGraphics`를 그때 받아 `GpuDevice.create(canvas, { powerPreference })`로 장치를 얻는다. `powerPreference`는 첫 콘텐츠의 `GraphicsOptions`(기본 `'high-performance'`, `'default'`면 힌트를 주지 않는다), `antialias`(기본 `true`)는 MSAA다. 콘솔에 `렌더러: WebGPU`, LOAD 정보 `backend`에 `WebGPU`(타임스탬프가 없으면 그 뜻도)를 적는다. 장치는 한 번만 얻는다 (`definition.graphics`는 처음 연 콘텐츠의 것만 읽는다).
-- WebGPU가 없으면 "이 브라우저는 WebGPU를 지원하지 않습니다 / Chrome·Edge 최신판이나 Safari 26 이상에서 열어 주세요." 안내만 띄우고 콘텐츠를 열지 않는다. 장치를 얻지 못하면 "그래픽을 초기화하지 못했습니다". 예외는 `graphics.optional` 콘텐츠(메인 페이지)로, 안내 없이 `NoGraphics`(그리지 않음, `gpu`·`renderContext`는 `null`)로 열어 게임기 액정 그림만 평면으로 보인다 (결정 N2, [plans/webgpuPort/finishPort.md](../plans/webgpuPort/finishPort.md) "WebGPU 없는 브라우저 (N2)").
+- WebGPU가 없으면 "이 브라우저는 WebGPU를 지원하지 않습니다 / Chrome·Edge 최신판이나 Safari 26 이상에서 열어 주세요." 안내만 띄우고 콘텐츠를 열지 않는다. 장치를 얻지 못하면 "그래픽을 초기화하지 못했습니다". 예외는 `graphics.optional` 콘텐츠(메인 페이지와 방 씬)로, 안내 없이 `NoGraphics`(그리지 않음, `gpu`·`renderContext`는 `null`)로 연다. 메인 페이지는 블록 밭 자리에 CSS 도형을 두고, 방 씬은 게임기 액정 그림만 평면으로 보인다 (결정 N2, [plans/webgpuPort/finishPort.md](../plans/webgpuPort/finishPort.md) "WebGPU 없는 브라우저 (N2)").
 - 장치를 잃으면 같은 캔버스에 다시 얻어 이어 그린다 ([lib/render.md](../lib/render.md) "장치 손실"). 다시 얻지 못하거나 60초 안에 세 번을 넘으면 고리를 멈추고 "그래픽 장치와 연결이 끊겼습니다 / 새로 고치면 다시 그립니다. 되풀이되면 브라우저를 다시 열어 주세요."를 띄운다.
 - render 층 오류(셰이더 컴파일 실패 따위)와 `ctx.onError`는 "그래픽을 초기화하지 못했습니다" 안내를 띄우고 고리를 멈춘다.
-- 첫 로딩: `main.ts`는 메인 페이지를 열 때 `lib/gpu`, `runtime/render/gpuGraphics`, 메인 페이지 gpu 보기를 한꺼번에 미리 받는다 (직렬로 받으면 첫 화면이 늦다).
+- 첫 로딩: `main.ts`는 방 씬을 열 때 `lib/gpu`, `runtime/render/gpuGraphics`, 방 씬 gpu 보기를 한꺼번에 미리 받는다 (직렬로 받으면 첫 화면이 늦다).
 
 ## 그리는 차례
 
-프레임마다(`App.frame`) `ContentLoop.advance` → `content.render(alpha)` → `renderContext.render(view)`. 그래픽 없이 연 콘텐츠는 그리지 않는다. render 층 안의 차례(빛 묶음 쓰기 → 기능 `prepare` → 장면 훑기·고르기 → 정렬 → 메인 패스 → 후처리 → 보내기)는 [lib/render.md](../lib/render.md) "그리는 차례", 후처리는 [lib/render/post.md](../lib/render/post.md). 기다리는 파이프라인 없이 무언가 그린 첫 프레임이 GPU에서 끝나면 LOAD 줄 `ready`다 (메인 페이지는 다 보인 때를 알아 먼저 찍는다). 공용 프로파일러가 프레임·GPU 시간을 잰다 ([lib/profiler.md](../lib/profiler.md)).
+프레임마다(`App.frame`) `ContentLoop.advance` → `content.render(alpha)` → `renderContext.render(view)`. 그래픽 없이 연 콘텐츠는 그리지 않는다. render 층 안의 차례(빛 묶음 쓰기 → 기능 `prepare` → 장면 훑기·고르기 → 정렬 → 메인 패스 → 후처리 → 보내기)는 [lib/render.md](../lib/render.md) "그리는 차례", 후처리는 [lib/render/post.md](../lib/render/post.md). 기다리는 파이프라인 없이 무언가 그린 첫 프레임이 GPU에서 끝나면 LOAD 줄 `ready`다 (방 씬은 다 보인 때를 알아 먼저 찍는다). 공용 프로파일러가 프레임·GPU 시간을 잰다 ([lib/profiler.md](../lib/profiler.md)).
 
 ## 셰이더 규약
 
@@ -73,7 +73,7 @@
 - 그리기 하나에 꼭짓점 버퍼 8개 한도 (WebGPU 기본 한도). WebGPU 점은 1px라 알갱이는 인스턴스 네모로 그린다.
 - 투영은 깊이 0~1(`mat4PerspectiveZO`), 앞면은 반시계다. 렌더 타깃은 위 원점이다.
 - 클라우드의 헤드리스 Chromium(SwiftShader)은 몇 초 뒤 WebGPU 장치를 잃는다. 클라우드는 Dawn(`npm run test:gpu`)으로 컴파일·픽셀을 보고, 실제 화면·성능·반투명 밝기는 로컬과 휴대폰에서 본다.
-- WebGPU가 없는 브라우저(2026-11 기준 Intel Mac·Linux·Android의 Firefox 등)에서는 메인 페이지 말고는 열리지 않는다.
+- WebGPU가 없는 브라우저(2026-11 기준 Intel Mac·Linux·Android의 Firefox 등)에서는 메인 페이지와 방 씬 말고는 열리지 않는다.
 
 ## 브라우저로 확인하는 방법
 

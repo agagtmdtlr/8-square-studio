@@ -18,7 +18,7 @@
 - 첫 화면은 메인 페이지인 8 Square Studio 홈 하나다 ([content/home/studio.md](content/home/studio.md)). 그 전의 첫 화면인 방 씬(`?content=home`)은 책상 위 휴대용 게임기(3D 모델, 파츠를 따로 모델링해 합침)와 CRT 모니터에 콘텐츠 미리 보기를 띄우고 버튼으로 넘기거나 연다. 미리 보기는 후처리로 액정 해상도에 맞춰 어두운 픽셀과 빈 픽셀로만 그린다 (2026-11-29~12-10 사용자 요청). 책상 소품(탁상 시계, 물컵, 볼 마우스 등)은 화면 크기·방향과 상관없이 한 자리에 고정하며, 가장자리에 걸리거나 안 보여도 된다 (2026-12-06). 세부는 [content/home.md](content/home.md)와 [content/home/desk.md](content/home/desk.md).
 - 메인 페이지의 콘텐츠 순서는 최신화한 때(`contents.json`의 `updated`) 순이다. 최신화는 보이는 모습이나 놀이가 바뀐 것이고, 화면이 그대로인 내부 정리는 넣지 않는다 (2026-11-29 사용자 요청).
 - 방 씬의 미리 보기와 카드에는 제목 글을 쓰지 않고 그림으로만 보여 준다. 오림 글자(`lib/ransomText/`)는 영어만 지원한다 (2026-11-24 사용자 결정).
-- 지금 콘텐츠는 바람 부는 초원, 구체 들판, 홀로그래피 천(`?content=holo`, 2026-12-22 구체 들판에서 떼어 냄), Sponza, 상자 쌓기(`?content=box-stack`, Rapier 시험, 메인 페이지에는 아직 없다), 소시지(`?content=sausage`, 캐릭터 보기)이다. 각 콘텐츠의 놀이와 사용자가 정한 모습은 그 콘텐츠 문서에 있다. 숨겨 두었던 행성 산책과 미니 게임 다섯은 2026-12-09에, 구도 연습용 씬 초원의 기차·거인의 손은 2026-12-22에 코드째 지웠다 (사용자 요청, [content/removed.md](content/removed.md)).
+- 지금 콘텐츠는 바람 부는 초원, 구체 들판, 홀로그래피 천(`?content=holo`, 2026-12-22 구체 들판에서 떼어 냄), Sponza, 상자 쌓기(`?content=box-stack`, Rapier 시험), 소시지(`?content=sausage`, 캐릭터 보기)이다. 각 콘텐츠의 놀이와 사용자가 정한 모습은 그 콘텐츠 문서에 있다. 숨겨 두었던 행성 산책과 미니 게임 다섯은 2026-12-09에, 구도 연습용 씬 초원의 기차·거인의 손은 2026-12-22에 코드째 지웠다 (사용자 요청, [content/removed.md](content/removed.md)).
 - 렌더링은 WebGPU를 직접 불러 한다 (아래 "WebGPU"). 그래픽 라이브러리를 포함해 런타임 라이브러리는 더하지 않는다 (three.js는 WebGPU 포팅 단계 8에 지웠다. 편집기 패널 UI lil-gui는 개발 서버에서만 쓰는 개발 의존성이다, WebGPU 포팅 결정 N9). 예외는 물리 엔진 Rapier(`@dimforge/rapier3d`, WASM) 하나로, `lib/rapier/`에서만 가져오고 쓰는 콘텐츠만 내려받는다 (2026-12-14 사용자 결정, [lib/rapier.md](lib/rapier.md)).
 
 ## 구조
@@ -52,7 +52,7 @@
 - 셰이더는 WGSL로 쓴다. 공용 조각·재질 타입은 `lib/shading/wgsl/`(`installShading`, `#import`)에 있고, 콘텐츠만의 재질 타입은 그 콘텐츠의 `graphics/gpu/`에 `<콘텐츠>.<이름>`으로 둔다.
 - sRGB 변환은 출력에서 한 번 한다. 빛을 선형으로 계산하는 셰이더(PBR)는 프레임 톤 매핑(`toneMap`)으로, sRGB로 계산하는 셰이더(툰·외곽선)는 그대로 render 층 출력 변환(`outputFromLinear`·`outputFromSrgb`)으로 낸다 (W2).
 - 그림자는 render 층 기능이 빛 쪽 깊이를 직접 그리고 비교 샘플로 읽는다 (W4, [lib/render/shadows.md](lib/render/shadows.md) "그림자").
-- WebGPU가 없는 브라우저에서는 안내만 띄우고 콘텐츠를 열지 않는다. 메인 페이지만 그래픽 없이 연다 (N2, 2026-12-22 사용자 "진행").
+- WebGPU가 없는 브라우저에서는 안내만 띄우고 콘텐츠를 열지 않는다. 메인 페이지와 방 씬(`?content=home`)만 그래픽 없이 연다 (N2, 2026-12-22 사용자 "진행").
 - 셰이더·재질 타입·후처리를 고치면 `npm run test:gpu`(Dawn)로 실제 컴파일과 기록값 픽셀 비교를 돌린다 ([lib/render/post.md](lib/render/post.md) "확인").
 
 ## 공용 셰이더
@@ -70,7 +70,7 @@
 - 모듈은 성질(`needsDepth`, `warps`, `needsMipmaps`, `needsHdr`)을 정직하게 밝히고, 모듈 목록 `passes/modules.ts`에도 같게 적는다 (테스트). linear 모듈은 선형 RGB로 계산하고 입력은 `PostProgram`의 읽기 함수(`<이름>At`)로 읽는다. 알파는 가운데 픽셀 것을 그대로 낸다.
 - 모듈의 보이는 값은 모듈 폴더의 `params.ts`에 두고 쓰는 콘텐츠의 튜닝에 페이지로 넣는다.
 - 모듈은 `lib/shading/post/gpu/`에 두고, 모듈이나 체인(`lib/render/post/`)을 고치면 `npm run test:gpu`로 기록값과 픽셀을 견준다 ([lib/render/post.md](lib/render/post.md) "확인").
-- 체인 본체(`lib/render/post/`, 순서 규칙 `passPlan.ts`)를 고치면 `npm test` 전부를 돌리고, 체인을 쓰는 콘텐츠(초원, 메인 페이지, 홀로그래피 천)를 브라우저에서 본다. 공용 스타일을 바꾸면 그 스타일을 쓰는 곳을 모두 본다.
+- 체인 본체(`lib/render/post/`, 순서 규칙 `passPlan.ts`)를 고치면 `npm test` 전부를 돌리고, 체인을 쓰는 콘텐츠(초원, 방 씬, 홀로그래피 천, 메인 페이지)를 브라우저에서 본다. 공용 스타일을 바꾸면 그 스타일을 쓰는 곳을 모두 본다.
 - 공용 툰 스타일은 해 그림자를 받지 않는다. 그림자가 필요한 곳은 공용 PBR을 쓴다.
 
 ## 캐릭터

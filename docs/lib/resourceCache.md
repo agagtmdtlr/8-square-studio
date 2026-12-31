@@ -45,7 +45,7 @@
 ## 새 리소스를 캐시에 넣으려면
 
 1. 결과가 부르는 쪽의 인자와 코드만으로 정해지는지(시간·무작위·환경에 안 흔들리는지) 본다. 흔들리면 인자를 키에 넣거나 넣지 않는다 (세계 지도 포스터는 시간대와 가장자리 알파 때문에 넣지 않았다).
-2. 그림이면 `canvas`(불투명만), 값 배열이면 `bytes`, 정점이면 `cachedSceneGeometry`/`arrays`로 감싼다. 장면 만들기 전에 `initResourceCache(범위)`가 돌았는지 확인한다 (메인 페이지는 `homeResources.ts`).
+2. 그림이면 `canvas`(불투명만), 값 배열이면 `bytes`, 정점이면 `cachedSceneGeometry`/`arrays`로 감싼다. 장면 만들기 전에 `initResourceCache(범위)`가 돌았는지 확인한다 (방 씬은 `homeResources.ts`).
 3. 그림을 만드는 파일을 `RESOURCE_SOURCES`에 더한다.
 
 ## 계측
@@ -56,11 +56,11 @@
 
 ## 메시
 
-`cachedSceneGeometry(cache, spec, build)`(`geometry.ts`, scene 지오메트리 `lib/geometry`, three 없음)는 `position`·`normal`·`uv`와 인덱스만 저장하고, 맞으면 복사된 배열로 지오메트리를 만든다. 빗나갔을 때도 저장할 값은 만들자마자 복사해 둔다. 저장은 첫 화면 뒤라, 그때 복사하면 부르는 쪽이 옮긴(`translate`) 정점이 저장되어 재방문 때 두 번 옮겨진다 (2026-12-15 의자·책상이 어긋난 버그). 그래서 돌려받은 것을 변형해도 저장본은 그대로다 (`bytes`도 같다. `canvas`는 복사하지 않으니 받은 캔버스에 덧그리지 않는다). 저장본 판은 키 끝 `.g1`이다 (공용 빌더 식을 바꾸면 `GEOMETRY_REVISION`을 올린다). 메인 페이지 `SceneParts.box`의 둥근 상자가 쓴다. three 판 `cachedGeometry`(`graphics/geometry.ts`)는 WebGPU 포팅 단계 8d에 지웠다. 메시를 넓힐 때는 조각 하나가 정점 수천 개 이상이라 만들기가 10ms를 넘는 것만 고른다: 항목마다 저장소 읽기 비용이 들고, 작은 조각 수백 개를 저장하면 저장본을 읽는 시간이 만드는 시간을 넘는다.
+`cachedSceneGeometry(cache, spec, build)`(`geometry.ts`, scene 지오메트리 `lib/geometry`, three 없음)는 `position`·`normal`·`uv`와 인덱스만 저장하고, 맞으면 복사된 배열로 지오메트리를 만든다. 빗나갔을 때도 저장할 값은 만들자마자 복사해 둔다. 저장은 첫 화면 뒤라, 그때 복사하면 부르는 쪽이 옮긴(`translate`) 정점이 저장되어 재방문 때 두 번 옮겨진다 (2026-12-15 의자·책상이 어긋난 버그). 그래서 돌려받은 것을 변형해도 저장본은 그대로다 (`bytes`도 같다. `canvas`는 복사하지 않으니 받은 캔버스에 덧그리지 않는다). 저장본 판은 키 끝 `.g1`이다 (공용 빌더 식을 바꾸면 `GEOMETRY_REVISION`을 올린다). 방 씬 `SceneParts.box`의 둥근 상자가 쓴다. three 판 `cachedGeometry`(`graphics/geometry.ts`)는 WebGPU 포팅 단계 8d에 지웠다. 메시를 넓힐 때는 조각 하나가 정점 수천 개 이상이라 만들기가 10ms를 넘는 것만 고른다: 항목마다 저장소 읽기 비용이 들고, 작은 조각 수백 개를 저장하면 저장본을 읽는 시간이 만드는 시간을 넘는다.
 
 ## 워커로 미리 그리기
 
-캐시는 재방문의 그리기를 없애고, 워커는 **첫 방문**의 그리기를 모듈·렌더러를 받는 시간과 겹친다 (메인 페이지, 2026-12-15).
+캐시는 재방문의 그리기를 없애고, 워커는 **첫 방문**의 그리기를 모듈·렌더러를 받는 시간과 겹친다 (방 씬, 2026-12-15).
 
 ```
 main.ts            startHomeResources()   ← 저장본을 읽고(preload), has()가 거짓인 그림만 워커에 맡긴다

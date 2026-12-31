@@ -10,7 +10,7 @@
 - **WebGL 측정:** WebGL 렌더러일 때만 붙는 GPU 어림값·그리기 세기는 [profiler/webgl.md](profiler/webgl.md)
 - **구조가 바뀌어도 맞게 재기:** 지표가 기대는 길목과 그것을 지키는 테스트는 [profiler/coverage.md](profiler/coverage.md)
 - **사이트 버전:** 버전명의 뜻, 만드는 곳, 새 배포 알림은 [profiler/version.md](profiler/version.md)
-- **병목 찾기:** 이 값으로 느린 까닭을 찾아 고치는 절차와 2026-12-14 메인 페이지 모바일 사례는 [profiler/bottlenecks.md](profiler/bottlenecks.md)
+- **병목 찾기:** 이 값으로 느린 까닭을 찾아 고치는 절차와 2026-12-14 방 씬(당시 메인 페이지) 모바일 사례는 [profiler/bottlenecks.md](profiler/bottlenecks.md)
 
 ## 쓰는 법
 
@@ -104,7 +104,7 @@
 
 - **끄고 켜기:** 디버그 패널의 구간 줄(테두리가 있는 줄)이 곧 단추다. 누르면 그 구간 일을 건너뛰고(줄이 붉어지고 취소선) 다시 누르면 돌린다. 끄면 그 그림이 앞 장에 멈추고(`scene`·`post`를 끄면 화면 전체), FPS·`wait`·`GPU`가 얼마나 주는지로 그 구간의 몫을 본다. 다시 불러오면 모두 켜진다.
 - **실행 틀 구간:** 모든 콘텐츠에서 render 층이 `prep`(기능 준비)·`scene`(장면 그리기)을 잰다 ([gpu.md](gpu.md) "재기"). 둘 다 `send`에 든다. three 렌더러의 `prep`·`scene`·`post` 구간(`runtime/render/renderer.ts`)은 단계 8e에 지웠다.
-- **메인 페이지 구간:** three 길의 `anim`·`branch`·`cloth`·`drape`·`winlight`·`batch`·`lofi`·`monitor`·`shadow`·`mask`·`post` 구간은 단계 8d에 지웠다. gpu 장면은 실행 틀 구간만 잰다.
+- **방 씬 구간:** three 길의 `anim`·`branch`·`cloth`·`drape`·`winlight`·`batch`·`lofi`·`monitor`·`shadow`·`mask`·`post` 구간은 단계 8d에 지웠다. gpu 장면은 실행 틀 구간만 잰다.
 - **한계:** `gl`은 짧은 호출을 거친 시계로 더해 호출이 적은 구간에서는 0이나 한 눈금으로 튄다. `wait`는 앞 구간이 쌓은 GPU 일을 뒤 구간이 대신 기다린 것일 수 있다. 실기기에서 맞춰 본 적은 없다 (2026-12-14).
 
 ## 튄 프레임

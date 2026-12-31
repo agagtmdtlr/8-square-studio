@@ -2,7 +2,7 @@
 
 <!-- 색인: 게임기 모델 | `lib/handheld/`, 치수·버튼 구멍·부품, 재질 약속 `HandheldSceneSkin` -->
 
-세로형 휴대용 게임기의 치수와 모델이다. 메인 페이지 책상 위 게임기와 [content/overgrown.md](../content/overgrown.md)가 함께 쓴다. 재질은 쓰는 쪽이 준다. three 길 파츠 `graphics/`는 WebGPU 포팅 단계 8d에 지웠다.
+세로형 휴대용 게임기의 치수와 모델이다. 방 씬 책상 위 게임기와 [content/overgrown.md](../content/overgrown.md)가 함께 쓴다. 재질은 쓰는 쪽이 준다. three 길 파츠 `graphics/`는 WebGPU 포팅 단계 8d에 지웠다.
 
 | 바꿀 것 | 자리 |
 |---|---|
@@ -22,4 +22,4 @@
 
 `handheld.test.ts`가 메시마다 꼭짓점·색인·월드 행렬·색·그림자 표시를 본다.
 
-메인 페이지의 재질, 액정의 ▶ 버튼(`'play'`), 책상 위 자세(`POSE`)는 `content/home/handheld/`에 있다 ([content/home/desk.md](../content/home/desk.md) "게임기"). 게임기 모델을 짓는 곳은 `content/home/handheld/graphics/gpu/homeModels.ts`다.
+방 씬의 재질, 액정의 ▶ 버튼(`'play'`), 책상 위 자세(`POSE`)는 `content/home/handheld/`에 있다 ([content/home/desk.md](../content/home/desk.md) "게임기"). 게임기 모델을 짓는 곳은 `content/home/handheld/graphics/gpu/homeModels.ts`다.

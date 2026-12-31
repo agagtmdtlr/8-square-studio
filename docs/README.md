@@ -11,7 +11,7 @@
 | [overview.md](overview.md) | 컨셉, 기술, 명령, 폴더 지도, 테스트 프로젝트, 공용 한계 |
 | [rules.md](rules.md) | 지켜야 할 규칙: 컨셉, 구조, 플레이 기록, WebGPU, 공용 셰이더, 캐릭터, 리소스, 병렬 작업, 문서, 완료 조건 |
 | [plans/assetGuard.md](plans/assetGuard.md) | 진행 중 계획: 리소스 git 유입 막기 (결정 G1~G5 대기) |
-| [plans/progressiveLoad.md](plans/progressiveLoad.md) | 진행 중 계획: 메인 페이지 점진 공개로 휴대폰 로딩 5초 ((a) 워커 텍스처만 남음, (b) 1단/2단은 WebGPU 포팅 때 지움) |
+| [plans/progressiveLoad.md](plans/progressiveLoad.md) | 진행 중 계획: 방 씬(당시 메인 페이지) 점진 공개로 휴대폰 로딩 5초 ((a) 워커 텍스처만 남음, (b) 1단/2단은 WebGPU 포팅 때 지움) |
 | [plans/webgpuPort.md](plans/webgpuPort.md) | 끝난 계획: 순수 WebGPU 포팅의 네 층 구조, 결정 N1~N10, 단계별 결과 |
 | [plans/staticBatch.md](plans/staticBatch.md) | 진행 중 계획: 정적 묶음 그리기 (측정·묶음 끝남, 재질 나눠 쓰기와 다른 콘텐츠 남음) |
 | [plans/materialStyles.md](plans/materialStyles.md) | 끝난 계획: 9가지 스타일 재질(반투명·네온·CRT·툰 등) 구현 방안, 레이어 분해, 용어집 (결정 X1~X4, 재질 격자 개선 다섯 단계 끝, 실제 기기 속도는 아직 재지 않음) |
@@ -49,7 +49,7 @@
 | 스크린 스페이스 후처리 | `lib/shading/post/`, 모듈 `post/gpu/`, `post.chain`, 순서 규칙, SSAO·DOF·빛줄기·블룸·HDR 카메라, 결정 P | [lib/screenPass.md](lib/screenPass.md) |
 | 시야 절두체 컬링 | `lib/culling/`, `Frustum`, `ChunkGrid` | [lib/culling.md](lib/culling.md) |
 | 물리 엔진 Rapier | `lib/rapier/`, `@dimforge/rapier3d`(WASM), `PhysicsWorld`, 고정 간격·보간, `ctx.own`으로 풀기 | [lib/rapier.md](lib/rapier.md) |
-| 천 시뮬레이션 | `lib/cloth/`, 성긴 격자 위치 기반 동역학, 메시 천 묶기, 바람 `gust`·`flutter`, 메인 커튼·Sponza 천 | [lib/cloth.md](lib/cloth.md) |
+| 천 시뮬레이션 | `lib/cloth/`, 성긴 격자 위치 기반 동역학, 메시 천 묶기, 바람 `gust`·`flutter`, 방 씬 커튼·Sponza 천 | [lib/cloth.md](lib/cloth.md) |
 | 프로파일러 | `lib/profiler/`, FPS 표시, 디버그 패널(기본 켬, `?profile=0`), 씬 단추 `debugControls`, 사이트 버전, CPU·GPU 시간, 그리기 호출 | [lib/profiler.md](lib/profiler.md) |
 | 로딩·초기화 계측 | `lib/profiler/loadTrace.ts`, 단계별 시간·힙·자원, `?profile`의 LOAD 줄, 트레이스 `load` 줄 | [lib/loadTrace.md](lib/loadTrace.md) |
 | 코드로 만드는 리소스 캐시 | `lib/resourceCache/`, IndexedDB, `?cache=`, 그림 코드 해시 키, 안 쓴 항목 지우기·24MB 상한, `resourceKey` | [lib/resourceCache.md](lib/resourceCache.md) |
@@ -96,7 +96,7 @@
 | 편집기에서 만든 씬 | `content/scenes/`, `lib/sceneFile/`, `scene.json`, ＋ 새 씬, 오브젝트 추가·지우기, 3D 자세 `pose`, 속성·재질, 공용 소품, 모델 파일, 지금 시점을 카메라로 | [content/scenes.md](content/scenes.md) |
 | 지운 콘텐츠의 기록 | 행성 산책·색칠 놀이·2048·뱀·타워 뱀·룰렛 체스, 구도 연습 씬(기차·거인의 손), 되살리기 | [content/removed.md](content/removed.md) |
 | 왼쪽 모니터 화면 | `handheld/graphics/lofiLoop.ts`, 로파이 반복 그림, 화면 속 포인터와 머그 끌기 `createLofiPlay`, 책상 마우스 맞추기 | [content/home/lofiScreen.md](content/home/lofiScreen.md) |
-| 메인 페이지 방 장면 | `handheld/look/deskRoom.ts`, 누르기 입력, 4:3 틀, 창·노을빛·그림자, 제목 카드, 스크린 패스, 카메라·둘러보기, 바닥 재질 | [content/home/room.md](content/home/room.md) |
+| 방 씬 장면 | `handheld/look/deskRoom.ts`, 누르기 입력, 4:3 틀, 창·노을빛·그림자, 제목 카드, 스크린 패스, 카메라·둘러보기, 바닥 재질 | [content/home/room.md](content/home/room.md) |
 | 작은 행성 위의 것 | `content/planet/`, 손으로 놓는 소품 `layout.json`, 저절로 자라는 숲 `forest.ts`, 누르면 서는 집 `village.ts`, 떠도는 배 `boats.ts` | [content/planet/objects.md](content/planet/objects.md) |
 | 점토 촬영장 | `content/clay-set/`, `?content=clay-set`, 점토 청년·커피, 끄는 작업등과 그림자, 세트 파일 굽기 `tools/clay-set/`, 스톱모션 | [content/claySet.md](content/claySet.md) |
 | 인터뷰 스튜디오 | `content/interview-studio/`, `?content=interview-studio`, 카메라 9대, 배경 5·조명 7·색 무드 6가지, 직접 옮기기, 추천 조합 6벌, 견본 45개, 180도 선 | [content/interviewStudio.md](content/interviewStudio.md) |

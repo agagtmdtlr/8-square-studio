@@ -62,7 +62,7 @@
 
 ## 지역 판 번호
 
-three 거울(`lib/scene/graphics/three.ts`의 `ThreeMirror`, 메인 페이지 소품을 three 길에서도 그리던 것)은 WebGPU 포팅 단계 8d에 지웠다.
+three 거울(`lib/scene/graphics/three.ts`의 `ThreeMirror`, 방 씬 소품을 three 길에서도 그리던 것)은 WebGPU 포팅 단계 8d에 지웠다.
 
 `Node`의 `localVersion`은 지역 꼴(`set…`)이 바뀔 때마다 오르고, `setRotation(x, y, z)`는 오일러 각(XYZ)으로 회전을 넣는다.
 

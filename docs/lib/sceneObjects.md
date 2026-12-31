@@ -7,7 +7,7 @@
 - **기준:** main `e391414` (2026-12-11)
 - **규칙:** [rules.md](../rules.md)의 "구조"(가져오기 규칙)
 
-결정 L1~L9와 단색으로 보며 배치하는 화면은 [abstractView.md](../tools/abstractView.md), 튜닝 페이지·저장 경로·오브젝트 모드는 [editor.md](../tools/editor.md)에 있다. 쓰는 곳은 메인 페이지 책상 소품([home.md](../content/home.md)), 우거진 섬, 작은 행성 표면 소품(구 표면, [objects.md](../content/planet/objects.md) "소품")이다.
+결정 L1~L9와 단색으로 보며 배치하는 화면은 [abstractView.md](../tools/abstractView.md), 튜닝 페이지·저장 경로·오브젝트 모드는 [editor.md](../tools/editor.md)에 있다. 쓰는 곳은 방 씬 책상 소품([home.md](../content/home.md)), 우거진 섬, 작은 행성 표면 소품(구 표면, [objects.md](../content/planet/objects.md) "소품")이다.
 
 ## 한눈에
 
@@ -19,10 +19,10 @@
 
 | 자리 | 하는 일 |
 |---|---|
-| 배치 파일 `src/content/(home/)<이름>/layout.json` | 콘텐츠의 정적인 오브젝트 (메인 페이지 `home/handheld/layout.json`, `overgrown/layout.json`, `planet/layout.json`) |
-| 종류 명세 `KindSpec` | 이름·도움말·축·재질 슬롯·모양 값 검사. GPU 없이 돈다 (튜닝이 가져온다). 메인 페이지 `handheld/deskLayout.ts`의 `DESK_KIND_SPECS` |
-| 종류 `KindDef` | 명세 + `build`·`place`·`bounds`. 메인 페이지 `handheld/look/deskNodes.ts`의 `kinds` |
-| 놓이는 곳 `SpaceDef` | 파일의 자리 ↔ 기준 자리 값, 편집기 공간. `planeSpace`(판)·`sphereSpace`(구 표면, 작은 행성 `surface`). 메인 페이지 `deskSpace`(책상 판, `extent: 10`, `scale: [0.5, 2]`)와 `roomSpace`(방 바닥, `extent: 20`, 의자·선풍기), `wallSpace`(뒤 벽을 세운 판, `extent: 20`, 영화 포스터·벽걸이 에어컨), `windowWallSpace`(창 벽을 세운 판, `extent: 20`, 세계 지도 포스터) |
+| 배치 파일 `src/content/(home/)<이름>/layout.json` | 콘텐츠의 정적인 오브젝트 (방 씬 `home/handheld/layout.json`, `overgrown/layout.json`, `planet/layout.json`) |
+| 종류 명세 `KindSpec` | 이름·도움말·축·재질 슬롯·모양 값 검사. GPU 없이 돈다 (튜닝이 가져온다). 방 씬 `handheld/deskLayout.ts`의 `DESK_KIND_SPECS` |
+| 종류 `KindDef` | 명세 + `build`·`place`·`bounds`. 방 씬 `handheld/look/deskNodes.ts`의 `kinds` |
+| 놓이는 곳 `SpaceDef` | 파일의 자리 ↔ 기준 자리 값, 편집기 공간. `planeSpace`(판)·`sphereSpace`(구 표면, 작은 행성 `surface`). 방 씬 `deskSpace`(책상 판, `extent: 10`, `scale: [0.5, 2]`)와 `roomSpace`(방 바닥, `extent: 20`, 의자·선풍기), `wallSpace`(뒤 벽을 세운 판, `extent: 20`, 영화 포스터·벽걸이 에어컨), `windowWallSpace`(창 벽을 세운 판, `extent: 20`, 세계 지도 포스터) |
 | `lib/sceneObjects/index.ts` | `readLayout`, `writeLayout`, `layoutPage`, `spawnLayout`, `placeSpawned`, `followTuning`, `editableObjects`, `planeSpace`, `sphereSpace`, `noParams`, `LAYOUT_APP_CONTENTS`·`placedInLayoutApp` |
 | `tools/tuning/save.mjs` | 저장 경로가 `layout.json`을 받는다 (`LAYOUT_FILE`, `formatLayout`) |
 
@@ -35,7 +35,7 @@
 ```jsonc
 {
   "version": 1,                         // LAYOUT_VERSION. 꼴을 바꾸면 올리고 읽을 때 옮긴다
-  "camera": { … },                      // 맨 위 다른 값은 콘텐츠 몫, 쓰기가 그대로 둔다 (메인 페이지 카메라)
+  "camera": { … },                      // 맨 위 다른 값은 콘텐츠 몫, 쓰기가 그대로 둔다 (방 씬 카메라)
   "objects": [
     {
       "id": "magazine",                 // 콘텐츠 안에서 유일, 영문자로 시작. 튜닝·편집기 키라 바꾸지 않는다
@@ -51,16 +51,16 @@
 
 - **판 (`planeSpace`):** `transform`은 기준 자리 값 그대로 `[x, y, 돌림 rad, 크기]`, 판에서 들어 올렸으면 다섯째에 높이를 더한 `[x, y, 돌림 rad, 크기, 높이]`. 읽을 때 넷이면 높이 0이고(`toSpot`), 쓸 때 높이 0은 적지 않아 파일 꼴이 그대로다. 기준 자리 값(`Spot`)은 늘 다섯 수다. `frame()`(판 좌표 → 월드), `extent`, `axes`, `scale`을 콘텐츠가 준다.
 - **구 표면 (`sphereSpace`):** `transform`은 `{ latitude, longitude, heading? }`(도) 또는 `{ under: <기준>, heading? }`. 기준(`anchors`)은 콘텐츠가 이름 → 지금 위도·경도로 준다. 기준 아래였던 것은 옮기지 않으면 `under`로 남고, 옮기면 위도·경도로 적는다. 방향 0은 적지 않는다. 크기는 늘 1이다.
-- 재질은 넣지 않는다. 셰이딩이라 튜닝의 따로 된 페이지(메인 페이지 `materials`)에 두고, 종류의 `materials`가 키를 가리킨다 (L4). 저장(`store`)이 페이지 단위라 자리 페이지와 섞지 않는다.
+- 재질은 넣지 않는다. 셰이딩이라 튜닝의 따로 된 페이지(방 씬 `materials`)에 두고, 종류의 `materials`가 키를 가리킨다 (L4). 저장(`store`)이 페이지 단위라 자리 페이지와 섞지 않는다.
 - 파일 꼴: 2칸 들여쓰기, 수 배열과 값 4개 이하의 작은 객체는 한 줄 (`formatLayout`). 손으로 고쳐도 같은 꼴로 둔다.
 - 검사 메시지는 어느 오브젝트의 어느 값인지 적는다 (예: 0번째 오브젝트 `tv`의 모양 값이면 `objects[0]`, `(tv)`, `.params`를 이은 글).
 
 ## 데이터 흐름
 
-1. 콘텐츠가 종류 명세와 놓이는 곳을 `{ kinds, spaces }`로 묶는다 (메인 페이지 `DESK_REGISTRY`). 이 파일은 튜닝을 가져오지 않는다 (튜닝이 이것을 가져온다). 그리기가 들면 보기 쪽이 `build`·`place`·`bounds`를 붙여 `KindDef`를 만든다.
+1. 콘텐츠가 종류 명세와 놓이는 곳을 `{ kinds, spaces }`로 묶는다 (방 씬 `DESK_REGISTRY`). 이 파일은 튜닝을 가져오지 않는다 (튜닝이 이것을 가져온다). 그리기가 들면 보기 쪽이 `build`·`place`·`bounds`를 붙여 `KindDef`를 만든다.
 2. `tuning.ts`: `layoutPage({ file, layout: readLayout(data, registry), ...registry, label, help? })`를 `objects` 페이지로 둔다. `kind: 'objects'`, `placement: true`, 저장된 값과 기본값(⌂)은 파일의 자리, 저장은 `store.write` → `writeLayout`.
-3. 상태·보기 코드: `spawnLayout(layout, kinds, TUNING.values.objects)`로 만들고, `followTuning(TUNING, 'objects', spawned, kinds, moved)`로 값 바뀜에 `place`를 부른다. 함께 옮길 것은 `moved`에서 (메인 페이지: 잡지가 움직이면 디스크 무더기를 다시 쌓는다).
-4. 편집 대상: `defineEditScene({ …, objects: () => editableObjects(spawned, { kinds, spaces, page: 'objects', group, materialsPage? }) })`. `bounds`가 없는 종류는 빠진다. 편집기용 `spaces`는 실제 판 행렬을 주는 것으로 따로 만든다 (메인 페이지 `look/deskEditing.ts`).
+3. 상태·보기 코드: `spawnLayout(layout, kinds, TUNING.values.objects)`로 만들고, `followTuning(TUNING, 'objects', spawned, kinds, moved)`로 값 바뀜에 `place`를 부른다. 함께 옮길 것은 `moved`에서 (방 씬: 잡지가 움직이면 디스크 무더기를 다시 쌓는다).
+4. 편집 대상: `defineEditScene({ …, objects: () => editableObjects(spawned, { kinds, spaces, page: 'objects', group, materialsPage? }) })`. `bounds`가 없는 종류는 빠진다. 편집기용 `spaces`는 실제 판 행렬을 주는 것으로 따로 만든다 (방 씬 `look/deskEditing.ts`).
 5. 편집기 저장: `writeLayout`이 자리(`transform`)만 바꾸고 다른 값과 키 차례는 그대로 둔 파일 전체를 만들어 다시 읽어 검사한다. 같은 파일의 `camera` 페이지와는 `base`로 이어 한 내용이 된다. 저장 경로가 `layout.json`에 쓴다.
 
 **종류 (`KindSpec<P>` + `KindDef<P, I>`)**

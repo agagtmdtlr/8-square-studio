@@ -18,7 +18,7 @@
           ─▶ display 모듈들 (입력을 읽어 sRGB 값 위에 섞는다) ─▶ 캔버스 (`postOutput`이 sRGB로)
 ```
 
-- 콘텐츠는 `graphics.setScreenPasses([...])`(`RenderContext.setScreenPasses`)로 모듈을 넘기고, render 층 기능 `ScreenPassChain`이 렌더 그래프 위에서 돌린다 ([render/post.md](render/post.md) "후처리"). 메인 페이지도 같다.
+- 콘텐츠는 `graphics.setScreenPasses([...])`(`RenderContext.setScreenPasses`)로 모듈을 넘기고, render 층 기능 `ScreenPassChain`이 렌더 그래프 위에서 돌린다 ([render/post.md](render/post.md) "후처리"). 메인 페이지와 방 씬도 같다.
 - 순서와 들어가는 모듈은 콘텐츠 튜닝의 목록 값 `post.chain`이 정한다. 편집기에서 바꾸고 저장한다.
 
 ## 파일
@@ -60,7 +60,7 @@ TSL판(`post/node.ts`·`post/node/`, `NodeScreenPassChain`·`NodePassQuad`)은 W
 | 콘텐츠 | `options` | 처음 순서 | 자리 |
 |---|---|---|---|
 | 초원 | `lensDistortion`, `wetLens`, `filmLook` | 같음 | `content/meadow/graphics/screenPasses.ts`, 엔진 ([content/meadow.md](../content/meadow.md)) |
-| 메인 페이지 | `ssao`, `depthOfField`, `lightShafts`, `titleCard`, `lensDistortion`, `wetLens`, `retro`, `filmLook` | `ssao`, `lightShafts`, `titleCard`, `retro`, `filmLook` (`?retro=off`면 뒤 둘을, `?post=off`면 `titleCard` 말고 모두 뺀다) | `content/home/handheld/graphics/gpu/homePost.ts`, 엔진 ([content/home/room.md](../content/home/room.md)) |
+| 방 씬 | `ssao`, `depthOfField`, `lightShafts`, `titleCard`, `lensDistortion`, `wetLens`, `retro`, `filmLook` | `ssao`, `lightShafts`, `titleCard`, `retro`, `filmLook` (`?retro=off`면 뒤 둘을, `?post=off`면 `titleCard` 말고 모두 뺀다) | `content/home/handheld/graphics/gpu/homePost.ts`, 엔진 ([content/home/room.md](../content/home/room.md)) |
 | 홀로그래피 천 | `bloom`, `lensFlare`, `lensDistortion`, `filmLook` | `lensFlare`, `bloom` | `content/holo/index.ts`, 엔진 ([content/holo.md](../content/holo.md)) |
 | 작은 행성 | `depthOfField`, `watercolor`, `filmLook` | `depthOfField`, `watercolor` (`?post=off`면 모두 뺀다) | `content/planet/index.ts`, 엔진 ([content/planet.md](../content/planet.md)) |
 | Sponza | `bloom`, `hdrCamera`, `lensDistortion`, `filmLook` | `bloom`, `hdrCamera` (`?post=off`면 모두 뺀다) | `content/sponza/index.ts`, 엔진 ([content/sponza.md](../content/sponza.md)) |
@@ -76,7 +76,7 @@ TSL판(`post/node.ts`·`post/node/`, `NodeScreenPassChain`·`NodePassQuad`)은 W
 | `wetLens` | linear, `warps`, `needsMipmaps` | 매 프레임 `setTime` | 흐린 장면 위 빗방울 속은 또렷하게 (Élie Michel의 셰이더를 옮김, CC BY 3.0) |
 | `lensFlare` | linear | 없음 | 밝은 점 그림(Half-float, 밉맵) → 별빛 갈래·고스트·고리 → 더하기. `threshold`로 고른다 |
 | `bloom` | linear | 없음 | 문턱 거르기 → 단마다 반씩 줄이기(13탭, 최대 8단) → 텐트 필터로 키워 더하기. 단 타깃 Half-float. `threshold`로 고른다 |
-| `hdrCamera` | linear, `needsHdr` | 매 프레임 `setClock` | HDR 카메라 (2026-12-17 Sponza). 톤 매핑 전 밝기를 받아야 하므로 프레임 톤 매핑(`RenderContext.tone`)을 없음으로 둔다. 측광: 입력을 64² 그림으로 줄이며 칸마다 16점 log2 휘도 × 가운데 무게 → 쌍선형 4탭으로 16·4·1 → 1² 두 장을 번갈아 지난 값에서 잰 값으로 시간만큼 지수 적응(밝아질 때·어두워질 때 빠르기 따로). 화면 한 장: 노출(중간 회색 / 2^적응 × 2^보정) × 렌즈 주변 감광(코사인 4제곱, 시야각을 따름) → AgX(채도·대비 `contrast`, 메인 페이지의 공유 대비와 따로)나 ACES → 채도. 자동 노출을 끄면 측광을 건너뛴다. 식은 `passes/hdrCamera/params.ts`의 CPU 함수와 같다. 블룸은 이 앞에 둔다 |
+| `hdrCamera` | linear, `needsHdr` | 매 프레임 `setClock` | HDR 카메라 (2026-12-17 Sponza). 톤 매핑 전 밝기를 받아야 하므로 프레임 톤 매핑(`RenderContext.tone`)을 없음으로 둔다. 측광: 입력을 64² 그림으로 줄이며 칸마다 16점 log2 휘도 × 가운데 무게 → 쌍선형 4탭으로 16·4·1 → 1² 두 장을 번갈아 지난 값에서 잰 값으로 시간만큼 지수 적응(밝아질 때·어두워질 때 빠르기 따로). 화면 한 장: 노출(중간 회색 / 2^적응 × 2^보정) × 렌즈 주변 감광(코사인 4제곱, 시야각을 따름) → AgX(채도·대비 `contrast`, 방 씬의 공유 대비와 따로)나 ACES → 채도. 자동 노출을 끄면 측광을 건너뛴다. 식은 `passes/hdrCamera/params.ts`의 CPU 함수와 같다. 블룸은 이 앞에 둔다 |
 | `titleCard` | linear | 만들 때 제목 그림 텍스처 | 캔버스 제목 그림을 화면 위쪽에 덮는다. 뒤 모듈(렌즈 왜곡·필름 룩)이 글자에도 걸린다 ([titleCard.md](titleCard.md)) |
 | `retro` | linear, `warps` | 매 프레임 `setClock`, `setStill` | 레트로 열화. 셰이더 한 장(입력 8번 읽기)에 줄 흔들림 → 색 어긋남 → 밝기 흐림 → YIQ 색 번짐 → 화면 출력값 기준 색 단계 줄이기와 4×4 바이어 디더링. 밝은 곳을 1로 자르므로 linear 맨 뒤에. 픽셀 값은 기준 높이 화면 기준 (`filmLookUnit`) |
 | `watercolor` | linear, `warps`, `needsDepth` | 없음 | 수채화 (2026-12-21 작은 행성, 공용). 셰이더 한 장, 화면 출력값 기준: 낮은 결 노이즈로 화면을 조금 흔들고 → 쿠와하라 꼴 물감 뭉침(네 쪽 × 9점, 밝기 분산이 작은 쪽을 무겁게 섞는다, `sectorWeight`) → 밝기 기울기에 물감 가장자리 짙어짐(거듭제곱) → 채도 → 어두운 곳을 그림자 색으로 물들임 → 밝은 곳에 종이 비침 → 종이 결과 물감 가라앉음(`grainBackgroundOnly`면 깊이로 배경에만, 2026-12-21 사용자 결정 "종이 질감은 배경에만"). 입력 40번 + 깊이 5번 읽기. 흔들기 때문에 깊이 모듈보다 뒤에 둔다 |
@@ -116,7 +116,7 @@ TSL판(`post/node.ts`·`post/node/`, `NodeScreenPassChain`·`NodePassQuad`)은 W
 - **식:** TSL판의 식을 그대로 WGSL로 옮겼다. 좌표는 왼쪽 아래 원점(`postUv`·`postCoord`)이고, 읽기 함수(`<이름>At`)가 텍스처 좌표로 뒤집어 읽는다. 셰이더 한 장이 짧으면 `.ts` 안에, 길면 같은 이름 `.wgsl`에 둔다.
 - **여러 단:** 블룸 단·렌즈 플레어 밝은 점 그림·SSAO 작은 그림·빛줄기 그림·HDR 측광은 그래프의 임시 타깃(`graph.createTexture`)이다. 렌즈 플레어의 밉맵은 GPU에서 만든다 (`generateMips`). 프레임 사이에 남는 것(HDR 적응 1×1 두 장, 젖은 렌즈 노이즈)은 모듈이 지킨다 (`GpuOwned`).
 - **콘텐츠가 먹이는 것:** 빛줄기 `LightShaftsGpuSource`(상자는 scene `Node`, 가림 그림은 그래프 자원이나 `GpuTexture`, 행렬은 `lib/math` `Matrix4`), 제목 카드 `TitleCardGpuSource`(제목 그림은 `ImageTexture`, `colorSpace: 'linear'`. 가림 그림은 r 1이 가림인 그림, 또는 `maskIsDepth`면 가리는 메시만 그린 깊이 그림으로 지운 값 1이 아닌 곳이 가림).
-- **깊이:** 깊이를 읽는 모듈(피사계 심도·빛줄기·SSAO)은 풀어 둔 깊이(`post depth`)를 가장 가까운 텍셀로 읽는다. 작은 타깃(SSAO)의 픽셀 가운데가 깊이 텍셀 경계에 걸려 이웃 텍셀로 뒤집히지 않게 1/4 텍셀 밀어 읽는다 (안 밀면 먼 바닥에 가로 줄무늬). SSAO는 반지름이 가림 텍셀 둘이 덮는 길이보다 짧아지는 먼 곳에서 서서히 빠진다: 거기서는 깊이 계단 때문에 비스듬한 면이 자기를 가려 통째로 어두워진다 (메인 페이지 창밖).
+- **깊이:** 깊이를 읽는 모듈(피사계 심도·빛줄기·SSAO)은 풀어 둔 깊이(`post depth`)를 가장 가까운 텍셀로 읽는다. 작은 타깃(SSAO)의 픽셀 가운데가 깊이 텍셀 경계에 걸려 이웃 텍셀로 뒤집히지 않게 1/4 텍셀 밀어 읽는다 (안 밀면 먼 바닥에 가로 줄무늬). SSAO는 반지름이 가림 텍셀 둘이 덮는 길이보다 짧아지는 먼 곳에서 서서히 빠진다: 거기서는 깊이 계단 때문에 비스듬한 면이 자기를 가려 통째로 어두워진다 (방 씬 창밖).
 - **확인:** `npm run test:gpu`가 모듈마다 같은 입력을 그려 기록값과 픽셀을 견준다 (결정 N8, [render/post.md](render/post.md) "확인"). 2026-12-21 옮길 때는 TSL판과 견줘 열둘 모두 평균 차이 0.15/255 이하, 8/255를 넘는 픽셀이 없었다 (제목 카드는 셰이더만).
 
 ## 함정·한계
@@ -132,7 +132,7 @@ TSL판(`post/node.ts`·`post/node/`, `NodeScreenPassChain`·`NodePassQuad`)은 W
 | P1 | 모듈 자리는 `lib/shading/post/` (2026-12-02) |
 | P2 | 모듈 사이 색은 선형 Half-float. 체인 입구·출구에서 변환하고, 화면 출력값 기준 효과는 출구 뒤 덧입히기(display)로 (2026-12-02) |
 | P3 | 엔진 API는 `setScreenPasses` 하나다. 옛 단일 후처리 API는 남기지 않는다 (2026-12-02) |
-| P4 | 체인은 엔진 없이도 쓸 수 있게 둔다 (메인 페이지가 직접 썼다) (2026-12-02. WebGPU 포팅 뒤로는 메인 페이지도 엔진 `setScreenPasses`로 넘긴다) |
+| P4 | 체인은 엔진 없이도 쓸 수 있게 둔다 (방 씬이 직접 썼다) (2026-12-02. WebGPU 포팅 뒤로는 방 씬도 엔진 `setScreenPasses`로 넘긴다) |
 | P5 | 렌즈는 왜곡(색 번짐 포함)과 젖은 렌즈(흐림 + 빗방울) 둘로 나눈다 (2026-12-02) |
 | P6 | 그레인 등은 display 모듈 `filmLook`으로, HUD만 초원 캠코더 층에 남긴다 (2026-12-02) |
 | P7 | 잘못된 순서(`warps` 뒤 `needsDepth`)는 오류다 (2026-12-02) |
@@ -141,6 +141,6 @@ TSL판(`post/node.ts`·`post/node/`, `NodeScreenPassChain`·`NodePassQuad`)은 W
 
 ## 남은 일
 
-- 프레임 시간을 재어(`?profile`, [profiler.md](profiler.md)) 느리면 가벼운 linear 모듈을 한 셰이더로 합친다. 첫 후보는 메인 페이지의 피사계 심도 + 빛줄기 (모듈과 튜닝 페이지는 나눈 채로).
+- 프레임 시간을 재어(`?profile`, [profiler.md](profiler.md)) 느리면 가벼운 linear 모듈을 한 셰이더로 합친다. 첫 후보는 방 씬의 피사계 심도 + 빛줄기 (모듈과 튜닝 페이지는 나눈 채로).
 - 색 보정 같은 새 모듈. 블룸과 렌즈 플레어의 밝은 곳 거르기를 합치면 패스 하나를 줄일 수 있다. 블룸 합성을 `hdrCamera` 화면 패스에 합치면 화면 한 장을 줄인다.
 - `hdrCamera`를 쓰는 콘텐츠는 메인 패스가 처음부터 HDR(Half-float)이어야 한다. 체인이 켜지면 늘 그렇다.
