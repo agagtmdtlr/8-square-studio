@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dot, length, normalize, quatRotateVec3, sub, type Vec3 } from '../../lib/math/math';
+import { add, dot, length, normalize, quatRotateVec3, scale, sub, type Vec3 } from '../../lib/math/math';
 import { groundNormal, groundRadius } from '../../lib/physics/collision';
 import { PLAYER_RADIUS } from '../../lib/character/player';
 import { HUSH, hushLevel } from './objects/hush';
@@ -10,8 +10,8 @@ import { CAMCORDER, formatTimecode, hudTextRects, hudUnit, recDotOn } from './ob
 import { filmLookUnit } from '../../lib/shading/post/passes/filmLook/params';
 import { createPassRandom } from '../../lib/shading/post/passes/random';
 import { createRandom } from '../../lib/math/random';
-import { giantBodyArrays } from './objects/giantBody';
-import { ankleLift, createGiants, giantPose, giantReach, GIANTS, stepGiant } from './objects/giants';
+import { GIANT_JOINTS, giantBodyArrays } from './objects/giantBody';
+import { bendPitch, bendRoll, createGiants, footCycle, GIANT_GAIT, giantGirth, giantPose, giantReach, GIANTS, stepGiant } from './objects/giants';
 import { Lightning, LIGHTNING, lightningStrike, strikeFlash } from './objects/lightning';
 import { RAIN, rainVelocity } from './objects/rain';
 import { fallenTvs, growScale, SKY_TVS, SkyTvField, skyTvAt, tvFacing, tvSignal } from './objects/skyTvs';
@@ -432,19 +432,68 @@ describe('원경의 거인', () => {
     // 10분(36,000걸음)을 흉내 내 혼자서도 3초쯤 걸린다. 전체 테스트를 함께 돌리면 기본 5초를 넘기므로 넉넉히 둔다 (2026-12-03).
   }, 20_000);
 
-  it('거인은 땅에 곧게 서고, 걸음마다 딛은 발이 땅에 닿는다', () => {
-    const [giant] = createGiants();
-    for (let k = 0; k < 12; k++) {
-      const g = { ...giant, walking: true, phase: (k / 12) * Math.PI * 2 };
-      const pose = giantPose(g, 3);
-      const ground = meadowPoint(g.x, g.z);
-      const up = normalize(sub(ground, MEADOW_CENTER));
-      const drop = dot(sub(ground, pose.base), up) / g.height;
-      const lifts = [-1, 1].map((side) => ankleLift(g.phase, 1, side));
-      expect(Math.min(...lifts) - drop).toBeCloseTo(-0.006, 6);
-      expect(Math.max(...lifts)).toBeLessThan(0.12);
-      expect(dot(quatRotateVec3(pose.rotation, [0, 1, 0]), up)).toBeCloseTo(1, 6);
-      expect(quatRotateVec3(pose.rotation, [0, 0, 1])[0]).toBeCloseTo(Math.cos(g.heading), 1);
+  it('디딘 발은 땅의 한 자리에 박혀 있고, 뜬 발은 튀지 않고 다음 자리로 옮겨 간다', () => {
+    const giants = createGiants().filter((g) => g.walking);
+    const before = giants.map((g) => giantPose(g, 0));
+    let steps = 0;
+    for (let i = 1; i < 60 * 60; i++) {
+      giants.forEach((g, k) => {
+        const planted = g.feet.map(({ from, swinging }) => ({ from, swinging }));
+        stepGiant(g, 1 / 60, i / 60, [0, 0, 0], giants);
+        const pose = giantPose(g, i / 60);
+        g.feet.forEach((foot, f) => {
+          if (!planted[f].swinging) expect(foot.from).toBe(planted[f].from);
+          else if (!foot.swinging) steps++;
+          const moved = length(sub(pose.legs[f].ground, before[k].legs[f].ground));
+          if (!foot.swinging && !planted[f].swinging) expect(moved).toBe(0);
+          expect(moved).toBeLessThan(g.height * 0.006);
+          expect(length(sub(pose.legs[f].ankle, before[k].legs[f].ankle))).toBeLessThan(g.height * 0.008);
+        });
+        expect(length(sub(pose.base, before[k].base))).toBeLessThan(g.height * 0.003);
+        before[k] = pose;
+      });
+    }
+    expect(steps).toBeGreaterThan(giants.length * 5);
+  });
+
+  it('두 다리의 관절 각을 차례로 굽히면 발목이 제자리에 닿고 발바닥이 땅의 기울기에 붙는다', () => {
+    const { hip, knee, ankle, hipSide, ankleSide } = GIANT_JOINTS;
+    const giants = createGiants();
+    for (let i = 0; i < 60 * 30; i++) {
+      for (const g of giants) stepGiant(g, 1 / 60, i / 60, [0, 0, 0], giants);
+      if (i % 20) continue;
+      for (const g of giants) {
+        const pose = giantPose(g, i / 60);
+        const girth = giantGirth(pose.seed);
+        pose.legs.forEach((leg, f) => {
+          const { side } = g.feet[f];
+          // 정점 셰이더와 같은 차례: 무릎 → 엉덩이(앞뒤, 옆)
+          let p: Vec3 = [side * (ankleSide - hipSide) * girth, ankle - knee, 0];
+          p = bendPitch(p, -leg.knee);
+          p = bendRoll(bendPitch([p[0], p[1] + knee - hip, p[2]], leg.hip), leg.spread);
+          const world = add(pose.base, quatRotateVec3(pose.rotation, scale([p[0] + side * hipSide * girth, p[1] + hip, p[2]], g.height)));
+          expect(length(sub(world, leg.ankle)) / g.height).toBeLessThan(0.004);
+          expect(leg.knee).toBeGreaterThanOrEqual(0);
+          expect(Math.abs(leg.spread)).toBeLessThan(0.35);
+          const cycle = footCycle(g.phase, side);
+          if (g.walking && (cycle < 0.15 || cycle > 0.35)) return;
+          let up = bendPitch(bendRoll([0, 1, 0], leg.footRoll), leg.footPitch);
+          up = quatRotateVec3(pose.rotation, bendRoll(bendPitch(up, leg.hip - leg.knee), leg.spread));
+          // 선 거인은 비탈에서도 발바닥을 다 붙이고 선다
+          if (g.walking) expect(leg.footPitch).toBeLessThan(GIANT_GAIT.ankleLimit + 0.03);
+          else expect(leg.toe).toBe(0);
+          if (leg.toe > 0.001) {
+            // 발목이 더 굽지 못할 때만 뒤꿈치를 든다
+            expect(leg.footPitch).toBeGreaterThan(GIANT_GAIT.ankleLimit - 0.03);
+          } else {
+            const e = 0.035 * g.height;
+            const { x, z } = g.feet[f].from;
+            expect(Math.abs(dot(up, normalize(sub(meadowPoint(x + e, z), meadowPoint(x - e, z)))))).toBeLessThan(0.04);
+            expect(Math.abs(dot(up, normalize(sub(meadowPoint(x, z + e), meadowPoint(x, z - e)))))).toBeLessThan(0.04);
+          }
+          expect(leg.contact).toBe(1);
+        });
+      }
     }
   });
 
@@ -600,7 +649,8 @@ describe('초원 gpu 길', () => {
     expect(meshes.get('meadow-rain')?.instanceCount).toBe(RAIN.count);
     expect(sets.get('meadow-sky-tv')?.count).toBe(input.tvs.length);
     expect(sets.get('meadow-sky-tv-string')?.count).toBe(input.tvs.filter((t) => !t.fallen).length);
-    expect(sets.get('meadow-giants-1')?.count).toBe(input.giants.length);
+    expect(input.giants).toHaveLength(GIANTS.count);
+    for (const { legs, rotation, base } of input.giants) expect([...base, ...rotation, ...legs.flatMap((l) => [l.hip, l.spread, l.knee, l.footPitch, l.footRoll, l.footYaw])].every(Number.isFinite)).toBe(true);
     expect(input.strike).toBeDefined();
     const bolt = meshes.get('meadow-bolt')!;
     expect(bolt.geometry.hasAttribute('uv1')).toBe(input.strike!.bolt.length > 0);
