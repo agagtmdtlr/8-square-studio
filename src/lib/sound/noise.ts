@@ -42,12 +42,14 @@ export function brownNoise(length: number, seed: number): Float32Array {
   return seamless(raw, length);
 }
 
-/** 빗방울 하나하나의 소리: 가장 낮은 음과 음의 폭(Hz), 잦아드는 시간(초)의 범위, 음이 올라가는 빠르기 */
+/** 빗방울 하나하나의 소리: 가장 낮은 음과 음의 폭(Hz), 잦아드는 시간(초)의 범위, 음이 올라가는 빠르기, 방울마다의 크기 */
 export interface DropTone {
   readonly low: number;
   readonly spread: number;
   readonly decay: readonly [number, number];
   readonly chirp: number;
+  /** 가장 작은 크기와 더해지는 폭. `even`이면 고르게, 아니면 어쩌다 하나만 크다 (기본 0.08 + 0.5) */
+  readonly loud?: { readonly low: number; readonly spread: number; readonly even: boolean };
 }
 
 /** 풀잎에 듣는 방울: 낮고 짧은 톡 (고음의 치직거림 없이) */
@@ -62,7 +64,8 @@ export function rainPatter(rate: number, seconds: number, perSecond: number, see
   for (let d = 0; d < drops; d++) {
     const at = Math.floor(random() * length);
     const pitch = tone.low + tone.spread * random() ** 2;
-    const loud = 0.08 + 0.5 * random() ** 4;
+    const { low, spread, even } = tone.loud ?? { low: 0.08, spread: 0.5, even: false };
+    const loud = low + spread * random() ** (even ? 1 : 4);
     const decay = tone.decay[0] + (tone.decay[1] - tone.decay[0]) * random();
     const n = Math.floor(rate * decay * 6);
     for (let i = 0; i < n; i++) {

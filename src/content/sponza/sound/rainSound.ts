@@ -3,8 +3,8 @@ import { TUNED } from '../tuning';
 
 const tuned = TUNED.sound;
 
-/** 돌바닥에 듣는 방울 (짧고 또렷한 톡)과 처마에서 물웅덩이로 떨어지는 방울 (음이 올라가는 똑) */
-const STONE_DROPS: DropTone = { low: 700, spread: 3200, decay: [0.002, 0.008], chirp: 3 };
+/** 돌바닥에 듣는 방울 (짧은 톡. 하나가 튀지 않게 크기가 고르고 빽빽하다)과 처마에서 물웅덩이로 떨어지는 방울 (음이 올라가는 똑) */
+const STONE_DROPS: DropTone = { low: 700, spread: 3200, decay: [0.002, 0.008], chirp: 3, loud: { low: 0.06, spread: 0.06, even: true } };
 const EAVES_DROPS: DropTone = { low: 520, spread: 900, decay: [0.018, 0.045], chirp: 14 };
 
 /** 이번 프레임에 귀가 받는 것 */
@@ -41,7 +41,8 @@ export function rainMix({ rain, wet, openness }: RainSoundFrame): RainMix {
     patter: (rain <= 0 ? 0 : 0.35 + 0.65 * rain) * (0.15 + 0.85 * openness),
     body: rain * rain * (1 - 0.6 * under),
     roof: rain * under,
-    drips: wet * (0.25 + 0.75 * under),
+    // 비가 내리는 동안에는 빗소리가 고르게 이어지도록 낱낱의 처마 물방울을 빼고, 그친 뒤에만 들린다
+    drips: wet * (0.25 + 0.75 * under) * Math.max(0, 1 - rain / 0.15),
     cutoff: tuned.shelterCutoff * (9000 / tuned.shelterCutoff) ** openness,
     hall: 0.25 + 0.4 * under,
   };
@@ -89,9 +90,9 @@ export class RainSound implements SwitchedSound<RainSoundFrame> {
     const brown = buffer(brownNoise(rate * 7, 23), brownNoise(rate * 7, 41));
     this.layers = {
       wash: this.loop(pink, 1.15, [this.filter('highpass', 420, 0.4)], this.tone),
-      patter: this.loop(buffer(rainPatter(rate, 5, 170, 37, STONE_DROPS), rainPatter(rate, 5, 170, 43, STONE_DROPS)), 1, [], this.tone),
-      body: this.loop(brown, 1, [this.filter('bandpass', 180, 0.4)], this.dry),
-      roof: this.loop(pink, 0.7, [this.filter('bandpass', 340, 0.6)], this.dry),
+      patter: this.loop(buffer(rainPatter(rate, 7, 1400, 37, STONE_DROPS), rainPatter(rate, 7, 1400, 43, STONE_DROPS)), 1, [], this.tone),
+      body: this.loop(brown, 1, [this.filter('highpass', 110, 0.7), this.filter('bandpass', 220, 0.4)], this.dry),
+      roof: this.loop(pink, 0.7, [this.filter('highpass', 160, 0.7), this.filter('bandpass', 420, 0.5)], this.dry),
       drips: this.loop(buffer(rainPatter(rate, 9, 2.2, 53, EAVES_DROPS), rainPatter(rate, 9, 2.2, 59, EAVES_DROPS)), 1, [], this.dry),
     };
   }
