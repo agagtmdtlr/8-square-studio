@@ -4,6 +4,7 @@ import { WalkFlyControls } from '../../runtime/controls/walkFlyControls';
 import { PlayScreen, WALK_SCREEN_TEXT, type PlayScreenText } from '../../runtime/ui/playScreen';
 import { FlyCamera } from '../../lib/camera/flyCamera';
 import type { ForestGpuScene } from './graphics/gpu/forestGpuScene';
+import { buildForest } from './objects/plants';
 import { TUNED } from './tuning';
 
 const SCREEN_TEXT: PlayScreenText = {
@@ -27,13 +28,13 @@ export const rainforestContent: ContentDefinition = {
 
 /** 시작 자리: 물가 눈높이에서 숲을 마주 보되, 조금 올려다봐 수평선이 화면 아래쪽에 놓인다 */
 export const startCamera = (): FlyCamera => {
-  const camera = new FlyCamera([-4, 1.3, 0], { speed: 2.2 });
+  const camera = new FlyCamera([-4, 1.5, 10], { speed: 2.2 });
   camera.pitch = 0.2;
   return camera;
 };
 
 /** 둘러볼 수 있는 범위: 정해진 구도에서 조금만 움직이고 돌아본다 */
-export const LIMITS = { x: [-12, 5], y: [0.9, 3.4], z: [-3, 5], yaw: [-0.5, 0.6], pitch: [-0.15, 0.55] } as const;
+export const LIMITS = { x: [-12, 5], y: [0.9, 3.4], z: [6, 14], yaw: [-0.15, 0.45], pitch: [-0.15, 0.55] } as const;
 
 /** 카메라를 범위 안으로 되돌린다 */
 export function clampCamera(camera: FlyCamera): void {
@@ -64,7 +65,7 @@ class RainforestContent implements ContentInstance {
     ctx.own(new PlayScreen(ctx.session, SCREEN_TEXT));
     this.controls = ctx.own(new WalkFlyControls(ctx));
     if (!gpuGraphics || !ctx.graphics.renderContext) throw new Error('rainforest: gpu 길의 그림 코드를 먼저 받아야 한다 (preload)');
-    this.scene = new gpuGraphics.scene.ForestGpuScene(ctx.graphics.renderContext);
+    this.scene = new gpuGraphics.scene.ForestGpuScene(ctx.graphics.renderContext, buildForest());
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
       if (ctx.session.playing) this.zoomGoal = Math.min(1, Math.max(0, this.zoomGoal - Math.sign(event.deltaY) * 0.12));

@@ -1,11 +1,11 @@
 import type { MaterialType } from '../../../../lib/render';
 import type { UniformField } from '../../../../lib/gpu';
+import { CORE, SUN } from '../../objects/plants';
 
 /**
- * 물가의 거대한 우림 (docs/content/rainforest.md). 나무는 CPU가 모양을 갖지 않는다: 줄기·야자 잎·잎 덩이·덩굴이 모두
- * 인스턴스 번호(`v.instanceIndex`)의 해시로 정한 나무 목록(`treeAt`)에서 자리·키·굵기를 읽어 꼭짓점 셰이더가 직접 짓는다.
- * 줄기는 굽고 퍼지는 통(밑동 뿌리 뻗음, 야자는 마디 무늬), 야자 잎은 가운데 맥에서 작은잎이 갈라지는 휜 띠,
- * 활엽수 잎은 작은잎 여럿이 달린 겹잎 카드 수만 장이다 (알파 자르기). 물에 비침은 같은 장면을 y로 뒤집어(`mirror`) 물 밑에 한 번 더 그리고,
+ * 물가의 거대한 우림 (docs/content/rainforest.md). 식물의 자리·키·머리와 잎 카드는 CPU가 한 번 계산해(`objects/plants.ts`) 저장 버퍼에 담고,
+ * 꼭짓점 셰이더가 인스턴스 번호로 읽어 줄기·가지·야자 잎·머리 안쪽 덩이·잎 카드·덩굴을 짓는다. 카드마다 해와 하늘이 보이는 몫이 들어 있어
+ * 그림자 지도 없이도 층과 층 사이가 어둡게 갈라진다. 물에 비침은 같은 장면을 y로 뒤집어(`mirror`) 물 밑에 한 번 더 그리고,
  * 반투명한 물 판이 그 위를 덮는다. 시간은 재질 값 `clock`.
  */
 
@@ -14,30 +14,35 @@ const PARAMS: readonly UniformField[] = [
   /** 1이면 y를 뒤집어 물 밑 비침으로 그린다 */
   { name: 'mirror', type: 'f32', default: 0 },
   { name: 'clock', type: 'f32', default: 0 },
-  /** 숲 키 (미터, 가장 높은 줄기) */
-  { name: 'height', type: 'f32', default: 36 },
+  /** 숲 키 배율 */
+  { name: 'tall', type: 'f32', default: 1 },
   { name: 'wind', type: 'f32', default: 1 },
   { name: 'haze', type: 'f32', default: 1 },
   { name: 'ripple', type: 'f32', default: 1 },
   { name: 'reflection', type: 'f32', default: 1 },
-  /** 잎 카드의 겹(0 = 키 큰 나무 머리, 1 = 숲 덩어리, 2 = 기슭 덤불), 단색 면의 종류(0 = 풀밭 띠, 1 = 사람) */
+  /** 식물 버퍼에서 읽기 시작하는 번호 (야자·큰 나무·층이 이어져 있다) */
+  { name: 'first', type: 'f32', default: 0 },
+  /** 잎 카드를 몇 장마다 하나씩 그리는가 (물 밑 비침은 2) */
+  { name: 'stride', type: 'f32', default: 1 },
+  /** 단색 면의 종류: 0 = 풀밭 띠, 1 = 사람 */
   { name: 'layer', type: 'f32', default: 0 },
   { name: 'vines', type: 'f32', default: 1 },
   { name: 'leaf', type: 'vec3f', default: [1, 1, 1] },
   { name: 'solid', type: 'vec3f', default: [0.04, 0.06, 0.07] },
 ];
 
+/** 야자 한 그루의 잎 수, 큰 나무 한 그루의 가지 수 */
+export const FRONDS = 17;
+export const BRANCHES = 11;
+
 const COMMON = /* wgsl */ `
 #import color, noise, hash
 
 const PI = 3.14159265;
-const N_TREES = 64u;
-const N_FRONT = 16u;
-const WALL_L = -31.0;
-const WALL_R = 105.0;
-const FRONDS = 13u;
-const CROWN_CARDS = 260u;
-const SUN = vec3f(-0.4, 0.8, 0.45);
+const FRONDS = ${FRONDS}u;
+const BRANCHES = ${BRANCHES}u;
+const CORE = ${CORE};
+const SUN = vec3f(${SUN.join(', ')});
 
 struct VOut {
   @builtin(position) clip: vec4f,
@@ -45,15 +50,17 @@ struct VOut {
   @location(1) uv: vec2f,
   @location(2) n: vec3f,
   @location(3) data: vec4f,
+  @location(4) light: vec4f,
 }
 
-fn hiddenOut() -> VOut {
+fn emptyOut() -> VOut {
   var o: VOut;
   o.clip = vec4f(2.0, 2.0, 2.0, 1.0);
   o.world = vec3f(0.0);
   o.uv = vec2f(0.0);
   o.n = vec3f(0.0, 1.0, 0.0);
   o.data = vec4f(0.0);
+  o.light = vec4f(1.0);
   return o;
 }
 
@@ -61,11 +68,11 @@ fn rn(i: u32, s: u32) -> vec3f {
   return vec3f(pcg3d(vec3u(i, s, 7919u))) / 4294967296.0;
 }
 
-// 물 밑 비침이면 y를 뒤집고, 물결로 가로·세로를 일렁이게 한다
+// 물 밑 비침이면 y를 뒤집고, 물결로 가로를 일렁이게 한다
 fn finishWorld(w: vec3f) -> vec3f {
   var p = w;
   if (material.mirror > 0.5) {
-    let wob = sin(w.y * 1.3 + material.clock * 1.3 + w.x * 0.11) * 0.22 + sin(w.y * 3.7 - material.clock * 2.1) * 0.07;
+    let wob = sin(w.y * 1.3 + material.clock * 1.3 + w.x * 0.11) * 0.16 + sin(w.y * 3.7 - material.clock * 2.1) * 0.05;
     p.x += wob * material.ripple;
     p.y = -w.y;
   }
@@ -76,406 +83,426 @@ fn clipOf(w: vec3f) -> vec4f {
   return frame.viewProjection * vec4f(finishWorld(w), 1.0);
 }
 
-struct Tree {
-  base: vec3f,
-  h: f32,
-  r: f32,
-  palm: f32,
-  lean: vec2f,
-  seed: f32,
+// 빛: 하늘빛(위를 볼수록)과 해. light.x = 해가 보이는 몫, light.y = 하늘이 보이는 몫
+fn lightOf(n: vec3f, light: vec2f) -> f32 {
+  let nn = normalize(n);
+  let sun = clamp(dot(nn, normalize(SUN)) * 0.75 + 0.25, 0.0, 1.0);
+  let sky = (0.35 + 0.65 * clamp(nn.y * 0.5 + 0.5, 0.0, 1.0)) * (0.18 + 0.82 * light.y);
+  return 0.36 * sky + 1.1 * sun * light.x;
 }
 
-// 나무 목록: 앞줄 16그루는 줄지어 선 키 큰 줄기, 나머지는 뒤에 빽빽이 선 줄기
-fn treeAt(t: u32) -> Tree {
-  let a = rn(t, 11u);
-  let b = rn(t, 12u);
-  let H = material.height;
-  var T: Tree;
-  if (t < N_FRONT) {
-    T.base = vec3f(-26.0 + (f32(t) + a.x * 0.7) * 7.9, 0.0, mix(-47.5, -43.8, a.y));
-    T.h = (0.7 + 0.3 * a.z) * H;
-    T.palm = select(0.0, 1.0, b.x < 0.62);
-  } else {
-    T.base = vec3f(mix(-28.0, WALL_R, a.x), 0.0, mix(-60.0, -48.5, a.y));
-    T.h = (0.34 + 0.56 * a.z) * H;
-    T.palm = select(0.0, 1.0, b.x < 0.35);
-  }
-  T.r = (0.42 + 0.3 * b.y) * (0.6 + 0.4 * T.h / H);
-  T.lean = (vec2f(b.z, fract(a.x * 7.3 + b.y)) - 0.5) * 0.11;
-  T.seed = fract(a.x * 17.0 + b.z * 3.0);
-  return T;
+// 잎 색: 어두운 곳은 차고 짙게, 밝은 곳은 따뜻하게. hue의 정수부가 종류, 소수부가 한 장 한 장의 차이
+fn foliage(hue: f32, light: f32) -> vec3f {
+  let kind = i32(floor(hue));
+  var dark = vec3f(0.035, 0.12, 0.055);
+  var bright = vec3f(0.27, 0.41, 0.19);
+  if (kind == 1) { dark = vec3f(0.07, 0.14, 0.04); bright = vec3f(0.52, 0.55, 0.25); }
+  else if (kind == 2) { dark = vec3f(0.02, 0.11, 0.085); bright = vec3f(0.23, 0.40, 0.28); }
+  else if (kind == 3) { dark = vec3f(0.08, 0.115, 0.045); bright = vec3f(0.44, 0.44, 0.19); }
+  else if (kind == 4) { dark = vec3f(0.04, 0.16, 0.045); bright = vec3f(0.40, 0.54, 0.23); }
+  else if (kind == 5) { dark = vec3f(0.10, 0.10, 0.08); bright = vec3f(0.50, 0.46, 0.38); }
+  let vary = 0.82 + 0.36 * fract(hue);
+  return srgbToLinear(mix(dark, bright, clamp(light * 1.1, 0.0, 1.0)) * vary) * (0.45 + 0.85 * light);
 }
 
-// 줄기 중심선 (s = 0 밑동, 1 꼭대기)
-fn treeCenter(T: Tree, s: f32) -> vec3f {
-  let k = s * s;
-  return T.base + vec3f(T.lean.x * k * T.h + sin(s * 4.0 + T.seed * 20.0) * 0.25 * s, s * T.h, T.lean.y * k * T.h);
-}
-
-fn lightOf(n: vec3f) -> f32 {
-  return pow(clamp(dot(normalize(n), normalize(SUN)) * 0.5 + 0.5, 0.0, 1.0), 1.25);
-}
-
-// 안개(먼 공기)와 물 밑 비침 색을 마지막에 입힌다
+// 숲 깊이만큼 옅은 공기를 섞고, 물 밑 비침은 물빛을 입힌다
 fn finish(color: vec3f, world: vec3f) -> vec4f {
   var c = color;
-  let dist = length(world - frame.cameraPosition);
-  let hazeCol = srgbToLinear(vec3f(0.62, 0.70, 0.72));
-  c = mix(c, hazeCol, clamp((0.08 + smoothstep(40.0, 160.0, dist) * 0.3) * material.haze, 0.0, 1.0));
-  if (material.mirror > 0.5) {
-    let deep = srgbToLinear(vec3f(0.07, 0.15, 0.15));
-    c = mix(c, deep, 0.22) * 0.9;
-  }
+  let depth = clamp((-44.0 - world.z) / 20.0, 0.0, 1.0);
+  let low = exp(-max(world.y, 0.0) / 9.0);
+  c = mix(c, srgbToLinear(vec3f(0.60, 0.69, 0.70)), clamp((0.015 + 0.10 * depth * (0.45 + 0.55 * low)) * material.haze, 0.0, 1.0));
+  if (material.mirror > 0.5) { c = mix(c, srgbToLinear(vec3f(0.05, 0.13, 0.12)), 0.16) * 0.82; }
   return vec4f(outputFromLinear(c), 1.0);
 }
 `;
 
-// ───────────────────────── 줄기 ─────────────────────────
-const TRUNK = /* wgsl */ `
-${COMMON}
+/** 식물 버퍼 읽기 (`objects/plants.ts`의 `PLANT_FLOATS`와 같은 차례) */
+const PLANT = /* wgsl */ `
+struct Plant {
+  base: vec3f,
+  top: f32,
+  trunk: f32,
+  lean: vec2f,
+  r: f32,
+  ry: f32,
+  palm: f32,
+  hue: f32,
+  seed: f32,
+  sky: f32,
+}
 
-@vertex
-fn vs(v: VertexIn) -> VOut {
-  let T = treeAt(v.instanceIndex);
-  let s = v.position.y + 0.5;
-  let ang = atan2(v.position.z, v.position.x);
-  let radial = normalize(vec3f(v.position.x, 0.0, v.position.z) + vec3f(1e-5, 0.0, 0.0));
-  let ridges = 0.5 + 0.5 * sin(ang * 5.0 + T.seed * 40.0);
-  var prof = 1.0;
-  if (T.palm > 0.5) {
-    prof = 1.0 - 0.28 * s + 0.75 * exp(-s * T.h / 1.5);
+fn plantAt(i: u32) -> Plant {
+  let a = plantsBuffer[i * 3u];
+  let b = plantsBuffer[i * 3u + 1u];
+  let c = plantsBuffer[i * 3u + 2u];
+  var p: Plant;
+  p.base = vec3f(a.x, 0.0, a.y);
+  p.top = a.z * material.tall;
+  p.trunk = a.w;
+  p.lean = b.xy;
+  p.r = b.z;
+  p.ry = b.w;
+  p.palm = c.x;
+  p.hue = c.y;
+  p.seed = c.z;
+  p.sky = c.w;
+  return p;
+}
+
+// 줄기 중심선 (s = 0 밑동, 1 머리 가운데)
+fn trunkLine(p: Plant, s: f32) -> vec3f {
+  let sway = sin(s * PI) * sin(s * 5.0 + p.seed * 20.0) * 0.018 * p.top;
+  return p.base + vec3f(p.lean.x * s * s + sway, s * p.top, p.lean.y * s * s);
+}
+`;
+
+// ───────────────────────── 줄기와 가지 ─────────────────────────
+const BARK = /* wgsl */ `
+fn bark(palm: f32, along: f32, arc: f32, seed: f32) -> vec3f {
+  var col = vec3f(0.0);
+  if (palm > 0.5) {
+    // 야자: 매끈한 회색 줄기에 잎 떨어진 마디 고리
+    let ring = fract(along * 2.1 + seed * 3.0 + valueNoise2(vec2f(arc * 2.0, along)) * 0.12);
+    let scar = smoothstep(0.0, 0.07, ring) * smoothstep(0.24, 0.1, ring);
+    let fibre = fbm2(vec2f(arc * 6.0, along * 0.7 + seed * 9.0));
+    col = mix(vec3f(0.27, 0.27, 0.24), vec3f(0.54, 0.53, 0.47), fibre) * mix(1.0, 0.55, scar);
+    col *= 0.84 + 0.26 * valueNoise2(vec2f(arc * 14.0, along * 3.0));
   } else {
-    prof = 1.0 - 0.72 * pow(s, 0.8) + (0.35 + 1.1 * ridges) * exp(-s * T.h / 2.6);
+    // 활엽수: 세로로 길게 갈라진 껍질 (마루는 밝고 골은 어둡다)
+    let warp = fbm2(vec2f(arc * 1.4 + seed * 7.0, along * 0.16));
+    let rid = 1.0 - abs(fract(arc * 2.6 + warp * 3.0) - 0.5) * 2.0;
+    let fine = fbm2(vec2f(arc * 9.0, along * 1.1));
+    col = mix(vec3f(0.36, 0.34, 0.29), vec3f(0.08, 0.08, 0.07), smoothstep(0.45, 0.08, rid));
+    col = mix(col, vec3f(0.52, 0.50, 0.44), smoothstep(0.65, 1.0, rid) * 0.6);
+    col *= 0.66 + 0.6 * fine;
+    col *= 1.0 - 0.4 * smoothstep(0.8, 0.95, valueNoise2(vec2f(arc * 3.0 + seed * 11.0, along * 2.2)));
   }
-  let c = treeCenter(T, s);
-  let rad = T.r * prof;
-  let world = c + radial * rad;
-  var out: VOut;
-  out.clip = clipOf(world);
-  out.world = world;
-  let arc = (ang / (2.0 * PI) + 0.5) * 2.0 * PI * T.r;
-  out.uv = vec2f(0.0);
-  out.n = radial;
-  out.data = vec4f(T.palm, s * T.h, arc, T.seed);
-  return out;
+  let moss = smoothstep(5.0, 0.0, along) * 0.65 + smoothstep(0.52, 0.72, fbm2(vec2f(arc * 0.9 + seed * 5.0, along * 0.2))) * 0.6;
+  return mix(col, vec3f(0.15, 0.31, 0.10) * (0.6 + 0.7 * fbm2(vec2f(arc * 7.0, along * 1.8))), clamp(moss, 0.0, 0.8));
 }
 
 @fragment
 fn fs(in: VOut) -> @location(0) vec4f {
-  let palm = in.data.x;
-  let along = in.data.y;
-  let arc = in.data.z;
-  let seed = in.data.w;
-  var col = vec3f(0.0);
-  if (palm > 0.5) {
-    // 야자: 매끈한 회갈색 줄기에 잎 떨어진 마디 고리
-    let ring = fract(along * 2.4 + seed * 3.0);
-    let scar = smoothstep(0.0, 0.08, ring) * smoothstep(0.26, 0.1, ring);
-    let fibre = fbm2(vec2f(arc * 5.0, along * 0.7 + seed * 9.0));
-    col = mix(vec3f(0.22, 0.20, 0.17), vec3f(0.42, 0.38, 0.31), fibre);
-    col *= mix(1.0, 0.45, scar);
-    col *= 0.88 + 0.2 * valueNoise2(vec2f(arc * 14.0, along * 3.0));
-  } else {
-    // 활엽수: 세로로 길게 갈라진 껍질 (마루는 밝고 골은 어둡다)
-    let warp = fbm2(vec2f(arc * 1.4 + seed * 7.0, along * 0.10));
-    let rid = 1.0 - abs(fract(arc * 2.1 + warp * 2.6 + sin(along * 0.12 + seed * 9.0) * 0.5) - 0.5) * 2.0;
-    let crevice = smoothstep(0.42, 0.08, rid);
-    let fine = fbm2(vec2f(arc * 9.0, along * 0.9));
-    col = mix(vec3f(0.34, 0.30, 0.25), vec3f(0.07, 0.06, 0.05), crevice);
-    col = mix(col, vec3f(0.42, 0.38, 0.33), smoothstep(0.7, 1.0, rid) * 0.6);
-    col *= 0.7 + 0.55 * fine;
-    // 껍질 조각이 가로로 끊긴 자국
-    col *= 1.0 - 0.35 * smoothstep(0.88, 1.0, valueNoise2(vec2f(arc * 2.0 + seed * 11.0, along * 1.7)));
-  }
-  // 밑동 이끼와 줄기를 타는 이끼 무늬
-  let mossAmt = smoothstep(7.0, 0.0, along) * 0.8 + smoothstep(0.64, 0.78, fbm2(vec2f(arc * 0.8 + seed * 5.0, along * 0.12))) * 0.7;
-  col = mix(col, vec3f(0.14, 0.34, 0.10) * (0.6 + 0.7 * fbm2(vec2f(arc * 7.0, along * 1.4))), clamp(mossAmt, 0.0, 0.85));
-  let lit = lightOf(in.n);
-  let rim = pow(1.0 - clamp(abs(dot(normalize(in.n), normalize(in.world - frame.cameraPosition))), 0.0, 1.0), 2.0);
-  let shade = 0.28 + 0.95 * lit - 0.12 * rim;
-  return finish(srgbToLinear(col) * shade * 1.15, in.world);
+  let col = bark(in.data.x, in.data.y, in.data.z, in.data.w);
+  return finish(srgbToLinear(col) * (0.12 + 1.35 * lightOf(in.n, in.light.xy)), in.world);
 }
 `;
+
+const TRUNK = /* wgsl */ `
+${COMMON}
+${PLANT}
+@vertex
+fn vs(v: VertexIn) -> VOut {
+  let p = plantAt(v.instanceIndex + u32(material.first));
+  if (p.trunk <= 0.0) { return emptyOut(); }
+  let s = v.position.y + 0.5;
+  let ang = atan2(v.position.z, v.position.x);
+  let radial = vec3f(cos(ang), 0.0, sin(ang));
+  let along = s * p.top;
+  var prof = 1.0;
+  if (p.palm > 0.5) {
+    prof = 1.0 - 0.3 * s + 0.7 * exp(-along / 0.9);
+  } else {
+    // 밑동은 판자처럼 뻗은 뿌리로 퍼진다
+    prof = 1.0 - 0.5 * s + (0.25 + 1.3 * pow(0.5 + 0.5 * sin(ang * 5.0 + p.seed * 40.0), 2.0)) * exp(-along / 1.5);
+  }
+  let world = trunkLine(p, s) + radial * p.trunk * prof;
+  var out: VOut;
+  out.clip = clipOf(world);
+  out.world = world;
+  out.uv = vec2f(0.0);
+  out.n = radial + vec3f(0.0, 0.15, 0.0);
+  out.data = vec4f(p.palm, along, ang * p.trunk + 9.0, p.seed);
+  // 머리 바로 밑은 제 머리 그늘에 든다
+  out.light = vec4f(mix(0.75, 0.2, smoothstep(0.6, 0.95, s) * (1.0 - p.palm)), 0.75, 0.0, 0.0);
+  return out;
+}
+${BARK}`;
+
+const BRANCH = /* wgsl */ `
+${COMMON}
+${PLANT}
+@vertex
+fn vs(v: VertexIn) -> VOut {
+  let i = v.instanceIndex;
+  let p = plantAt(i / BRANCHES + u32(material.first));
+  let k = f32(i % BRANCHES);
+  let r = rn(i, 21u);
+  let u = v.position.y + 0.5;
+  let turn = k * 2.39996 + p.seed * 6.28;
+  let s0 = 0.62 + 0.34 * r.x;
+  let a = trunkLine(p, s0);
+  let reach = p.r * (0.55 + 0.4 * r.y);
+  let c = p.base + vec3f(p.lean.x + cos(turn) * reach, p.top + p.ry * (0.1 + 0.6 * r.z), p.lean.y + sin(turn) * reach);
+  // 먼저 위로 솟았다가 옆으로 퍼진다
+  let b = mix(a, c, 0.45) + vec3f(0.0, p.ry * 0.25, 0.0) - vec3f(cos(turn), 0.0, sin(turn)) * reach * 0.12;
+  let kink = vec3f(sin(u * 9.0 + r.x * 20.0), cos(u * 7.0 + r.y * 20.0), sin(u * 8.0 + r.z * 20.0)) * 0.22 * u;
+  let centre = a * (1.0 - u) * (1.0 - u) + b * 2.0 * u * (1.0 - u) + c * u * u + kink;
+  let tangent = normalize((b - a) * (1.0 - u) + (c - b) * u + vec3f(1e-4));
+  let side = normalize(cross(tangent, vec3f(0.31, 0.2, 0.93)));
+  let ang = atan2(v.position.z, v.position.x);
+  let n = side * cos(ang) + cross(tangent, side) * sin(ang);
+  let thick = p.trunk * 0.44 * (1.0 - 0.82 * u);
+  let world = centre + n * thick;
+  var out: VOut;
+  out.clip = clipOf(world);
+  out.world = world;
+  out.uv = vec2f(0.0);
+  out.n = n;
+  out.data = vec4f(0.0, u * reach + 8.0, ang * p.trunk * 0.4 + 9.0, r.x);
+  let bare = step(5.0, p.hue);
+  out.light = vec4f(mix(0.25, 0.9, bare), mix(0.5, 1.0, bare), 0.0, 0.0);
+  return out;
+}
+${BARK}`;
 
 // ───────────────────────── 야자 잎 ─────────────────────────
 const FROND = /* wgsl */ `
 ${COMMON}
-
+${PLANT}
 @vertex
 fn vs(v: VertexIn) -> VOut {
   let i = v.instanceIndex;
-  let t = i / FRONDS;
-  let k = i % FRONDS;
-  let T = treeAt(t);
-  if (T.palm < 0.5) { return hiddenOut(); }
+  let k = f32(i % FRONDS);
+  let p = plantAt(i / FRONDS);
   let r1 = rn(i, 21u);
-  let H = material.height;
-  let base = treeCenter(T, 1.0) + vec3f(0.0, 0.5, 0.0);
-  let fk = f32(k) / f32(FRONDS);
-  let yaw = f32(k) * 2.39996 + T.seed * 6.2832;
-  let elev = mix(1.15, -0.35, pow(fk, 0.9)) + (r1.x - 0.5) * 0.3;
-  let L = (6.0 + 3.6 * r1.y) * (0.7 + 0.3 * H / 36.0);
-  let droop = 0.45 + 0.5 * r1.z + 0.35 * fk;
+  let base = trunkLine(p, 1.0);
+  let fk = k / f32(FRONDS);
+  let yaw = k * 2.39996 + p.seed * 6.2832;
+  let elev = mix(1.35, -0.15, pow(fk, 0.85)) + (r1.x - 0.5) * 0.25;
+  let L = p.r * (0.82 + 0.36 * r1.y);
+  let droop = 0.38 + 0.28 * r1.z + 0.3 * fk;
   let u = v.position.y + 0.5;
   let a = v.position.x * 2.0;
   let dirH = vec3f(cos(yaw), 0.0, sin(yaw));
-  let sway = sin(material.clock * 1.1 + T.seed * 30.0 + f32(k)) * 0.05 * material.wind;
+  let sway = sin(material.clock * 1.1 + p.seed * 30.0 + k) * 0.05 * material.wind;
   let up = vec3f(0.0, 1.0, 0.0);
-  let along = dirH * (cos(elev) * L * u) + up * (sin(elev) * L * u - droop * L * u * u + sway * L * u * u);
-  let tangent = normalize(dirH * (cos(elev) * L) + up * (sin(elev) * L - 2.0 * droop * L * u + 2.0 * sway * L * u));
-  var side = normalize(vec3f(-dirH.z, 0.0, dirH.x));
-  let roll = (r1.z - 0.5) * 0.8;
+  let along = dirH * (cos(elev) * L * u) + up * (sin(elev) * L * u - (droop - sway) * L * u * u);
+  let tangent = normalize(dirH * (cos(elev) * L) + up * (sin(elev) * L - 2.0 * (droop - sway) * L * u));
+  var side = vec3f(-dirH.z, 0.0, dirH.x);
+  let roll = (r1.z - 0.5) * 0.9;
   side = normalize(side * cos(roll) + cross(tangent, side) * sin(roll));
-  let nrm = normalize(cross(side, tangent));
-  let w = L * 0.2 * pow(max(sin(PI * pow(u, 0.55)), 0.0), 0.85);
-  // 가운데 맥을 따라 V자로 접힌다
-  let world = base + along + side * (a * w) + nrm * (abs(a) * w * 0.28);
+  var nrm = normalize(cross(side, tangent));
+  if (nrm.y < 0.0) { nrm = -nrm; }
+  let w = L * 0.17 * pow(max(sin(PI * pow(u, 0.6)), 0.0), 0.7);
+  // 작은잎이 맥 양쪽으로 처진다
+  let world = base + along + side * (a * w) - nrm * (a * a * w * 0.55);
   var out: VOut;
   out.clip = clipOf(world);
   out.world = world;
   out.uv = vec2f(u, a);
-  out.n = nrm;
-  out.data = vec4f(fk, r1.x, r1.y, T.seed);
+  out.n = normalize(nrm + side * a * 0.7);
+  out.data = vec4f(L, r1.y, 0.0, 0.0);
+  out.light = vec4f(mix(1.0, 0.45, fk) * mix(0.55, 1.0, p.sky), mix(0.4, 1.0, p.sky) * mix(1.0, 0.6, fk), 0.0, 0.0);
   return out;
 }
 
 @fragment
 fn fs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   let u = in.uv.x;
-  let a = in.uv.y;
-  let aa = abs(a);
+  let aa = abs(in.uv.y);
   // 작은잎: 맥에서 비스듬히 앞으로 뻗고, 가장자리로 갈수록 서로 갈라진다
-  let phase = u * 26.0 - aa * 2.4;
-  let tt = fract(phase);
-  let finger = smoothstep(0.0, 0.22, tt) * smoothstep(1.0, 0.7, tt);
-  let split = smoothstep(0.12, 0.45, aa);
-  let mask = mix(1.0, finger, split);
-  let tip = smoothstep(1.0, 0.8, aa + (1.0 - u) * 0.15);
-  if (mask * tip < 0.45 || u < 0.01) { discard; }
-  let rib = smoothstep(0.08, 0.0, aa);
-  let upper = vec3f(0.08, 0.36, 0.07) * (0.6 + 0.9 * u) * mix(1.0, 0.85, finger);
-  let lower = vec3f(0.12, 0.26, 0.08);
-  var col = select(lower, upper, front);
-  col = mix(col, vec3f(0.55, 0.62, 0.34), rib * 0.8);
-  col *= material.leaf * (0.85 + 0.3 * in.data.y);
-  var n = normalize(in.n);
-  if (!front) { n = -n; }
-  let lit = lightOf(n);
+  let count = 9.0 + in.data.x * 6.0;
+  let tt = fract(u * count - aa * 2.0);
+  let finger = 1.0 - abs(tt - 0.5) * 2.0;
+  if (finger < smoothstep(0.25, 1.0, aa) * 0.75 || u < 0.01) { discard; }
+  let rib = smoothstep(0.07, 0.02, aa);
+  var light = lightOf(in.n, in.light.xy) * (0.62 + 0.5 * finger);
   // 뒤에서 빛이 비치면 잎이 환하게 비친다
-  let trans = pow(clamp(dot(normalize(-in.n), normalize(SUN)) * 0.5 + 0.5, 0.0, 1.0), 2.0) * 0.35;
-  let shade = 0.34 + 0.85 * lit + select(trans, 0.0, front);
-  return finish(srgbToLinear(col) * shade * 1.0, in.world);
+  light += 0.12 * in.light.x * (1.0 - aa);
+  var col = foliage(4.0 + 0.8 * in.data.y, light);
+  col = mix(col, srgbToLinear(vec3f(0.50, 0.56, 0.28)) * light, rib * 0.7);
+  return finish(col * material.leaf, in.world);
 }
 `;
 
-// ───────────────────────── 잎 카드 (겹잎) ─────────────────────────
-const LEAF = /* wgsl */ `
+// ───────────────────────── 머리 안쪽 덩이 ─────────────────────────
+const CORE_SHADER = /* wgsl */ `
 ${COMMON}
-
-struct Card {
-  pos: vec3f,
-  size: f32,
-  voln: vec3f,
-  tone: f32,
-  depth: f32,
-  vis: f32,
-}
-
-fn dirIn(r: vec3f) -> vec3f {
-  return normalize(r * 2.0 - 1.0 + vec3f(1e-4));
-}
-
-fn topAt(x: f32, z: f32) -> f32 {
-  let H = material.height;
-  return H * (0.8 + 0.2 * (fbm2(vec2f(x * 0.05, z * 0.08)) - 0.4) * 2.0) + 1.2 * valueNoise2(vec2f(x * 0.7, 2.0));
-}
-
-// 키 큰 활엽수의 머리
-fn cardCrown(i: u32) -> Card {
-  var c: Card;
-  let t = i / CROWN_CARDS;
-  let T = treeAt(t);
-  c.vis = select(1.0, 0.0, T.palm > 0.5);
-  let r = rn(i, 51u);
-  let q = rn(i, 52u);
-  let d = dirIn(r);
-  let shell = 0.5 + 0.5 * pow(q.x, 0.4);
-  let Rc = (4.2 + 3.6 * T.seed) * (0.7 + 0.3 * material.height / 36.0);
-  let center = treeCenter(T, 0.97);
-  c.pos = center + vec3f(d.x * Rc, d.y * Rc * 0.55 + Rc * 0.1, d.z * Rc) * shell;
-  c.voln = normalize(vec3f(d.x, d.y * 1.4 + 0.3, d.z));
-  c.size = 0.9 + 0.8 * q.y;
-  c.tone = fract(T.seed * 5.0 + q.z * 0.45);
-  c.depth = shell;
-  return c;
-}
-
-// 줄기 사이를 메우는 숲 덩어리 (왼쪽은 벽처럼 곧고 위는 둥글게 부푼다)
-fn cardMass(i: u32) -> Card {
-  var c: Card;
-  c.vis = 1.0;
-  let r = rn(i, 61u);
-  let q = rn(i, 62u);
-  let z = mix(-60.0, -48.2, pow(r.y, 0.9));
-  let xl = WALL_L + 1.6 * (valueNoise2(vec2f(r.z * 40.0, 3.0)) - 0.5);
-  let x = xl + (WALL_R - xl) * r.x;
-  let top = topAt(x, z);
-  let low = q.y < 0.24;
-  let y = select(top * (0.3 + 0.7 * pow(q.x, 0.55)), top * 0.42 * q.z, low);
-  c.pos = vec3f(x, y, z);
-  let n0 = fbm2(vec2f(x, y) * 0.3 + z * 0.1) - 0.45;
-  c.voln = normalize(vec3f(n0 * 1.5, (y / top) * 1.6 + 0.1, 0.6));
-  c.size = 1.6 + 1.1 * q.z;
-  c.tone = clamp(fbm2(vec2f(x, y) * 0.2) * 1.2 + (q.z - 0.5) * 0.3, 0.0, 1.0);
-  c.depth = clamp((z + 60.0) / 12.0, 0.0, 1.0) * mix(0.5, 1.0, y / top);
-  return c;
-}
-
-// 기슭 덤불
-fn cardBush(i: u32) -> Card {
-  var c: Card;
-  c.vis = 1.0;
-  let r = rn(i, 71u);
-  let q = rn(i, 72u);
-  let x = mix(WALL_L - 1.0, WALL_R, r.x);
-  let z = mix(-47.0, -41.5, r.y);
-  let hmax = 1.2 + 3.2 * fbm2(vec2f(x * 0.35, 4.0));
-  let y = 0.25 + hmax * pow(q.x, 1.3);
-  c.pos = vec3f(x, y, z);
-  c.voln = normalize(vec3f((r.z - 0.5) * 0.8, 0.5 + q.x, 0.6));
-  c.size = 0.45 + 0.5 * q.y;
-  c.tone = clamp(0.15 + q.z * 0.6, 0.0, 1.0);
-  c.depth = 0.55 + 0.45 * q.x;
-  return c;
-}
-
+${PLANT}
 @vertex
 fn vs(v: VertexIn) -> VOut {
-  let i = v.instanceIndex;
-  var c: Card;
-  if (material.layer < 0.5) { c = cardCrown(i); }
-  else if (material.layer < 1.5) { c = cardMass(i); }
-  else { c = cardBush(i); }
-  if (c.vis < 0.5) { return hiddenOut(); }
-  let r = rn(i, 31u + u32(material.layer));
-  let toCam = normalize(frame.cameraPosition - c.pos);
-  let nrm = normalize(toCam + (r * 2.0 - 1.0) * 0.95 + vec3f(0.0, 0.1, 0.0));
-  let right0 = normalize(cross(vec3f(0.0, 1.0, 0.0), nrm));
-  let up0 = cross(nrm, right0);
-  let roll = PI + (rn(i, 41u).x - 0.5) * 3.4;
-  let ax = right0 * cos(roll) + up0 * sin(roll);
-  let ay = -right0 * sin(roll) + up0 * cos(roll);
-  let corner = v.position.xy;
-  let sway = sin(material.clock * 1.25 + c.pos.x * 0.3 + c.pos.y * 0.2 + r.x * 6.0) * 0.18 * material.wind * c.size;
-  let world = c.pos + (ax * corner.x + ay * corner.y) * c.size * select(1.0, 1.5, material.mirror > 0.5) + vec3f(sway, 0.0, sway * 0.5) * (corner.y + 0.5);
+  let p = plantAt(v.instanceIndex + u32(material.first));
+  if (p.hue >= 5.0) { return emptyOut(); }
+  let d = normalize(v.position);
+  let turn = atan2(d.z, d.x);
+  let bump = 1.0 + 0.13 * sin(turn * 3.0 + p.seed * 40.0) * sin(d.y * 5.0 + p.seed * 17.0);
+  let world = trunkLine(p, 1.0) + d * vec3f(p.r, p.ry * material.tall, p.r) * CORE * bump;
   var out: VOut;
   out.clip = clipOf(world);
   out.world = world;
-  out.uv = corner * 2.0;
-  out.n = normalize(c.voln * 0.85 + nrm * 0.15 * sign(dot(nrm, toCam)));
-  out.data = vec4f(c.tone, c.depth, r.z, material.layer);
+  out.uv = vec2f(0.0);
+  out.n = d / vec3f(p.r, p.ry, p.r);
+  out.data = vec4f(p.hue, 0.0, 0.0, 0.0);
+  out.light = vec4f(0.35, p.sky * 0.5, 0.0, 0.0);
   return out;
-}
-
-// 겹잎: 줄기 하나에 작은잎이 짝지어 붙고 끝에 한 장이 선다. (알파, 가운데 맥)
-fn leafShape(p: vec2f, seed: f32) -> vec3f {
-  var a = 0.0;
-  var vein = 0.0;
-  var edge = 0.0;
-  let stem = smoothstep(0.07, 0.03, abs(p.x));
-  if (p.y > -0.95 && p.y < 0.9) { a = stem; vein = stem; }
-  let wid = 0.15 + 0.07 * seed;
-  for (var i = 0; i < 5; i++) {
-    let yy = -0.7 + f32(i) * 0.3;
-    for (var sd = 0; sd < 2; sd++) {
-      let sx = select(-1.0, 1.0, sd == 1);
-      let dir = normalize(vec2f(sx * 0.8, 0.6));
-      let q = p - vec2f(0.0, yy);
-      let al = dot(q, dir);
-      let pe = dot(q, vec2f(-dir.y, dir.x));
-      let len = 0.62 - 0.06 * f32(i);
-      let e = pow((al - len * 0.5) / (len * 0.5), 2.0) + pow(pe / wid, 2.0);
-      if (e < 1.0) {
-        a = 1.0;
-        edge = e;
-        vein = max(vein, smoothstep(0.06, 0.0, abs(pe)) * 0.9);
-      }
-    }
-  }
-  let tq = p - vec2f(0.0, 0.78);
-  let te = pow(tq.y / 0.2, 2.0) + pow(tq.x / (wid * 0.95), 2.0);
-  if (te < 1.0) { a = 1.0; edge = te; vein = max(vein, smoothstep(0.05, 0.0, abs(tq.x)) * 0.9); }
-  return vec3f(a, vein, edge);
 }
 
 @fragment
 fn fs(in: VOut) -> @location(0) vec4f {
-  let s = leafShape(in.uv, in.data.z);
+  if (in.world.y < 0.0) { discard; }
+  // 잎 틈으로 보이는 그늘진 속 잎
+  let speck = valueNoise2(in.world.xy * 3.1 + in.world.z) * valueNoise2(in.world.xy * vec2f(7.3, 6.1) - in.world.z);
+  let light = lightOf(in.n, in.light.xy) * (0.25 + 1.5 * speck);
+  return finish(foliage(floor(in.data.x) + 0.4, light) * material.leaf, in.world);
+}
+`;
+
+// ───────────────────────── 잎 카드 ─────────────────────────
+const LEAF_SHADER = /* wgsl */ `
+${COMMON}
+@vertex
+fn vs(v: VertexIn) -> VOut {
+  let i = v.instanceIndex * u32(material.stride);
+  let c0 = cardsBuffer[i * 3u];
+  let c1 = cardsBuffer[i * 3u + 1u];
+  let c2 = cardsBuffer[i * 3u + 2u];
+  let pos = vec3f(c0.x, c0.y * material.tall, c0.z);
+  let r = rn(i, 31u);
+  let toCam = normalize(frame.cameraPosition - pos);
+  let grass = c1.w > 4.5;
+  // 카드는 머리의 바깥쪽과 보는 쪽 사이를 향하고 제각각 기운다
+  var nrm = normalize(toCam * 0.75 + c1.xyz * 0.55 + (r * 2.0 - 1.0) * 0.75);
+  if (grass) { nrm = normalize(vec3f(toCam.x + r.x - 0.5, 0.0, toCam.z)); }
+  let right0 = normalize(cross(vec3f(0.0, 1.0, 0.0), nrm));
+  let up0 = cross(nrm, right0);
+  // 잎 끝은 바깥 아래로 늘어진다. 잔가지는 위로, 풀은 곧게 선다
+  var roll = PI + (c2.w - 0.5) * 3.6;
+  if (c1.w > 3.5) { roll = (c2.w - 0.5) * 2.2; }
+  if (grass) { roll = 0.0; }
+  let ax = right0 * cos(roll) + up0 * sin(roll);
+  let ay = up0 * cos(roll) - right0 * sin(roll);
+  let corner = v.position.xy;
+  let size = c0.w * mix(1.0, 1.25, step(1.5, material.stride));
+  let sway = sin(material.clock * 1.25 + pos.x * 0.3 + pos.y * 0.2 + r.x * 6.0) * 0.07 * material.wind * size;
+  let world = pos + (ax * corner.x + ay * corner.y) * size + vec3f(sway, 0.0, sway * 0.5) * (corner.y + 0.5);
+  var out: VOut;
+  out.clip = clipOf(world);
+  out.world = world;
+  out.uv = corner * 2.0;
+  out.n = normalize(c1.xyz + nrm * 0.45);
+  out.data = vec4f(c1.w, r.z, c2.x, r.y);
+  out.light = vec4f(c2.y, c2.z, 0.0, 0.0);
+  return out;
+}
+
+fn ellipse(q: vec2f, h: vec2f) -> f32 {
+  let e = q / h;
+  return dot(e, e);
+}
+
+// 잎 모양 여섯 가지. 겹치는 작은잎을 하나씩 돌지 않고, 자리를 접어 가장 가까운 한 장만 본다. (안이면 1, 잎맥, 가장자리 0~1)
+fn leafShape(p: vec2f, kind: i32, seed: f32) -> vec3f {
+  let ax = abs(p.x);
+  if (kind == 0) {
+    // 겹잎: 가운데 줄기 양쪽에 작은잎이 짝지어 붙는다
+    let pitch = 0.3;
+    let id = floor((p.y - ax * 0.7 + 1.0) / pitch);
+    let yc = -1.0 + (id + 0.5) * pitch;
+    let q = vec2f(ax, p.y - yc);
+    let dir = vec2f(0.819, 0.573);
+    let len = 0.95 * sqrt(max(1.0 - yc * yc, 0.0)) * (0.8 + 0.2 * seed);
+    let e = ellipse(vec2f(dot(q, dir) - len * 0.5, dot(q, vec2f(-dir.y, dir.x))), vec2f(max(len * 0.5, 0.01), 0.125));
+    let stem = step(ax, 0.03) * step(abs(p.y), 0.95);
+    return vec3f(max(step(e, 1.0) * step(abs(yc), 0.9), stem), max(stem, smoothstep(0.045, 0.0, abs(dot(q, vec2f(-dir.y, dir.x))))), min(e, 1.0));
+  }
+  if (kind == 1) {
+    // 가지 끝에 모여 난 넓은 잎
+    let n = 6.0 + floor(seed * 3.0);
+    let a = atan2(p.y, p.x) + seed * 6.0;
+    let sector = round(a * n / (2.0 * PI));
+    let da = a - sector * 2.0 * PI / n;
+    let len = 0.72 + 0.28 * fract(sector * 0.618 + seed * 7.0);
+    let q = length(p) * vec2f(cos(da), sin(da));
+    let e = ellipse(q - vec2f(len * 0.54, 0.0), vec2f(len * 0.46, 0.2));
+    return vec3f(step(e, 1.0), smoothstep(0.045, 0.0, abs(q.y)), min(e, 1.0));
+  }
+  if (kind == 2) {
+    // 자잘한 잎이 흩어진 가지 끝
+    let g = p * 3.2 + seed * 13.0;
+    let id = floor(g);
+    let h = vec3f(sinHash2(id + 1.3), sinHash2(id + 7.7), sinHash2(id + 21.1));
+    let q0 = fract(g) - 0.5 - (h.xy - 0.5) * 0.25;
+    let t = h.z * 6.28;
+    let q = vec2f(q0.x * cos(t) + q0.y * sin(t), q0.y * cos(t) - q0.x * sin(t));
+    let e = ellipse(q, vec2f(0.48, 0.25));
+    return vec3f(step(e, 1.0) * step(length(p) + (h.x - 0.5) * 0.35, 0.92), smoothstep(0.07, 0.0, abs(q.y)), min(e, 1.0));
+  }
+  if (kind == 3) {
+    // 크게 갈라진 넓은 잎 한 장
+    let w = 0.52 * pow(max(1.0 - p.y * p.y, 0.0), 0.6);
+    let cut = step(fract((p.y - ax * 0.9) * 3.4 + seed), 0.16) * step(0.14 + 0.2 * seed, ax);
+    let vein = max(smoothstep(0.04, 0.0, ax), 0.5 * smoothstep(0.1, 0.0, abs(fract((p.y - ax * 0.9) * 6.8 + seed * 2.0) - 0.5)));
+    return vec3f(step(ax, w) * (1.0 - cut), vein, clamp(ax / max(w, 0.01), 0.0, 1.0));
+  }
+  if (kind == 4) {
+    // 잎 없는 잔가지
+    let pitch = 0.42;
+    let s = p.y - ax * 1.1 + sin(p.x * 6.0 + seed * 9.0) * 0.06 + 1.0;
+    let f = abs(fract(s / pitch) - 0.5) * pitch;
+    let s2 = p.y + ax * 0.55 + sin(p.y * 7.0 + seed * 5.0) * 0.05 + 1.0;
+    let f2 = abs(fract(s2 / 0.31) - 0.5) * 0.31;
+    let edge = step(length(p), 0.95);
+    let line = max(step(ax, 0.028), max(step(f, 0.021), step(f2, 0.012) * step(0.3, ax)));
+    return vec3f(line * edge, 0.0, 0.0);
+  }
+  // 풀: 휘며 가늘어지는 날
+  let y = p.y * 0.5 + 0.5;
+  let gx = (p.x - (seed - 0.5) * y * y * 0.9) * 5.0;
+  let id = floor(gx);
+  let tall = 0.45 + 0.55 * sinHash2(vec2f(id, seed * 40.0));
+  return vec3f(step(abs(fract(gx) - 0.5), 0.42 * (1.0 - y / tall)) * step(y, tall) * step(abs(p.x), 0.95), 0.0, 0.0);
+}
+
+@fragment
+fn fs(in: VOut) -> @location(0) vec4f {
+  let s = leafShape(in.uv, i32(in.data.x + 0.5), in.data.y);
   if (s.x < 0.5) { discard; }
-  let tone = in.data.x;
-  let depth = in.data.y;
-  let lit = lightOf(in.n);
-  let dark = vec3f(0.03, 0.11, 0.04);
-  let mid = vec3f(0.08, 0.26, 0.07);
-  let light = vec3f(0.26, 0.50, 0.13);
-  var col = mix(dark, mid, smoothstep(0.1, 0.6, tone + 0.2 * lit));
-  col = mix(col, light, smoothstep(0.72, 1.05, tone * 0.5 + lit * 0.6) * depth);
-  col = mix(col, vec3f(0.55, 0.66, 0.26), s.y * 0.4);
-  col *= 1.0 - 0.32 * s.z * s.z;
-  col *= material.leaf;
-  let shade = (0.2 + 0.8 * lit) * mix(0.3, 1.0, depth * depth);
-  return finish(srgbToLinear(col) * shade * (1.0 + 0.5 * smoothstep(0.7, 1.0, lit) * depth), in.world);
+  // 잎마다 조금씩 다른 각도로 빛을 받는다. 가장자리는 말려 어둡고, 끝 쪽이 밝다
+  var light = lightOf(in.n, in.light.xy) * (0.78 + 0.4 * in.data.w);
+  light *= 1.0 - 0.3 * s.z * s.z + 0.12 * in.uv.y * -1.0;
+  var col = foliage(in.data.z, light);
+  col *= 1.0 + 0.35 * s.y;
+  return finish(col * material.leaf, in.world);
 }
 `;
 
 // ───────────────────────── 덩굴 ─────────────────────────
 const VINE = /* wgsl */ `
 ${COMMON}
-
 @vertex
 fn vs(v: VertexIn) -> VOut {
   let i = v.instanceIndex;
-  let r = rn(i, 81u);
-  let q = rn(i, 82u);
-  let H = material.height;
-  if (q.z > material.vines) { return hiddenOut(); }
-  let x = WALL_L - 0.6 + pow(r.x, 1.5) * 11.0;
-  let z = mix(-47.0, -44.5, r.y);
-  let top = H * (0.62 + 0.2 * valueNoise2(vec2f(x * 0.6, 8.0)) + 0.12 * q.y);
-  let len = H * (0.18 + 0.5 * q.x);
+  let a = vinesBuffer[i * 2u];
+  let b = vinesBuffer[i * 2u + 1u];
+  if (rn(i, 82u).z > material.vines) { return emptyOut(); }
   let u = v.position.y + 0.5;
-  let sway = sin(material.clock * 0.8 + r.y * 20.0 + u * 2.0) * 0.12 * material.wind * u + sin(u * 5.0 + r.x * 30.0) * 0.08;
-  let width = 0.16 + 0.26 * q.y;
-  let world = vec3f(x + sway + v.position.x * width, top - u * len, z);
+  let len = a.w * material.tall;
+  let sway = sin(material.clock * 0.8 + b.y * 20.0 + u * 2.0) * 0.14 * material.wind * u + sin(u * 4.0 + b.y * 30.0) * 0.12 * u;
+  let world = vec3f(a.x + sway + v.position.x * b.x * (1.0 - 0.5 * u), a.y * material.tall - u * len, a.z);
   var out: VOut;
   out.clip = clipOf(world);
   out.world = world;
   out.uv = vec2f(v.position.x * 2.0, u * len);
-  out.n = normalize(vec3f(0.0, 0.3, 1.0));
-  out.data = vec4f(q.y, u, r.z, r.x);
+  out.n = vec3f(-0.35, 0.45, 0.8);
+  out.data = vec4f(b.y, u, b.w, 0.0);
+  out.light = vec4f(max(b.z, b.w * 0.8), 0.45 + 0.5 * b.w, 0.0, 0.0);
   return out;
 }
 
 @fragment
 fn fs(in: VOut) -> @location(0) vec4f {
-  let along = in.uv.y;
-  let seed = in.data.z;
-  let across = in.uv.x;
   // 줄기 한 줄에 작은 잎이 어긋나게 달린다
-  let cell = along * 3.2 + seed * 10.0;
+  let cell = in.uv.y * 3.6 + in.data.x * 10.0;
   let id = floor(cell);
-  let f = fract(cell);
   let sd = select(-1.0, 1.0, fract(id * 0.5) > 0.25);
-  let lp = vec2f((across - sd * 0.45) * 2.2, (f - 0.5) * 2.0);
-  let leaf = 1.0 - smoothstep(0.7, 1.0, length(lp * vec2f(1.0, 0.85)));
-  let stem = smoothstep(0.14, 0.06, abs(across));
-  let alpha = max(select(0.0, 1.0, leaf > 0.3), stem);
-  if (alpha < 0.5) { discard; }
-  let glow = smoothstep(0.0, 1.0, 1.0 - in.data.y * 0.6);
-  var col = mix(vec3f(0.07, 0.24, 0.06), vec3f(0.30, 0.52, 0.18), glow * (0.3 + 0.7 * in.data.x));
-  col = mix(col, vec3f(0.12, 0.25, 0.08), stem * 0.6);
-  col *= material.leaf;
-  return finish(srgbToLinear(col) * 1.0 * (0.5 + 0.5 * lightOf(in.n)), in.world);
+  let h = sinHash2(vec2f(id, in.data.x * 91.0));
+  let lp = vec2f((in.uv.x - sd * 0.42) * 1.9, (fract(cell) - 0.5 + in.uv.x * sd * 0.3) * 2.1);
+  let stem = step(abs(in.uv.x), 0.09);
+  if (length(lp) > 0.7 + 0.4 * h && stem < 0.5) { discard; }
+  var light = lightOf(in.n, in.light.xy) * (0.55 + 0.75 * h);
+  let hue = select(0.0, 4.0, in.data.z > 0.5);
+  return finish(foliage(hue + h * 0.9, light) * mix(1.0, 0.6, stem) * material.leaf, in.world);
 }
 `;
 
@@ -486,7 +513,7 @@ ${COMMON}
 @vertex
 fn vs(v: VertexIn) -> VOut {
   let world = (modelMatrix(v) * vec4f(v.position, 1.0)).xyz;
-  var out: VOut;
+  var out = emptyOut();
   out.clip = clipOf(world);
   out.world = world;
   out.uv = vec2f(0.0);
@@ -510,7 +537,7 @@ fn fs(in: VOut) -> @location(0) vec4f {
     col = mix(col, far, clamp(0.9 * material.haze, 0.0, 1.0));
   }
   var c = srgbToLinear(col);
-  if (material.mirror > 0.5) { c = mix(c, srgbToLinear(vec3f(0.07, 0.15, 0.15)), 0.12) * 0.95; }
+  if (material.mirror > 0.5) { c = mix(c, srgbToLinear(vec3f(0.10, 0.18, 0.17)), 0.10) * 0.94; }
   return vec4f(outputFromLinear(c), 1.0);
 }
 `;
@@ -522,7 +549,7 @@ ${COMMON}
 @vertex
 fn vs(v: VertexIn) -> VOut {
   let world = (modelMatrix(v) * vec4f(v.position, 1.0)).xyz;
-  var out: VOut;
+  var out = emptyOut();
   out.clip = frame.viewProjection * vec4f(world, 1.0);
   out.world = world;
   out.uv = vec2f(0.0);
@@ -558,7 +585,7 @@ fn fs(in: VOut) -> @location(0) vec4f {
   var alpha = mix(0.3, 0.04, pow(1.0 - c, 2.0));
   alpha = clamp(1.0 - (1.0 - alpha) * material.reflection, 0.0, 1.0);
   var color = srgbToLinear(vec3f(0.04, 0.10, 0.09));
-  let glint = smoothstep(0.004, 0.012, abs(gs.y)) * near;
+  let glint = smoothstep(0.05, 0.1, gs.y) * near;
   color = mix(color, srgbToLinear(vec3f(0.80, 0.88, 0.92)), glint * 0.4);
   alpha = max(alpha, glint * 0.3);
   return vec4f(outputFromLinear(color), alpha);
@@ -572,41 +599,39 @@ ${COMMON}
 @vertex
 fn vs(v: VertexIn) -> VOut {
   let world = (modelMatrix(v) * vec4f(v.position, 1.0)).xyz;
-  var out: VOut;
+  var out = emptyOut();
   out.clip = clipOf(world);
   out.world = world;
-  out.uv = v.position.xz;
   out.n = normalize(normalMatrix(v) * vertexNormal(v));
-  out.data = vec4f(0.0);
   return out;
 }
 
 @fragment
 fn fs(in: VOut) -> @location(0) vec4f {
-  var col = material.solid;
+  let light = lightOf(in.n, vec2f(0.8, 0.9));
   if (material.layer < 0.5) {
-    col = mix(vec3f(0.22, 0.42, 0.12), vec3f(0.42, 0.62, 0.20), valueNoise2(in.world.xz * vec2f(3.0, 6.0)));
-    col = mix(col, vec3f(0.06, 0.16, 0.06), smoothstep(0.7, 0.2, in.n.y));
+    let tuft = valueNoise2(in.world.xz * vec2f(3.0, 6.0));
+    var col = foliage(4.0 + 0.7 * tuft, light * 0.75);
+    col = mix(col, srgbToLinear(vec3f(0.17, 0.20, 0.11)), 0.7 * smoothstep(0.6, 0.1, in.n.y));
+    return finish(col * material.leaf, in.world);
   }
-  if (material.layer > 1.5) {
-    // 숲 안쪽 어둠: 잎 카드 틈으로 보이는 짙은 초록 벽
-    let m = fbm2(in.world.xy * vec2f(0.5, 0.6));
-    col = mix(vec3f(0.02, 0.07, 0.03), vec3f(0.07, 0.19, 0.06), m) * material.leaf;
-    return finish(srgbToLinear(col), in.world);
-  }
-  let shade = 0.5 + 0.7 * lightOf(in.n);
-  return finish(srgbToLinear(col) * shade, in.world);
+  return finish(srgbToLinear(material.solid) * (0.7 + 0.9 * light), in.world);
 }
 `;
 
-const type = (name: string, shader: string, vertex: MaterialType['vertex'], state: MaterialType['state']): MaterialType => ({ name, params: PARAMS, vertex, shader, state });
+const type = (name: string, shader: string, vertex: MaterialType['vertex'], state: MaterialType['state'], buffers?: MaterialType['buffers']): MaterialType => ({ name, params: PARAMS, vertex, shader, state, buffers });
 
-export const TRUNK_MATERIAL = type('rainforest.trunk', TRUNK, ['position'], { cull: 'none', castShadow: false });
-export const FROND_MATERIAL = type('rainforest.frond', FROND, ['position'], { bucket: 'cutout', cull: 'none', castShadow: false });
-export const LEAF_MATERIAL = type('rainforest.leaf', LEAF, ['position'], { bucket: 'cutout', cull: 'none', castShadow: false });
-export const VINE_MATERIAL = type('rainforest.vine', VINE, ['position'], { bucket: 'cutout', cull: 'none', castShadow: false });
-export const SKY_MATERIAL = type('rainforest.sky', SKY, ['position'], { cull: 'none', castShadow: false });
+const OPAQUE = { cull: 'none', castShadow: false } as const;
+const CUTOUT = { bucket: 'cutout', cull: 'none', castShadow: false } as const;
+
+export const TRUNK_MATERIAL = type('rainforest.trunk', TRUNK, ['position'], OPAQUE, ['plants']);
+export const BRANCH_MATERIAL = type('rainforest.branch', BRANCH, ['position'], OPAQUE, ['plants']);
+export const FROND_MATERIAL = type('rainforest.frond', FROND, ['position'], CUTOUT, ['plants']);
+export const CORE_MATERIAL = type('rainforest.core', CORE_SHADER, ['position'], OPAQUE, ['plants']);
+export const LEAF_MATERIAL = type('rainforest.leaf', LEAF_SHADER, ['position'], CUTOUT, ['cards']);
+export const VINE_MATERIAL = type('rainforest.vine', VINE, ['position'], CUTOUT, ['vines']);
+export const SKY_MATERIAL = type('rainforest.sky', SKY, ['position'], OPAQUE);
 export const WATER_MATERIAL = type('rainforest.water', WATER, ['position'], { bucket: 'transparent', blend: 'alpha', depthWrite: false, cull: 'none', castShadow: false });
-export const SOLID_MATERIAL = type('rainforest.solid', SOLID, ['position', 'normal'], { cull: 'none', castShadow: false });
+export const SOLID_MATERIAL = type('rainforest.solid', SOLID, ['position', 'normal'], OPAQUE);
 
-export const FOREST_MATERIALS: readonly MaterialType[] = [TRUNK_MATERIAL, FROND_MATERIAL, LEAF_MATERIAL, VINE_MATERIAL, SKY_MATERIAL, WATER_MATERIAL, SOLID_MATERIAL];
+export const FOREST_MATERIALS: readonly MaterialType[] = [TRUNK_MATERIAL, BRANCH_MATERIAL, FROND_MATERIAL, CORE_MATERIAL, LEAF_MATERIAL, VINE_MATERIAL, SKY_MATERIAL, WATER_MATERIAL, SOLID_MATERIAL];

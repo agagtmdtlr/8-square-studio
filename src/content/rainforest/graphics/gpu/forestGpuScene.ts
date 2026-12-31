@@ -1,12 +1,18 @@
 import type { Geometry } from '../../../../lib/geometry';
-import { boxGeometry, cylinderGeometry, planeGeometry, sphereGeometry } from '../../../../lib/geometry';
-import type { RenderContext } from '../../../../lib/render';
-import { Material, Mesh, Scene } from '../../../../lib/scene';
+import { boxGeometry, capsuleGeometry, cylinderGeometry, planeGeometry, sphereGeometry } from '../../../../lib/geometry';
+import { BufferUsage, type GpuBuffer, type GpuContext } from '../../../../lib/gpu';
+import type { RenderContext, RenderFeature } from '../../../../lib/render';
+import { BufferRef, Material, Mesh, Scene } from '../../../../lib/scene';
 import { installShading } from '../../../../lib/shading/wgsl';
+import type { ForestData } from '../../objects/plants';
 import { TUNED } from '../../tuning';
 import {
+  BRANCH_MATERIAL,
+  BRANCHES,
+  CORE_MATERIAL,
   FOREST_MATERIALS,
   FROND_MATERIAL,
+  FRONDS,
   LEAF_MATERIAL,
   SKY_MATERIAL,
   SOLID_MATERIAL,
@@ -15,19 +21,38 @@ import {
   WATER_MATERIAL,
 } from './forestMaterial';
 
-/** 나무 목록 크기와 겹별 잎 카드 수 (셰이더의 `N_TREES`·`FRONDS`·`CROWN_CARDS`와 같다) */
-export const TREES = 64;
-export const FRONDS = 13;
-export const CROWN_CARDS = 260;
-export const MASS_CARDS = 14000;
-export const BUSH_CARDS = 2500;
-export const VINE_STRIPS = 1400;
-/** 사람이 앉은 자리 (풀밭 띠 왼쪽 끝) */
-export const PERSON_AT = [-36.5, 0.35, -45] as const;
+/** 사람이 앉은 자리 (풀밭 띠 왼쪽 끝). 앉은키 1.2m */
+export const PERSON_AT = [-36.6, 0.33, -44.6] as const;
+
+/** 배치 배열을 저장 버퍼로 올리는 기능. 한 번 올리고 그대로 둔다 */
+class ForestBuffers implements RenderFeature {
+  readonly name = 'rainforest-buffers';
+  readonly refs = { plants: new BufferRef('rainforest plants'), cards: new BufferRef('rainforest cards'), vines: new BufferRef('rainforest vines') };
+  private made: GpuBuffer[] = [];
+
+  constructor(
+    private readonly buffers: Map<BufferRef, GpuBuffer>,
+    private readonly data: ForestData,
+  ) {}
+
+  attach(gpu: GpuContext): void {
+    for (const key of ['plants', 'cards', 'vines'] as const) {
+      const buffer = gpu.buffer(BufferUsage.STORAGE, this.data[key].byteLength, `rainforest ${key}`);
+      buffer.write(this.data[key]);
+      this.buffers.set(this.refs[key], buffer);
+      this.made.push(buffer);
+    }
+  }
+
+  detach(): void {
+    for (const ref of Object.values(this.refs)) this.buffers.delete(ref);
+    for (const buffer of this.made.splice(0)) buffer.destroy();
+  }
+}
 
 /**
- * 우림 장면. 줄기·야자 잎·잎 카드·덩굴은 인스턴스 수만 정하고 자리는 셰이더가 해시로 짓는다 (`forestMaterial.ts`).
- * 모든 그리기는 한 번 더 y를 뒤집어(`mirror`) 물 밑에 그리고, 반투명한 물 판이 그 위를 덮는다. 사람은 키 2m라 숲(36m)에 비해 아주 작다.
+ * 우림 장면. 식물 배치(`objects/plants.ts`)를 버퍼에 올리고, 줄기·가지·야자 잎·머리 안쪽 덩이·잎 카드·덩굴을 인스턴스로 그린다.
+ * 모든 그리기는 한 번 더 y를 뒤집어(`mirror`) 물 밑에 그리고, 반투명한 물 판이 그 위를 덮는다.
  */
 export class ForestGpuScene {
   readonly scene = new Scene('rainforest');
@@ -35,51 +60,69 @@ export class ForestGpuScene {
   private readonly person: Material[] = [];
   private clock = 0;
 
-  constructor(render: RenderContext) {
+  constructor(render: RenderContext, data: ForestData) {
     installShading(render);
     for (const type of FOREST_MATERIALS) render.materials.register(type);
+    const buffers = new ForestBuffers(render.buffers, data);
+    render.enable(buffers);
 
+    interface Draw {
+      count?: number;
+      /** 식물 버퍼에서 시작하는 번호 */
+      first?: number;
+      /** 물 밑에서는 이만큼 건너뛰며 그린다 */
+      mirrorStride?: number;
+      layer?: number;
+      buffer?: keyof ForestBuffers['refs'];
+      place?: (mesh: Mesh) => void;
+    }
     /** 같은 모양을 물 위와 물 밑에 한 벌씩 올린다 */
-    const both = (geometry: Geometry, type: { name: string }, name: string, count: number, layer = 0, place?: (m: Mesh) => void): Material[] => {
-      const made: Material[] = [];
-      for (const mirror of [0, 1]) {
-        const material = new Material(type.name, {}, `${name}${mirror ? ' mirror' : ''}`).set('mirror', mirror).set('layer', layer);
-        const mesh = new Mesh(geometry, material, `${name}${mirror ? ' mirror' : ''}`);
-        // 물 밑 비침은 흐리고 어두워서 카드를 반만 그리고 크게 그린다
-        mesh.instanceCount = mirror && count > 1000 ? Math.floor(count * 0.5) : count;
+    const both = (name: string, geometry: Geometry, type: { name: string }, { count = 1, first = 0, mirrorStride = 1, layer = 0, buffer, place }: Draw = {}): Material[] =>
+      [0, 1].map((mirror) => {
+        const label = `${name}${mirror ? ' mirror' : ''}`;
+        const stride = mirror ? mirrorStride : 1;
+        const material = new Material(type.name, {}, label).set('mirror', mirror).set('layer', layer).set('first', first).set('stride', stride);
+        if (buffer) material.setBuffer(buffer, buffers.refs[buffer]);
+        const mesh = new Mesh(geometry, material, label);
+        mesh.instanceCount = Math.floor(count / stride);
         mesh.frustumCulled = false;
         place?.(mesh);
         this.scene.add(mesh);
         this.materials.push(material);
-        made.push(material);
-      }
-      return made;
-    };
+        return material;
+      });
 
-    both(planeGeometry({ width: 1400, height: 400 }), SKY_MATERIAL, 'sky', 1, 0, (m) => m.setPosition(100, 200, -250));
-    both(cylinderGeometry({ radialSegments: 14, heightSegments: 48, openEnded: true }), TRUNK_MATERIAL, 'trunks', TREES);
-    both(planeGeometry({ widthSegments: 4, heightSegments: 14 }), FROND_MATERIAL, 'fronds', TREES * FRONDS);
-    both(planeGeometry(), LEAF_MATERIAL, 'crowns', TREES * CROWN_CARDS, 0);
-    both(planeGeometry(), LEAF_MATERIAL, 'mass', MASS_CARDS, 1);
-    both(planeGeometry(), LEAF_MATERIAL, 'bushes', BUSH_CARDS, 2);
-    both(planeGeometry({ widthSegments: 1, heightSegments: 14 }), VINE_MATERIAL, 'vines', VINE_STRIPS);
+    const { palmCount, giantCount, plantCount, cardCount, vineCount } = data;
+    both('sky', planeGeometry({ width: 1400, height: 400 }), SKY_MATERIAL, { place: (m) => m.setPosition(100, 200, -250) });
+    both('cores', sphereGeometry({ widthSegments: 18, heightSegments: 10 }), CORE_MATERIAL, { count: plantCount - palmCount, first: palmCount, buffer: 'plants' });
+    both('giant trunks', cylinderGeometry({ radialSegments: 20, heightSegments: 40, openEnded: true }), TRUNK_MATERIAL, { count: palmCount + giantCount, buffer: 'plants' });
+    both('trunks', cylinderGeometry({ radialSegments: 7, heightSegments: 10, openEnded: true }), TRUNK_MATERIAL, { count: plantCount - palmCount - giantCount, first: palmCount + giantCount, buffer: 'plants' });
+    both('branches', cylinderGeometry({ radialSegments: 6, heightSegments: 10, openEnded: true }), BRANCH_MATERIAL, { count: giantCount * BRANCHES, first: palmCount, buffer: 'plants' });
+    both('fronds', planeGeometry({ widthSegments: 4, heightSegments: 12 }), FROND_MATERIAL, { count: palmCount * FRONDS, buffer: 'plants' });
+    both('leaves', planeGeometry(), LEAF_MATERIAL, { count: cardCount, mirrorStride: 2, buffer: 'cards' });
+    both('vines', planeGeometry({ widthSegments: 1, heightSegments: 10 }), VINE_MATERIAL, { count: vineCount, buffer: 'vines' });
 
-    // 풀밭 띠
-    both(boxGeometry({ width: 144, height: 0.35, depth: 3 }), SOLID_MATERIAL, 'shore', 1, 0, (m) => m.setPosition(33, 0.175, -45));
-    // 숲 안쪽 어둠 (잎 카드 틈 뒤): 숲 키의 70%까지
-    both(planeGeometry({ width: 140, height: 28 }), SOLID_MATERIAL, 'inner wall', 1, 2, (m) => m.setPosition(37, 14, -61));
-    // 앉은 사람
+    // 풀밭 띠: 왼쪽 끝은 물로 가늘게 뻗는다
+    both('shore', boxGeometry({ width: 158, height: 0.3, depth: 3.4 }), SOLID_MATERIAL, { place: (m) => m.setPosition(47, 0.15, -45.2) });
+    both('spit', cylinderGeometry({ radiusTop: 1, radiusBottom: 1.1, height: 0.3, radialSegments: 24 }), SOLID_MATERIAL, { place: (m) => m.setPosition(-33, 0.14, -44.6).setScale(7.5, 1, 1) });
+
+    // 숲을 바라보며 앉은 사람 (등을 세우고 다리를 접었다)
     const [px, py, pz] = PERSON_AT;
-    const part = (g: Geometry, x: number, y: number, z: number, name: string) => {
-      this.person.push(...both(g, SOLID_MATERIAL, name, 1, 1, (m) => m.setPosition(px + x, py + y, pz + z)));
+    const part = (name: string, g: Geometry, x: number, y: number, z: number, tilt = 0, scale: readonly [number, number, number] = [1, 1, 1]) => {
+      this.person.push(...both(name, g, SOLID_MATERIAL, { layer: 1, place: (m) => m.setPosition(px + x, py + y, pz + z).setRotation(0, 0, tilt).setScale(...scale) }));
     };
-    part(boxGeometry({ width: 0.6, height: 0.84, depth: 0.4 }), 0, 0.45, 0, 'person torso');
-    part(boxGeometry({ width: 0.56, height: 0.22, depth: 0.7 }), 0, 0.11, 0.14, 'person legs');
-    part(sphereGeometry({ radius: 0.17, widthSegments: 12, heightSegments: 8 }), 0, 1.07, 0, 'person head');
+    part('person torso', capsuleGeometry({ radius: 0.17, height: 0.36 }), 0, 0.42, 0, -0.08, [1, 1, 1.25]);
+    part('person head', sphereGeometry({ radius: 0.125, widthSegments: 16, heightSegments: 12 }), 0.07, 1.0, 0, 0, [1, 1.15, 0.95]);
+    part('person neck', capsuleGeometry({ radius: 0.06, height: 0.12 }), 0.04, 0.82, 0);
+    for (const side of [-1, 1]) {
+      part(`person thigh ${side}`, capsuleGeometry({ radius: 0.095, height: 0.36 }), 0.24, 0.2, side * 0.14, -1.2);
+      part(`person shin ${side}`, capsuleGeometry({ radius: 0.065, height: 0.34 }), 0.32, 0.09, side * 0.06, 1.45);
+      part(`person arm ${side}`, capsuleGeometry({ radius: 0.05, height: 0.4 }), 0.12, 0.46, side * 0.23, 0.6);
+    }
 
     // 물 판: 위가 비치는 반투명 판 (가장 나중에 그린다)
     const water = new Mesh(planeGeometry({ width: 1400, height: 340 }).rotateX(-Math.PI / 2), new Material(WATER_MATERIAL.name, {}, 'water'), 'water');
-    water.setPosition(100, 0, -140);
+    water.setPosition(100, 0, -120);
     water.frustumCulled = false;
     this.scene.add(water);
     this.materials.push(water.material);
@@ -95,7 +138,7 @@ export class ForestGpuScene {
     const { forest, water } = TUNED;
     for (const m of this.materials) {
       m.set('clock', this.clock)
-        .set('height', 36 * forest.tall)
+        .set('tall', forest.tall)
         .set('wind', forest.wind)
         .set('haze', forest.haze)
         .set('vines', forest.vines)
