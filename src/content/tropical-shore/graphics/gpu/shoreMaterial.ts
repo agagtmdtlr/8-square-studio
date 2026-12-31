@@ -60,6 +60,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
     var face = 0.0;
     var ridge = 0.0;
     var lit = 0.0;
+    var shade = 0.0;
     // 큰 파도 둘이 엇갈려 해변으로 비스듬히 밀려와 부서진다
     for (var k = 0; k < 2; k++) {
       let s = fract(t * 0.045 * material.waveSpeed + f32(k) * 0.5);
@@ -81,6 +82,8 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
       let curl = smoothstep(14.0, -34.0, u + 12.0 * sin(t * 0.07 + f32(k)));
       let crestW = 3.0 + 6.5 * curl;
       foam += smoothstep(crestW, 0.0, abs(xs + 0.7 + curl * 2.0)) * mix(0.3 + 0.5 * curl, 1.0, crack) * amp * material.foamAmount;
+      // 말려 오르는 마루 바로 아래(뒤) 짙은 그늘
+      shade += smoothstep(0.3, 2.2, xs) * smoothstep(10.0, 3.0, xs) * amp * (0.55 + 0.45 * curl);
       lit += curl * smoothstep(9.0, 0.5, xs) * smoothstep(-0.5, 0.8, xs) * amp * 0.5;
       // 마루 뒤 해변 쪽으로 넓게 퍼진 잘게 갈라진 거품: 푸르스름한 물 위에 크림색 조각과 알갱이
       let y = -x;
@@ -105,6 +108,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
     water = mix(water, aqua * 1.1, inner * 0.55);
     water = mix(water, material.deep * 0.75, clamp(face, 0.0, 1.0) * 0.8);
     water = mix(water, aqua * 1.12, clamp(lit, 0.0, 1.0) * 0.65);
+    water = mix(water, material.deep * 0.35, clamp(shade, 0.0, 1.0) * 0.85);
     water += vec3f(0.2, 0.28, 0.34) * clamp(ridge, 0.0, 1.0) * 0.5;
     let innerLines = smoothstep(0.5, 0.64, fbm3(vec3f(u * 0.14, d * 0.7 + t * 0.12, 11.0)));
     foam += inner * innerLines * 0.55 * material.foamAmount;
