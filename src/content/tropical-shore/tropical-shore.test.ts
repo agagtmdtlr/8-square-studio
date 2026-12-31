@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { SHORE_TUNING } from './tuning';
 import { SHORE_MATERIAL } from './graphics/gpu/shoreMaterial';
 import { shoreToWorld, walkerAt, worldToShore, WALK } from './world';
+import { PALM, palmGeometry } from './graphics/gpu/palmGeometry';
+import { PALM_COUNT, PALM_MATERIAL } from './graphics/gpu/palmMaterial';
 import { startCamera } from './index';
 
 describe('열대 해변', () => {
@@ -34,5 +36,25 @@ describe('열대 해변', () => {
 
   it('시작 카메라는 아래를 본다', () => {
     expect(startCamera().pitch).toBeLessThan(0);
+  });
+
+  it('야자 모양은 줄기 한 대와 잎 열두 장이고 꼭짓점 색이 부위를 알린다', () => {
+    const geometry = palmGeometry();
+    const position = geometry.getAttribute('position')!;
+    const color = geometry.getAttribute('color')!;
+    const trunk = PALM.trunkSides * PALM.trunkRings;
+    const frond = PALM.fronds * (PALM.frondSegments + 1) * 2;
+    expect(position.count).toBe(trunk + frond);
+    expect(color.count).toBe(position.count);
+    // 줄기 꼭짓점의 부위 값(알파)은 0, 잎은 1
+    expect(color.array[3]).toBe(0);
+    expect(color.array[trunk * 4 + 3]).toBe(1);
+  });
+
+  it('야자 재질은 땅 재질과 같은 이름의 값을 쓰고 그루 수가 양수다', () => {
+    expect(PALM_COUNT).toBeGreaterThan(0);
+    const names = PALM_MATERIAL.params!.map((p) => p.name);
+    for (const name of ['hill', 'forest', 'frond', 'gold']) expect(names).toContain(name);
+    expect(SHORE_MATERIAL.params!.map((p) => p.name)).toEqual(expect.arrayContaining(names));
   });
 });
