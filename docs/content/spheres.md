@@ -6,6 +6,7 @@
 
 - **기준:** main `e391414` (2026-12-11)
 - **규칙:** [rules.md](../rules.md)의 "컨셉"(디버그 패널 예외), "WebGPU", "공용 셰이더"
+- **전후 비교:** [spheres/burstComparison.md](spheres/burstComparison.md) (폭발 충돌을 넣기 전과 후)
 
 ## 놀이
 

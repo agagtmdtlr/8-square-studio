@@ -6,6 +6,7 @@
 
 - **기준:** 2026-12-31 (씬 개선: 휜 땅, 정적, 테이프 화면, 소리)
 - **규칙:** [rules.md](../rules.md)의 "컨셉", "구조", "WebGPU"
+- **전후 비교:** [meadow/sceneComparison.md](meadow/sceneComparison.md) (2026-12-31에 고치기 전과 후)
 
 ## 놀이
 

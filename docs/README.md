@@ -112,6 +112,11 @@
 | 우림 물가 씬 | `content/rainforest/`, `?content=rainforest`, 거대한 우림, 작은 사람, 물에 비친 숲, 야자수, 덩굴 | [content/rainforest.md](content/rainforest.md) |
 | 8 Square Studio 홈 | studio 회사 홈페이지 방 사진 책상 큐브 글자 블록 밭 게임 회사 웹 작품 그리드 글꼴 | [content/home/studio.md](content/home/studio.md) |
 | Sponza 빛 비교 | 전후 비교 기록, 화면 밝기, 프레임 시간, `?gi=off`, `?hour=` | [content/sponza/lightingComparison.md](content/sponza/lightingComparison.md) |
+| 홀로그래피 천 전후 비교 | 전후 비교 기록, 매끄러운 곡면, 천 계산 CPU → GPU, 프레임 시간 | [content/holo/clothComparison.md](content/holo/clothComparison.md) |
+| 초원 전후 비교 | 전후 비교 기록, 말려 올라간 땅, 정적, 테이프 화면, 거인 걸음 | [content/meadow/sceneComparison.md](content/meadow/sceneComparison.md) |
+| 우림 물가 전후 비교 | 전후 비교 기록, 일곱 층 숲, 물 밑 비침, 배경 가장자리 | [content/rainforest/sceneComparison.md](content/rainforest/sceneComparison.md) |
+| 구체 들판 전후 비교 | 전후 비교 기록, 클릭 폭발, 충돌, 겹친 개체 수 | [content/spheres/burstComparison.md](content/spheres/burstComparison.md) |
+| 열대 해변 전후 비교 | 전후 비교 기록, 입체 야자숲, 파도, 사선 구도 | [content/tropicalShore/sceneComparison.md](content/tropicalShore/sceneComparison.md) |
 
 ## 결정 번호
 
@@ -125,4 +130,13 @@
 - **규칙:** 사용자가 정했거나 확인한 규칙은 [rules.md](rules.md)에만 둔다. 계획은 `plans/`에 두고, 끝나면 남길 결정만 기능 문서로 옮기고 지운다. 남이 만든 씬의 분석은 `references/`에 둔다 (2026-12-31 사용자 요청).
 - **색인:** 행은 각 문서의 제목 바로 아래 색인 줄에 적는다: `<!-- 색인: 기능 이름 | 키워드 -->` (계획·개요·규칙은 `<!-- 색인: 내용 -->`). 키워드는 코드 자리와 대표 이름만 120자 안으로 적는다. 표는 PR을 병합할 때 CI가 `npm run doc:index`로 만들어 넣으니, 새 기능도 기능 문서만 더하면 된다. 여러 PR이 이 파일을 함께 고쳐 한도와 충돌로 멈추던 것을 없애려고 바꿨다 (2026-12-23 사용자 결정).
 - **코드가 기준:** 코드와 문서가 다르면 코드가 맞고, 같은 변경에서 문서를 고친다. 코드 주석은 `docs/<경로>.md "절 이름"`이나 결정 번호로 문서를 가리킨다.
+- **전후 비교 기록:** 작품의 모습이나 성능을 크게 바꾼 작업은 앞뒤를 견준 기록을 남긴다 (2026-12-31 사용자 요청). "담는 것"의 예외다. 형식은 아래 "전후 비교 기록".
 - **검사:** `tools/test/docsIndex.test.mjs`(테스트 프로젝트 `repo`)가 키워드 길이, 모든 문서가 색인이나 허브에 걸렸는지, 모든 상대 링크, 스킬이 문서에 걸렸는지, `문서.md "절 이름"` 참조의 절이 있는지 본다.
+
+### 전후 비교 기록
+
+- **자리:** `content/<콘텐츠>/<주제>Comparison.md`. 허브 문서 `content/<콘텐츠>.md`의 머리에서 링크한다. 지운 콘텐츠는 [content/removed.md](content/removed.md)에 적는다.
+- **순서:** 색인 줄 → 한 줄 설명 → 전·후 커밋과 PR 링크 → "무엇이 달라졌나" 표(전의 문제와 후의 모습) → 그림 → 잰 값·프레임 시간 → 다시 찍기(명령과 자리).
+- **그림:** 전후를 같은 자리·같은 때에 찍어 한 장에 나란히 붙이고 "전"·"후"를 적는다. git에 넣지 않고 `npm run assets:add -- compare/<콘텐츠>-<주제> <파일>`로 R2에 올려, 목록의 `baseUrl` + `file` 주소를 문서에 그림으로 건다. 깃허브에서 바로 보인다. 움직임은 5MB 아래 webp나 mp4 링크로 둔다. 남의 그림(참고 원본)은 넣지 않는다.
+- **수치:** 잰 것만 기기·화면 크기와 함께 적는다. 재지 않은 것은 "재지 않음"이라고 적고, 조건이 다른 값은 나란히 견주지 않는다.
+- **예:** [content/meadow/sceneComparison.md](content/meadow/sceneComparison.md), [content/holo/clothComparison.md](content/holo/clothComparison.md).
