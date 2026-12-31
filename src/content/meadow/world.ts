@@ -1,7 +1,7 @@
 import { add, dot, lerp, normalize, scale, sub, type Vec3 } from '../../lib/math/math';
 import type { Environment } from '../../runtime/frame';
 import { PLAYER_RADIUS, Player, type MoveCommand } from '../../lib/character/player';
-import { Giants, type GiantSegment } from './objects/giants';
+import { Giants, type GiantPose } from './objects/giants';
 import { Lightning, LIGHTNING } from './objects/lightning';
 import { hushLevel } from './objects/hush';
 import { keepInside, MEADOW_GROUND, meadowPoint } from './objects/meadowTerrain';
@@ -101,9 +101,9 @@ export class MeadowWorld {
     return hushLevel(this.time);
   }
 
-  /** 거인들의 캡슐 마디 */
-  giantSegments(): GiantSegment[] {
-    return this.giants.segments(this.time);
+  /** 거인들의 자리와 자세 */
+  giantPoses(): GiantPose[] {
+    return this.giants.poses(this.time);
   }
 
   /** 지금 떠 있는 하늘 텔레비전과 풀밭에 떨어진 텔레비전 */

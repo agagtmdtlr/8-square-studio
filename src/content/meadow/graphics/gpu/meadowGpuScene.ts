@@ -1,4 +1,4 @@
-import { boxGeometry, capsuleGeometry, cylinderGeometry, Geometry, mergeGeometries, sphereGeometry } from '../../../../lib/geometry';
+import { boxGeometry, cylinderGeometry, Geometry, mergeGeometries, sphereGeometry } from '../../../../lib/geometry';
 import { Matrix4 } from '../../../../lib/math';
 import { quatFromUnitVectors, normalize, quatRotateVec3, sub, type Vec3 } from '../../../../lib/math/math';
 import type { RenderContext } from '../../../../lib/render';
@@ -6,7 +6,8 @@ import { InstanceSet, Material, Mesh, Node, Scene, type InstanceSemantic } from 
 import { installShading } from '../../../../lib/shading/wgsl';
 import { createTvParts } from '../../../../lib/tv/tvParts';
 import type { FrameView } from '../../../../runtime/frame';
-import type { GiantSegment } from '../../objects/giants';
+import { giantBodyArrays } from '../../objects/giantBody';
+import { GIANTS, type GiantPose } from '../../objects/giants';
 import { LIGHTNING, type LightningStrike } from '../../objects/lightning';
 import { createPoles, poleWires } from '../../objects/poleLine';
 import { RAIN } from '../../objects/rain';
@@ -35,6 +36,7 @@ import {
 import {
   BOLT_MATERIAL,
   CLOUD_GLOW_MATERIAL,
+  GIANT_DEPTH_MATERIAL,
   GIANT_MATERIAL,
   GRASS_MATERIAL,
   GROUND_MATERIAL,
@@ -63,7 +65,7 @@ export interface MeadowFrameInput {
   /** 번개 밝기 */
   readonly flash: number;
   readonly tvs: readonly SkyTv[];
-  readonly giants: readonly GiantSegment[];
+  readonly giants: readonly GiantPose[];
 }
 
 /** 프레임마다 값을 받는 그림 조각 하나 */
@@ -248,29 +250,49 @@ class GrassPart implements MeadowPart {
   }
 }
 
-/** 담을 수 있는 거인 마디 수 (거인마다 19마디) */
-const GIANT_CAPACITY = 256;
-
-/** 원경의 거인: 캡슐 마디 인스턴스 */
+/**
+ * 원경의 거인: 한 번 뜬 몸 메시를 거인마다 한 번씩, 자세는 정점 셰이더가 굽힌다.
+ * 윗몸이 뒤의 하늘로 비쳐 사라지므로 하늘까지 그린 뒤에 두 번 그린다: 깊이만 → 겹치지 않는 맨 앞 면의 색.
+ */
 class GiantPart implements MeadowPart {
-  readonly material = new Material(GIANT_MATERIAL.name, {}, 'meadow giant');
-  readonly node = new InstanceSet(capsuleGeometry({ radius: 1, height: 1, capSegments: 6, radialSegments: 14 }), this.material, ['instanceData', 'instanceData1'], GIANT_CAPACITY, 'meadow-giants');
+  readonly node = new Node('meadow-giants');
+  private readonly depth = new Material(GIANT_DEPTH_MATERIAL.name, {}, 'meadow giant depth');
+  private readonly body = new Material(GIANT_MATERIAL.name, {}, 'meadow giant');
+  private readonly sets: readonly InstanceSet[];
+
+  constructor() {
+    const { positions, normals, indices } = giantBodyArrays();
+    const geometry = new Geometry('meadow-giant').setAttribute('position', positions, 3).setAttribute('normal', normals, 3);
+    geometry.index = indices;
+    this.sets = [this.depth, this.body].map((material, i) => {
+      const set = new InstanceSet(geometry, material, ['instanceData', 'instanceData1', 'instanceTag', 'instanceColor'], GIANTS.count, `meadow-giants-${i}`);
+      set.renderOrder = i - 2;
+      return set;
+    });
+    this.node.add(...this.sets);
+  }
 
   update(input: MeadowFrameInput): void {
     const tuned = TUNED.giant;
-    setAir(this.material, input.time).set('albedo', tuned.color).set('clarity', tuned.clarity);
-    const set = this.node;
-    const count = Math.min(input.giants.length, GIANT_CAPACITY);
-    set.setCount(count);
-    const { stride, data } = set;
-    const a = set.offsetOf('instanceData');
-    const b = set.offsetOf('instanceData1');
-    for (let i = 0; i < count; i++) {
-      const s = input.giants[i];
-      data.set([s.a[0], s.a[1], s.a[2], s.radius], i * stride + a);
-      data.set([s.b[0], s.b[1], s.b[2], s.radiusB], i * stride + b);
+    setAir(this.body, input.time)
+      .set('albedo', tuned.color)
+      .set('clarity', tuned.clarity)
+      .set('fade', tuned.fade)
+      .set('wisps', tuned.wisps)
+      .set('relief', tuned.relief)
+      .set('reveal', Math.min(1, input.flash) * tuned.reveal);
+    for (const set of this.sets) {
+      set.setCount(input.giants.length);
+      const { stride, data } = set;
+      input.giants.forEach((g, i) => {
+        const o = i * stride;
+        data.set([...g.base, g.height], o + set.offsetOf('instanceData'));
+        data.set(g.rotation, o + set.offsetOf('instanceData1'));
+        data.set([g.sway, g.seed], o + set.offsetOf('instanceTag'));
+        data.set([g.phase % (Math.PI * 2), g.stride, 0], o + set.offsetOf('instanceColor'));
+      });
+      set.markChanged();
     }
-    set.markChanged();
   }
 }
 

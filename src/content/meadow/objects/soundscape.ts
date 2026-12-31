@@ -1,4 +1,5 @@
 import { dot, normalize, sub, type Vec3 } from '../../../lib/math/math';
+import { GIANTS } from './giants';
 import type { LightningStrike } from './lightning';
 import type { SkyTv } from './skyTvs';
 import type { WindFrame } from './wind';
@@ -12,7 +13,7 @@ export const SOUNDSCAPE = {
   thunderSpeed: 95,
   /** 거인 발소리가 늦는 시간과 다 잦아드는 거리 */
   stepSpeed: 300,
-  stepReach: 360,
+  stepReach: 640,
   /** 플레이어의 보폭 (단위) */
   stride: 3.6,
   /** 한꺼번에 들리는 텔레비전 수 */
@@ -101,8 +102,8 @@ export class Soundscape {
       this.giantSteps[i] = step;
       if (before === undefined || step === before) return;
       const distance = Math.hypot(x - ear[0], z - ear[2]);
-      const gain = clamp01(1 - distance / SOUNDSCAPE.stepReach) * (height / 125);
-      if (gain > 0.02) events.push({ kind: 'giantStep', delay: distance / SOUNDSCAPE.stepSpeed, gain, pan: panOf(ear, right, [x, ear[1], z]) * 0.7, depth: height / 165 });
+      const gain = clamp01(1 - distance / SOUNDSCAPE.stepReach) * (height / GIANTS.height[1]) * 1.3;
+      if (gain > 0.02) events.push({ kind: 'giantStep', delay: distance / SOUNDSCAPE.stepSpeed, gain, pan: panOf(ear, right, [x, ear[1], z]) * 0.7, depth: height / GIANTS.height[1] });
     });
 
     this.walked += input.speed * dt;

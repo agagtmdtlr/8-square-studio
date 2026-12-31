@@ -152,6 +152,6 @@ export function meadowFrameInput(world: MeadowWorld, alpha: number): MeadowFrame
     strike: world.lightning.current,
     flash: world.lightningFlash(),
     tvs: world.skyTvList(),
-    giants: world.giantSegments(),
+    giants: world.giantPoses(),
   };
 }

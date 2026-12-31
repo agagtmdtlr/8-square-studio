@@ -10,7 +10,8 @@ import { CAMCORDER, formatTimecode, hudTextRects, hudUnit, recDotOn } from './ob
 import { filmLookUnit } from '../../lib/shading/post/passes/filmLook/params';
 import { createPassRandom } from '../../lib/shading/post/passes/random';
 import { createRandom } from '../../lib/math/random';
-import { createGiants, GIANTS, giantSegments, stepGiant } from './objects/giants';
+import { giantBodyArrays } from './objects/giantBody';
+import { ankleLift, createGiants, giantPose, giantReach, GIANTS, stepGiant } from './objects/giants';
 import { Lightning, LIGHTNING, lightningStrike, strikeFlash } from './objects/lightning';
 import { RAIN, rainVelocity } from './objects/rain';
 import { fallenTvs, growScale, SKY_TVS, SkyTvField, skyTvAt, tvFacing, tvSignal } from './objects/skyTvs';
@@ -401,7 +402,7 @@ describe('원경의 거인', () => {
     for (const g of giants) {
       const r = Math.hypot(g.x, g.z);
       expect(r).toBeGreaterThanOrEqual(GIANTS.ring[0]);
-      expect(r).toBeLessThanOrEqual(GIANTS.ring[1]);
+      expect(r).toBeLessThanOrEqual(giantReach(Math.atan2(g.z, g.x)) + 1e-6);
       expect(g.height).toBeGreaterThanOrEqual(GIANTS.height[0]);
     }
     expect(giants.some((g) => g.walking)).toBe(true);
@@ -422,8 +423,8 @@ describe('원경의 거인', () => {
         stepGiant(g, 1 / 60, i / 60, player);
         moved += Math.hypot(g.x - before[0], g.z - before[1]);
         const r = Math.hypot(g.x, g.z);
-        expect(r).toBeGreaterThan(GIANTS.ring[0] - 60);
-        expect(r).toBeLessThan(GIANTS.ring[1] + 60);
+        expect(r).toBeGreaterThan(GIANTS.ring[0] - 90);
+        expect(r).toBeLessThan(GIANTS.ring[1] + 90);
       }
     }
     expect(moved).toBeGreaterThan(1000);
@@ -431,21 +432,44 @@ describe('원경의 거인', () => {
     // 10분(36,000걸음)을 흉내 내 혼자서도 3초쯤 걸린다. 전체 테스트를 함께 돌리면 기본 5초를 넘기므로 넉넉히 둔다 (2026-12-03).
   }, 20_000);
 
-  it('거인의 몸은 땅에 선 사람 모양이다: 발이 땅 가까이, 머리가 키만큼 위에 있다', () => {
-    for (const g of createGiants()) {
-      const segments = giantSegments(g, 3);
-      expect(segments).toHaveLength(19);
+  it('거인은 땅에 곧게 서고, 걸음마다 딛은 발이 땅에 닿는다', () => {
+    const [giant] = createGiants();
+    for (let k = 0; k < 12; k++) {
+      const g = { ...giant, walking: true, phase: (k / 12) * Math.PI * 2 };
+      const pose = giantPose(g, 3);
       const ground = meadowPoint(g.x, g.z);
       const up = normalize(sub(ground, MEADOW_CENTER));
-      const heightOf = (p: Vec3) => dot(sub(p, ground), up);
-      const head = segments[2];
-      expect(heightOf(head.a)).toBeGreaterThan(g.height * 0.85);
-      expect(heightOf(head.a) + head.radius).toBeLessThan(g.height * 1.05);
-      const feet = [segments[7].b, segments[14].b].map(heightOf);
-      // 딛은 발은 땅에, 내딛는 발은 조금 떠 있다
-      expect(Math.min(...feet.map(Math.abs))).toBeLessThan(g.height * 0.05);
-      for (const f of feet) expect(Math.abs(f)).toBeLessThan(g.height * 0.12);
+      const drop = dot(sub(ground, pose.base), up) / g.height;
+      const lifts = [-1, 1].map((side) => ankleLift(g.phase, 1, side));
+      expect(Math.min(...lifts) - drop).toBeCloseTo(-0.006, 6);
+      expect(Math.max(...lifts)).toBeLessThan(0.12);
+      expect(dot(quatRotateVec3(pose.rotation, [0, 1, 0]), up)).toBeCloseTo(1, 6);
+      expect(quatRotateVec3(pose.rotation, [0, 0, 1])[0]).toBeCloseTo(Math.cos(g.heading), 1);
     }
+  });
+
+  it('거인의 몸 메시는 키 1에 구멍 없이 닫혀 있고 겉을 바깥으로 둔다', () => {
+    const { positions, normals, indices } = giantBodyArrays(0.01);
+    const ys = positions.filter((_, i) => i % 3 === 1);
+    expect(Math.min(...ys)).toBeCloseTo(0, 1);
+    expect(Math.max(...ys)).toBeCloseTo(1, 1);
+    // 모서리마다 반대 방향의 짝이 있다
+    const edges = new Map<string, number>();
+    let outward = 0;
+    for (let t = 0; t < indices.length; t += 3) {
+      const tri = [indices[t], indices[t + 1], indices[t + 2]];
+      const [a, b, c] = tri.map((v): Vec3 => [positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]]);
+      const n: Vec3 = [normals[tri[0] * 3], normals[tri[0] * 3 + 1], normals[tri[0] * 3 + 2]];
+      const [u, v] = [sub(b, a), sub(c, a)];
+      if (u[0] * (v[1] * n[2] - v[2] * n[1]) - u[1] * (v[0] * n[2] - v[2] * n[0]) + u[2] * (v[0] * n[1] - v[1] * n[0]) > 0) outward++;
+      for (let e = 0; e < 3; e++) {
+        const [from, to] = [tri[e], tri[(e + 1) % 3]];
+        const key = from < to ? `${from},${to}` : `${to},${from}`;
+        edges.set(key, (edges.get(key) ?? 0) + (from < to ? 1 : -1));
+      }
+    }
+    expect([...edges.values()].every((v) => v === 0)).toBe(true);
+    expect(outward / (indices.length / 3)).toBeGreaterThan(0.95);
   });
 });
 
@@ -576,7 +600,7 @@ describe('초원 gpu 길', () => {
     expect(meshes.get('meadow-rain')?.instanceCount).toBe(RAIN.count);
     expect(sets.get('meadow-sky-tv')?.count).toBe(input.tvs.length);
     expect(sets.get('meadow-sky-tv-string')?.count).toBe(input.tvs.filter((t) => !t.fallen).length);
-    expect(sets.get('meadow-giants')?.count).toBe(input.giants.length);
+    expect(sets.get('meadow-giants-1')?.count).toBe(input.giants.length);
     expect(input.strike).toBeDefined();
     const bolt = meshes.get('meadow-bolt')!;
     expect(bolt.geometry.hasAttribute('uv1')).toBe(input.strike!.bolt.length > 0);

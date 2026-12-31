@@ -1,4 +1,6 @@
 import type { MaterialType } from '../../../../lib/render';
+import { GIANT_JOINTS } from '../../objects/giantBody';
+import { GIANT_GAIT } from '../../objects/giants';
 import { SKY_TVS } from '../../objects/skyTvs';
 import { SCREEN_CENTER, SCREEN_HALF, STRING_ATTACH } from '../look';
 import { AIR_PARAMS, MEADOW_SHADING } from './airShader';
@@ -112,51 +114,167 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
 };
 
 /**
- * 거인의 마디. 한 변 1인 캡슐을 마디의 두 끝점 사이로 늘이고 끝점마다 다른 반지름으로 굵힌다.
- * 인스턴스: `instanceData` (끝점 a, 반지름), `instanceData1` (끝점 b, 반지름). 공기를 `clarity`만큼 덜 받아 실루엣으로 남는다.
+ * 거인의 자세 (WGSL). 쉬는 자세의 몸(`objects/giantBody.ts`)을 관절마다 옆 축 둘레로 굽힌다: 발목 → 무릎 → 엉덩이, 팔꿈치 → 어깨, 허리.
+ * 굽힘은 관절 앞뒤로 풀려 살이 접히지 않는다. 각도는 `objects/giants.ts`의 `legAngles`와 같은 식이다.
+ * 인스턴스: `instanceData` (땅 자리, 키), `instanceData1` (사원수), `instanceTag` (기울기, 고유 값), `instanceColor` (걸음 주기, 걷는 크기).
+ */
+const GIANT_POSE = /* wgsl */ `
+struct GiantPoint {
+  position: vec3f,
+  normal: vec3f,
+}
+
+// y의 관절 둘레로 앞으로 angle만큼 흔든다 (아래로 뻗은 것이 +z로 간다)
+fn giantBend(p: GiantPoint, joint: f32, angle: f32) -> GiantPoint {
+  let c = cos(angle);
+  let s = sin(angle);
+  let y = p.position.y - joint;
+  return GiantPoint(
+    vec3f(p.position.x, joint + y * c + p.position.z * s, p.position.z * c - y * s),
+    vec3f(p.normal.x, p.normal.y * c + p.normal.z * s, p.normal.z * c - p.normal.y * s),
+  );
+}
+
+fn giantPosed(v: VertexIn) -> GiantPoint {
+  let rest = v.position;
+  let body = instanceData(v);
+  let turn = instanceData1(v);
+  let sway = instanceTag(v).x;
+  let seed = instanceTag(v).y;
+  let gait = instanceColor(v);
+  let side = abs(rest.x);
+  let phase = gait.x + select(${f(Math.PI)}, 0.0, rest.x > 0.0);
+  let swing = gait.y * sin(phase);
+  let hip = swing * ${f(GIANT_GAIT.leg)};
+  let knee = gait.y * ${f(GIANT_GAIT.knee)} * max(0.0, -cos(phase));
+
+  // 팔은 몸통 옆에서 갈라진다. 어깨에서는 넓게, 겨드랑이 아래에서는 좁게
+  let high = smoothstep(0.7, 0.8, rest.y);
+  let arm = smoothstep(mix(0.093, 0.078, high), mix(0.108, 0.13, high), side) * step(0.28, rest.y) * smoothstep(0.86, 0.82, rest.y) * step(0.1 + max(0.0, 0.56 - rest.y) * 0.25, side);
+  let leg = (1.0 - arm) * smoothstep(0.545, 0.44, rest.y) * smoothstep(0.0, 0.028, side + max(0.0, 0.47 - rest.y));
+
+  var p = GiantPoint(rest, vertexNormal(v));
+  p = giantBend(p, ${f(GIANT_JOINTS.ankle)}, (knee - hip) * 0.85 * leg * smoothstep(0.06, 0.03, rest.y));
+  p = giantBend(p, ${f(GIANT_JOINTS.knee)}, -knee * leg * smoothstep(0.295, 0.235, rest.y));
+  p = giantBend(p, ${f(GIANT_JOINTS.hip)}, hip * leg);
+  p = giantBend(p, ${f(GIANT_JOINTS.elbow)}, (${f(GIANT_GAIT.elbow)} + 0.12 * swing) * arm * smoothstep(0.63, 0.57, rest.y));
+  p = giantBend(p, ${f(GIANT_JOINTS.shoulder)}, (${f(GIANT_GAIT.armRest)} * (0.4 + seed) - ${f(GIANT_GAIT.arm)} * swing) * arm);
+  // 목과 허리: 앞으로 굽고, 걸을 때 어깨가 다리와 엇갈려 돈다
+  p = giantBend(p, ${f(GIANT_JOINTS.neck)}, -(0.12 + 0.3 * seed) * smoothstep(0.84, 0.9, rest.y) * (1.0 - arm));
+  let upper = max(smoothstep(0.52, 0.74, rest.y), arm);
+  p = giantBend(p, ${f(GIANT_JOINTS.waist)}, -(${f(GIANT_GAIT.lean)} * (0.5 + seed) + sway) * upper);
+  let twist = ${f(GIANT_GAIT.twist)} * gait.y * sin(gait.x) * (upper - 0.35);
+  let tc = cos(twist);
+  let ts = sin(twist);
+  p.position = vec3f(p.position.x * tc + p.position.z * ts, p.position.y, p.position.z * tc - p.position.x * ts);
+  p.normal = vec3f(p.normal.x * tc + p.normal.z * ts, p.normal.y, p.normal.z * tc - p.normal.x * ts);
+
+  let build = vec3f(0.9 + 0.26 * fract(seed * 7.31), 1.0, 0.92 + 0.2 * fract(seed * 3.17));
+  return GiantPoint(body.xyz + rotateByQuat(turn, p.position * build) * body.w, rotateByQuat(turn, normalize(p.normal / build)));
+}
+`;
+
+/** 거인의 깊이만 먼저 적는다. 비쳐 보이는 윗몸에서 뒤쪽 팔다리가 겹쳐 보이지 않게 한다 */
+export const GIANT_DEPTH_MATERIAL: MaterialType = {
+  name: 'meadow.giantDepth',
+  params: [...AIR_PARAMS],
+  vertex: ['position', 'normal'],
+  state: { bucket: 'transparent', blend: 'alpha', castShadow: false },
+  shader: /* wgsl */ `${MEADOW_SHADING}${GIANT_POSE}
+@vertex
+fn vs(v: VertexIn) -> @invariant @builtin(position) vec4f {
+  return frame.viewProjection * vec4f(giantPosed(v).position, 1.0);
+}
+
+@fragment
+fn fs() -> @location(0) vec4f {
+  return vec4f(0.0);
+}
+`,
+};
+
+/**
+ * 거인의 몸. 갈비·등뼈·힘줄은 쉬는 자세의 자리로 새기고, 어깨 위로 갈수록 뒤의 하늘이 비쳐 사라진다 (`fade`, 키의 몫).
+ * 번개가 칠 때만 윗몸이 잠깐 드러난다 (`reveal`).
  */
 export const GIANT_MATERIAL: MaterialType = {
   name: 'meadow.giant',
-  params: [...AIR_PARAMS, { name: 'albedo', type: 'vec3f' }, { name: 'clarity', type: 'f32' }],
+  params: [
+    ...AIR_PARAMS,
+    { name: 'albedo', type: 'vec3f' },
+    { name: 'clarity', type: 'f32' },
+    { name: 'fade', type: 'vec2f', default: [0.6, 0.9] },
+    { name: 'wisps', type: 'f32' },
+    { name: 'relief', type: 'f32' },
+    { name: 'reveal', type: 'f32' },
+  ],
   vertex: ['position', 'normal'],
-  state: { castShadow: false },
-  shader: /* wgsl */ `${MEADOW_SHADING}
+  state: { bucket: 'transparent', blend: 'alpha', depthWrite: false, depthCompare: 'less-equal', castShadow: false },
+  shader: /* wgsl */ `${MEADOW_SHADING}${GIANT_POSE}
 struct VertexOut {
-  @builtin(position) clip: vec4f,
+  @invariant @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
   @location(1) normal: vec3f,
+  // 쉬는 자세의 자리와 고유 값
+  @location(2) rest: vec4f,
+  // 땅에서 잰 높이 (키의 몫), 키
+  @location(3) reach: vec2f,
 }
 
 @vertex
 fn vs(v: VertexIn) -> VertexOut {
-  let a = instanceData(v);
-  let b = instanceData1(v);
-  let axis = b.xyz - a.xyz;
-  let len = length(axis);
-  let Y = select(vec3f(0.0, 1.0, 0.0), axis / len, len > 1e-5);
-  let helper = select(vec3f(1.0, 0.0, 0.0), vec3f(0.0, 1.0, 0.0), abs(Y.y) < 0.95);
-  let X = normalize(cross(helper, Y));
-  let Z = cross(X, Y);
-  let p = v.position;
-  let radius = mix(a.w, b.w, clamp(p.y + 0.5, 0.0, 1.0));
-  // 반구는 늘이지 않는다: 위 반구는 끝점 b 위로, 아래 반구는 a 아래로, 가운데 원기둥만 마디 길이로
-  let along = select(select((p.y + 0.5) * len, (p.y + 0.5) * radius, p.y < -0.5), len + (p.y - 0.5) * radius, p.y > 0.5);
-  let world = a.xyz + (X * p.x + Z * p.z) * radius + Y * along;
-  let n = vertexNormal(v);
+  let p = giantPosed(v);
+  let body = instanceData(v);
   var out: VertexOut;
-  out.normal = X * n.x + Y * n.y + Z * n.z;
-  out.world = world;
-  out.clip = frame.viewProjection * vec4f(world, 1.0);
+  out.world = p.position;
+  out.normal = p.normal;
+  out.rest = vec4f(v.position, instanceTag(v).y);
+  out.reach = vec2f((p.position.y - body.y) / body.w, body.w);
+  out.clip = frame.viewProjection * vec4f(p.position, 1.0);
   return out;
+}
+
+// 살갗의 높낮이 (키의 몫): 갈비, 등뼈 마디, 뼈를 따라 흐르는 힘줄과 갈라진 결
+fn giantRelief(r: vec3f, seed: f32) -> f32 {
+  let side = abs(r.x);
+  let trunk = smoothstep(0.1, 0.085, side);
+  let ribs = sin((r.y + side * 0.35 * sign(r.z)) * 285.0) * smoothstep(0.625, 0.66, r.y) * smoothstep(0.775, 0.73, r.y) * smoothstep(0.012, 0.035, side) * trunk;
+  let spine = sin(r.y * 330.0) * smoothstep(0.012, 0.004, side) * smoothstep(-0.02, -0.035, r.z) * smoothstep(0.5, 0.54, r.y);
+  let at = r + vec3f(seed * 9.0, 0.0, seed * 5.0);
+  let sinew = 1.0 - abs(valueNoise3(at * vec3f(75.0, 9.0, 75.0)) * 2.0 - 1.0);
+  let crack = 1.0 - abs(valueNoise3(at * vec3f(190.0, 46.0, 190.0)) * 2.0 - 1.0);
+  return ribs * 0.0011 + spine * 0.002 + sinew * sinew * 0.0036 - pow(crack, 4.0) * 0.0016;
 }
 
 @fragment
 fn fs(input: VertexOut) -> @location(0) vec4f {
-  // 비에 젖어 세로로 흘러내린 얼룩
   let w = input.world;
-  let streak = valueNoise3(vec3f(w.x * 0.5, w.y * 0.09, w.z * 0.5)) * 0.7 + valueNoise3(w * 0.9) * 0.3;
-  let color = meadowLit(material.albedo * (streak * 1.1 + 0.45), normalize(input.normal));
-  return meadowFinish(color, w, 1.0 - material.clarity);
+  let r = input.rest.xyz;
+  let relief = giantRelief(r, input.rest.w);
+  // 높낮이를 화면 기울기로 법선에 새긴다 (Mikkelsen)
+  let h = relief * input.reach.y * material.relief;
+  let dx = dpdx(w);
+  let dy = dpdy(w);
+  var n = normalize(input.normal);
+  let rx = cross(dy, n);
+  let ry = cross(n, dx);
+  let det = dot(dx, rx);
+  n = normalize(abs(det) * n - sign(det) * (dpdx(h) * rx + dpdy(h) * ry) + n * 1e-9);
+
+  // 비에 젖어 세로로 흘러내린 얼룩, 패인 곳의 그늘, 젖은 가장자리에 비치는 하늘
+  let streak = valueNoise3(vec3f(r.x * 60.0, r.y * 7.0, r.z * 60.0) + input.rest.w * 11.0) * 0.65 + valueNoise3(r * vec3f(170.0, 60.0, 170.0)) * 0.35;
+  let hollow = clamp(0.75 + relief * 130.0, 0.45, 1.25);
+  let view = normalize(frame.cameraPosition - w);
+  let wet = pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 3.0) * (0.3 + 0.7 * streak) * 0.22;
+  let color = meadowLit(material.albedo * (streak * 1.1 + 0.4), n) * hollow + frame.skyColor * wet * max(n.y * 0.5 + 0.5, 0.0);
+
+  // 구름 결이 느리게 어깨를 지난다
+  let drift = fbm2(vec2f(dot(w.xz, vec2f(0.0068, 0.0053)) + material.airTime * 1.5, w.y * 0.011)) - 0.5;
+  let gone = smoothstep(material.fade.x, material.fade.y, input.reach.x + drift * material.wisps);
+  // 발은 풀밭에 고인 물안개에 잠긴다
+  let sunk = smoothstep(-0.005, 0.06, input.reach.x + drift * 0.03);
+  let shown = sunk * max(1.0 - gone, material.reveal * (1.0 - 0.5 * gone));
+  return vec4f(meadowFinish(color, w, 1.0 - material.clarity).rgb, shown);
 }
 `,
 };
@@ -596,6 +714,7 @@ export const MEADOW_TYPES: readonly MaterialType[] = [
   GRASS_MATERIAL,
   POLE_MATERIAL,
   WIRE_MATERIAL,
+  GIANT_DEPTH_MATERIAL,
   GIANT_MATERIAL,
   SKY_TV_MATERIAL,
   SKY_TV_GLOW_MATERIAL,
