@@ -17,6 +17,7 @@ let gpuGraphics: { scene: typeof import('./graphics/gpu/pondGpuScene') } | null 
 /** 비 오는 날 얕은 못 (docs/content/ripplePond.md): 빗줄기 파티클이 물에 닿은 자리마다 물결이 퍼지고, 셰이더가 그 물결로 밑바닥 타일과 맞은편 풍경을 비춘다 */
 export const ripplePondContent: ContentDefinition = {
   id: 'ripple-pond',
+  stages: () => import('./stages').then((m) => m.STAGES),
   async preload() {
     if (!gpuGraphics) gpuGraphics = { scene: await import('./graphics/gpu/pondGpuScene') };
   },

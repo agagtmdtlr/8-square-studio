@@ -1,5 +1,5 @@
-import { assetUrl, type AssetId } from '../../../lib/assets/assetUrl';
-import type { TechPage, TechShot, TechSource } from '../../../lib/techPage';
+import { source, techShots } from '../../../lib/techPage/kit';
+import type { TechPage } from '../../../lib/techPage';
 import gi from '../../../lib/gi/gi.wgsl.ts?raw';
 import assembly from '../../../lib/render/shaderAssembly.ts?raw';
 import bloom from '../../../lib/shading/post/gpu/bloom.ts?raw';
@@ -16,12 +16,9 @@ import rainTypes from '../graphics/gpu/rainTypes.ts?raw';
 import sponzaScene from '../graphics/gpu/sponzaGpuScene.ts?raw';
 import type { SponzaStageId } from '../stages';
 import gpu from './gpu.json';
-import { AMANATIDES, DDGI, HILLAIRE, JARZYNSKI, JIMENEZ, KARIS, LAGARDE, NARKOWICZ, PCF, RAMAMOORTHI, SCHULER, THREE_AGX, WALTER } from './references';
+import { AMANATIDES, DDGI, HILLAIRE, JARZYNSKI, JIMENEZ, KARIS, LAGARDE, NARKOWICZ, PCF, RAMAMOORTHI, SCHULER, THREE_AGX, WALTER } from '../../../lib/techPage/references';
 
-/** 그림은 `tools/tech/capture.mjs`가 같은 단계 주소를 실제로 그려 찍은 것이다 */
-const shot = (stage: SponzaStageId, label: string): TechShot => ({ stage, label, src: assetUrl(`tech/sponza/${stage}` as AssetId) });
-
-const source = (path: string, text: string): TechSource => ({ path, text });
+const shot = techShots<SponzaStageId>('sponza');
 const GI = source('src/lib/gi/gi.wgsl.ts', gi);
 const ASSEMBLY = source('src/lib/render/shaderAssembly.ts', assembly);
 const BLOOM = source('src/lib/shading/post/gpu/bloom.ts', bloom);

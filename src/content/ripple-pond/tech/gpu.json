@@ -1,0 +1,31 @@
+{
+  "resources": {
+    "bone matrices": {"kind":"buffer","usage":["storage"],"bytes":256,"count":1,"uploaded":0,"frameUpload":0},
+    "field particles state": {"kind":"buffer","usage":["storage"],"bytes":704,"count":1,"uploaded":0,"frameUpload":0},
+    "field particles step": {"kind":"buffer","usage":["uniform"],"bytes":208,"count":1,"uploaded":208,"frameUpload":3},
+    "field particles surface": {"kind":"buffer","usage":["storage"],"bytes":352,"count":1,"uploaded":0,"frameUpload":0},
+    "frame uniforms": {"kind":"buffer","usage":["uniform"],"bytes":544,"count":1,"uploaded":544,"frameUpload":4},
+    "material pond water": {"kind":"buffer","usage":["uniform"],"bytes":80,"count":1,"uploaded":80,"frameUpload":4},
+    "material rain streaks": {"kind":"buffer","usage":["uniform"],"bytes":128,"count":1,"uploaded":128,"frameUpload":0},
+    "no backdrop": {"kind":"texture","usage":["sampled"],"format":"rgba8unorm","sizes":["1×1"],"count":1,"uploaded":4,"frameUpload":0},
+    "no shadow": {"kind":"texture","usage":["sampled","target"],"format":"depth32float","sizes":["1×1"],"count":1,"uploaded":0,"frameUpload":0},
+    "no sky occlusion": {"kind":"texture","usage":["sampled","target"],"format":"depth32float","sizes":["1×1"],"count":1,"uploaded":0,"frameUpload":0},
+    "object uniforms": {"kind":"buffer","usage":["uniform"],"bytes":16384,"count":1,"uploaded":16384,"frameUpload":512},
+    "panel shadow uniforms (none)": {"kind":"buffer","usage":["uniform"],"bytes":336,"count":1,"uploaded":336,"frameUpload":0},
+    "pass uniforms (no shadow)": {"kind":"buffer","usage":["uniform"],"bytes":80,"count":1,"uploaded":80,"frameUpload":0},
+    "pond plane indices": {"kind":"buffer","usage":["index"],"bytes":16,"count":1,"uploaded":12,"frameUpload":0},
+    "pond plane vertices": {"kind":"buffer","usage":["vertex"],"bytes":48,"count":1,"uploaded":48,"frameUpload":0},
+    "rain splashes": {"kind":"buffer","usage":["storage"],"bytes":9216,"count":1,"uploaded":0,"frameUpload":0},
+    "rain splashes uniforms": {"kind":"buffer","usage":["uniform"],"bytes":16,"count":1,"uploaded":16,"frameUpload":4},
+    "scene depth": {"kind":"texture","usage":["target"],"format":"depth24plus","sizes":["1600×900"],"samples":4,"count":1,"uploaded":0,"frameUpload":0},
+    "scene msaa color": {"kind":"texture","usage":["target"],"format":"bgra8unorm-srgb","sizes":["1600×900"],"samples":4,"count":1,"uploaded":0,"frameUpload":0},
+    "sky occlusion uniforms (none)": {"kind":"buffer","usage":["uniform"],"bytes":1296,"count":1,"uploaded":1296,"frameUpload":0},
+    "streak quad vertices": {"kind":"buffer","usage":["vertex"],"bytes":80,"count":1,"uploaded":72,"frameUpload":0},
+    "vector field": {"kind":"buffer","usage":["storage"],"bytes":128,"count":1,"uploaded":128,"frameUpload":0}
+  },
+  "passes": [
+    {"label":"rain splashes","kind":"compute","when":"frame","passes":1,"calls":1,"writes":["rain splashes"]},
+    {"label":"particles","kind":"compute","when":"frame","passes":1,"calls":1,"writes":["field particles state","field particles surface"]},
+    {"label":"scene","kind":"render","when":"frame","passes":1,"calls":2,"writes":["scene msaa color","(캔버스)","scene depth"]}
+  ]
+}

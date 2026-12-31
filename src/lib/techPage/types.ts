@@ -58,7 +58,7 @@ export interface TechResource {
 /** CPU에서 GPU로 옮기기까지의 준비 작업 하나 */
 export interface TechPrepare {
   readonly title: string;
-  readonly where: 'CPU' | 'Worker' | 'GPU' | 'CPU → GPU' | 'Worker → GPU';
+  readonly where: 'CPU' | 'Worker' | 'GPU' | 'CPU → GPU' | 'Worker → GPU' | 'GPU → CPU';
   /** 한 번, 바뀔 때, 매 프레임 */
   readonly when: string;
   readonly text: readonly string[];

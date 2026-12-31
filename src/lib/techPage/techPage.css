@@ -62,7 +62,8 @@
 /* 쓰는 곳 목록처럼 긴 칸이 좁은 화면에서 표만 옆으로 밀리게 한다 */
 .tp-table { overflow-x: auto; }
 .tp-table table { width: 100%; margin: 0; }
-.tp-table td { vertical-align: top; }
+.tp-table td { vertical-align: top; overflow-wrap: normal; }
+.tp-table td:last-child { overflow-wrap: anywhere; }
 .tp-table td:first-child { white-space: normal; font-size: 14px; }
 .tp-table td:first-child code { white-space: normal; }
 .tp-table td:nth-child(3), .tp-table td:nth-child(4) { min-width: 6em; }

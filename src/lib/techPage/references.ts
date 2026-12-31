@@ -1,8 +1,9 @@
-import type { TechReference } from '../../../lib/techPage';
+import type { TechReference } from './types';
+
+// 기술 페이지들이 함께 쓰는 자료. `used`(참고한 기록이 있다)인지 `related`인지는 작품마다 고른다 (docs/content/tech.md "참고 자료").
 
 // 링크는 2026-12-31에 하나씩 열어 제목과 내용을 확인했다.
 
-/** 코드 주석·문서·커밋에 참고한 기록이 있는 자료 */
 export const HILLAIRE: TechReference = {
   title: 'A Scalable and Production Ready Sky and Atmosphere Rendering Technique',
   by: 'Sébastien Hillaire, EGSR 2020',
@@ -19,7 +20,7 @@ export const NARKOWICZ: TechReference = {
   title: 'ACES Filmic Tone Mapping Curve',
   by: 'Krzysztof Narkowicz, 2016',
   url: 'https://knarkowicz.wordpress.com/2016/01/06/aces-filmic-tone-mapping-curve/',
-  about: '1~7단계 그림에 쓴 Tone Mapping 곡선',
+  about: 'Tone Mapping 곡선 (ACES 근사식)',
 };
 export const THREE_AGX: TechReference = {
   title: 'ToneMappingFunctions.js (agxToneMapping)',
@@ -28,7 +29,6 @@ export const THREE_AGX: TechReference = {
   about: 'AgX Tone Mapping의 행렬과 곡선',
 };
 
-/** 같은 기법을 다룬 자료. 참고했다는 기록은 없다 */
 export const PCF: TechReference = {
   title: 'GPU Gems, Chapter 11. Shadow Map Antialiasing',
   by: 'Michael Bunnell, Fabio Pellacini, NVIDIA',
@@ -81,5 +81,59 @@ export const JARZYNSKI: TechReference = {
   title: 'Hash Functions for GPU Rendering (PDF)',
   by: 'Mark Jarzynski, Marc Olano, JCGT 2020',
   url: 'https://jcgt.org/published/0009/03/02/paper.pdf',
-  about: '빗방울 자리를 정하는 pcg3d Hash',
+  about: 'pcg3d를 비롯한 GPU용 Hash',
+};
+export const EFFECTIVE_WATER: TechReference = {
+  title: 'GPU Gems, Chapter 1. Effective Water Simulation from Physical Models',
+  by: 'Mark Finch, NVIDIA',
+  url: 'https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-1-effective-water-simulation-physical-models',
+  about: '물결의 식을 더하고 직접 미분해 Normal을 얻는 방법',
+};
+export const IQ_FBM: TechReference = {
+  title: 'fBM',
+  by: 'Inigo Quilez, 2019',
+  url: 'https://iquilezles.org/articles/fbm/',
+  about: '크기가 다른 Noise를 겹치는 Fractional Brownian Motion',
+};
+export const SCHLICK: TechReference = {
+  title: 'An Inexpensive BRDF Model for Physically-based Rendering',
+  by: 'Christophe Schlick, Computer Graphics Forum 1994',
+  url: 'https://diglib.eg.org/handle/10.2312/6905',
+  about: 'Fresnel을 거듭제곱 하나로 줄인 근사식',
+};
+export const PBD: TechReference = {
+  title: 'Position Based Dynamics (PDF)',
+  by: 'Müller, Heidelberger, Hennix, Ratcliff, VRIPHYS 2006',
+  url: 'https://matthias-research.github.io/pages/publications/posBasedDyn.pdf',
+  about: '속도 대신 위치를 고쳐 제약을 푸는 시뮬레이션',
+};
+export const VIVACE: TechReference = {
+  title: 'Vivace: a practical Gauss-Seidel method for stable soft body dynamics',
+  by: 'Fratarcangeli, Tibaldo, Pellacini, SIGGRAPH Asia 2016',
+  url: 'https://research.chalmers.se/publication/507089',
+  about: 'Graph Coloring으로 제약을 갈라 GPU에서 병렬로 푸는 방법',
+};
+export const TEN_MINUTE: TechReference = {
+  title: 'Ten Minute Physics',
+  by: 'Matthias Müller',
+  url: 'https://matthias-research.github.io/pages/tenMinutePhysics/index.html',
+  about: 'Spatial Hash와 천의 자기 충돌 강의와 코드',
+};
+export const MIKKELSEN: TechReference = {
+  title: 'Bump Mapping Unparametrized Surfaces on the GPU (PDF)',
+  by: 'Morten S. Mikkelsen, 2010',
+  url: 'https://mmikk.github.io/papers3d/mm_sfgrad_bump.pdf',
+  about: '높이의 화면 미분만으로 Normal을 구기는 방법',
+};
+export const BELCOUR: TechReference = {
+  title: 'A Practical Extension to Microfacet Theory for the Modeling of Varying Iridescence',
+  by: 'Laurent Belcour, Pascal Barla, SIGGRAPH 2017',
+  url: 'https://belcour.github.io/blog/research/publication/2017/05/01/brdf-thin-film.html',
+  about: '얇은 막의 간섭을 물리로 계산하는 Iridescence',
+};
+export const CHAPMAN: TechReference = {
+  title: 'Screen Space Lens Flare',
+  by: 'John Chapman, 2017',
+  url: 'https://john-chapman.github.io/2017/11/05/pseudo-lens-flare.html',
+  about: '화면을 뒤집어 읽어 만드는 Ghost와 Halo',
 };

@@ -2,5 +2,7 @@ import type { TechPage } from '../lib/techPage';
 
 /** 기술 페이지 등록부 (`?tech=<콘텐츠 id>`, docs/content/tech.md). 연 페이지의 자료만 내려받는다 */
 export const TECH_PAGES: Readonly<Record<string, () => Promise<TechPage>>> = {
+  holo: () => import('./holo/tech').then((m) => m.holoTech),
+  'ripple-pond': () => import('./ripple-pond/tech').then((m) => m.ripplePondTech),
   sponza: () => import('./sponza/tech').then((m) => m.sponzaTech),
 };

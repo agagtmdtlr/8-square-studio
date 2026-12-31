@@ -1,0 +1,297 @@
+import type { TechPage } from '../../../lib/techPage';
+import { source, techShots } from '../../../lib/techPage/kit';
+import { EFFECTIVE_WATER, IQ_FBM, JARZYNSKI, SCHLICK } from '../../../lib/techPage/references';
+import particles from '../../../lib/particles/particles.wgsl.ts?raw';
+import streak from '../../../lib/particles/streakMaterial.ts?raw';
+import scene from '../graphics/gpu/pondGpuScene.ts?raw';
+import material from '../graphics/gpu/pondMaterial.ts?raw';
+import splashes from '../graphics/gpu/rainSplashes.ts?raw';
+import type { STAGES } from '../stages';
+import gpu from './gpu.json';
+
+const shot = techShots<keyof typeof STAGES.stages>('ripple-pond');
+const POND = source('src/content/ripple-pond/graphics/gpu/pondMaterial.ts', material);
+const SPLASHES = source('src/content/ripple-pond/graphics/gpu/rainSplashes.ts', splashes);
+const SCENE = source('src/content/ripple-pond/graphics/gpu/pondGpuScene.ts', scene);
+const PARTICLES = source('src/lib/particles/particles.wgsl.ts', particles);
+const STREAK = source('src/lib/particles/streakMaterial.ts', streak);
+const tex = String.raw;
+
+const rain = shot('rain', '빗줄기');
+const height = shot('height', '물결 높이');
+const normal = shot('normal', 'Normal');
+const still = shot('still', '잔잔한 물');
+const below = shot('below', 'Refraction');
+const above = shot('above', 'Reflection');
+const mixed = shot('mixed', 'Fresnel로 섞기');
+const final = shot('final', '완성 화면');
+
+const MATERIAL = { label: 'material pond water', use: 'read', holds: '물 깊이, 타일 크기, 색, 물결의 시계' } as const;
+const TARGET = { label: 'scene msaa color', use: 'write', holds: '픽셀마다 표본 네 개. 끝나면 평균해 캔버스에 쓴다 (Resolve)' } as const;
+const SPLASH_READ = { label: 'rain splashes', use: 'read', holds: '물에 닿은 자리와 시각. 픽셀마다 576칸을 모두 훑는다' } as const;
+
+export const ripplePondTech: TechPage = {
+  content: 'ripple-pond',
+  title: '번지는 빗방울',
+  intro: [
+    '물은 정점 네 개짜리 판 하나입니다. 텍스처도 모델도 없이, 물결과 바닥 타일과 물에 비친 벽을 모두 Fragment Shader의 식으로 만듭니다.',
+    '빗방울만 진짜로 떨어집니다. GPU 파티클이 물에 닿은 자리를 버퍼에 남기면, 물의 셰이더가 그 자리마다 물결을 펼칩니다.',
+  ],
+  cover: final,
+  gpu,
+  prepare: [
+    {
+      title: '파티클이 탈 흐름을 만든다',
+      where: 'CPU → GPU',
+      when: '한 번',
+      text: ['빗방울은 Vector Field를 따라 움직이는 파티클입니다. 비는 어디서나 아래로 떨어지므로 2×2×2칸이면 충분하고, 모든 칸에 (0, −1, 0)을 넣습니다. 여덟 칸 × vec4f 16 B라 128 B입니다.'],
+      fills: ['vector field'],
+      code: [{ source: SCENE, from: 'const field = new VectorField(', to: 'warmup: 40,', note: '비가 내리는 상자와 파티클의 설정입니다 (TypeScript).' }],
+    },
+    {
+      title: 'GPU만 쓰는 버퍼는 빈 채로 만든다',
+      where: 'GPU',
+      when: '한 번',
+      text: [
+        '파티클의 위치와 속도, 물에 닿은 자리는 CPU가 올리지 않습니다. 0으로 찬 Storage Buffer를 만들면 첫 Compute Pass가 수명이 0인 파티클을 새로 태어나게 합니다. 화면이 열렸을 때 이미 비가 오고 있도록 처음에 40걸음을 미리 돌립니다.',
+      ],
+      fills: ['field particles state', 'field particles surface', 'rain splashes'],
+    },
+    {
+      title: '판과 띠를 올린다',
+      where: 'CPU → GPU',
+      when: '한 번',
+      text: ['물이 될 400 m 판(정점 4개)과 빗줄기 하나를 그릴 사각형(정점 6개)입니다. 빗줄기마다 정점을 만들지 않고 같은 사각형을 파티클 수만큼 Instancing합니다.'],
+      fills: ['pond plane vertices', 'pond plane indices', 'streak quad vertices'],
+    },
+    {
+      title: '시각과 카메라를 쓴다',
+      where: 'CPU → GPU',
+      when: '매 프레임',
+      text: ['CPU가 프레임마다 보내는 것은 흐른 시간과 물결의 시계, 카메라뿐입니다. 빗방울의 자리는 GPU에서 GPU로만 흐르고 CPU로 돌아오지 않습니다.'],
+      fills: ['field particles step', 'rain splashes uniforms', 'material pond water', 'frame uniforms'],
+    },
+  ],
+  stages: [
+    {
+      id: 'rain',
+      title: 'Compute Particle로 떨어지는 비',
+      text: ['Compute Shader가 빗방울을 한 걸음 옮기고, 정점 셰이더가 그 버퍼를 바로 읽어 카메라를 보는 띠로 그립니다.', '배경만 있는 화면에 빗줄기 스물두 개를 그린 것입니다. 한순간에 보이는 것은 몇 개뿐입니다.'],
+      after: rain,
+      why: [
+        {
+          title: '왜 속도를 지수로 따라가게 하나',
+          formula: [tex`\mathbf{v} \leftarrow \mathbf{w} + (\mathbf{v} - \mathbf{w}) \, e^{-\Delta t / \tau}`, tex`\mathbf{x} \leftarrow \mathbf{x} + \mathbf{v} \, \Delta t`],
+          symbols: [
+            { tex: tex`\mathbf{w}`, code: 'wish', means: '그 자리의 Vector Field가 바라는 속도' },
+            { tex: tex`\tau`, code: 'stepData.response', means: '따라가는 데 걸리는 시간. 비는 0.05초' },
+            { tex: tex`\Delta t`, code: 'dt', means: '한 걸음의 시간' },
+          ],
+          text: [
+            '속도와 바라는 속도의 차이가 시간에 비례해 줄어든다는 미분방정식의 정확한 해입니다. 차이에 상수를 곱해 더하는 방식은 Δt가 길어지면 목표를 지나쳐 떨지만, 지수는 0과 1 사이에 머물러 프레임이 느려져도 안정적입니다.',
+          ],
+        },
+        {
+          title: '왜 가는 띠를 어둡게 하나',
+          formula: [tex`w = \max(w_0, \, w_{\text{pixel}}) , \quad C = C_0 \, \frac{w_0}{w}`],
+          symbols: [
+            { tex: 'w_0', code: 'material.width', means: '빗줄기의 폭 1.2cm' },
+            { tex: tex`w_{\text{pixel}}`, code: 'pixel', means: '이 거리에서 한 픽셀이 덮는 폭' },
+          ],
+          text: ['먼 빗줄기는 한 픽셀보다 가늘어, 그대로 그리면 픽셀 중심에 걸릴 때만 보여 깜박입니다. 폭을 한 픽셀로 넓히고 넓힌 만큼 어둡게 하면 화면에 더하는 빛의 총량이 그대로라 깜박임 없이 옅어집니다.'],
+        },
+      ],
+      resources: [
+        { label: 'field particles step', use: 'read', holds: '걸음의 시간, 비가 내리는 상자, 파티클 수 (Compute)' },
+        { label: 'vector field', use: 'read', holds: '칸마다 흐름의 방향 (Compute)' },
+        { label: 'field particles state', use: 'both', holds: '파티클마다 위치·나이, 속도·수명 (32 B). Compute가 고치고 정점 셰이더가 읽는다' },
+        { label: 'streak quad vertices', use: 'read', holds: '띠 하나의 사각형' },
+        { label: 'material rain streaks', use: 'read', holds: '띠의 폭과 길이, 색' },
+        TARGET,
+      ],
+      code: [
+        { source: PARTICLES, from: 'let middle = p.position', to: 'p.age = age;', note: 'Compute Shader: 파티클 한 걸음입니다.' },
+        { source: STREAK, from: 'let pixel = 2.0', to: 'let world = head.xyz', note: 'Vertex Shader: 지나온 쪽으로 늘인 띠를 카메라 쪽으로 세웁니다.' },
+        { source: STREAK, from: 'out.color = mix(', to: 'out.color = mix(', note: 'Vertex Shader: 넓힌 만큼 어둡게 합니다.' },
+      ],
+    },
+    {
+      id: 'height',
+      title: '물결 높이',
+      text: ['물에 닿은 빗방울마다 고리가 퍼집니다. 회색이 잔잔한 물 높이이고, 밝은 곳은 솟고 어두운 곳은 꺼진 곳입니다.', '정점은 움직이지 않습니다. 물결은 판 위에서 높이를 계산한 값일 뿐입니다.'],
+      before: rain,
+      after: height,
+      why: [
+        {
+          title: '고리 하나는 어떤 식인가',
+          formula: [tex`h = a \, S(b) \, e^{-3.2 \, b} \sin(f \, b) , \quad b = \frac{t \, R}{T} - d`],
+          symbols: [
+            { tex: 'b', code: 'behind', means: '퍼져 나가는 맨 앞에서 안쪽으로 들어온 거리' },
+            { tex: 'd', code: 'dist', means: '빗방울이 닿은 자리까지의 거리' },
+            { tex: 'R, T', code: 'reach / life', means: '고리가 퍼지는 거리와 남는 시간' },
+            { tex: 'S', code: 'sm', means: '맨 앞 1.2cm를 부드럽게 켜는 Smoothstep' },
+            { tex: 'f', code: 'freq', means: '물결의 촘촘함. 작은 방울일수록 촘촘하다' },
+            { tex: 'a', code: 'let a', means: '높이. 시간이 지나면 (1 − t/T)²으로 잦아든다' },
+          ],
+          text: [
+            'b가 0인 원이 일정한 빠르기로 커지고, 그 바깥은 아직 물결이 닿지 않아 0입니다. 안쪽으로 갈수록 지수로 약해져, 맨 앞의 몇 줄만 또렷한 고리가 됩니다.',
+            '물의 파동방정식을 푼 것이 아니라 고리의 모양을 흉내 낸 식입니다. 대신 지난 프레임의 물 높이를 저장할 격자가 필요 없고, 400 m 판 어디에서나 픽셀 단위로 또렷합니다. 물결끼리는 그냥 더해지므로 만나는 곳의 무늬는 저절로 생깁니다.',
+          ],
+        },
+        {
+          title: '왜 닿은 자리를 버퍼의 정해진 칸에 쓰나',
+          formula: [tex`\text{slot} = i + 96 \, g , \quad g = \left\lfloor \frac{t}{0.3} \right\rfloor \, \text{mod} \, 6`],
+          symbols: [
+            { tex: 'i', code: 'id.x', means: '파티클 번호 (최대 96)' },
+            { tex: 'g', code: 'splashData.generation', means: '0.3초마다 넘어가는 줄 번호 (여섯 줄)' },
+          ],
+          text: ['파티클 하나는 0.3초 안에 두 번 떨어지지 못하므로 같은 칸을 두 파티클이 다투지 않습니다. 그래서 Atomic 카운터 없이 병렬로 쓸 수 있고, 한 칸은 1.8초 뒤에야 덮입니다. 가장 큰 방울의 물결은 그보다 조금 오래 남지만 끝에서는 이미 거의 사라진 뒤입니다.'],
+        },
+      ],
+      resources: [
+        { label: 'field particles state', use: 'read', holds: '물 높이 아래로 내려온 파티클을 찾는다 (Compute)' },
+        { label: 'rain splashes uniforms', use: 'read', holds: '파티클 수, 시각, 줄 번호, 물 높이 (Compute)' },
+        { label: 'rain splashes', use: 'both', holds: '칸마다 닿은 x, z, 시각 (vec4f). Compute가 쓰고 Fragment Shader가 읽는다' },
+        MATERIAL,
+        TARGET,
+      ],
+      code: [
+        { source: SPLASHES, fn: 'main', note: 'Compute Shader: 물에 닿은 파티클의 자리와 시각을 적습니다.' },
+        { source: POND, fn: 'rwSplashes', note: 'Fragment Shader: 닿은 자리마다 고리를 더하고 기울기도 함께 구합니다.' },
+      ],
+      related: [EFFECTIVE_WATER],
+    },
+    {
+      id: 'normal',
+      title: '기울기에서 Normal로',
+      text: ['높이는 보이지 않아도 기울기는 보입니다. 물결의 기울기만큼 Normal을 눕히면 평평한 판이 출렁이는 물처럼 빛을 꺾습니다.', '색은 Normal의 방향입니다. 파란 곳은 곧장 위를 보고, 고리에서만 기울어집니다.'],
+      before: height,
+      after: normal,
+      why: [
+        {
+          title: '왜 식을 직접 미분하나',
+          formula: [tex`\nabla h = -\frac{\partial h}{\partial b} \, \frac{\mathbf{p} - \mathbf{s}}{d} , \quad \mathbf{n} = \frac{(-h_x, \, 1, \, -h_z)}{|(-h_x, \, 1, \, -h_z)|}`],
+          symbols: [
+            { tex: tex`\frac{\partial h}{\partial b}`, code: 'let dh', means: '고리 단면의 기울기. 곱의 미분으로 구한다' },
+            { tex: tex`\mathbf{p} - \mathbf{s}`, code: 'delta', means: '닿은 자리에서 이 픽셀로 가는 벡터' },
+          ],
+          text: ['높이를 이웃 자리에서 세 번 구해 빼도 기울기가 나오지만, 576칸을 세 번 훑어야 하고 간격에 따라 뭉개집니다. 식을 미분해 두면 한 번에 정확한 값이 나옵니다. b는 바깥으로 갈수록 줄어드니 부호가 음수입니다.'],
+        },
+        {
+          title: '왜 먼 곳의 물결을 지우나',
+          formula: [tex`\text{fade} = 1 - \text{smoothstep} \left( 0.15, \, 0.55, \, \frac{54}{2 \pi} \, |\text{fwidth}(\mathbf{p})| \right)`],
+          symbols: [{ tex: tex`|\text{fwidth}(\mathbf{p})|`, code: 'fp', means: '이 픽셀이 덮는 물 위의 거리' }],
+          text: ['괄호 안은 한 픽셀에 물결이 몇 번 들어가는가입니다. 0.5번을 넘으면 픽셀 하나로는 파도를 나타낼 수 없어 엉뚱한 무늬가 생깁니다(Nyquist). 그 전에 높이를 0으로 줄이면 멀리서는 잔잔한 물로 이어집니다.'],
+        },
+      ],
+      resources: [SPLASH_READ, MATERIAL, { label: 'frame uniforms', use: 'read', holds: '카메라 위치와 행렬' }, TARGET],
+      code: [
+        { source: POND, from: 'let wave = sin(freq * behind);', to: 'out += vec3f(', note: '높이와 기울기를 함께 더합니다.' },
+        { source: POND, from: 'let delta = p - s.xy;', to: 'let dist =', note: '닿은 자리에서 이 픽셀까지입니다.' },
+        { source: POND, from: 'let fp = length(', to: 'let n = normalize(', note: '먼 물결을 줄이고 Normal을 만듭니다.' },
+      ],
+      related: [EFFECTIVE_WATER],
+    },
+    {
+      id: 'below',
+      title: 'Refraction: 물 밑의 타일',
+      text: ['시선을 물에서 꺾어 35cm 아래 바닥에 닿는 자리를 구하고, 그 자리의 타일을 그립니다.', '물결이 있으면 꺾이는 방향이 픽셀마다 달라 곧은 줄눈이 구불구불해집니다.'],
+      before: still,
+      after: below,
+      why: [
+        {
+          title: '바닥의 어느 자리가 보이나',
+          formula: [tex`\eta_1 \sin \theta_1 = \eta_2 \sin \theta_2 , \quad \mathbf{q} = \mathbf{p} + \mathbf{r} \, \frac{D}{-r_y}`],
+          symbols: [
+            { tex: tex`\mathbf{r}`, code: 'refr', means: '물속으로 꺾인 시선. 0.75는 공기와 물의 굴절률 비 1/1.33이다' },
+            { tex: 'D', code: 'material.depth', means: '물 깊이' },
+            { tex: tex`\mathbf{q}`, code: 'floorHit', means: '바닥에 닿는 자리' },
+          ],
+          text: ['Snell의 법칙으로 꺾은 시선을 깊이 D만큼 내려가도록 늘입니다. 바닥이 평평해서 교점이 나눗셈 한 번으로 나오고, 화면을 따로 그려 둘 필요가 없습니다. Normal이 조금만 기울어도 닿는 자리가 깊이에 비례해 밀려, 물이 깊을수록 더 일렁입니다.'],
+        },
+        {
+          title: '타일은 어떻게 텍스처 없이 나오나',
+          text: ['바닥 좌표를 타일 크기로 나눠, 정수 부분은 타일의 번호로, 소수 부분은 타일 안의 자리로 씁니다. 번호를 Hash에 넣으면 타일마다 다른 색이 나오고, 가장자리에 가까우면 어두운 줄눈이 됩니다. 이끼의 얼룩은 크기가 다른 Noise를 겹친 fBm입니다.'],
+        },
+      ],
+      resources: [MATERIAL, SPLASH_READ, { label: 'pond plane vertices', use: 'read', holds: '물 판의 네 꼭짓점' }, TARGET],
+      code: [
+        { source: POND, from: 'let refr = refract(', to: 'below *= vec3f(', note: '꺾인 시선이 바닥에 닿는 자리를 구합니다.' },
+        { source: POND, fn: 'rwFloor', note: '타일 바닥입니다.' },
+        { source: POND, fn: 'rwHash', note: '타일 번호를 고르지 않은 수 세 개로 바꿉니다.' },
+      ],
+      related: [IQ_FBM, JARZYNSKI],
+    },
+    {
+      id: 'above',
+      title: 'Reflection: 맞은편 벽과 나무',
+      text: ['반사한 시선이 14 m 앞의 벽에 닿는 자리를 구해 흰 타일과 나무를 그립니다. 이 벽은 장면에 없고 물에 비친 모습으로만 있습니다.'],
+      before: below,
+      after: above,
+      why: [
+        {
+          title: '왜 벽을 모델로 만들지 않았나',
+          formula: [tex`\mathbf{r} = \mathbf{v} - 2 (\mathbf{v} \cdot \mathbf{n}) \, \mathbf{n} , \quad t = \frac{z_{\text{wall}} - p_z}{r_z}`],
+          symbols: [
+            { tex: tex`\mathbf{r}`, code: 'let refl', means: '물에서 튕긴 시선' },
+            { tex: 't', code: 'let t', means: '벽까지의 거리' },
+          ],
+          text: ['비치는 것이 벽 하나라면 광선과 평면의 교점만 구하면 됩니다. 반사용으로 장면을 한 번 더 그리거나 Cube Map을 만들 필요가 없고, 물결마다 다른 방향으로 튕긴 시선도 정확한 자리를 읽습니다. 고개를 들어도 벽은 보이지 않는다는 것이 이 방법의 한계입니다.'],
+        },
+      ],
+      resources: [MATERIAL, SPLASH_READ, { label: 'frame uniforms', use: 'read', holds: '카메라 위치, 나무를 흔드는 시각' }, TARGET],
+      code: [
+        { source: POND, fn: 'rwSurroundings', note: '튕긴 시선이 만나는 벽, 나무, 하늘입니다.' },
+        { source: POND, from: 'let refl = reflect(', to: 'let above =', note: '물결의 Normal로 시선을 튕깁니다.' },
+      ],
+    },
+    {
+      id: 'fresnel',
+      title: 'Fresnel',
+      text: ['곧장 내려다보는 앞쪽은 바닥이, 비스듬히 보는 먼 쪽은 비친 벽이 보이도록 두 그림을 섞습니다.'],
+      before: above,
+      after: mixed,
+      buffers: [shot('fresnel', 'Reflection의 비율 (흴수록 많이 비친다)')],
+      why: [
+        {
+          title: '왜 5제곱이 아니라 1.7제곱인가',
+          formula: [tex`F = F_0 + (1 - F_0)(1 - \cos \theta)^{1.7} , \quad F_0 = 0.03`],
+          symbols: [
+            { tex: tex`\cos \theta`, code: 'let c', means: 'Normal과 시선이 이루는 각의 Cosine' },
+            { tex: 'F', code: 'fresnel', means: '반사의 비율' },
+          ],
+          text: ['Schlick 근사식의 꼴이고, 원래 지수는 5입니다. 실제 물에서는 거의 눕혀 볼 때만 반사가 강해집니다. 여기서는 지수를 1.7로 낮춰 45도쯤 내려다보는 시작 시점에서도 벽과 나무가 비치게 했습니다. 실제보다 거울에 가까운, 일부러 고른 값입니다.'],
+        },
+      ],
+      resources: [MATERIAL, SPLASH_READ, TARGET],
+      code: [{ source: POND, from: 'let c = clamp(dot(n, -v)', to: 'var color = mix(', note: '보는 각으로 두 그림을 섞습니다.' }],
+      related: [SCHLICK],
+    },
+    {
+      id: 'final',
+      title: 'Glint와 빗줄기',
+      text: ['물결의 비탈이 하늘의 밝은 쪽을 비추는 자리에 흰 반짝임을 더하고, 빗줄기를 더하기로 겹칩니다. 고리의 테두리가 또렷해집니다.'],
+      before: mixed,
+      after: final,
+      why: [
+        {
+          title: '왜 기울어진 곳에서만 반짝이게 하나',
+          formula: [tex`G = \max(\mathbf{r} \cdot \mathbf{s}, 0)^{24} \, \text{smoothstep}(0.03, \, 0.3, \, |\nabla h|)`],
+          symbols: [
+            { tex: tex`\mathbf{s}`, code: 'let sun', means: '밝은 하늘이 있는 방향' },
+            { tex: tex`|\nabla h|`, code: 'length(slope)', means: '물결의 기울기' },
+          ],
+          text: ['앞의 거듭제곱은 튕긴 시선이 밝은 쪽을 향할수록 급하게 커지는 Phong Specular입니다. 그것만 쓰면 잔잔한 물에도 넓은 얼룩이 생깁니다. 비 오는 흐린 하늘에는 해가 없으니, 기울기를 곱해 물결의 마루에만 남깁니다. 물리가 아니라 고리를 읽히게 하려는 연출입니다.'],
+        },
+      ],
+      resources: [
+        MATERIAL,
+        { label: 'field particles state', use: 'read', holds: '빗줄기의 자리와 속도 (Vertex Shader)' },
+        { label: 'scene depth', use: 'both', holds: '빗줄기가 물 아래로 비치지 않게 하는 Depth Test' },
+        TARGET,
+      ],
+      code: [{ source: POND, from: 'let sun = normalize(', to: 'color += vec3f(', note: '물결 마루의 반짝임입니다.' }],
+    },
+  ],
+  credits: [],
+};

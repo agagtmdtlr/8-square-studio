@@ -115,8 +115,10 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   let fp = length(fwidth(p.xz));
   let fade = smoothstep(0.55, 0.15, fp * 54.0 / 6.28);
   let hg = rwSplashes(p.xz, fade);
+  if (VIEW_HEIGHT) { return vec4f(outputFromLinear(vec3f(0.18 + hg.x * 18.0)), 1.0); }
   let slope = vec2f(hg.y, hg.z) * material.strength;
   let n = normalize(vec3f(-slope.x, 1.0, -slope.y));
+  if (VIEW_NORMAL) { return vec4f(outputFromLinear(srgbToLinear(n.xzy * vec3f(0.5, -0.5, 0.5) + 0.5)), 1.0); }
   let v = normalize(p - frame.cameraPosition);
 
   // 굴절: 물 밑 타일
@@ -124,13 +126,17 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   let floorHit = p + refr * (material.depth / max(-refr.y, 0.05));
   var below = rwFloor(floorHit.xz);
   below *= vec3f(0.85, 1.0, 0.8) * material.brightness;
+  if (VIEW_BELOW) { return vec4f(outputFromLinear(below), 1.0); }
   // 반사: 맞은편 벽과 나무
   let refl = reflect(v, n);
   let above = rwSurroundings(p, refl);
+  if (VIEW_ABOVE) { return vec4f(outputFromLinear(above), 1.0); }
 
   let c = clamp(dot(n, -v), 0.0, 1.0);
   let fresnel = clamp(0.03 + 0.97 * pow(1.0 - c, 1.7), 0.0, 1.0) * material.reflection;
+  if (VIEW_FRESNEL) { return vec4f(outputFromLinear(vec3f(fresnel)), 1.0); }
   var color = mix(below, above, fresnel);
+  if (VIEW_MIXED) { return vec4f(outputFromLinear(color), 1.0); }
   // 물결 마루에 비치는 밝은 하늘빛 (물결이 있는 곳에만)
   let sun = normalize(vec3f(0.15, 0.8, -0.55));
   let glint = pow(max(dot(refl, sun), 0.0), 24.0) * smoothstep(0.03, 0.3, length(slope));
@@ -158,6 +164,8 @@ export const POND_MATERIAL: MaterialType = {
     { name: 'leaf', type: 'vec3f', default: [0.03, 0.2, 0.03] },
   ],
   buffers: ['splashes'],
+  /** 기술 페이지의 단계 보기 (`stages.ts`) */
+  defines: ['VIEW_HEIGHT', 'VIEW_NORMAL', 'VIEW_BELOW', 'VIEW_ABOVE', 'VIEW_FRESNEL', 'VIEW_MIXED'],
   vertex: ['position'],
   shader: SHADER,
 };

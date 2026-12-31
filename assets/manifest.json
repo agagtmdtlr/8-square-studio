@@ -312,6 +312,96 @@
       "bytes": 7128,
       "kind": "texture"
     },
+    "tech/holo/film": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/holo/final": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/holo/flare": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/holo/flat": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/holo/lit": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/holo/normal": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/holo/reflect": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/holo/shape": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/holo/sparkle": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/ripple-pond/above": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/ripple-pond/below": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/ripple-pond/final": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/ripple-pond/fresnel": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/ripple-pond/height": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/ripple-pond/mixed": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/ripple-pond/normal": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/ripple-pond/rain": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/ripple-pond/still": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
     "tech/sponza/base": {
       "draft": true,
       "kind": "texture",

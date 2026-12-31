@@ -29,6 +29,9 @@ export interface StageSet {
   readonly stages: Readonly<Record<string, StageView>>;
 }
 
+/** 단계 이름을 타입에 남긴다 (`keyof typeof STAGES.stages`) */
+export const defineStages = <Name extends string>(tuning: Tuning, stages: Readonly<Record<Name, StageView>>): { readonly tuning: Tuning; readonly stages: Readonly<Record<Name, StageView>> } => ({ tuning, stages });
+
 const query = (): string => (typeof location === 'undefined' ? '' : location.search);
 
 /** 주소의 `?stage=` 이름. 없으면 `null` */
