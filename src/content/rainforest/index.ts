@@ -44,10 +44,19 @@ export function clampCamera(camera: FlyCamera): void {
   camera.position = [c(camera.position[0], LIMITS.x), c(camera.position[1], LIMITS.y), c(camera.position[2], LIMITS.z)];
 }
 
+/** 이보다 납작한 화면(21:9 너머)은 가로로 더 넓게 보지 않고 세로 시야를 줄인다. 숲의 오른쪽 끝이 드러나지 않게 한다 */
+export const WIDEST = 2.4;
+
+/** 세로 시야각 (도) */
+export function forestFov(aspect: number, zoom = 0): number {
+  const half = Math.tan((TUNED.environment.fovDegrees * (1 - 0.68 * zoom) * Math.PI) / 360);
+  return (Math.atan(half * Math.min(1, WIDEST / aspect)) * 360) / Math.PI;
+}
+
 /** 이번 프레임의 카메라와 배경 */
-export function forestView(camera: FlyCamera, alpha: number, zoom = 0): FrameView {
+export function forestView(camera: FlyCamera, alpha: number, zoom = 0, aspect = 1.6): FrameView {
   return {
-    camera: camera.view(alpha, TUNED.environment.fovDegrees * (1 - 0.68 * zoom), 500),
+    camera: camera.view(alpha, forestFov(aspect, zoom), 500),
     environment: { lightDirection: [0, 1, 0], lightColor: [1, 1, 1], skyColor: [0.7, 0.75, 0.8], groundColor: [0.1, 0.2, 0.1], background: [0.7, 0.75, 0.8] },
   };
 }
@@ -96,6 +105,7 @@ class RainforestContent implements ContentInstance {
 
   render(alpha: number): FrameView {
     this.scene.sync();
-    return forestView(this.camera, alpha, this.zoom);
+    const { clientWidth, clientHeight } = this.ctx.canvas;
+    return forestView(this.camera, alpha, this.zoom, clientWidth / Math.max(1, clientHeight));
   }
 }
