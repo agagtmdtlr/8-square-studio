@@ -42,6 +42,11 @@ fn landGust(p: vec2f, seed: f32) -> f32 {
   return smoothstep(0.1, 1.3, wave) * material.windStrength;
 }
 
+// 단계 보기의 돌풍 색: 잔잔하면 짙은 남색, 세면 노랑
+fn gustView(gust: f32) -> vec3f {
+  return mix(vec3f(0.1, 0.12, 0.3), vec3f(1.0, 0.86, 0.3), clamp(gust, 0.0, 1.0));
+}
+
 // 가까운 텔레비전 화면이 비추는 빛 (선형)
 fn landTvLight(p: vec3f, n: vec3f) -> vec3f {
   var sum = vec3f(0.0);
@@ -117,6 +122,15 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   // 풀 포기의 얼룩: 가까이는 잘게, 멀리는 크게 (픽셀보다 잘면 지운다)
   let fine = (fbm2(p * 1.7) - 0.47) * (1.0 - smoothstep(30.0, 110.0, dist));
   let coarse = (fbm2(p * vec2f(0.16, 0.21)) - 0.47) * (1.0 - smoothstep(300.0, 900.0, dist));
+  if (VIEW_NORMAL) {
+    return vec4f(outputFromSrgb(n * 0.5 + 0.5), 1.0);
+  }
+  if (VIEW_GUST) {
+    return vec4f(outputFromSrgb(gustView(landGust(p, 0.5))), 1.0);
+  }
+  if (VIEW_RING) {
+    return vec4f(outputFromSrgb(vec3f(0.12)), 1.0);
+  }
   let color = landColor(p, n, landTvLight(input.world, n)) * (1.0 + fine * 1.1 + coarse * 1.0) * giantShade(input.world);
   return meadowFinish(color, input.world, 1.0);
 }
@@ -281,6 +295,13 @@ fn vs(v: VertexIn) -> VertexOut {
 
 @fragment
 fn fs(input: VertexOut) -> @location(0) vec4f {
+  if (VIEW_RING) {
+    let ring = select(select(vec3f(0.35, 0.6, 1.0), vec3f(1.0, 0.8, 0.3), material.spacing < 0.5), vec3f(1.0, 0.45, 0.35), material.spacing < 0.1);
+    return vec4f(outputFromSrgb(ring * (0.35 + 0.65 * input.t) * (0.6 + 0.4 * input.seed)), 1.0);
+  }
+  if (VIEW_GUST) {
+    return vec4f(outputFromSrgb(gustView(input.gust) * (0.4 + 0.6 * input.t)), 1.0);
+  }
   var green = mix(material.rootColor, material.tipColor, pow(smoothstep(0.0, 1.0, input.t), 1.5));
   green = green * (input.seed * 0.5 + 0.75) * input.tint;
   let flowerColor = select(FLOWER_PALE, FLOWER_ASH, input.kind > 2.75);

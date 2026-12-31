@@ -3,7 +3,7 @@ import { GIANT_JOINTS } from '../../objects/giantBody';
 import { GIANT_GAIT, GIANTS } from '../../objects/giants';
 import { SKY_TVS } from '../../objects/skyTvs';
 import { SCREEN_CENTER, SCREEN_HALF, STRING_ATTACH } from '../look';
-import { AIR_PARAMS, MEADOW_SHADING } from './airShader';
+import { AIR_PARAMS, MEADOW_SHADING, MEADOW_VIEWS } from './airShader';
 import { GRASS_MATERIAL, GROUND_MATERIAL } from './landTypes';
 import { f } from './terrainShader';
 
@@ -732,7 +732,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
 };
 
 /** 초원의 재질 타입 모두 (확인 도구가 셰이더를 컴파일해 본다) */
-export const MEADOW_TYPES: readonly MaterialType[] = [
+export const MEADOW_TYPES: readonly MaterialType[] = ([
   SKY_MATERIAL,
   GROUND_MATERIAL,
   GRASS_MATERIAL,
@@ -746,6 +746,6 @@ export const MEADOW_TYPES: readonly MaterialType[] = [
   RAIN_MATERIAL,
   BOLT_MATERIAL,
   CLOUD_GLOW_MATERIAL,
-];
+] satisfies MaterialType[]).map((type: MaterialType) => ({ ...type, defines: [...(type.defines ?? []), ...MEADOW_VIEWS] }));
 
 export { GRASS_MATERIAL, GROUND_MATERIAL };

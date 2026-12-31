@@ -572,6 +572,91 @@
       "kind": "texture",
       "ext": "webp"
     },
+    "tech/meadow/air": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/meadow/body": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/meadow/calm": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/meadow/clear": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/meadow/dark": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/meadow/final": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/meadow/flash": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/meadow/giant": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/meadow/grass": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/meadow/ground": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/meadow/gust-view": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/meadow/land": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/meadow/lens": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/meadow/rain": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/meadow/rings": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/meadow/tape": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/meadow/windy": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
     "tech/overgrown/base": {
       "draft": true,
       "kind": "texture",

@@ -317,3 +317,33 @@ export const CIRCLE_OF_CONFUSION: TechReference = {
   url: 'https://en.wikipedia.org/wiki/Circle_of_confusion',
   about: '얇은 렌즈에서 흐림의 크기를 셈하는 식',
 };
+export const TSUSHIMA_GRASS: TechReference = {
+  title: "Procedural Grass in 'Ghost of Tsushima'",
+  by: 'Eric Wohllaib, Sucker Punch, GDC 2021',
+  url: 'https://www.gdcvault.com/play/1027214/Advanced-Graphics-Summit-Procedural-Grass',
+  about: '잎마다 모양을 GPU에서 만드는 풀밭',
+};
+export const LAW_OF_COSINES: TechReference = {
+  title: 'Law of cosines',
+  by: 'Wikipedia',
+  url: 'https://en.wikipedia.org/wiki/Law_of_cosines',
+  about: '세 변의 길이에서 각을 구하는 식',
+};
+export const INVERSE_KINEMATICS: TechReference = {
+  title: 'Inverse kinematics',
+  by: 'Wikipedia',
+  url: 'https://en.wikipedia.org/wiki/Inverse_kinematics',
+  about: '끝점의 자리에서 관절의 각을 거꾸로 푸는 방법',
+};
+export const SURFACE_NETS: TechReference = {
+  title: 'Smooth Voxel Terrain (Part 2)',
+  by: 'Mikola Lysenko, 0 FPS, 2012',
+  url: 'https://0fps.net/2012/07/12/smooth-voxel-terrain-part-2/',
+  about: 'Marching Cubes, Dual Contouring, Surface Nets 견주기',
+};
+export const VHS: TechReference = {
+  title: 'VHS',
+  by: 'Wikipedia',
+  url: 'https://en.wikipedia.org/wiki/VHS',
+  about: '밝기와 색을 다른 대역으로 적는 비디오테이프',
+};
