@@ -18,6 +18,7 @@ let gpuGraphics: { scene: typeof import('./graphics/gpu/shoreGpuScene') } | null
 /** 숲 너머 해변과 바다를 높은 데서 내려다보며 파도가 밀려오고 한 사람이 거니는 씬 (docs/content/tropicalShore.md) */
 export const tropicalShoreContent: ContentDefinition = {
   id: 'tropical-shore',
+  stages: () => import('./stages').then((m) => m.STAGES),
   async preload() {
     if (!gpuGraphics) gpuGraphics = { scene: await import('./graphics/gpu/shoreGpuScene') };
   },

@@ -596,6 +596,51 @@
       "draft": true,
       "kind": "texture",
       "ext": "webp"
+    },
+    "tech/tropical-shore/base": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/tropical-shore/coords": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/tropical-shore/final": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/tropical-shore/foam": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/tropical-shore/normal": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/tropical-shore/painted": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/tropical-shore/palms": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/tropical-shore/ribbons": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/tropical-shore/waves": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
     }
   },
   "sources": {
