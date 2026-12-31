@@ -21,6 +21,15 @@ import { WeatherBar } from './weatherBar';
 /** 그림 코드 (`preload`가 받는다) */
 let gpuGraphics: { scene: typeof import('./graphics/gpu/sponzaGpuScene'); post: typeof import('../../lib/shading/post/gpu') } | null = null;
 
+/** 미리 받기 시작한 모델 (`preload`). 바이트가 커서 한 번 넘기면 놓는다 */
+let modelBytes: Promise<ArrayBuffer> | null = null;
+const fetchModel = (): Promise<ArrayBuffer> => fetch(assetUrl('sponza/model')).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`sponza/model: ${r.status}`))));
+const takeModel = (): Promise<ArrayBuffer> => {
+  const bytes = modelBytes ?? fetchModel();
+  modelBytes = null;
+  return bytes;
+};
+
 /** 시작 화면의 조작 안내 */
 const CONTROLS: readonly ControlHint[] = [
   [['W', 'A', 'S', 'D'], '이동'],
@@ -46,6 +55,10 @@ interface SponzaPass extends ScreenPass {
 export const sponzaContent: ContentDefinition = {
   id: 'sponza',
   async preload() {
+    if (!modelBytes) {
+      modelBytes = fetchModel();
+      modelBytes.catch(() => undefined); // 실패는 장면이 받아 알린다
+    }
     if (!gpuGraphics) {
       const [scene, post] = await Promise.all([import('./graphics/gpu/sponzaGpuScene'), import('../../lib/shading/post/gpu')]);
       gpuGraphics = { scene, post };
@@ -97,6 +110,7 @@ class SponzaContent implements ContentInstance {
   private readonly weather = new Weather(startRain());
   private readonly daytime = new Daytime(startHour());
   private readonly sound: SoundSwitch<RainSoundFrame, RainSound>;
+  readonly loaded: Promise<void>;
   readonly debug: Readonly<Record<string, unknown>>;
 
   constructor(ctx: RuntimeContext) {
@@ -111,12 +125,13 @@ class SponzaContent implements ContentInstance {
     const render = graphics.renderContext;
     if (!gpuGraphics || !render) throw new Error('sponza: gpu 길의 그림 코드를 먼저 받아야 한다 (preload)');
     const scene = new gpuGraphics.scene.SponzaGpuScene(render, {
-      source: () => fetch(assetUrl('sponza/model')).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`sponza/model: ${r.status}`)))),
+      source: takeModel,
       decode: gpuGraphics.scene.decodeImage,
       cloth: clothEnabled(),
       onError: ctx.onError,
     });
     this.sponza = scene;
+    this.loaded = scene.ready;
     ctx.own({ dispose: () => scene.dispose() });
     this.passes = new ScreenPassList<SponzaPass>(gpuGraphics.post.standaloneGpuPassFactories(TUNED), false);
     // HDR 카메라를 쓰면 재질은 톤 매핑하지 않은 밝기(HDR)를 낸다 (톤 없음 2), 안 쓰면 ACES(0)

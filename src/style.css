@@ -36,6 +36,27 @@ body {
   -webkit-user-select: none;
 }
 
+/* 장면이 다 준비될 때까지 (runtime/ui/loadingCover.ts) */
+#game {
+  transition: opacity 0.35s ease-out;
+}
+
+#game.is-loading {
+  opacity: 0;
+  transition: none;
+}
+
+.loading-label {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 28px;
+  margin: 0;
+  text-align: center;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
 /* 바탕색은 html에만 둔다. */
 body {
   background: transparent;

@@ -21,6 +21,8 @@
 |---|---|
 | `prefetch:gpu`, `prefetch:homeGpuView` | 방 씬 첫 로딩에 병렬로 받는 모듈 (`main.ts`: gpu 층·그래픽 창구, 게임기 gpu 보기) |
 | `boot:modules`, `boot:loadContent`, `boot:App.create` | 실행 틀과 콘텐츠 모듈을 받아 앱을 만들기까지 |
+| `content:preload(id)`, `content:preload-wait(id)` | 그림 코드·데이터 받기 전체, 그 가운데 실행 틀이 기다린 몫 |
+| `content:loaded` | `ContentInstance.loaded`가 풀릴 때까지 |
 | `content:create(id)` | 콘텐츠 `create` (방 씬은 `showHandheld`까지) |
 | `home:resources` | 저장본 읽기와 워커 그림을 기다린 시간 ([resourceCache.md](resourceCache.md) "워커로 미리 그리기") |
 | `paint:worker <id>` | 워커가 그림 하나를 그려 돌려주기까지 |
@@ -28,7 +30,7 @@
 | `home:compile` | 로딩 막 뒤에서 파이프라인을 미리 만들기를 기다린 시간(`warmUp`) |
 | `cache:hit/miss <id>`, `cache:init` | 코드로 만드는 그림의 저장본 읽기·다시 그리기 ([resourceCache.md](resourceCache.md)) |
 | `home:view-ready`, `app:start`, `ready` | 표시. `ready`는 방 씬면 로딩 막이 걷힌 때, 다른 콘텐츠는 기다리는 파이프라인 없이 처음 다 그린 프레임을 GPU가 끝낸 때다 (실행 틀이 찍는다) |
-| `gpu:device`, `gpu:pipeline`, `content:preload(id)` | [gpu.md](gpu.md): 어댑터·장치 얻기, 처음 연 콘텐츠의 파이프라인이 다 준비될 때까지, 그림 코드 받기 |
+| `gpu:device`, `gpu:pipeline` | [gpu.md](gpu.md): 어댑터·장치 얻기, 처음 연 콘텐츠의 파이프라인이 다 준비될 때까지 |
 
 ## 노드 빌드 시간 (JS 변환 대 GPU 대기, 지운 측정)
 
@@ -46,6 +48,14 @@ three.js 길의 기록이다. 측정(`nodeBuildTrace.ts`)은 TSL과 함께 WebGP
 - **`?profile`의 LOAD 줄:** 머리에 `ready` 시각과 렌더러 경로(`WebGPU`, 휴대폰은 콘솔을 보기 어려워 화면에 둔다), 가장 오래 걸린 단계 12개를 시작 순서로 `시작→끝 (ms) heap ±MB`, 마지막 표시 때의 받은 바이트(`PerformanceResourceTiming`)·힙·지오메트리·텍스처 수.
 - **`save trace` 파일:** 프레임 줄(`tid` 1)과 같은 시계로 `load N` 줄(단계, 겹치면 다른 줄), `network (resources)` 줄(자원마다 시작·길이·전송 KB), 표시(점), `jsHeapMB` 값 선(0.5초마다, 최대 90초). Perfetto에서 열어 프레임 정지가 어느 단계와 겹치는지 본다. 머리 `metadata.backend`가 렌더러 백엔드다.
 - 힙은 Chromium의 `performance.memory`라 거칠다 ([profiler.md](profiler.md) "무엇을 재나"). 휴대폰(Android 10 Chrome)은 값이 거의 안 바뀌어 믿기 어렵다 (2026-12-15 트레이스는 내내 9.54MB). 그래서 단계마다 three.js가 센 GPU 메모리·프로그램·지오메트리·텍스처 수를 함께 본다.
+
+## 작품의 첫 로딩
+
+콘텐츠 코드를 받는 대로 `main.ts`가 `preload`를 시작하고, 그동안 실행 틀과 GPU 장치를 얻는다. 긴 일을 이 사이에 겹치는 것이 첫 방문을 줄이는 길이다 (전후 값은 [firstLoadComparison.md](firstLoadComparison.md)).
+
+- **긴 셈:** `preload`에서 워커에 맡긴다 ([worker.md](worker.md)).
+- **파이프라인:** 데이터를 기다리지 않는다. 같은 속성을 가진 점으로 접힌 메시를 먼저 장면에 넣으면 render 층이 컴파일을 시작한다 (초원 `blank`, Sponza `addWarmUp`). 그리는 수가 0이면 맡기지 않으니 하나는 둔다.
+- **덜 만든 장면:** `ContentInstance.loaded`(약속)를 내놓으면 실행 틀이 다 짓고 기다리는 파이프라인 없이 그린 프레임까지 캔버스를 가리고, `ready`도 그때 찍는다 (`runtime/ui/loadingCover.ts`). 내놓지 않으면 예전처럼 준비된 것부터 보인다.
 
 ## LCP와 ready
 

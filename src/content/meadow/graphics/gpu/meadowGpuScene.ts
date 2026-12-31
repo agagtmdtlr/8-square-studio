@@ -6,7 +6,6 @@ import { InstanceSet, Material, Mesh, Node, Scene, type InstanceSemantic } from 
 import { installShading } from '../../../../lib/shading/wgsl';
 import { createTvParts } from '../../../../lib/tv/tvParts';
 import type { FrameView } from '../../../../runtime/frame';
-import { giantBodyArrays } from '../../objects/giantBody';
 import { GIANTS, type GiantPose } from '../../objects/giants';
 import { LIGHTNING, type LightningStrike } from '../../objects/lightning';
 import { createPoles, poleWires } from '../../objects/poleLine';
@@ -24,7 +23,6 @@ import {
   GRASS_BLADE,
   GRASS_RINGS,
   grassGridCenter,
-  groundArrays,
   pixelSize,
   RAIN_CORNERS,
   RainMotion,
@@ -33,6 +31,7 @@ import {
   toSrgb,
   wireArrays,
 } from '../look';
+import { buildMeadowShapes, type MeadowShapes } from '../shapes';
 import {
   BOLT_MATERIAL,
   CLOUD_GLOW_MATERIAL,
@@ -159,18 +158,23 @@ class SkyPart implements MeadowPart {
   }
 }
 
+/** 아직 모양이 없는 메시: 점 하나로 접힌 세모. 모양을 셈하는 동안 같은 꼴의 파이프라인을 미리 만든다 */
+const blank = (label: string): Geometry => new Geometry(label).setAttribute('position', new Float32Array(9), 3).setAttribute('normal', new Float32Array(9), 3);
+
 /** 휜 땅 */
 class GroundPart implements MeadowPart {
   readonly material = new Material(GROUND_MATERIAL.name, {}, 'meadow ground');
   readonly node: Mesh;
 
   constructor(private readonly albedo: Vec3) {
-    const { positions, normals, lands, indices } = groundArrays();
-    const geometry = new Geometry('meadow ground').setAttribute('position', positions, 3).setAttribute('normal', normals, 3).setAttribute('uv', lands, 2).setIndex(indices);
-    this.node = new Mesh(geometry, this.material, 'meadow-ground');
+    this.node = new Mesh(blank('meadow ground').setAttribute('uv', new Float32Array(6), 2), this.material, 'meadow-ground');
     this.node.frustumCulled = false;
     // 풀에 가린 땅을 칠하지 않게 다른 불투명한 것 다음에 그린다
     this.node.renderOrder = 50;
+  }
+
+  setShape({ positions, normals, lands, indices }: MeadowShapes['ground']): void {
+    this.node.geometry = new Geometry('meadow ground').setAttribute('position', positions, 3).setAttribute('normal', normals, 3).setAttribute('uv', lands, 2).setIndex(indices);
   }
 
   update(input: MeadowFrameInput, _view: FrameView, _drawHeight: number, shared: Shared): void {
@@ -263,17 +267,23 @@ class GiantPart implements MeadowPart {
   readonly node = new Node('meadow-giants');
   private readonly depth = new Material(GIANT_DEPTH_MATERIAL.name, {}, 'meadow giant depth');
   private readonly body = new Material(GIANT_MATERIAL.name, {}, 'meadow giant');
+  private readonly meshes: Mesh[];
 
   constructor() {
-    const { positions, normals, indices } = giantBodyArrays();
-    const geometry = new Geometry('meadow-giant').setAttribute('position', positions, 3).setAttribute('normal', normals, 3).setIndex(indices);
-    [this.depth, this.body].forEach((material, i) => {
+    const geometry = blank('meadow-giant');
+    this.meshes = [this.depth, this.body].map((material, i) => {
       const mesh = new Mesh(geometry, material, `meadow-giants-${i}`);
       mesh.instanceCount = GIANTS.count;
       mesh.frustumCulled = false;
       mesh.renderOrder = i - 2;
       this.node.add(mesh);
+      return mesh;
     });
+  }
+
+  setShape({ positions, normals, indices }: MeadowShapes['giant']): void {
+    const geometry = new Geometry('meadow-giant').setAttribute('position', positions, 3).setAttribute('normal', normals, 3).setIndex(indices);
+    for (const mesh of this.meshes) mesh.geometry = geometry;
   }
 
   update(input: MeadowFrameInput): void {
@@ -476,17 +486,30 @@ class LightningPart implements MeadowPart {
 export class MeadowGpuScene {
   readonly scene = new Scene('meadow');
   private readonly parts: MeadowPart[];
+  private readonly ground: GroundPart;
+  private readonly giants = new GiantPart();
 
-  /** @param groundColor 땅 색 (선형 RGB, 편집기가 같은 배열을 고친다) */
+  /**
+   * @param groundColor 땅 색 (선형 RGB, 편집기가 같은 배열을 고친다)
+   * @param shapes 땅과 거인의 메시. `null`이면 나중에 `setShapes`로 준다
+   */
   constructor(
     private readonly render: RenderContext,
     groundColor: Vec3,
+    shapes: MeadowShapes | null = buildMeadowShapes(),
   ) {
     installShading(render);
     for (const type of MEADOW_TYPES) render.materials.register(type);
-    this.parts = [new SkyPart(), new GroundPart(groundColor), new PolePart(), new GiantPart(), new SkyTvPart(), new GrassPart(groundColor), new LightningPart(), new RainPart()];
+    this.ground = new GroundPart(groundColor);
+    this.parts = [new SkyPart(), this.ground, new PolePart(), this.giants, new SkyTvPart(), new GrassPart(groundColor), new LightningPart(), new RainPart()];
     for (const part of this.parts) this.scene.add(part.node);
     render.addScene(this.scene);
+    if (shapes) this.setShapes(shapes);
+  }
+
+  setShapes(shapes: MeadowShapes): void {
+    this.ground.setShape(shapes.ground);
+    this.giants.setShape(shapes.giant);
   }
 
   /** 이번 프레임의 값을 재질·인스턴스로 옮긴다 (그리기 전에 부른다). `drawHeight`는 그리기 버퍼 높이 (줄의 최소 픽셀 폭) */

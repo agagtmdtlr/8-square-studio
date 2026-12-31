@@ -6,10 +6,14 @@ import { loadTrace, showFrameCounter } from './lib/profiler';
 import type { App } from './runtime/app';
 import './style.css';
 
-/** 방 씬 첫 화면에 필요한 모듈을 미리 받는다 (실패해도 나중에 다시 받는다) */
+/** 3D를 그리는 콘텐츠가 모두 쓰는 그래픽 모듈을 미리 받는다 (실패해도 나중에 다시 받는다) */
+const prefetchGpu = (): Promise<unknown> =>
+  loadTrace.time('prefetch:gpu', () => Promise.all([import('./lib/gpu'), import('./runtime/render/gpuGraphics')])).catch(() => undefined);
+
+/** 방 씬 첫 화면에 필요한 모듈을 미리 받는다 */
 const prefetchRoom = (): Promise<unknown> =>
   Promise.all([
-    loadTrace.time('prefetch:gpu', () => Promise.all([import('./lib/gpu'), import('./runtime/render/gpuGraphics')])),
+    prefetchGpu(),
     loadTrace.time('prefetch:homeGpuView', () => import('./content/home/handheld/graphics/gpu/homeGpuView')),
   ]).catch(() => undefined);
 
@@ -55,14 +59,20 @@ async function main(): Promise<void> {
   if (isRoom) {
     startHomeResources();
     void prefetchRoom();
-  }
-  const [{ loadContent }, { App: AppRuntime }] = await loadTrace.time('boot:modules', () => Promise.all([import('./content'), import('./runtime/app')]));
+  } else if (!isHome) void prefetchGpu();
   // 배포 사이트: 룩 패널(lib/lookPanel)을 콘텐츠와 함께 받고, 이 브라우저에 기억한 룩 값을 콘텐츠가 값을 읽기 전에 넣는다.
   // 개발 서버는 편집기가 값을 다룬다
   const lookModule = import.meta.env.DEV ? null : import('./lib/lookPanel').catch(() => null);
-  const definition = await loadTrace.time('boot:loadContent', () => loadContent(contentId));
-  const look = await lookModule;
-  look?.restoreLook(definition.id);
+  // 콘텐츠 코드를 받는 대로 그림 코드·데이터(`preload`)도 받기 시작한다. 실행 틀과 GPU 장치를 차례로 기다리지 않고 겹친다
+  const opening = loadTrace.time('boot:loadContent', async () => {
+    const { loadContent } = await import('./content');
+    const [content, look] = await Promise.all([loadContent(contentId), lookModule]);
+    look?.restoreLook(content.id);
+    const preloaded = content.preload && loadTrace.time(`content:preload(${content.id})`, () => content.preload!());
+    preloaded?.catch(() => undefined); // 실패는 `App.create`가 기다리며 받는다
+    return { look, definition: preloaded ? { ...content, preload: () => preloaded } : content };
+  });
+  const [{ look, definition }, { App: AppRuntime }] = await Promise.all([opening, loadTrace.time('boot:modules', () => import('./runtime/app'))]);
   // 방 씬은 게임기 무대 안에 제 캔버스를 둔다 (`handheld-canvas`). 씬은 페이지 전체를 덮는 `#game`에 그린다.
   const canvas = isRoom ? document.createElement('canvas') : (document.getElementById('game') as HTMLCanvasElement);
   const app = await loadTrace.time('boot:App.create', () => AppRuntime.create(canvas, definition));

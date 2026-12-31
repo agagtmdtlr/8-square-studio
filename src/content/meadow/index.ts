@@ -17,6 +17,8 @@ import { SoundSwitch } from './sound/soundSwitch';
 import { TUNED } from './tuning';
 import { MEADOW_GROUND_COLOR, MeadowWorld } from './world';
 import type { ScreenPass } from '../../lib/render';
+import { runInWorker } from '../../lib/worker';
+import { buildMeadowShapes, type MeadowShapes } from './graphics/shapes';
 
 /** 시작 화면의 조작 안내 */
 const CONTROLS: readonly ControlHint[] = [
@@ -34,6 +36,11 @@ let gpuGraphics: {
   post: typeof import('../../lib/shading/post/gpu');
 } | null = null;
 
+/** 땅과 거인의 메시. 셈이 길어 워커가 그림 코드·장치를 받는 동안 만든다. 한 번 만들면 다시 쓴다 */
+let meadowShapes: Promise<MeadowShapes> | null = null;
+const loadShapes = (): Promise<MeadowShapes> =>
+  (meadowShapes ??= runInWorker(() => new Worker(new URL('./graphics/shapesWorker.ts', import.meta.url), { type: 'module' }), buildMeadowShapes));
+
 /**
  * 바람 부는 넓은 초원. 언덕진 분지를 빽빽한 잔디가 덮고, 바람 물결이 잔디를 눕히며 지나간다.
  * 하늘에는 플레이어 둘레에 절차적으로 스폰되는 검은 텔레비전들이 떠 있고, 바람에 비스듬히 비가 내리며, 하늘 곳곳에 번개가 쳐 초원을 번쩍 비춘다. 원경의 안개 속에는 거인들이 희미하게 서 있거나 걸어 다닌다.
@@ -43,6 +50,7 @@ let gpuGraphics: {
 export const meadowContent: ContentDefinition = {
   id: 'meadow',
   async preload() {
+    void loadShapes();
     if (!gpuGraphics) {
       const [scene, hud, tape, post] = await Promise.all([
         import('./graphics/gpu/meadowGpuScene'),
@@ -72,6 +80,7 @@ class MeadowContent implements ContentInstance {
   private readonly soundscape = new Soundscape();
   private readonly controls: WalkFlyControls;
 
+  readonly loaded: Promise<void>;
   readonly debug = { world: this.world, camera: this.camera };
 
   constructor(ctx: RuntimeContext) {
@@ -84,8 +93,10 @@ class MeadowContent implements ContentInstance {
     this.controls = ctx.own(new WalkFlyControls(ctx));
     const render = graphics.renderContext;
     if (!gpuGraphics || !render) throw new Error('meadow: gpu 길의 그림 코드를 먼저 받아야 한다 (preload)');
-    const scene = new gpuGraphics.scene.MeadowGpuScene(render, MEADOW_GROUND_COLOR);
+    const scene = new gpuGraphics.scene.MeadowGpuScene(render, MEADOW_GROUND_COLOR, null);
     this.scene = scene;
+    this.loaded = loadShapes().then((shapes) => scene.setShapes(shapes));
+    this.loaded.catch(ctx.onError);
     ctx.own({ dispose: () => scene.dispose() });
     // HUD는 렌즈를 지난 영상에 찍히고, 테이프 열화를 영상과 함께 겪는다
     this.hud = gpuGraphics.hud.createCamcorderHud();

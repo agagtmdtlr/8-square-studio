@@ -10,6 +10,7 @@ import type { GpuGraphics } from './render/gpuGraphics';
 import { NoGraphics } from './render/noGraphics';
 import { OwnedList } from './owned';
 import { PlaySession } from './session';
+import { LoadingCover } from './ui/loadingCover';
 import { showNotice } from './ui/notice';
 
 /**
@@ -34,6 +35,10 @@ export class App {
   private readonly owned = new OwnedList();
   private lastTime = performance.now();
   private firstFrameMarked = false;
+  /** 지금 콘텐츠가 장면을 다 지었다 (`ContentInstance.loaded`) */
+  private contentLoaded = true;
+  /** 다 준비될 때까지 캔버스를 가린 것. 걷었으면 `null` */
+  private cover: LoadingCover | null = null;
 
   /**
    * 실행 틀을 만들고 첫 콘텐츠를 연다. WebGPU 장치를 콘텐츠가 바라는 대로(`definition.graphics`) 한 번 얻는다.
@@ -60,7 +65,8 @@ export class App {
       return null;
     }
     app = new App(canvas, graphics, gpu);
-    if (definition.preload) await loadTrace.time(`content:preload(${definition.id})`, () => definition.preload!());
+    // `main.ts`가 콘텐츠 코드를 받자마자 시작해 두었다. 남은 것만 기다린다
+    if (definition.preload) await loadTrace.time(`content:preload-wait(${definition.id})`, () => definition.preload!());
     app.load(definition);
     return app;
   }
@@ -154,6 +160,7 @@ export class App {
     this.content = loadTrace.time(`content:create(${definition.id})`, () => definition.create(ctx));
     // 처음 연 콘텐츠의 파이프라인이 다 준비될 때까지 (LOAD 줄)
     if (this.gpu && !this.firstFrameMarked) void loadTrace.time('gpu:pipeline', () => this.gpu!.renderContext.pipelinesReady());
+    this.coverUntilLoaded(this.content);
     this.loop.content = this.content;
     this.loop.alpha = 1;
 
@@ -172,6 +179,20 @@ export class App {
     }
   }
 
+  /** 장면을 비동기로 짓는 콘텐츠면 다 지어 그릴 때까지 캔버스를 가린다 */
+  private coverUntilLoaded(content: ContentInstance): void {
+    this.cover?.hide();
+    this.cover = null;
+    this.contentLoaded = !content.loaded;
+    if (!content.loaded) return;
+    this.cover = new LoadingCover(this.canvas);
+    this.cover.show();
+    const done = () => {
+      if (this.content === content) this.contentLoaded = true;
+    };
+    void loadTrace.time(`content:loaded`, () => content.loaded!).then(done, done);
+  }
+
   /** 프레임 고리를 돌린다. 시작 화면은 콘텐츠의 화면 모듈이 띄운다. */
   start(): void {
     requestAnimationFrame((now) => this.frame(now));
@@ -182,6 +203,11 @@ export class App {
    * 메인 페이지는 제가 다 보인 때를 알아 먼저 찍는다.
    */
   private markFirstFrame(idle: () => Promise<void>): void {
+    const cover = this.cover;
+    if (cover) {
+      this.cover = null;
+      void idle().then(() => cover.hide());
+    }
     if (this.firstFrameMarked) return;
     this.firstFrameMarked = true;
     void idle().then(() => {
@@ -191,6 +217,7 @@ export class App {
 
   private showGraphicsFailure(): void {
     this.running = false;
+    this.cover?.hide();
     showNotice('그래픽을 초기화하지 못했습니다', '브라우저를 새로 고쳐 주세요.');
   }
 
@@ -251,7 +278,7 @@ export class App {
         const stats = gpu.renderContext.render(view);
         profiler.recordScene(stats);
         noteBatching(gpu.renderContext);
-        if (stats.draws > 0 && stats.pending === 0) this.markFirstFrame(() => gpu.gpu.idle());
+        if (this.contentLoaded && stats.draws > 0 && stats.pending === 0) this.markFirstFrame(() => gpu.gpu.idle());
       } finally {
         profiler.endGpu();
       }

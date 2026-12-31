@@ -4,7 +4,8 @@ import { WalkFlyControls } from '../../runtime/controls/walkFlyControls';
 import { PlayScreen, WALK_SCREEN_TEXT, type PlayScreenText } from '../../runtime/ui/playScreen';
 import { FlyCamera } from '../../lib/camera/flyCamera';
 import type { ForestGpuScene } from './graphics/gpu/forestGpuScene';
-import { buildForest } from './objects/plants';
+import { runInWorker } from '../../lib/worker';
+import { buildForest, type ForestData } from './objects/plants';
 import { TUNED } from './tuning';
 
 const SCREEN_TEXT: PlayScreenText = {
@@ -15,10 +16,16 @@ const SCREEN_TEXT: PlayScreenText = {
 /** 그림 코드 (`preload`가 받는다) */
 let gpuGraphics: { scene: typeof import('./graphics/gpu/forestGpuScene') } | null = null;
 
+/** 숲 배치. 셈이 길어 워커가 그림 코드·장치를 받는 동안 만든다. 한 번 만들면 다시 쓴다 */
+let forestData: Promise<ForestData> | null = null;
+const loadForest = (): Promise<ForestData> =>
+  (forestData ??= runInWorker(() => new Worker(new URL('./objects/forestWorker.ts', import.meta.url), { type: 'module' }), buildForest));
+
 /** 물 건너 거대한 우림과 작은 사람 (docs/content/rainforest.md) */
 export const rainforestContent: ContentDefinition = {
   id: 'rainforest',
   async preload() {
+    void loadForest();
     if (!gpuGraphics) gpuGraphics = { scene: await import('./graphics/gpu/forestGpuScene') };
   },
   create(ctx) {
@@ -68,13 +75,16 @@ class RainforestContent implements ContentInstance {
   /** 휠로 다가가 보는 정도 (0 = 구도 전체, 1 = 가장 가까이) */
   private zoom = 0;
   private zoomGoal = 0;
+  readonly loaded: Promise<void>;
   readonly debug: Readonly<Record<string, unknown>>;
 
   constructor(private readonly ctx: RuntimeContext) {
     ctx.own(new PlayScreen(ctx.session, SCREEN_TEXT));
     this.controls = ctx.own(new WalkFlyControls(ctx));
     if (!gpuGraphics || !ctx.graphics.renderContext) throw new Error('rainforest: gpu 길의 그림 코드를 먼저 받아야 한다 (preload)');
-    this.scene = new gpuGraphics.scene.ForestGpuScene(ctx.graphics.renderContext, buildForest());
+    this.scene = new gpuGraphics.scene.ForestGpuScene(ctx.graphics.renderContext);
+    this.loaded = loadForest().then((data) => this.scene.setData(data));
+    this.loaded.catch(ctx.onError);
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
       if (ctx.session.playing) this.zoomGoal = Math.min(1, Math.max(0, this.zoomGoal - Math.sign(event.deltaY) * 0.12));

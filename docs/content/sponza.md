@@ -6,7 +6,7 @@ Crytek Sponza 아트리움을 공용 PBR(WGSL판)로 그리고 자유 카메라�
 
 - **기준:** main `519dbc6` + gpu 길 (2026-12-21)
 - **규칙:** [rules.md](../rules.md)의 "컨셉", "공용 셰이더", "리소스"
-- **전후 비교:** [sponza/lightingComparison.md](sponza/lightingComparison.md) (빛을 실시간 간접광과 대기산란 하늘로 바꾸기 전과 후)
+- **전후 비교:** [sponza/lightingComparison.md](sponza/lightingComparison.md) (빛을 실시간 간접광과 대기산란 하늘로 바꾸기 전과 후), [lib/firstLoadComparison.md](../lib/firstLoadComparison.md) (첫 로딩)
 
 ## 놀이
 

@@ -123,8 +123,11 @@ export interface GpuPipeline {
 /** 정렬 키에 들어갈 수 있는 파이프라인 번호의 상한 (12비트) */
 export const MAX_PIPELINE_ID = 0xfff;
 
-/** 한꺼번에 컴파일을 맡기는 수. 콘텐츠를 열 때 수십 개를 한 번에 맡겨 메인 스레드·드라이버가 막히지 않게 한다 */
-export const PIPELINE_CONCURRENCY = 4;
+/**
+ * 한꺼번에 컴파일을 맡기는 수. 브라우저가 코어 수만큼 나란히 돌리므로 넉넉히 맡긴다
+ * (4에서 16으로 올려 첫 방문 컴파일이 우림 0.9 → 0.5초, 초원 1.2 → 0.8초, docs/lib/firstLoadComparison.md)
+ */
+export const PIPELINE_CONCURRENCY = 16;
 
 interface Job {
   readonly key: string;

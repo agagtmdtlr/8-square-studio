@@ -6,7 +6,7 @@
 
 - **기준:** main `e883403` 위 (2026-12-30)
 - **규칙:** [rules.md](../rules.md)의 "컨셉", "구조"
-- **전후 비교:** [rainforest/sceneComparison.md](rainforest/sceneComparison.md) (2026-12-31에 고치기 전과 후)
+- **전후 비교:** [rainforest/sceneComparison.md](rainforest/sceneComparison.md) (2026-12-31에 고치기 전과 후), [lib/firstLoadComparison.md](../lib/firstLoadComparison.md) (첫 로딩)
 
 ## 놀이
 
@@ -14,7 +14,7 @@
 
 ## 구조
 
-- 식물의 자리와 잎 카드는 CPU가 시작할 때 한 번 계산해(`objects/plants.ts`, 아래 "배치") 저장 버퍼 셋(`plants`·`cards`·`vines`)에 올린다. 꼭짓점 셰이더가 인스턴스 번호로 읽어 모양을 짓는다 (`graphics/gpu/forestMaterial.ts`, 그리기 목록은 `forestGpuScene.ts`).
+- 식물의 자리와 잎 카드는 워커가 시작할 때 한 번 계산해(`objects/plants.ts`·`forestWorker.ts`, 아래 "배치") 저장 버퍼 셋(`plants`·`cards`·`vines`)에 올린다. 꼭짓점 셰이더가 인스턴스 번호로 읽어 모양을 짓는다 (`graphics/gpu/forestMaterial.ts`, 그리기 목록은 `forestGpuScene.ts`).
 - 줄기와 가지: 굽고 퍼지는 통. 껍질은 활엽수는 세로로 갈라진 마루·골, 야자는 섬유와 마디 고리, 거기에 이끼를 식으로 그린다. 앞쪽 큰 나무는 가지가 드러난다.
 - 야자 잎: 가운데 맥에서 비스듬히 갈라지는 작은잎을 가진 휜 띠(알파 자르기). 바닥 고사리도 같은 모양의 작은 것이다.
 - 머리 안쪽 덩이: 머리마다 어두운 타원체 하나(머리 반지름 × `CORE`)를 먼저 그린다. 잎 사이 틈을 그늘진 속 잎으로 메우고, 뒤에 숨은 카드를 깊이 검사로 거른다.
