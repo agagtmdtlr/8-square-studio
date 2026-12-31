@@ -45,6 +45,32 @@ export const FLOW_FIELD_TUNING = defineTuning(
         fade: { type: 'number', default: 0.7, min: 0.01, max: 3, step: 0.01, label: '켜지고 꺼지는 시간(초)' },
       },
     },
+    surface: {
+      label: '모양의 표면 (주전자·토끼·얼굴)',
+      files: ['../../lib/particles/streakMaterial.ts'],
+      params: {
+        speed: { type: 'number', default: 2.8, min: 0, max: 20, step: 0.1, label: '빠르기', help: '표면을 따라 흐르는 빠르기 (월드/초)' },
+        response: { type: 'number', default: 0.05, min: 0.01, max: 1, step: 0.01, label: '관성(초)', help: '크면 굽은 곳에서 표면 밖으로 밀려 형태가 부푼다' },
+        life: { type: 'vec2', default: [0.6, 1.7], min: 0.5, max: 30, label: '수명 범위(초)', help: '짧을수록 표면 어디나 고르게 덮는다' },
+        fade: { type: 'number', default: 0.22, min: 0.01, max: 3, step: 0.01, label: '켜지고 꺼지는 시간(초)' },
+        trail: { type: 'number', default: 0.28, min: 0, max: 1, step: 0.01, label: '꼬리 길이(초)' },
+        keyDirection: { type: 'vec3', default: [-0.55, 0.6, 0.6], min: -1, max: 1, label: '빛이 오는 쪽' },
+        key: { type: 'number', default: 3.4, min: 0, max: 8, step: 0.05, label: '빛 받은 곳의 밝기' },
+        lit: { type: 'color', default: [1, 0.42, 0.13], space: 'linear', label: '빛 받은 곳에 섞는 색' },
+        ambient: { type: 'number', default: 0.5, min: 0, max: 2, step: 0.01, label: '빛을 등진 곳의 밝기' },
+        rim: { type: 'number', default: 0.6, min: 0, max: 4, step: 0.05, label: '가장자리 밝기' },
+      },
+    },
+    brush: {
+      label: '흐름 휘젓기 (마우스)',
+      params: {
+        radius: { type: 'number', default: 2.4, min: 0, max: 10, step: 0.1, label: '굵기' },
+        sweep: { type: 'number', default: 0.8, min: 0, max: 4, step: 0.05, label: '쓸고 지날 때 끌려가는 몫' },
+        push: { type: 'number', default: 16, min: 0, max: 60, step: 0.5, label: '왼쪽 단추: 흩뜨리는 빠르기' },
+        gather: { type: 'number', default: 9, min: 0, max: 60, step: 0.5, label: '오른쪽 단추: 빨아들이는 빠르기' },
+        swirl: { type: 'number', default: 14, min: 0, max: 60, step: 0.5, label: '오른쪽 단추: 감아 도는 빠르기' },
+      },
+    },
     arrows: {
       label: '필드 화살표 (F)',
       params: {

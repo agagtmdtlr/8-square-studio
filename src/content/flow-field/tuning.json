@@ -22,6 +22,25 @@
     "trail": 0.13,
     "fade": 0.7
   },
+  "surface": {
+    "speed": 2.8,
+    "response": 0.05,
+    "life": [0.6, 1.7],
+    "fade": 0.22,
+    "trail": 0.28,
+    "keyDirection": [-0.55, 0.6, 0.6],
+    "key": 3.4,
+    "lit": [1, 0.42, 0.13],
+    "ambient": 0.5,
+    "rim": 0.6
+  },
+  "brush": {
+    "radius": 2.4,
+    "sweep": 0.8,
+    "push": 16,
+    "gather": 9,
+    "swirl": 14
+  },
   "arrows": {
     "visible": false,
     "perAxis": 11,
