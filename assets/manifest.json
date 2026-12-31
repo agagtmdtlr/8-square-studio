@@ -17,6 +17,46 @@
       "bytes": 5581824,
       "kind": "model"
     },
+    "compare/holo-folds": {
+      "file": "a7e336ab63623451ac79cb755f07eaa1f56179afd3db5225cf0e8dbef6113c1d.jpg",
+      "bytes": 440434,
+      "kind": "texture"
+    },
+    "compare/meadow-giant-walk": {
+      "file": "b2d6d5440a7eb2ca34648ba2a5efc5b58e34bafc983f9f979dac878f7e540e30.webp",
+      "bytes": 2810526,
+      "kind": "texture"
+    },
+    "compare/meadow-scene": {
+      "file": "1309bafb8273a191db671a86a0c90e19f9a6164b57b1ecefef991d943f07dfc9.jpg",
+      "bytes": 907936,
+      "kind": "texture"
+    },
+    "compare/rainforest-edges": {
+      "file": "ba1f1bb246a033b65e4672d9623715ff533956b5bfc2fa749f24b37beb064b1b.jpg",
+      "bytes": 806624,
+      "kind": "texture"
+    },
+    "compare/rainforest-scene": {
+      "file": "6f5809568855191ea7f0891972f0e2c88c03136c14a9514c7b8fe5e9f0a4c204.jpg",
+      "bytes": 274589,
+      "kind": "texture"
+    },
+    "compare/spheres-burst": {
+      "file": "857701311fa9d0a7577914f30dc6e7b53f03fa70cb54535377d8008c11bfadd9.jpg",
+      "bytes": 185256,
+      "kind": "texture"
+    },
+    "compare/spheres-burst-video": {
+      "file": "c433bca6467baf410fdeaeabccae13177abc30a8e4e3169212390d66207ee27f.mp4",
+      "bytes": 7517783,
+      "kind": "video"
+    },
+    "compare/tropical-shore-scene": {
+      "file": "82446bf46540499e600e4a83f93a291fcfcb754b32d6c5dd095d09d01eca9af6.jpg",
+      "bytes": 791561,
+      "kind": "texture"
+    },
     "fonts/caveat-semibold": {
       "file": "ac13d184aafddc9713079e5e198ab93a61abbdec55599d30fa8618eb4c2254c0.woff2",
       "bytes": 39880,

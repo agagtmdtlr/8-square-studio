@@ -160,6 +160,7 @@ R2 공개 주소의 응답. `assets:check`가 확인한다.
 | `handheld/curtain-print` (jpg) | `home/handheld/look/curtain.ts` | 빌더 |
 | `handheld/magazine-cover`, `case-*`, `disc-*` (jpg) | `home/handheld/look/magazine.ts`, `look/discs.ts` (캔버스에 그려 `crossOrigin`) | 직접 |
 | `preview/<콘텐츠>` (jpg) | `home/contents.json`의 `preview` → `home/previewMedia.ts` | 편집기 미리 보기 찍기 ([home.md](../content/home.md)) |
+| `compare/<콘텐츠>-<주제>` (jpg, webp, mp4) | 코드에서는 쓰지 않는다. 전후 비교 기록 문서가 공개 주소로 건다 ([README.md](../README.md) "전후 비교 기록") | 직접 |
 | `fonts/fraunces-soft-black`, `fonts/caveat-semibold` (woff2) | `home/titleCardStyle.ts` (`FontFace`, 장면 제목과 로딩 화면, [titleCard.md](../lib/titleCard.md)) | 직접 (OFL 글꼴을 fontTools로 굳히고 줄임. `fonts/ultra-regular`는 2026-12-13에 쓰던 제목 글꼴로 지금은 쓰지 않는다) |
 | `clay-set/set` (glb) | `clay-set/index.ts`가 받아 `clay-set/graphics/gpu/claySetGpuScene.ts`에 넘긴다 | 빌더 |
 | `interview-studio/*` (glb 다섯) | `interview-studio/index.ts`가 받아 `interview-studio/graphics/gpu/studioGpuScene.ts`에 넘긴다 | 빌더 |
