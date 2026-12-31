@@ -12,6 +12,10 @@ import './studio.css';
 
 /** 그림 코드 (`preload`가 받는다) */
 let gpu: typeof import('./fieldGpuScene') | null = null;
+let room: typeof import('./roomGpuScene') | null = null;
+
+/** 주소의 `?title=room`: 방 사진 책상 위에 글자가 선 첫 화면 시안 (2026-12-31, 공개 전 검토용) */
+export const roomFromSearch = (search: string): boolean => new URLSearchParams(search).get('title') === 'room';
 
 /** 주소의 `?tone=`: 첫 화면의 밝기 (없으면 밝은 점토, `dark`면 어두운 점토. 2026-12-30 사용자 결정: 밝은 쪽) */
 export const toneFromSearch = (search: string): Tone => (new URLSearchParams(search).get('tone') === 'dark' ? 'dark' : 'light');
@@ -25,11 +29,13 @@ export const studioContent: ContentDefinition = {
   id: 'studio',
   graphics: { antialias: true, powerPreference: 'default', optional: true },
   async preload() {
-    if (!gpu) gpu = await import('./fieldGpuScene');
+    if (roomFromSearch(window.location.search)) room ??= await import('./roomGpuScene');
+    else gpu ??= await import('./fieldGpuScene');
   },
   create(ctx: RuntimeContext): ContentInstance {
     const render = ctx.graphics.renderContext;
-    const tone = toneFromSearch(window.location.search);
+    const inRoom = roomFromSearch(window.location.search);
+    const tone = inRoom ? 'dark' : toneFromSearch(window.location.search);
     const root = document.createElement('main');
     root.id = 'studio';
     document.body.append(root);
@@ -37,6 +43,7 @@ export const studioContent: ContentDefinition = {
     root.dataset.tone = render ? tone : 'light';
     // 회사 이름은 밭 위의 큐브 글자가 대신한다
     root.classList.toggle('st-blocks', render !== null);
+    root.classList.toggle('st-room', render !== null && inRoom);
     root.append(buildStudioPage(!render), ...createCredits().nodes);
     ctx.own(() => {
       root.remove();
@@ -59,6 +66,35 @@ export const studioContent: ContentDefinition = {
         },
       }),
     );
+    if (render && room) {
+      const { RoomGpuScene, roomView } = room;
+      const scene = new RoomGpuScene(render);
+      const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+      let view = roomView(16 / 9);
+      let pointer: [number, number] | null = null;
+      const under = (e: PointerEvent): [number, number] | null => {
+        if (!(e.target instanceof Element) || !e.target.closest('.st-hero')) return null;
+        const rect = ctx.canvas.getBoundingClientRect();
+        return [view.x + ((e.clientX - rect.left) / rect.width) * view.width, view.y + ((e.clientY - rect.top) / rect.height) * view.height];
+      };
+      root.addEventListener('pointermove', (e) => void (pointer = under(e)));
+      root.addEventListener('pointerleave', () => void (pointer = null));
+      root.addEventListener('pointerdown', (e) => {
+        const at = under(e);
+        if (at) scene.tap(at);
+      });
+      return {
+        update(seconds) {
+          const resting = covered || root.scrollTop >= root.clientHeight;
+          if (!resting) {
+            view = roomView(ctx.canvas.clientWidth / Math.max(1, ctx.canvas.clientHeight));
+            scene.sync(seconds, view, pointer, still);
+          }
+          scene.rest(resting);
+        },
+        render: () => scene.view(),
+      };
+    }
     if (!render || !gpu) return { update: () => undefined, render: (): FrameView => FALLBACK_VIEW };
 
     const scene = new gpu.FieldGpuScene(render, tone);

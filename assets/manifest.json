@@ -221,6 +221,36 @@
       "file": "0bc75db81a6559eb0b512c226abd93ac74c175ed28aa1d877cda4627aa493405.glb",
       "bytes": 21225736,
       "kind": "model"
+    },
+    "studio/room-tall-glow": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "studio/room-tall-plate": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "studio/room-tall-vis": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "studio/room-wide-glow": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "studio/room-wide-plate": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "studio/room-wide-vis": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
     }
   },
   "sources": {
