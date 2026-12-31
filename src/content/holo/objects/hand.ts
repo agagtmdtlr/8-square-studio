@@ -1,4 +1,4 @@
-import { CLOTH_SOLVER, HAND, type CrumpleCloth } from './cloth';
+import { HAND, type CrumpleCloth } from './cloth';
 
 /** 손이 하는 일: 왼쪽 단추로 끌면 구기기, 오른쪽 단추로 끌면 펴기 */
 export type HandMode = 'crumple' | 'spread';
@@ -53,7 +53,7 @@ export class Hand {
       if (!press) return;
       if (press.mode === 'crumple') c.crumple(press.x, press.z, mx, mz);
       else c.spread(press.x, press.z, HAND.spreadRadius, HAND.spreadPull, this.drift);
-    }, flattening ? CLOTH_SOLVER.flattenIterations : undefined);
+    }, flattening);
     if (flattening) this.flatten = Math.max(0, this.flatten - dt);
   }
 }

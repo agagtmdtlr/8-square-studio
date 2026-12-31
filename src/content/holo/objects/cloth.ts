@@ -209,7 +209,7 @@ export class CrumpleCloth {
   }
 
   /** 한 걸음 (`dt`초). `drive`는 중력으로 옮긴 뒤, 제약을 풀기 전에 손이 점을 옮기는 자리다. 자는 점(`sleepSteps`)은 건너뛴다 */
-  step(dt: number, drive?: (cloth: CrumpleCloth) => void, iterations: number = CLOTH_SOLVER.iterations): void {
+  step(dt: number, drive?: (cloth: CrumpleCloth) => void, flattening = false): void {
     const { pos, prev, points, thickness, ca, cb, length, stiffness, still, awake } = this;
     const asleep = CLOTH_SOLVER.sleepSteps;
     const fall = -CLOTH_SOLVER.gravity * dt * dt;
@@ -229,7 +229,7 @@ export class CrumpleCloth {
     let solving = 0;
     for (let c = 0; c < ca.length; c++) if (still[ca[c]] < asleep || still[cb[c]] < asleep) awake[solving++] = c;
     if (solving > 0) this.version++;
-    for (let it = 0; it < iterations; it++) {
+    for (let it = 0; it < (flattening ? CLOTH_SOLVER.flattenIterations : CLOTH_SOLVER.iterations); it++) {
       for (let s = 0; s < solving; s++) {
         const c = awake[s];
         const a = ca[c] * 3;
@@ -248,7 +248,8 @@ export class CrumpleCloth {
       }
       for (let p = 1; p < points * 3; p += 3) if (pos[p] < thickness) pos[p] = thickness;
     }
-    this.separate();
+    // 모두 펴는 동안은 겹이 저절로 벌어져 밀어낼 것이 없다 (천 전체가 깨어 있어 비싸다)
+    if (!flattening) this.separate();
 
     // 바닥: 뚫지 않고, 닿은 점은 마찰로 붙잡는다. 조금 밀리는 것은 아예 멈추고(정지 마찰), 크게 밀리면 덜 미끄러진다
     const keep = 1 - CLOTH_SOLVER.friction;
