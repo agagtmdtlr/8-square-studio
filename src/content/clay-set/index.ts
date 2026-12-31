@@ -15,7 +15,7 @@ import { FILM_CAMERA_BOX, YOUTH_BOX } from './layout';
 import { CLAY_SET_PASS_OPTIONS, CLAY_SET_TUNING, TUNED } from './tuning';
 
 const SCREEN_TEXT: PlayScreenText = {
-  ready: ['점토 촬영장', '작업등을 끌어 점토 세트의 빛을 바꿔 보세요.', '시작하기'],
+  ready: ['점토 청년의 커피 시간', '작업등을 끌어 점토 세트의 빛을 바꿔 보세요.', '시작하기'],
   paused: ['일시 정지', '버튼을 누르면 이어서 봅니다.', '계속하기'],
   over: ['끝났습니다', '버튼을 누르면 처음부터 다시 합니다.', '다시 하기'],
 };
