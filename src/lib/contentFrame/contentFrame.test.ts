@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contentHref, contentIdOf, homeHrefOf, isContentUrl, modernizeContentUrl } from '.';
+import { contentHref, contentIdOf, homeHrefOf, isContentUrl, modernizeContentUrl, techHref } from '.';
 
 describe('콘텐츠 주소 (?content=<id>)', () => {
   it('콘텐츠 id를 읽는다. 옛 ?scene=도 읽고, 옛 ?game=은 메인 페이지다', () => {
@@ -13,6 +13,7 @@ describe('콘텐츠 주소 (?content=<id>)', () => {
   it('콘텐츠를 여는 주소를 만든다', () => {
     expect(contentHref('meadow')).toBe('?content=meadow');
     expect(contentHref('a b')).toBe('?content=a%20b');
+    expect(techHref('ripple-pond')).toBe('?tech=ripple-pond');
     expect(isContentUrl(new URL(`https://x.test/${contentHref('holo')}`))).toBe(true);
     expect(isContentUrl(new URL('https://x.test/?scene=holo'))).toBe(true);
     expect(isContentUrl(new URL('https://x.test/?edit'))).toBe(false);

@@ -293,6 +293,15 @@ kbd {
   opacity: 0.8;
 }
 
+/* 기술 페이지가 있는 작품은 두 단추를 가운데에 나란히 놓는다 */
+.home-menu:has(~ .tech-link) {
+  transform: translateX(calc(-100% - 4px));
+}
+
+.home-menu.tech-link {
+  transform: translateX(4px);
+}
+
 .home-menu:hover,
 .home-menu:focus-visible {
   opacity: 1;

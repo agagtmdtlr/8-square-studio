@@ -32,6 +32,11 @@ export function contentHref(id: string): string {
   return `?${CONTENT_PARAM}=${encodeURIComponent(id)}`;
 }
 
+/** 콘텐츠 `id`의 기술 페이지를 여는 주소 쿼리 (docs/content/tech.md) */
+export function techHref(id: string): string {
+  return `?tech=${encodeURIComponent(id)}`;
+}
+
 /**
  * 옛 쿼리(`?scene=`, `?game=`)를 새 주소로 바꾼 주소. 바꿀 것이 없으면 `null`.
  * `scene`은 `content`로 이름만 바꾸고(다른 쿼리와 순서, 값 없는 `&edit`는 그대로), `game`은 지운다 (메인 페이지가 열린다).

@@ -1,7 +1,7 @@
 import { showBootCover } from './content/home/bootCover';
 import { startHomeResources } from './content/home/homeResources';
 import { HOME_CONTENT_ID, ROOM_CONTENT_ID, contentIdOf, isInContentFrame, modernizeContentUrl, routeHomeLinksToParent } from './lib/contentFrame';
-import { showHomeMenu } from './lib/contentFrame/homeButton';
+import { showHomeMenu, showTechLink } from './lib/contentFrame/homeButton';
 import { currentVersion, loadTrace, showFrameCounter } from './lib/profiler';
 import { stageName } from './lib/stageView';
 import type { App } from './runtime/app';
@@ -65,7 +65,12 @@ async function main(): Promise<void> {
   showFrameCounter({ startHidden: isHome });
   // 기술 페이지 안에 띄운 단계 보기(`&stage=`)에는 돌아가기 단추가 바깥에 있다
   if (stageName() !== null) document.documentElement.classList.add('is-stage');
-  else if (!isHome) showHomeMenu();
+  else if (!isHome) {
+    showHomeMenu();
+    void import('./content/techPages').then(({ TECH_PAGES }) => {
+      if (Object.hasOwn(TECH_PAGES, contentId)) showTechLink(contentId);
+    });
+  }
   if (isHome) document.documentElement.classList.add('is-studio');
   const isRoom = contentId === ROOM_CONTENT_ID;
   if (isRoom) {
