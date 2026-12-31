@@ -154,7 +154,7 @@ export const tropicalShoreTech: TechPage = {
           symbols: [
             { tex: 's', code: 'let s', means: '파도 하나의 삶 0~1' },
             { tex: 'd', code: 'd - (crestD', means: '물가에서 바다로 나간 거리' },
-            { tex: 'L', code: 'let size', means: '파도의 간격 13m' },
+            { tex: 'L', code: 'size * 4.8', means: '파도의 간격 13m' },
             { tex: tex`\delta(u)`, code: 'let slant', means: '마루를 비스듬히 휘는 값' },
             { tex: 'x', code: 'let x', means: '마루에서 잰 거리. 이 값 하나로 면, 마루, 거품이 정해진다' },
           ],
