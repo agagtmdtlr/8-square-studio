@@ -245,3 +245,27 @@ export const BLEND_SHAPES: TechReference = {
   url: 'https://developer.nvidia.com/gpugems/gpugems3/part-i-geometry/chapter-3-directx-10-blend-shapes-breaking-limits',
   about: '표정을 무게로 섞는 Blend Shape',
 };
+export const SPATIAL_HASH: TechReference = {
+  title: 'Optimized Spatial Hashing for Collision Detection of Deformable Objects (PDF)',
+  by: 'Teschner, Heidelberger, Müller, Pomeranets, Gross, VMV 2003',
+  url: 'https://matthias-research.github.io/pages/publications/tetraederCollision.pdf',
+  about: '격자 칸을 해시로 접어 이웃을 찾는 방법',
+};
+export const GRIBB_HARTMANN: TechReference = {
+  title: 'Fast Extraction of Viewing Frustum Planes from the World-View-Projection Matrix (PDF)',
+  by: 'Gil Gribb, Klaus Hartmann',
+  url: 'https://www.gamedevs.org/uploads/fast-extraction-viewing-frustum-planes-from-world-view-projection-matrix.pdf',
+  about: '투영 행렬의 행에서 Frustum 평면을 뽑는 방법',
+};
+export const SPHERE_BOUNDS: TechReference = {
+  title: '2D Polyhedral Bounds of a Clipped, Perspective-Projected 3D Sphere',
+  by: 'Michael Mara, Morgan McGuire, JCGT 2013',
+  url: 'https://jcgt.org/published/0002/02/05/',
+  about: '원근 투영한 구를 빈틈없이 감싸는 넓이',
+};
+export const IQ_INTERSECTORS: TechReference = {
+  title: 'intersectors',
+  by: 'Inigo Quilez',
+  url: 'https://iquilezles.org/articles/intersectors/',
+  about: 'Ray와 구를 비롯한 도형의 교차',
+};

@@ -702,6 +702,66 @@
       "kind": "texture",
       "ext": "webp"
     },
+    "tech/spheres/base": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/spheres/bloom": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/spheres/burst": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/spheres/culled": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/spheres/everything": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/spheres/final": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/spheres/impostors": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/spheres/lit": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/spheres/normal": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/spheres/quads": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/spheres/rain": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/spheres/wake": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
     "tech/sponza/base": {
       "draft": true,
       "kind": "texture",

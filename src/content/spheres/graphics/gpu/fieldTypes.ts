@@ -28,7 +28,21 @@ fn fieldFinish(color: vec3f, dist: f32) -> vec4f {
   let fog = distanceFog(frame.fog, dist);
   return vec4f(outputFromSrgb(mix(toDisplay(color), frame.background, fog)), 1.0);
 }
+
+// 단계 보기: 법선이나 바탕색을 그대로, 아니면 마감한 색
+fn fieldOutput(color: vec3f, normal: vec3f, dist: f32) -> vec4f {
+  if (VIEW_NORMAL) {
+    return vec4f(outputFromSrgb(normal * 0.5 + 0.5), 1.0);
+  }
+  if (VIEW_BASE) {
+    return vec4f(outputFromLinear(color), 1.0);
+  }
+  return fieldFinish(color, dist);
+}
 `;
+
+/** 렌더링 단계 보기의 변형 (`stages.ts`, docs/content/tech.md) */
+const FIELD_VIEWS = ['VIEW_QUAD', 'VIEW_NORMAL', 'VIEW_BASE'] as const;
 
 /** 구체 들판의 음영 갈래: 개체별 재질 표와 음영 (`fieldShade`) */
 const FIELD_SHADING = /* wgsl */ `#import toon, pbr, surface
@@ -50,6 +64,9 @@ fn fieldShade(id: i32, clusterSrgb: vec3f, n: vec3f, v: vec3f, worldPos: vec3f, 
   let roughness = select(params.x, pattern.roughness, hasPattern);
   let metallic = select(params.y, pattern.metallic, hasPattern);
   let base = mix(bases[row], cluster, params.w) * pattern.tone;
+  if (VIEW_BASE) {
+    return base;
+  }
   let bumped = surfaceBump(n, worldPos, pattern.height, pattern.bump / material.patternScale);
   let l = frame.lightDirection;
   if (isToon) {
@@ -137,6 +154,7 @@ function sphereType(look: FieldShaderLook): MaterialType {
   return {
   name: `${look.prefix}.sphere`,
   params: [...SHARED_PARAMS, ...look.params],
+  defines: FIELD_VIEWS,
   vertex: ['position'],
   state: { cull: 'none' },
   shader: /* wgsl */ `${FIELD_COMMON}${look.shading}${FIELD_WAKE}
@@ -189,7 +207,7 @@ fn fs(input: VertexOut) -> SphereOut {
   let h = b * b - c;
   let t = -b - sqrt(max(h, 0.0));
   let hit = cameraPos + dir * t;
-  if (h < 0.0) {
+  if (h < 0.0 && !VIEW_QUAD) {
     discard;
   }
   let n = (hit - input.sphere.xyz) / input.sphere.w;
@@ -197,9 +215,13 @@ fn fs(input: VertexOut) -> SphereOut {
   let localPos = hit - input.sphere.xyz + input.home * 0.37;
   let color = fieldShade(i32(input.materialId + 0.5), input.color, n, -dir, hit, localPos, n);
   var out: SphereOut;
-  out.color = fieldFinish(color, t);
+  out.color = fieldOutput(color, n, t);
   let clipHit = frame.viewProjection * vec4f(hit, 1.0);
   out.depth = clipHit.z / clipHit.w;
+  // 단계 보기: 구가 비껴간 자리에 사각형을 남긴다
+  if (VIEW_QUAD && h < 0.0) {
+    out.color = vec4f(outputFromSrgb(input.color * 0.35), 1.0);
+  }
   return out;
 }`,
   };
@@ -210,6 +232,7 @@ function shapeType(look: FieldShaderLook): MaterialType {
   return {
   name: `${look.prefix}.shape`,
   params: [...SHARED_PARAMS, ...look.params],
+  defines: FIELD_VIEWS,
   vertex: ['position', 'normal'],
   shader: /* wgsl */ `${FIELD_COMMON}${look.shading}${FIELD_WAKE}
 struct VertexOut {
@@ -260,7 +283,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   let toCamera = frame.cameraPosition - input.world;
   let dist = length(toCamera);
   let color = fieldShade(i32(input.materialId + 0.5), input.color, n, toCamera / dist, input.world, input.localPos, input.localNormal);
-  return fieldFinish(color, dist);
+  return fieldOutput(color, n, dist);
 }`,
   };
 }
