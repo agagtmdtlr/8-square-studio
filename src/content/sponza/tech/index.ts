@@ -9,8 +9,13 @@ import pbr from '../../../lib/shading/wgsl/pbr.wgsl?raw';
 import pbrMaterial from '../../../lib/shading/wgsl/pbrMaterial.wgsl?raw';
 import atmosphere from '../../../lib/sky/atmosphere.ts?raw';
 import skyTable from '../../../lib/sky/skyTable.ts?raw';
+import geometry from '../../../lib/geometry/geometry.ts?raw';
+import voxelScene from '../../../lib/gi/voxelScene.ts?raw';
+import imageTexture from '../../../lib/gpu/imageTexture.ts?raw';
 import rainTypes from '../graphics/gpu/rainTypes.ts?raw';
+import sponzaScene from '../graphics/gpu/sponzaGpuScene.ts?raw';
 import type { SponzaStageId } from '../stages';
+import gpu from './gpu.json';
 import { AMANATIDES, DDGI, HILLAIRE, JARZYNSKI, JIMENEZ, KARIS, LAGARDE, NARKOWICZ, PCF, RAMAMOORTHI, SCHULER, THREE_AGX, WALTER } from './references';
 
 /** 그림은 `tools/tech/capture.mjs`가 같은 단계 주소를 실제로 그려 찍은 것이다 */
@@ -26,6 +31,10 @@ const PBR = source('src/lib/shading/wgsl/pbr.wgsl', pbr);
 const PBR_MATERIAL = source('src/lib/shading/wgsl/pbrMaterial.wgsl', pbrMaterial);
 const ATMOSPHERE = source('src/lib/sky/atmosphere.ts', atmosphere);
 const SKY = source('src/lib/sky/skyTable.ts', skyTable);
+const GEOMETRY = source('src/lib/geometry/geometry.ts', geometry);
+const IMAGE_TEXTURE = source('src/lib/gpu/imageTexture.ts', imageTexture);
+const VOXELS = source('src/lib/gi/voxelScene.ts', voxelScene);
+const SCENE = source('src/content/sponza/graphics/gpu/sponzaGpuScene.ts', sponzaScene);
 const RAIN = source('src/content/sponza/graphics/gpu/rainTypes.ts', rainTypes);
 
 const base = shot('base', 'Base Color');
@@ -46,6 +55,72 @@ export const sponzaTech: TechPage = {
     '1~7단계는 밝기 차이가 그대로 보이도록 Exposure를 고정하고 ACES로 Tone Mapping했습니다. Auto Exposure는 8단계에서 켜집니다.',
   ],
   cover: final,
+  gpu,
+  prepare: [
+    {
+      title: 'Pipeline을 먼저 맡긴다',
+      where: 'CPU → GPU',
+      when: '모델을 받는 동안 한 번',
+      text: [
+        'WGSL을 GPU 명령으로 컴파일하는 일은 오래 걸립니다. 모델(21 MB)을 내려받는 동안, 점으로 접은 삼각형에 앞으로 쓸 재질 변형 세 가지를 입혀 장면에 넣어 둡니다. createRenderPipelineAsync가 기다리는 동안 뒤에서 컴파일하므로 화면이 멈추지 않습니다. GI의 Compute Pipeline도 이때 맡깁니다.',
+      ],
+      code: [{ source: SCENE, from: 'for (const defines of WARM_VARIANTS)', to: 'this.warmUp.add(mesh);', note: '모델이 오기 전에 Pipeline을 만들게 하는 메시입니다 (TypeScript).' }],
+    },
+    {
+      title: 'GLB를 읽어 정점을 한 줄로 끼워 넣는다',
+      where: 'CPU → GPU',
+      when: '한 번. 천만 움직일 때마다',
+      text: [
+        'GLB의 바이너리 덩어리에서 Position, Normal, UV를 배열로 꺼내고, 정점마다 세 값을 붙여 32 B씩 늘어놓습니다. 정점 하나에 필요한 값이 메모리에 붙어 있어 GPU가 한 번에 읽습니다.',
+        '바람에 흔들리는 천은 CPU에서 풉니다. 움직인 천의 정점과 Normal을 다시 쓰고, 그 메시의 Vertex Buffer와 Index Buffer를 통째로 다시 올립니다. 위의 프레임당 양은 거의 다 이 천입니다.',
+      ],
+      fills: ['mesh * #* vertices', 'mesh * #* indices'],
+      code: [{ source: GEOMETRY, from: 'const data = new ctor(count * strideElements);', to: 'return { attributes: layout', note: '속성을 정점마다 끼워 넣습니다 (TypeScript).' }],
+    },
+    {
+      title: '텍스처를 풀고 Mip을 만들어 올린다',
+      where: 'CPU → GPU',
+      when: '한 번',
+      text: [
+        'createImageBitmap으로 GLB 안의 그림 파일을 픽셀로 풀고 copyExternalImageToTexture로 올립니다. Mip은 2D 캔버스에서 반씩 줄여 단계마다 올립니다. 압축을 푼 RGBA라 파일보다 훨씬 커지고, 올리는 양의 대부분이 여기서 나옵니다.',
+        'Base Color도 rgba8unorm으로 올리고 셰이더에서 Linear로 풉니다. Normal과 Roughness는 색이 아니라 수라서 풀지 않습니다.',
+      ],
+      fills: ['sponza image *'],
+      code: [{ source: IMAGE_TEXTURE, from: 'private upload(): void {', to: '  }', note: '그림과 Mip을 올립니다 (TypeScript).' }],
+    },
+    {
+      title: '건물을 Voxel로 바꾼다',
+      where: 'CPU → GPU',
+      when: '모델을 읽은 뒤 한 번',
+      text: [
+        '삼각형마다 칸의 절반보다 촘촘하게 점을 찍어 지나는 25cm 칸을 채웁니다. 칸에는 그 재질의 평균 색을 8비트씩 담고, 남는 8비트로 벽과 천을 나눕니다. 칸 하나가 4 B라 건물 전체가 2 MB 안에 들어갑니다. 잎은 성겨서 뺍니다.',
+        'Probe 버퍼는 CPU가 채우지 않습니다. 빈 채로 만들고 Compute Shader가 첫 프레임들에서 네 번씩, 모두 32번 갱신해 채웁니다.',
+      ],
+      fills: ['gi voxels', 'gi probes', 'gi probes next'],
+      code: [{ source: VOXELS, from: 'addTriangle(a: Vec3', to: '  }', note: '삼각형이 지나는 칸을 채웁니다 (TypeScript).' }],
+    },
+    {
+      title: '하늘 LUT를 푼다',
+      where: 'CPU → GPU',
+      when: '해가 움직일 때',
+      text: ['32×20칸마다 대기를 걸으며 하늘의 밝기를 구해 Storage Buffer에 씁니다. 같은 표에서 해의 색과 Sky Light도 나와 frame uniforms로 갑니다. 640칸뿐이라 CPU로 충분합니다.'],
+      fills: ['sky table'],
+    },
+    {
+      title: '움직이지 않는 Depth를 그려 둔다',
+      where: 'GPU',
+      when: '하늘 가림은 처음에, Shadow Map은 해나 천이 움직일 때',
+      text: ['CPU가 올린 정점으로 GPU가 16방향의 Depth와 해의 Depth를 그립니다. 천이 흔들리는 동안에도 Shadow Map은 0.1초에 한 번만 다시 그립니다.'],
+      fills: ['sky occlusion maps', 'sun shadow map'],
+    },
+    {
+      title: '프레임마다 Uniform을 쓴다',
+      where: 'CPU → GPU',
+      when: '매 프레임',
+      text: ['카메라 행렬과 빛, 재질 값은 지난번에 쓴 값과 비교해 바뀐 자리만 올립니다. 물체의 월드 행렬은 화면에 보이는 물체 것만 모아 프레임마다 다시 씁니다.'],
+      fills: ['frame uniforms', 'object uniforms', 'material sponza material *'],
+    },
+  ],
   stages: [
     {
       id: 'base',
@@ -63,6 +138,17 @@ export const sponzaTech: TechPage = {
             '빛은 양을 더하고 곱해야 맞습니다. sRGB 값을 그대로 쓰면 빛을 두 배로 해도 화면은 두 배보다 훨씬 밝아지고, 뒤 단계의 라이팅이 모두 어긋납니다. 그래서 읽자마자 Linear로 풀고, 화면에 낼 때만 sRGB로 되돌립니다.',
           ],
         },
+      ],
+      resources: [
+        { label: 'mesh * #* vertices', use: 'read', holds: '정점마다 Position, Normal, UV (32 B)를 한 버퍼에 끼워 넣은 것' },
+        { label: 'mesh * #* indices', use: 'read', holds: '삼각형을 이루는 정점 번호' },
+        { label: 'object uniforms', use: 'read', holds: '물체마다 월드 행렬. Draw마다 256 B씩 자리를 옮겨 읽는다 (Dynamic Offset)' },
+        { label: 'frame uniforms', use: 'read', holds: '카메라 행렬, 해 방향과 색, Sky Light, 시각' },
+        { label: 'material sponza material *', use: 'read', holds: '재질마다 Base Color, Roughness, 젖은 정도, Probe 격자 자리' },
+        { label: 'sponza image *', use: 'read', holds: 'Base Color, Normal, Metallic-Roughness 텍스처' },
+        { label: 'scene msaa color', use: 'write', holds: '픽셀마다 표본 네 개를 담는 HDR 색' },
+        { label: 'scene depth', use: 'both', holds: '가까운 면만 남기는 Depth Test' },
+        { label: 'scene color', use: 'write', holds: 'MSAA 표본 네 개를 평균한 화면 (Resolve)' },
       ],
       code: [
         { source: PBR_MATERIAL, from: '  if (MAP) {', to: 'base *= texLinear;', note: 'Base Color 텍스처를 읽어 Linear로 풉니다.' },
@@ -98,6 +184,12 @@ export const sponzaTech: TechPage = {
             '이렇게 하면 정점에 Tangent를 저장하지 않아도 됩니다. 대신 픽셀마다 외적과 미분을 더 계산합니다. 결과 그림에서 평평하던 벽에 벽돌 한 장 한 장의 기울기가 색 차이로 나타납니다.',
           ],
         },
+      ],
+      resources: [
+        { label: 'sponza image *', use: 'read', holds: 'Base Color, Normal, Metallic-Roughness 텍스처' },
+        { label: 'mesh * #* vertices', use: 'read', holds: '정점마다 Position, Normal, UV (32 B)를 한 버퍼에 끼워 넣은 것' },
+        { label: 'material sponza material *', use: 'read', holds: '재질마다 Base Color, Roughness, 젖은 정도, Probe 격자 자리' },
+        { label: 'scene msaa color', use: 'write', holds: '픽셀마다 표본 네 개를 담는 HDR 색' },
       ],
       code: [
         { source: PBR_MATERIAL, fn: 'perturbNormal', note: 'Cotangent Frame을 만들어 Normal Map을 월드 방향으로 돌립니다.' },
@@ -150,6 +242,11 @@ export const sponzaTech: TechPage = {
           ],
         },
       ],
+      resources: [
+        { label: 'frame uniforms', use: 'read', holds: '카메라 행렬, 해 방향과 색, Sky Light, 시각' },
+        { label: 'material sponza material *', use: 'read', holds: '재질마다 Base Color, Roughness, 젖은 정도, Probe 격자 자리' },
+        { label: 'scene msaa color', use: 'write', holds: '픽셀마다 표본 네 개를 담는 HDR 색' },
+      ],
       code: [{ source: PBR, fn: 'pbrDirect', note: 'GGX, Smith-Schlick Geometry, Schlick Fresnel로 계산하는 Direct Light입니다.' }],
       used: [NARKOWICZ],
       related: [WALTER, KARIS],
@@ -186,6 +283,14 @@ export const sponzaTech: TechPage = {
             '번지는 폭이 어디서나 같다는 한계가 있습니다. 실제 그림자는 가리는 물체에서 멀수록 더 흐려집니다.',
           ],
         },
+      ],
+      resources: [
+        { label: 'mesh * #* vertices', use: 'read', holds: '정점마다 Position, Normal, UV (32 B)를 한 버퍼에 끼워 넣은 것' },
+        { label: 'mesh * #* indices', use: 'read', holds: '삼각형을 이루는 정점 번호' },
+        { label: 'sponza image *', use: 'read', holds: 'Base Color, Normal, Metallic-Roughness 텍스처' },
+        { label: 'sun shadow map', use: 'both', holds: '해에서 본 Depth. Shadow Pass가 쓰고 Scene Pass가 비교 Sampler로 읽는다' },
+        { label: 'sun shadow uniforms', use: 'read', holds: '월드에서 해의 Clip Space로 가는 행렬, Bias, 텍셀 크기' },
+        { label: 'scene msaa color', use: 'write', holds: '픽셀마다 표본 네 개를 담는 HDR 색' },
       ],
       code: [{ source: ASSEMBLY, fn: 'sunShadow', note: '픽셀을 해의 Clip Space로 옮겨 Depth를 3×3으로 비교합니다.' }],
       related: [PCF],
@@ -238,6 +343,14 @@ export const sponzaTech: TechPage = {
           ],
         },
       ],
+      resources: [
+        { label: 'sky table', use: 'read', holds: '32×20 LUT. 칸마다 하늘의 밝기 (vec4f)' },
+        { label: 'material sponza sky', use: 'read', holds: '구름 색과 구름이 덮은 정도' },
+        { label: 'sphere vertices', use: 'read', holds: '하늘을 칠할 구' },
+        { label: 'sphere indices', use: 'read', holds: '구의 삼각형' },
+        { label: 'frame uniforms', use: 'read', holds: '카메라 행렬, 해 방향과 색, Sky Light, 시각' },
+        { label: 'scene msaa color', use: 'write', holds: '픽셀마다 표본 네 개를 담는 HDR 색' },
+      ],
       code: [
         { source: ATMOSPHERE, from: 'const ext = extinction(m, c);', to: 'through[c] *= step;', note: 'LUT를 채우는 CPU 코드(TypeScript)에서 한 구간의 빛을 모으는 부분입니다.' },
         { source: SKY, fn: 'skyRadiance', note: '보는 방향을 LUT 좌표로 바꿔 둘레 네 칸을 Bilinear로 섞습니다.' },
@@ -270,6 +383,13 @@ export const sponzaTech: TechPage = {
             '방향이 16개뿐이라 값이 뚝뚝 끊길 수 있습니다. 하늘빛은 넓은 곳에서 오는 부드러운 빛이라 햇빛 그림자보다 덜 거슬리지만, 천 틈처럼 좁은 곳에서는 얼룩이 생깁니다.',
           ],
         },
+      ],
+      resources: [
+        { label: 'mesh * #* vertices', use: 'read', holds: '정점마다 Position, Normal, UV (32 B)를 한 버퍼에 끼워 넣은 것' },
+        { label: 'mesh * #* indices', use: 'read', holds: '삼각형을 이루는 정점 번호' },
+        { label: 'sky occlusion maps', use: 'both', holds: '하늘 16방향에서 본 Depth. 층마다 한 방향이다' },
+        { label: 'sky occlusion uniforms', use: 'read', holds: '방향마다의 행렬과 방향 벡터' },
+        { label: 'scene msaa color', use: 'write', holds: '픽셀마다 표본 네 개를 담는 HDR 색' },
       ],
       code: [{ source: ASSEMBLY, fn: 'skyVisibility', note: '방향마다 가렸는지 보고 Cosine 가중 평균을 냅니다.' }],
     },
@@ -323,6 +443,14 @@ export const sponzaTech: TechPage = {
             '한계는 빛이 한쪽에서만 몰려올 때 나타납니다. 모든 빛이 바로 아래에서 온다면 c₁의 길이가 c₀와 같아져, 위를 보는 면의 값이 c₀ − 2c₀ = −c₀이 됩니다. 실제로는 0이어야 할 자리가 음수가 되는 것입니다. 햇빛이 강한 바닥 바로 위의 Probe가 이런 경우라서, 0으로 자른 자리가 버퍼 그림 바닥의 검은 얼룩으로 보입니다.',
           ],
         },
+      ],
+      resources: [
+        { label: 'gi voxels', use: 'read', holds: '25cm 칸마다 u32 하나. 아래 24비트는 면의 색, 위 8비트는 벽인지 천인지 (Compute)' },
+        { label: 'gi step *', use: 'read', holds: '이번 갱신의 해, 하늘빛, Ray 방향을 돌릴 번호 (Compute)' },
+        { label: 'gi probes', use: 'both', holds: 'Probe마다 SH L1 계수. Compute가 지난 값을 읽고, Fragment Shader가 여덟 Probe를 섞는다' },
+        { label: 'gi probes next', use: 'write', holds: '새로 잰 Probe. 다 쓰면 gi probes로 복사한다' },
+        { label: 'material sponza material *', use: 'read', holds: '재질마다 Base Color, Roughness, 젖은 정도, Probe 격자 자리' },
+        { label: 'scene msaa color', use: 'write', holds: '픽셀마다 표본 네 개를 담는 HDR 색' },
       ],
       code: [
         { source: GI, fn: 'trace', note: 'Compute Shader: Ray가 Voxel을 한 칸씩 건너며 처음 막히는 자리를 찾습니다. 천은 일부 빛을 물들여 통과시킵니다.' },
@@ -382,6 +510,14 @@ export const sponzaTech: TechPage = {
           ],
         },
       ],
+      resources: [
+        { label: 'post bloom', use: 'read', holds: 'Bloom까지 섞은 HDR 화면' },
+        { label: 'hdrCamera meter', use: 'both', holds: '화면을 줄여 잰 log 휘도와 가중치' },
+        { label: 'hdrCamera reduce *', use: 'both', holds: '16×16, 4×4, 1×1로 줄인 평균' },
+        { label: 'hdrCamera adapt *', use: 'both', holds: '지금 적응한 밝기. 두 장을 번갈아 하나는 읽고 하나는 쓴다' },
+        { label: 'hdrCamera.adapt params', use: 'read', holds: '지난 프레임부터 흐른 시간과 적응 빠르기' },
+        { label: 'hdrCamera.finish params', use: 'read', holds: '중간 회색, Exposure Compensation, Vignette' },
+      ],
       code: [
         { source: HDR_CAMERA, from: 'for (var j = 0; j < 4; j++)', to: 'return vec4f(sum / 16.0 * weight', note: '화면을 64×64로 줄이며 log 휘도를 잽니다. 이것을 1×1까지 줄입니다.' },
         { source: HDR_CAMERA, from: 'let measured = clamp(', to: 'let next = last', note: '지난 값에서 잰 값으로 적응합니다.' },
@@ -419,6 +555,15 @@ export const sponzaTech: TechPage = {
             '렌즈는 밝은 빛만 골라 번지게 하지 않습니다. Threshold를 0으로 두면 모든 빛이 같은 비율로 번지고, 주위보다 훨씬 밝은 바닥과 하늘 둘레만 저절로 눈에 띕니다.',
           ],
         },
+      ],
+      resources: [
+        { label: 'scene color', use: 'read', holds: 'MSAA를 푼 HDR 화면' },
+        { label: 'bloom down *', use: 'both', holds: '절반씩 줄인 화면 여섯 장' },
+        { label: 'bloom up *', use: 'both', holds: '아래 단계를 키워 더한 화면 다섯 장' },
+        { label: 'bloom.down params', use: 'read', holds: '읽는 단계의 텍셀 크기' },
+        { label: 'bloom.up params', use: 'read', holds: '읽는 단계의 텍셀 크기' },
+        { label: 'bloom.composite params', use: 'read', holds: '섞는 세기' },
+        { label: 'post bloom', use: 'write', holds: '원래 화면에 번짐을 섞은 결과' },
       ],
       code: [
         { source: BLOOM, from: 'let center = tap(uv, 0.0, 0.0);', to: 'return vec4f(center', note: 'Downsample 한 단계 (13탭)입니다.' },
@@ -476,6 +621,15 @@ export const sponzaTech: TechPage = {
             '그 그림을 물결의 Normal이 기운 만큼 옆에서 읽어 흔들고, Roughness만큼 흐린 Mip을 읽습니다. 비스듬히 볼수록 강해지는 것은 Fresnel을 간단히 흉내 낸 것입니다. 반사는 눈에 잘 띄도록 실제보다 6배 강하게 했습니다.',
           ],
         },
+      ],
+      resources: [
+        { label: 'sky occlusion maps', use: 'read', holds: '곧장 위를 본 층. 지붕이 있으면 젖지 않는다' },
+        { label: 'material sponza material *', use: 'read', holds: '재질마다 Base Color, Roughness, 젖은 정도, Probe 격자 자리' },
+        { label: 'scene backdrop', use: 'both', holds: '바닥을 그리기 전까지의 화면. 뒤집힌 건물이 들어 있고, Mip이 흐린 반사를 맡는다' },
+        { label: 'sponza rain streaks vertices', use: 'read', holds: '빗줄기 하나의 사각형. 자리는 정점 셰이더가 번호로 만든다' },
+        { label: 'material sponza rain streaks', use: 'read', holds: '비의 세기와 시각' },
+        { label: 'material sponza rain splashes', use: 'read', holds: '튀는 물방울의 세기와 시각' },
+        { label: 'scene msaa color', use: 'write', holds: '픽셀마다 표본 네 개를 담는 HDR 색' },
       ],
       code: [
         { source: RAIN, fn: 'wetSurface', note: '젖은 정도와 고인 정도로 Base Color, Roughness, Normal을 바꿉니다.' },

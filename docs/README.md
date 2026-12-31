@@ -120,7 +120,7 @@
 | 구체 들판 전후 비교 | 전후 비교 기록, 클릭 폭발, 충돌, 겹친 개체 수 | [content/spheres/burstComparison.md](content/spheres/burstComparison.md) |
 | 열대 해변 전후 비교 | 전후 비교 기록, 입체 야자숲, 파도, 사선 구도 | [content/tropicalShore/sceneComparison.md](content/tropicalShore/sceneComparison.md) |
 | 흐르는 빛 전후 비교 | 전후 비교 기록, 주전자·토끼·얼굴, 휠 전환, 조작 안내, 프레임 시간 | [content/flow-field/shapesComparison.md](content/flow-field/shapesComparison.md) |
-| 기술 페이지 | `?tech=<콘텐츠 id>`, `lib/techPage/`, 단계 보기 `&stage=`, `CHANNEL_VIEW`, `tools/tech/capture.mjs` | [content/tech.md](content/tech.md) |
+| 기술 페이지 | `?tech=<콘텐츠 id>`, `lib/techPage/`, 단계 보기 `&stage=`, `lib/stageView/`, `?hold=`, `CHANNEL_VIEW`, `gpu.json`, `tools/tech/` | [content/tech.md](content/tech.md) |
 
 ## 결정 번호
 

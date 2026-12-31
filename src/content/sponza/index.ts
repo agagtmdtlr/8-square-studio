@@ -1,7 +1,6 @@
 import type { Environment, FrameView } from '../../runtime/frame';
 import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../runtime/content';
 import { WalkFlyControls } from '../../runtime/controls/walkFlyControls';
-import { ClickToPlay } from '../../runtime/ui/clickToPlay';
 import { PlayScreen } from '../../runtime/ui/playScreen';
 import { assetUrl } from '../../lib/assets/assetUrl';
 import { FlyCamera } from '../../lib/camera/flyCamera';
@@ -120,11 +119,8 @@ class SponzaContent implements ContentInstance {
   constructor(ctx: RuntimeContext) {
     const graphics = ctx.graphics;
     // 시작·멈춤 화면과 나는 조작 (앞뒤·옆·위아래 Q/E·Shift·시점)
-    if (this.stage) ctx.own(new ClickToPlay(ctx.session, ctx.canvas));
-    else {
-      ctx.own(new PlayScreen(ctx.session, undefined, CONTROLS));
-      ctx.own(new WeatherBar(this.weather, this.daytime, ctx.session));
-    }
+    ctx.own(new PlayScreen(ctx.session, undefined, CONTROLS));
+    if (!this.stage) ctx.own(new WeatherBar(this.weather, this.daytime, ctx.session));
     this.sound = ctx.own(new SoundSwitch(ctx.session, storageKey('gameblog.sponza.sound'), (context) => new RainSound(context)));
     this.controls = ctx.own(new WalkFlyControls(ctx));
     const start = this.stage?.view ?? SPONZA_START;

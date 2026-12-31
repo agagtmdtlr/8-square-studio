@@ -35,6 +35,8 @@ export class RenderContext {
   tone: ToneMapping = DEFAULT_TONE;
   /** 메인 패스를 바꿔 그리기 (편집기 렌더 모드, `DrawOverride`). 없으면 그대로 */
   override: DrawOverride | null = null;
+  /** 셰이더가 읽는 시각(`frame.time`)을 이 값으로 둔다 (초, `lib/stageView`의 멈추는 시계). 없으면 만든 뒤 흐른 시간 */
+  clock: number | null = null;
   /** 기능이 만든 텍스처 (scene 층 이름표 `TextureRef` → GPU 텍스처). 재질 텍스처 자리에 이름표를 꽂으면 이것으로 묶는다 */
   readonly textures = new Map<TextureRef, GpuTexture>();
   /** 기능이 GPU에서 채우는 저장 버퍼 (scene 층 이름표 `BufferRef` → GPU 버퍼). 재질 버퍼 자리에 이름표를 꽂으면 이것으로 묶는다 */
@@ -134,7 +136,7 @@ export class RenderContext {
     // 바꿔 그리기(편집기 렌더 모드)는 노드마다 재질을 바꾸므로 그동안은 묶지 않고 구성원을 그린다
     const batching =
       this.batchScenes.size > 0 && this.batching.enabled && !this.override ? { batches: this.batching, scenes: this.sceneList.filter((s) => this.batchScenes.has(s)) } : null;
-    const stats = this.renderer.render(this.sceneList, view, this.featureList, (now() - this.startedAt) / 1000, this.lights, this.tone, this.override, batching);
+    const stats = this.renderer.render(this.sceneList, view, this.featureList, this.clock ?? (now() - this.startedAt) / 1000, this.lights, this.tone, this.override, batching);
     const elements = this.renderer.camera.viewProjection.elements;
     for (let i = 0; i < 16; i++) this.lastViewProjection[i] = elements[i];
     this.drawnOnce = true;

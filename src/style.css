@@ -1109,3 +1109,6 @@ kbd {
   color: #b08080;
   text-decoration: line-through;
 }
+
+/* 렌더링 단계 보기 (`?stage=`, docs/content/tech.md): 장면만 보인다. 콘텐츠의 안내 막대·패널은 숨긴다 */
+.is-stage :is(.flow-controls, .aim-dot) { display: none; }

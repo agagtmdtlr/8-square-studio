@@ -1,3 +1,5 @@
+import type { GpuRecord } from './gpu';
+
 /** 기술 페이지의 자료 (docs/content/tech.md). 콘텐츠가 `content/<id>/tech/`에서 채우고 `openTechPage`가 그린다. */
 
 /** 실제 렌더러가 그린 그림 한 장 */
@@ -44,6 +46,27 @@ export interface TechReference {
   readonly about: string;
 }
 
+/** 단계가 읽고 쓰는 GPU 자원 하나. 종류·형식·크기·올린 양은 `gpu`의 기록에서 온다 */
+export interface TechResource {
+  /** 코드가 붙인 이름표 (`gpu.json`의 키) */
+  readonly label: string;
+  readonly use: 'read' | 'write' | 'both';
+  /** 담긴 것과 이 단계에서 하는 일 */
+  readonly holds: string;
+}
+
+/** CPU에서 GPU로 옮기기까지의 준비 작업 하나 */
+export interface TechPrepare {
+  readonly title: string;
+  readonly where: 'CPU' | 'Worker' | 'GPU' | 'CPU → GPU' | 'Worker → GPU';
+  /** 한 번, 바뀔 때, 매 프레임 */
+  readonly when: string;
+  readonly text: readonly string[];
+  /** 이 작업이 채우는 자원의 이름표 */
+  readonly fills?: readonly string[];
+  readonly code?: readonly TechExcerpt[];
+}
+
 export interface TechStage {
   readonly id: string;
   readonly title: string;
@@ -55,6 +78,7 @@ export interface TechStage {
   /** 이 단계가 만든 중간 값 */
   readonly buffers?: readonly TechShot[];
   readonly why: readonly TechWhy[];
+  readonly resources: readonly TechResource[];
   readonly code: readonly TechExcerpt[];
   /** 구현 때 참고한 기록이 있는 자료 */
   readonly used?: readonly TechReference[];
@@ -68,6 +92,8 @@ export interface TechPage {
   readonly title: string;
   readonly intro: readonly string[];
   readonly cover: TechShot;
+  readonly gpu: GpuRecord;
+  readonly prepare: readonly TechPrepare[];
   readonly stages: readonly TechStage[];
   /** 밖에서 가져온 모델·코드의 출처와 라이선스 */
   readonly credits: readonly { readonly title: string; readonly url: string; readonly author: string; readonly license: { readonly name: string; readonly url: string } }[];

@@ -3,6 +3,7 @@ import { startHomeResources } from './content/home/homeResources';
 import { HOME_CONTENT_ID, ROOM_CONTENT_ID, contentIdOf, isInContentFrame, modernizeContentUrl, routeHomeLinksToParent } from './lib/contentFrame';
 import { showHomeMenu } from './lib/contentFrame/homeButton';
 import { currentVersion, loadTrace, showFrameCounter } from './lib/profiler';
+import { stageName } from './lib/stageView';
 import type { App } from './runtime/app';
 import './style.css';
 
@@ -63,7 +64,8 @@ async function main(): Promise<void> {
   // 메인 페이지는 숨긴 채 열고 F2로 켠다 (2026-12-31 사용자 요청: 프로파일러는 작품에서 주로 쓴다).
   showFrameCounter({ startHidden: isHome });
   // 기술 페이지 안에 띄운 단계 보기(`&stage=`)에는 돌아가기 단추가 바깥에 있다
-  if (!isHome && !new URLSearchParams(window.location.search).has('stage')) showHomeMenu();
+  if (stageName() !== null) document.documentElement.classList.add('is-stage');
+  else if (!isHome) showHomeMenu();
   if (isHome) document.documentElement.classList.add('is-studio');
   const isRoom = contentId === ROOM_CONTENT_ID;
   if (isRoom) {

@@ -59,11 +59,33 @@
 .tp-symbols td { padding: 5px 24px 5px 0; border-bottom: 1px solid var(--line); vertical-align: baseline; }
 .tp-symbols td:first-child { white-space: nowrap; font-size: 16px; }
 .tp-symbols code { font: 13px/1.5 'Cascadia Code', Consolas, Menlo, 'D2Coding', monospace; white-space: nowrap; }
-.tp-code { margin-top: 30px; }
-.tp-code p { margin: 0 0 8px; max-width: 72ch; }
-.tp-code pre { max-height: 520px; margin: 0 0 6px; padding: 16px 18px; overflow: auto; border-radius: 6px; background: #211d1b; color: #e9e1d8; font: 13px/1.6 'Cascadia Code', Consolas, Menlo, 'D2Coding', monospace; word-break: normal; overflow-wrap: normal; tab-size: 2; }
+/* 쓰는 곳 목록처럼 긴 칸이 좁은 화면에서 표만 옆으로 밀리게 한다 */
+.tp-table { overflow-x: auto; }
+.tp-table table { width: 100%; margin: 0; }
+.tp-table td { vertical-align: top; }
+.tp-table td:first-child { white-space: normal; font-size: 14px; }
+.tp-table td:first-child code { white-space: normal; }
+.tp-table td:nth-child(3), .tp-table td:nth-child(4) { min-width: 6em; }
+.tp-shape { display: block; color: var(--soft); }
+.tp-resources { margin-top: 30px; }
+.tp-resources h3 { margin: 0 0 8px; font-size: 19px; line-height: 1.4; }
+.tp-prepare { margin: 0; padding: 0 0 0 1.4em; }
+.tp-prepare > li { margin-bottom: 32px; }
+.tp-prepare > li::marker { color: var(--rust); font-weight: 700; }
+.tp-prepare h3 { margin: 0; font-size: 19px; line-height: 1.4; }
+.tp-prepare p { max-width: 76ch; margin: 0 0 10px; }
+.tp-prepare .tp-when, .tp-note { color: var(--soft); font-size: 14px; }
+.tp-fills { margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.tp-fills code { font: 13px/1.5 'Cascadia Code', Consolas, Menlo, 'D2Coding', monospace; }
+.tp-resources + .tp-code { margin-top: 24px; }
+.tp-code { margin-top: 12px; border: 1px solid var(--line); border-radius: 6px; }
+.tp-code summary { padding: 10px 16px; font-weight: 600; cursor: pointer; }
+.tp-code summary::marker { color: var(--rust); }
+.tp-code summary:hover { background: #ece5d8; }
+.tp-code summary:focus-visible { outline: 2px solid var(--rust); outline-offset: 2px; }
+.tp-code pre { max-height: 520px; margin: 0 12px 6px; padding: 16px 18px; overflow: auto; border-radius: 6px; background: #211d1b; color: #e9e1d8; font: 13px/1.6 'Cascadia Code', Consolas, Menlo, 'D2Coding', monospace; word-break: normal; overflow-wrap: normal; tab-size: 2; }
 .tp-code pre code { font: inherit; }
-.tp-code > a { font-size: 13px; }
+.tp-code > a { display: inline-block; margin: 0 16px 10px; font-size: 13px; }
 .tk-comment { color: #a3988c; }
 .tk-keyword { color: #f0a58c; }
 .tk-type { color: #9cc7b4; }

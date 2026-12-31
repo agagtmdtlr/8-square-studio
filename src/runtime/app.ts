@@ -1,6 +1,7 @@
 import { gpuAvailable } from '../lib/gpu/available';
 import { loadTrace, profiler, READY_MARK } from '../lib/profiler';
 import type { RenderContext } from '../lib/render';
+import { applyStage, HoldClock, openStage, stageName, type StageView } from '../lib/stageView';
 import type { Clock, ContentDefinition, ContentInstance, RuntimeContext } from './content';
 import { createDomInput, type Input } from './input';
 import { ContentLoop } from './loop';
@@ -39,6 +40,9 @@ export class App {
   private contentLoaded = true;
   /** 다 준비될 때까지 캔버스를 가린 것. 걷었으면 `null` */
   private cover: LoadingCover | null = null;
+  /** 렌더링 단계 보기 (`?stage=`)와 멈추는 시계 (`?hold=`). 평소에는 없다 */
+  private stage: StageView | null = null;
+  private readonly hold = HoldClock.fromUrl();
 
   /**
    * 실행 틀을 만들고 첫 콘텐츠를 연다. WebGPU 장치를 콘텐츠가 바라는 대로(`definition.graphics`) 한 번 얻는다.
@@ -65,6 +69,8 @@ export class App {
       return null;
     }
     app = new App(canvas, graphics, gpu);
+    const stage = stageName();
+    if (stage !== null && definition.stages) app.stage = openStage(await definition.stages(), stage);
     // `main.ts`가 콘텐츠 코드를 받자마자 시작해 두었다. 남은 것만 기다린다
     if (definition.preload) await loadTrace.time(`content:preload-wait(${definition.id})`, () => definition.preload!());
     app.load(definition);
@@ -261,7 +267,7 @@ export class App {
   private frame(now: number): void {
     if (!this.running) return;
     requestAnimationFrame((t) => this.frame(t));
-    const elapsed = (now - this.lastTime) / 1000;
+    const elapsed = this.hold ? (this.firstFrameMarked ? this.hold.step() : 0) : (now - this.lastTime) / 1000;
     this.lastTime = now;
     const content = this.content;
     if (!content) return;
@@ -273,10 +279,13 @@ export class App {
       const gpu = this.gpu;
       if (!gpu) return;
       const view = content.render(this.loop.alpha);
+      if (this.stage) applyStage(this.stage, gpu.renderContext);
+      if (this.hold) gpu.renderContext.clock = this.hold.seconds;
       profiler.beginGpu();
       try {
         const stats = gpu.renderContext.render(view);
         profiler.recordScene(stats);
+        if (this.hold?.held && stats.pending === 0) document.documentElement.dataset.held = '';
         noteBatching(gpu.renderContext);
         if (this.contentLoaded && stats.draws > 0 && stats.pending === 0) this.markFirstFrame(() => gpu.gpu.idle());
       } finally {
