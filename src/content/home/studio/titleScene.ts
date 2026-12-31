@@ -11,41 +11,49 @@ import { BLOCK } from './field';
  * 글자는 +z를 보고 +x로 이어지므로 비스듬히 내려다보는 카메라에서 대각선으로 놓인다. 큐브는 바닥 칸에 맞춰 선다.
  */
 
-const TITLE = '8 SQUARE';
+/** 줄마다의 글자와 놓이는 자리 (왼쪽 끝 칸, 앞뒤 칸). 앞줄이 뒷줄을 가리지 않게 띄운다 */
+const LINES = [
+  { text: '8', x: -13, z: -10 },
+  { text: 'SQUARE', x: -12, z: 0 },
+] as const;
 const GLYPHS: Readonly<Record<string, string>> = {
   '8': '111 101 111 101 111', S: '111 100 111 001 111', Q: '1110 1010 1010 1010 1111', U: '101 101 101 101 111',
   A: '111 101 111 101 101', R: '111 101 110 101 101', E: '111 100 110 100 111',
 };
 /** 글자가 서는 높이. 글자 둘레의 블록은 이 높이로 고르게 가라앉는다 */
 export const TITLE_LEVEL = 0.9;
-/** 캐릭터가 대신하는 칸: 글자 번호, 왼쪽부터의 칸, 위에서부터의 칸 (U의 오른쪽 기둥 꼭대기) */
-const MASCOT = { letter: 4, column: 2, row: 0 };
+/** 캐릭터가 대신하는 칸 (SQUARE의 U, 오른쪽 기둥 꼭대기) */
+const MASCOT = { letter: 'U', column: 2, row: 0 };
 
-interface Cell { readonly x: number; readonly y: number; readonly mascot: boolean }
+interface Cell { readonly x: number; readonly y: number; readonly z: number; readonly mascot: boolean }
 /** 글자를 이루는 칸 (바닥 칸 번호, 아래부터 0층) */
 export function titleCells(): Cell[] {
   const cells: Cell[] = [];
-  let x = 0;
-  [...TITLE].forEach((ch, letter) => {
-    if (ch === ' ') return void (x += 1);
-    const rows = GLYPHS[ch].split(' ');
-    rows.forEach((row, r) => [...row].forEach((on, c) => {
-      if (on === '1') cells.push({ x: x + c, y: rows.length - 1 - r, mascot: letter === MASCOT.letter && c === MASCOT.column && r === MASCOT.row });
-    }));
-    x += rows[0].length + 1;
-  });
-  const middle = Math.round((x - 2) / 2);
-  return cells.map((cell) => ({ ...cell, x: cell.x - middle }));
+  for (const line of LINES) {
+    let x: number = line.x;
+    for (const ch of line.text) {
+      const rows = GLYPHS[ch].split(' ');
+      rows.forEach((row, r) => [...row].forEach((on, c) => {
+        if (on === '1') cells.push({ x: x + c, y: rows.length - 1 - r, z: line.z, mascot: ch === MASCOT.letter && c === MASCOT.column && r === MASCOT.row });
+      }));
+      x += rows[0].length + 1;
+    }
+  }
+  return cells;
 }
 
-const HALF = Math.max(...titleCells().map((cell) => Math.abs(cell.x))) + 0.5;
+/** 줄마다 큐브가 놓인 범위 */
+const SPANS = LINES.map(({ z }) => {
+  const xs = titleCells().filter((cell) => cell.z === z).map((cell) => cell.x);
+  return { z, x0: Math.min(...xs) - 0.5, x1: Math.max(...xs) + 0.5 };
+});
 
 /** 글자를 볼 때의 카메라: 바닥과 같은 크기의 글자가 한 줄로 들어오게 밭 카메라보다 물러서고 덜 내려다본다 */
-export const TITLE_CAMERA: CameraView = { position: [13.6, 23.6, 28.4], target: [1.7, 1.4, 0.8], up: [0, 1, 0], fovY: 0.56, near: 1, far: 130 };
+export const TITLE_CAMERA: CameraView = { position: [11, 22, 21], target: [-0.4, 0.9, -5.6], up: [0, 1, 0], fovY: 0.56, near: 1, far: 130 };
 
 /** 자리 (x, z)의 블록이 글자 받침으로 고르게 되는 정도 (0~1) */
 export function titleCalm(x: number, z: number): number {
-  const away = Math.hypot(Math.max(0, Math.abs(x) - HALF), Math.max(0, Math.abs(z) - 0.5));
+  const away = Math.min(...SPANS.map((s) => Math.hypot(Math.max(0, s.x0 - x, x - s.x1), Math.max(0, Math.abs(z - s.z) - 0.5))));
   const t = Math.min(1, Math.max(0, (away - 1) / 4));
   return 1 - t * t * (3 - 2 * t);
 }
@@ -156,7 +164,7 @@ export function addTitle(render: RenderContext, scene: Scene): InstanceSet[] {
   letters.setCount(plain.length);
   plain.forEach((cell, i) => {
     const y = TITLE_LEVEL + cell.y + 0.5;
-    letters.setMatrix(i, [cell.x, y, 0], [0, 0, 0, 1], 1).setData(i, [-99, -99, -99, -99]);
+    letters.setMatrix(i, [cell.x, y, cell.z], [0, 0, 0, 1], 1).setData(i, [-99, -99, -99, -99]);
     letters.data[i * letters.stride + tag] = y;
     letters.data[i * letters.stride + tag + 1] = 0;
   });
@@ -164,7 +172,7 @@ export function addTitle(render: RenderContext, scene: Scene): InstanceSet[] {
   const body = new InstanceSet(mascotBody(), jelly, ['instanceMatrix', 'instanceTag'], 1, 'mascot');
   const eyes = new InstanceSet(sphereGeometry({ widthSegments: 40, heightSegments: 24 }), jelly, ['instanceMatrix', 'instanceTag'], 6, 'mascot eyes');
   const home = cells.find((cell) => cell.mascot)!;
-  const at: Vec3 = [home.x, TITLE_LEVEL + home.y + 0.5, 0];
+  const at: Vec3 = [home.x, TITLE_LEVEL + home.y + 0.5, home.z];
   const size = BLOCK;
   const turn: Quat = [0, 0, 0, 1];
   body.setCount(1).setMatrix(0, at, turn, size);
