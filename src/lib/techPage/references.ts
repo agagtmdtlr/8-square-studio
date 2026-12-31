@@ -209,3 +209,33 @@ export const PHYS_BLOOM: TechReference = {
   url: 'https://learnopengl.com/Guest-Articles/2022/Phys.-Based-Bloom',
   about: '13-tap Downsample과 Tent Filter Upsample로 만드는 Bloom',
 };
+export const RAPIER_DOCS: TechReference = {
+  title: 'Rapier 문서',
+  by: 'Dimforge',
+  url: 'https://rapier.rs/docs/',
+  about: '물리 계산을 맡긴 엔진 (Rust, WebAssembly)',
+};
+export const SOLVER_2D: TechReference = {
+  title: 'Solver2D',
+  by: 'Erin Catto, Box2D, 2024',
+  url: 'https://box2d.org/posts/2024/02/solver2d/',
+  about: 'Rigid Body를 쌓을 때 쓰는 접촉 Solver들의 견줌',
+};
+export const FIX_TIMESTEP: TechReference = {
+  title: 'Fix Your Timestep!',
+  by: 'Glenn Fiedler, Gaffer On Games',
+  url: 'https://gafferongames.com/post/fix_your_timestep/',
+  about: '고정 간격 물리와 그 사이를 보간해 그리는 방법',
+};
+export const INSTANCING: TechReference = {
+  title: 'GPU Gems 2, Chapter 3. Inside Geometry Instancing',
+  by: 'Francesco Carucci, NVIDIA',
+  url: 'https://developer.nvidia.com/gpugems/gpugems2/part-i-geometric-complexity/chapter-3-inside-geometry-instancing',
+  about: '같은 모양 여럿을 한 번에 그리는 방법',
+};
+export const X_TOON: TechReference = {
+  title: 'X-Toon: An Extended Toon Shader',
+  by: 'Pascal Barla, Joëlle Thollot, Lee Markosian, NPAR 2006',
+  url: 'https://maverick.inria.fr/Publications/2006/BTM06a/',
+  about: 'Toon Shading과 그 확장',
+};

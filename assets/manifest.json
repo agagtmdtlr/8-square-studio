@@ -312,6 +312,36 @@
       "bytes": 7128,
       "kind": "texture"
     },
+    "tech/box-stack/bands": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/box-stack/final": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/box-stack/flat": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/box-stack/instances": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/box-stack/lambert": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/box-stack/stacked": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
     "tech/clay-set/base": {
       "draft": true,
       "kind": "texture",

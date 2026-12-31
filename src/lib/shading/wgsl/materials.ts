@@ -32,7 +32,8 @@ export const TOON_MATERIAL: MaterialType = {
   ],
   vertex: ['position'],
   optionalVertex: ['normal'],
-  defines: ['DOUBLE_SIDED'],
+  /** VIEW_*는 기술 페이지의 단계 보기 (docs/content/tech.md): 고른 색, 인스턴스 번호, 끊기 전의 빛 */
+  defines: ['DOUBLE_SIDED', 'VIEW_FLAT', 'VIEW_INSTANCE', 'VIEW_LAMBERT'],
   state: (material) => (doubleSided(material) ? { cull: 'none' } : {}),
   shader: toonSource,
 };

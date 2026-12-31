@@ -1,5 +1,5 @@
 import type { RenderContext, ToneMapping } from '../render';
-import { Mesh, type MaterialValue, type Node } from '../scene';
+import { InstanceSet, Mesh, type MaterialValue, type Node } from '../scene';
 import type { Tuning } from '../tuning';
 
 /**
@@ -16,7 +16,7 @@ export interface StageView {
   readonly set?: Readonly<Record<string, MaterialValue>>;
   /** 숨기는 노드 이름 (끝이 `*`이면 그 글로 시작하는 것, 앞이 `*`이면 그 글로 끝나는 것 모두) */
   readonly hide?: readonly string[];
-  /** 이 메시만 그린다 */
+  /** 이 메시와 인스턴스 묶음만 그린다 */
   readonly only?: readonly string[];
   /** 끄는 render 층 기능의 이름 */
   readonly off?: readonly string[];
@@ -53,7 +53,7 @@ export function applyStage(stage: StageView, render: Pick<RenderContext, 'scenes
   if (stage.tone !== undefined) render.tone = { kind: stage.tone };
   const visit = (node: Node): void => {
     if (stage.hide && matches(stage.hide, node.name)) node.visible = false;
-    if (!(node instanceof Mesh)) return;
+    if (!(node instanceof Mesh || node instanceof InstanceSet)) return;
     if (stage.only && !matches(stage.only, node.name)) node.visible = false;
     if (!render.materials.has(node.material.type)) return;
     const { type } = render.materials.entry(node.material.type);
