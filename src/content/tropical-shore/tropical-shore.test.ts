@@ -38,12 +38,12 @@ describe('열대 해변', () => {
     expect(startCamera().pitch).toBeLessThan(0);
   });
 
-  it('야자 모양은 줄기 한 대와 잎 열 장(잎자루와 잎살)이고 꼭짓점 색이 부위를 알린다', () => {
+  it('야자 모양은 줄기 한 대와 잎 열두 장이고 꼭짓점 색이 부위를 알린다', () => {
     const geometry = palmGeometry();
     const position = geometry.getAttribute('position')!;
     const color = geometry.getAttribute('color')!;
     const trunk = PALM.trunkSides * PALM.trunkRings;
-    const frond = PALM.fronds * ((PALM.rachisSegments + 1) * 2 + PALM.leafletsPerSide * 2 * 3);
+    const frond = PALM.fronds * (PALM.frondSegments + 1) * 2;
     expect(position.count).toBe(trunk + frond);
     expect(color.count).toBe(position.count);
     // 줄기 꼭짓점의 부위 값(알파)은 0, 잎은 1

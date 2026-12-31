@@ -41,7 +41,7 @@ fn vs(v: VertexIn) -> VertexOut {
   // 카메라 시작 자리에서 먼 정도로 크기를 가른다: 앞쪽은 크고 또렷하게 드문드문, 뒤쪽은 작고 촘촘하게
   let far = smoothstep(32.0, 125.0, distance(vec3f(cx, ground, cz), vec3f(48.0, 62.0, 46.0)));
   let depthSize = mix(1.15, 0.42, far);
-  var ok = ground > 2.0 && a.z > 0.3 + 0.62 * (1.0 - far) * (1.0 - far);
+  var ok = ground > 2.0 && a.z > 0.05 + 0.8 * (1.0 - far) * (1.0 - far);
   if (abs(cu - rsLane(cv)) < 3.6 && cv < 84.0) { ok = false; }
   if (!ok) {
     out.clip = vec4f(2.0, 2.0, 2.0, 1.0);
@@ -70,29 +70,30 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   let az = input.tag.x;
   let s = input.tag.y;
   let k = input.tag.z;
-  let part = input.tag.w;
+  let frond = input.tag.w > 0.5;
   var col: vec3f;
-  if (part < 0.5) {
-    // 줄기: 마디 무늬가 있는 어두운 갈색, 해 쪽이 살짝 밝다
-    let ring = 0.72 + 0.34 * sin(s * 90.0);
-    let sideLit = 0.7 + 0.5 * input.tone;
-    col = vec3f(0.2, 0.16, 0.11) * ring * sideLit;
+  if (!frond) {
+    // 줄기: 마디 무늬가 있는 갈색
+    let ring = 0.78 + 0.3 * sin(s * 70.0);
+    col = vec3f(0.17, 0.14, 0.1) * ring * (0.7 + 0.5 * input.tone);
     return vec4f(outputFromSrgb(col), 1.0);
   }
+  let ka = abs(k);
+  // 잎살 빗살: 가운데 줄은 남기고 양쪽을 비스듬한 이빨로 파낸다
+  let tooth = fract(s * 24.0 - ka * 2.0);
+  if (ka > 0.1 && tooth > 0.62 * (1.0 - 0.45 * ka)) { discard; }
+  if (s > 0.985) { discard; }
   let sunAz = -0.9;
   let lit = 0.5 + 0.5 * cos(az - sunAz);
-  let dark = material.forest * (0.8 + 0.7 * input.tone);
-  var leaf = mix(dark, material.frond * (0.8 + 0.6 * lit), 0.3 + 0.7 * lit);
-  if (part < 1.5) {
-    // 잎자루는 옅은 풀빛
-    leaf = mix(leaf, material.frond * 1.4, 0.5);
-    return vec4f(outputFromSrgb(leaf), 1.0);
-  }
-  // 잎살: 밑은 어둡고 끝이 밝다. 해 쪽 잎 일부는 가장자리(끝)에 금빛이 윤곽처럼 걸린다
-  leaf *= 0.55 + 0.6 * k;
+  let dark = material.forest * (0.7 + 0.8 * input.tone);
+  var leaf = mix(dark, material.frond * (0.8 + 0.5 * lit), 0.35 + 0.65 * lit);
+  let tip = smoothstep(0.42, 0.95, s);
+  // 금빛은 해 쪽 잎 일부(방위 해시)의 가는 줄과 잎 가장자리 윤곽에만 얹는다
   let gilded = step(0.5, fract(az * 2.7 + input.tone * 5.0)) * lit;
-  leaf = mix(leaf, material.gold * (0.55 + 0.45 * lit), smoothstep(0.45, 1.0, k) * gilded * 0.7 * smoothstep(0.15, 0.7, s));
-  return vec4f(outputFromSrgb(clamp(leaf, vec3f(0.0), vec3f(1.0))), 1.0);
+  leaf = mix(leaf, material.gold * (0.6 + 0.4 * lit), tip * gilded * 0.7 * smoothstep(0.1, 0.5, ka));
+  leaf = mix(leaf, material.gold * (0.5 + 0.5 * lit), smoothstep(0.7, 1.0, ka) * lit * 0.55 * smoothstep(0.2, 0.7, s));
+  col = leaf * (0.75 + 0.4 * (1.0 - s * 0.4));
+  return vec4f(outputFromSrgb(clamp(col, vec3f(0.0), vec3f(1.0))), 1.0);
 }
 `;
 
@@ -106,7 +107,7 @@ export const PALM_MATERIAL: MaterialType = {
     { name: 'gold', type: 'vec3f', default: [0.78, 0.62, 0.28] },
   ],
   vertex: ['position', 'color'],
-  state: () => ({ cull: 'none' }),
+  state: () => ({ bucket: 'cutout', cull: 'none' }),
   shader: SHADER,
 };
 
