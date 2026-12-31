@@ -22,6 +22,8 @@ const HOLO_CYAN = vec3f(0.12, 0.7, 1.0);
 const HOLO_MINT = vec3f(0.35, 1.0, 0.75);
 const HOLO_CREAM = vec3f(1.0, 0.85, 0.6);
 
+const HOLO_BUMP_SCALE = 100.0;
+
 // 홀로그램 호일의 색 고리 (0~1 한 바퀴). 노랑·초록은 짧게 지나간다
 fn holoHue(t: f32) -> vec3f {
   let x = fract(t) * 5.0;
@@ -64,12 +66,14 @@ struct VertexOut {
 
 @vertex
 fn vs(v: VertexIn) -> VertexOut {
-  let world = modelMatrix(v) * vec4f(v.position, 1.0);
+  // 꼭짓점의 자리는 (면 버퍼의 번호, uv)다
+  let k = u32(v.position.x + 0.5) * 2u;
+  let world = modelMatrix(v) * vec4f(surfaceBuffer[k].xyz, 1.0);
   var out: VertexOut;
   out.clip = frame.viewProjection * world;
   out.world = world.xyz;
-  out.normal = normalMatrix(v) * vertexNormal(v);
-  out.uv = vertexUv(v);
+  out.normal = normalMatrix(v) * surfaceBuffer[k + 1u].xyz;
+  out.uv = v.position.yz;
   return out;
 }
 
@@ -83,12 +87,14 @@ fn fs(input: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4
   let rp = vec3f(input.uv * material.rippleScale, 0.37);
   let ripple = holoRipple(rp, material.time * material.rippleFlow);
   let rippleKeep = 1.0 - smoothstep(0.25, 0.9, length(fwidth(rp)));
-  let rippled = surfaceBump(geometryNormal, input.world, ripple * 0.33 + 0.5, rippleKeep * material.rippleDepth);
+  // surfaceBump는 픽셀이 약 1mm보다 잘면 요철을 버려, 큰 화면에서 가까운 쪽 결이 가로 줄로 끊긴다. 자리와 깊이를 함께 키우면 모양은 같고 끊기지 않는다
+  let bumpAt = input.world * HOLO_BUMP_SCALE;
+  let rippled = surfaceBump(geometryNormal, bumpAt, ripple * 0.33 + 0.5, rippleKeep * material.rippleDepth * HOLO_BUMP_SCALE);
   // 실 격자 결 (0~1). 화면에서 결이 픽셀보다 잘아지면 뺀다
   let w = input.uv * material.weaveScale;
   let weave = 0.5 + 0.25 * (sin(w.x * HOLO_TAU) + sin(w.y * HOLO_TAU));
   let keep = 1.0 - smoothstep(0.15, 0.5, length(fwidth(w)));
-  let n = surfaceBump(rippled, input.world, weave, keep * material.weaveDepth);
+  let n = surfaceBump(rippled, bumpAt, weave, keep * material.weaveDepth * HOLO_BUMP_SCALE);
 
   let ndv = clamp(dot(n, v), 0.0, 1.0);
   let tilt = 1.0 - abs(dot(geometryNormal, frame.up));
@@ -104,7 +110,11 @@ fn fs(input: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4
   let r = reflect(-v, n);
   let fresnel = mix(0.55, 1.0, pow(1.0 - ndv, 5.0));
   var color = film * holoStudio(r) * material.envIntensity * fresnel * mix(material.shadowReflect, 1.0, shadow);
-  color += film * material.diffuse * max(dot(n, l), 0.0) * frame.lightColor * shadow;
+  // 부드러운 천: 빛이 비탈 뒤로 조금 감아 돌고, 비스듬한 면(접힌 능선의 어깨)에 솜털 같은 옅은 빛이 돈다
+  let wrapped = max((dot(geometryNormal, l) + 0.4) / 1.4, 0.0);
+  color += film * material.diffuse * wrapped * frame.lightColor * mix(0.35, 1.0, shadow);
+  let fuzz = pow(1.0 - clamp(dot(geometryNormal, v), 0.0, 1.0), 3.0);
+  color += mix(vec3f(1.0), film, 0.6) * fuzz * material.sheen * mix(0.4, 1.0, shadow);
   // 정반사 반짝임은 흰빛에 가깝게 (조금만 물든다)
   let spec = pow(max(dot(r, l), 0.0), material.specPower) * material.specIntensity * shadow;
   color += mix(vec3f(1.0), film, 0.25) * frame.lightColor * spec;
@@ -142,13 +152,15 @@ export const CLOTH_MATERIAL: MaterialType = {
     { name: 'envStripes', type: 'f32', default: 0 },
     { name: 'shadowReflect', type: 'f32', default: 1 },
     { name: 'diffuse', type: 'f32', default: 0 },
+    { name: 'sheen', type: 'f32', default: 0 },
     { name: 'specPower', type: 'f32', default: 1 },
     { name: 'specIntensity', type: 'f32', default: 0 },
     { name: 'sparkleScale', type: 'f32', default: 500 },
     { name: 'sparkleAmount', type: 'f32', default: 0 },
     { name: 'sparkleIntensity', type: 'f32', default: 0 },
   ],
-  vertex: ['position', 'normal', 'uv'],
+  buffers: ['surface'],
+  vertex: ['position'],
   state: { cull: 'none' },
   shader: CLOTH_SHADER,
 };
@@ -229,6 +241,7 @@ export function applyHoloLook(cloth: Material, floor: Material, time: number): v
     .set('envStripes', h.envStripes)
     .set('shadowReflect', h.shadowReflect)
     .set('diffuse', h.diffuse)
+    .set('sheen', h.sheen)
     .set('specPower', h.specPower)
     .set('specIntensity', h.specIntensity)
     .set('sparkleScale', h.sparkleScale)

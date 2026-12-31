@@ -1,90 +1,91 @@
 import { describe, expect, it } from 'vitest';
-import { CrumpleCloth } from './objects/cloth';
+import { CLOTH_TIES, clothSimWgsl } from './graphics/gpu/clothSim.wgsl';
+import { CLOTH_OPTIONS, ClothShape, gridIndex, HAND, layOutCloth } from './objects/cloth';
 import { Hand } from './objects/hand';
 import { HOLO_TUNING } from './tuning';
 
 const DT = 1 / 120;
-/** 같은 값을 내는 난수 (테스트가 늘 같게 돈다) */
-function seeded(seed = 1): () => number {
-  let s = seed;
-  return () => ((s = (s * 16807) % 2147483647) / 2147483647);
-}
-/** 바닥에서 뚜렷이 솟은 점 수 */
-const raised = (cloth: CrumpleCloth) => {
-  let n = 0;
-  for (let p = 1; p < cloth.pos.length; p += 3) if (cloth.pos[p] > cloth.thickness + 0.02) n++;
-  return n;
-};
-/** (x, z) 둘레 `radius` 안에서 솟은 점 수 */
-const raisedNear = (cloth: CrumpleCloth, x: number, z: number, radius: number) => {
-  let n = 0;
-  for (let p = 0; p < cloth.points; p++) {
-    const a = p * 3;
-    if (cloth.pos[a + 1] > cloth.thickness + 0.02 && Math.hypot(cloth.pos[a] - x, cloth.pos[a + 2] - z) < radius) n++;
-  }
-  return n;
-};
-const run = (cloth: CrumpleCloth, hand: Hand, seconds: number, press: Parameters<Hand['step']>[2] | ((t: number) => Parameters<Hand['step']>[2]), random = seeded()) => {
-  const steps = Math.round(seconds / DT);
-  for (let s = 0; s < steps; s++) hand.step(cloth, DT, typeof press === 'function' ? press(s * DT) : press, random);
-};
 
+// 천이 실제로 구겨지고 펴지는지는 GPU가 있어야 볼 수 있다: tools/gpu/holoCloth.gpucheck.ts
 describe('천', () => {
-  it('내려놓으면 바닥 위에 놓이고 찢어지지 않는다', () => {
-    const cloth = new CrumpleCloth();
-    run(cloth, new Hand(), 1, null);
-    for (let p = 1; p < cloth.pos.length; p += 3) expect(cloth.pos[p]).toBeGreaterThanOrEqual(cloth.thickness - 1e-6);
-    expect(cloth.maxStretch()).toBeLessThan(1.1);
-    expect(cloth.pos.every(Number.isFinite)).toBe(true);
+  it('한꺼번에 푸는 제약 묶음은 점을 나눠 쓰지 않고, 묶음을 모으면 빠진 제약이 없다', () => {
+    const n = CLOTH_OPTIONS.count;
+    const inside = ([i, j]: readonly number[]) => i < n && j < n;
+    let total = 0;
+    for (const t of CLOTH_TIES) {
+      const used = new Set<number>();
+      for (let j = 0; j < n; j++) {
+        for (let i = 0; i < n; i++) {
+          if (Math.floor([i, j][t.axis] / t.run) % 2 !== t.color) continue;
+          const ends = [t.from, t.to].map(([di, dj]) => [i + di, j + dj]);
+          if (!ends.every(inside)) continue;
+          total++;
+          for (const [x, z] of ends) {
+            expect(used.has(z * n + x)).toBe(false);
+            used.add(z * n + x);
+          }
+        }
+      }
+    }
+    expect(total).toBe(2 * n * (n - 1) + 2 * (n - 1) ** 2 + 2 * n * (n - 2) + 2 * n * (n - 4));
   });
 
-  it('끌며 구기면 주름이 솟고, 손을 떼도 구김이 남는다', () => {
-    const cloth = new CrumpleCloth();
-    const hand = new Hand();
-    run(cloth, hand, 0.5, null);
-    const before = raisedNear(cloth, 0, 0, 0.5);
-    run(cloth, hand, 2, (t) => ({ mode: 'crumple', x: -0.3 + t * 0.3, z: 0 }));
-    expect(cloth.highest()).toBeGreaterThan(0.08);
-    run(cloth, hand, 2, null);
-    expect(raisedNear(cloth, 0, 0, 0.5)).toBeGreaterThan(before + 10);
-    expect(cloth.maxStretch()).toBeLessThan(1.1);
-    expect(cloth.pos.every(Number.isFinite)).toBe(true);
+  it('시뮬레이션 셰이더가 GPU 없는 WGSL 검사를 통과한다', async () => {
+    const { lintWgsl } = await import('../../lib/render/testing/wgslLint');
+    expect(lintWgsl(clothSimWgsl(CLOTH_OPTIONS))).toEqual([]);
   });
 
-  it('모두 펴기는 구긴 천을 다시 평평하게 한다', () => {
-    const cloth = new CrumpleCloth();
-    const hand = new Hand();
-    run(cloth, hand, 1.2, (t) => ({ mode: 'crumple', x: t * 0.2, z: 0.1 }));
-    run(cloth, hand, 1, null);
-    hand.flattenAll();
-    run(cloth, hand, 3, null);
-    expect(hand.flattening).toBe(false);
-    expect(raised(cloth)).toBe(0);
+  it('점 수가 8의 배수가 아니면 알린다 (굽힘을 여덟 칸씩 갈라 푼다)', () => {
+    expect(() => new ClothShape({ ...CLOTH_OPTIONS, count: 60 })).toThrow('8의 배수');
   });
-
-  it('펴기 붓은 붓이 지나간 자리만 편다', () => {
-    const cloth = new CrumpleCloth();
-    const hand = new Hand();
-    run(cloth, hand, 1.5, { mode: 'crumple', x: 0, z: 0 });
-    run(cloth, hand, 1.5, { mode: 'crumple', x: 1, z: 1 });
-    run(cloth, hand, 1, null);
-    const crumpled = raisedNear(cloth, 0, 0, 0.25);
-    expect(crumpled).toBeGreaterThan(5);
-    run(cloth, hand, 2, { mode: 'spread', x: 0, z: 0 });
-    run(cloth, hand, 0.5, null);
-    expect(raisedNear(cloth, 0, 0, 0.25)).toBeLessThan(crumpled / 4);
-    expect(raisedNear(cloth, 1, 1, 0.4)).toBeGreaterThan(5);
-    // 천을 6.5초 흉내 내 혼자서도 3초쯤, CI에서는 3~5초 걸린다. 기본 5초를 넘길 때가 있어 넉넉히 둔다 (2026-12-25).
-  }, 20_000);
 
   it('광선이 천 위 가리킨 자리에 닿는다', () => {
-    const cloth = new CrumpleCloth();
-    run(cloth, new Hand(), 1, null);
+    const cloth = new ClothShape();
     const hit = cloth.raycast([0.3, 2, 0.4], [0, -1, 0]);
-    expect(hit).not.toBeNull();
     expect(hit!.point[0]).toBeCloseTo(0.3, 5);
-    expect(hit!.point[1]).toBeCloseTo(cloth.thickness, 2);
+    expect(Math.abs(hit!.point[1] - 0.03)).toBeLessThan(0.03);
     expect(cloth.raycast([0, 2, 0], [0, 1, 0])).toBeNull();
+    expect(cloth.raycast([5, 2, 0], [0, -1, 0])).toBeNull();
+  });
+
+  it('읽어 온 자리에서 움직인 거리와 옮겨 간 몫을 잰다', () => {
+    const cloth = new ClothShape();
+    const moved = layOutCloth(CLOTH_OPTIONS).map((v, p) => (p % 4 === 0 ? v + 0.25 : v));
+    expect(cloth.receive(moved)).toBeCloseTo(0.25, 5);
+    expect(cloth.drift()[0]).toBeCloseTo(0.25, 4);
+    expect(cloth.drift()[1]).toBeCloseTo(0, 4);
+  });
+
+  it('그리는 면의 삼각형은 모두 위를 본다', () => {
+    const index = gridIndex(5);
+    expect(index.length).toBe(4 * 4 * 6);
+    const at = (v: number) => [v % 5, Math.floor(v / 5)];
+    for (let t = 0; t < index.length; t += 3) {
+      const [[ax, az], [bx, bz], [cx, cz]] = [at(index[t]), at(index[t + 1]), at(index[t + 2])];
+      expect((bz - az) * (cx - ax) - (bx - ax) * (cz - az)).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('손', () => {
+  it('손이 옮긴 만큼 끌고, 빨리 휘둘러도 끝을 넘지 않는다', () => {
+    const cloth = new ClothShape();
+    const hand = new Hand();
+    expect(hand.step(cloth, DT, { mode: 'crumple', x: 0, z: 0 }).move).toEqual([0, 0]);
+    expect(hand.step(cloth, DT, { mode: 'crumple', x: 0.01, z: 0 }).move[0]).toBeCloseTo(0.01);
+    expect(Math.hypot(...hand.step(cloth, DT, { mode: 'crumple', x: 3, z: 4 }).move)).toBeCloseTo(0.03);
+    expect(hand.step(cloth, DT, null)).toMatchObject({ mode: null, move: [0, 0], flatten: false });
+  });
+
+  it('모두 펴기는 정한 시간 동안만 이어진다', () => {
+    const cloth = new ClothShape();
+    const hand = new Hand();
+    hand.flattenAll();
+    let steps = 0;
+    while (hand.step(cloth, DT, null).flatten) steps++;
+    expect(steps).toBeGreaterThanOrEqual(Math.round(HAND.flattenSeconds / DT));
+    expect(steps).toBeLessThanOrEqual(Math.round(HAND.flattenSeconds / DT) + 1);
+    expect(hand.flattening).toBe(false);
   });
 });
 
@@ -111,14 +112,7 @@ describe('튜닝과 재질', () => {
     const library = new ShaderLibrary();
     for (const chunk of SHARED_CHUNKS) library.register(chunk, true);
     const registry = new MaterialRegistry();
-    const stream = {
-      stride: 32,
-      attributes: [
-        { semantic: 'position', format: 'float32x3', offset: 0 },
-        { semantic: 'normal', format: 'float32x3', offset: 12 },
-        { semantic: 'uv', format: 'float32x2', offset: 24 },
-      ],
-    } as const;
+    const stream = { stride: 12, attributes: [{ semantic: 'position', format: 'float32x3', offset: 0 }] } as const;
     for (const type of HOLO_TYPES) {
       const entry = registry.register(type);
       for (const flavor of ['color', 'depth'] as const) {
