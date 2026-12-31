@@ -13,11 +13,11 @@
 |---|---|
 | 바로가기 `GameBlog 편집`, `npm run launch`, `npm run edit` | 씬 목록 |
 | 이름을 줌 (`npm run edit -- meadow`), 바로가기 `GameBlog 지형 편집` | 그 씬의 편집기 |
-| 이름 없이 `--mode objects` | 메인 페이지 편집기의 그 탭 |
+| 이름 없이 `--mode objects` | 방 씬 편집기의 그 탭 (`?content=home`) |
 | PR 편집기 보기 | 바뀐 콘텐츠가 하나면 그 씬, 아니면 씬 목록 |
 | 편집기 패널 맨 위 **☰** | 씬 목록 (저장 안 한 값이 있으면 먼저 묻는다) |
 
-`editor.html`이 없는 폴더(이 화면이 생기기 전에 갈라진 브랜치)는 메인 페이지 편집기로 연다 (`edit.mjs`의 `startPage`).
+`editor.html`이 없는 폴더(이 화면이 생기기 전에 갈라진 브랜치)는 방 씬 편집기(`?content=home`)로 연다 (`edit.mjs`의 `startPage`).
 
 ## 화면
 

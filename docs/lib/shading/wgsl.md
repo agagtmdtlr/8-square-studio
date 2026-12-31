@@ -75,7 +75,7 @@ gpu 길 메인 패스는 캔버스를 sRGB 보기로 그린다 ([../gpu.md](../g
 
 단계 8e에 지운 TSL판과 견준 기록이다.
 
-- 편집기 회색 흙 보기는 없다. 화면 빛 그림자는 메인 페이지를 옮길 때 render 층 판 광원 그림자 기능으로 더했다 ([../render/sceneReads.md](../render/sceneReads.md) "판 광원 그림자"). 해 가림 그림·환경 맵 세기는 TSL판처럼 빛 묶음에서 오지 않고 재질 값·이름표로 넣는다 (메인 페이지 `look/homeLights.ts`). 하늘 가림(`occlusion`)은 재질 값이 아니라 render 층 기능(`SkyOcclusionFeature`)이 패스 묶음으로 넘긴다.
+- 편집기 회색 흙 보기는 없다. 화면 빛 그림자는 방 씬을 옮길 때 render 층 판 광원 그림자 기능으로 더했다 ([../render/sceneReads.md](../render/sceneReads.md) "판 광원 그림자"). 해 가림 그림·환경 맵 세기는 TSL판처럼 빛 묶음에서 오지 않고 재질 값·이름표로 넣는다 (방 씬 `look/homeLights.ts`). 하늘 가림(`occlusion`)은 재질 값이 아니라 render 층 기능(`SkyOcclusionFeature`)이 패스 묶음으로 넘긴다.
 - 재질 값을 그리기마다 읽는 공유(`pbrShareKey`·`objectFloat`)는 필요 없다: 값은 재질 uniform, 구조는 변형 키라 같은 구조는 파이프라인 하나다.
 - 알파 자르기는 조각 끝에서 버린다 (미분·`textureSample`을 고른 흐름에 두려고).
 

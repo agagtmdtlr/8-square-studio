@@ -2,7 +2,7 @@
 
 <!-- 색인: 왼쪽 모니터 화면 | `handheld/graphics/lofiLoop.ts`, 로파이 반복 그림, 화면 속 포인터와 머그 끌기 `createLofiPlay`, 책상 마우스 맞추기 -->
 
-메인 페이지 왼쪽 CRT 모니터(`monitor2`)가 띄우는 로파이 반복 그림과, 그 안에서 포인터로 머그를 옮기는 놀이를 다룬다. 모니터 자체는 [crtMonitor.md](crtMonitor.md), 허브는 [home.md](../home.md)다.
+방 씬 왼쪽 CRT 모니터(`monitor2`)가 띄우는 로파이 반복 그림과, 그 안에서 포인터로 머그를 옮기는 놀이를 다룬다. 모니터 자체는 [crtMonitor.md](crtMonitor.md), 허브는 [home.md](../home.md)다.
 
 ## 로파이 반복 그림
 

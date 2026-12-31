@@ -57,7 +57,7 @@ TUNING.values.grass.saturation; // 0.7
 - `TUNING.uniform(페이지, 키)`는 값을 따라가는 `{ value }`(같은 키는 같은 객체)다. 공용 스타일의 공유 uniform 옵션에 그대로 넘긴다.
 - 메서드: `set`(범위 밖은 잘라 넣고 종류가 틀리면 예외), `onChange(listener, 페이지?, 키?)`, `isDirty`, `resetToSaved`·`resetToDefault`, `saveFiles`·`savedFiles`(같은 파일들의 저장된 값, 저장의 `base`)·`markSaved`(`'stored'`를 주면 따로 두는 파일만), `setActive`(꺼진 페이지는 `(꺼짐)`), `needsReload`.
 - **저장 파일 읽기:** 없는 키는 기본값, 범위 밖은 잘라 쓰고, 모르는 페이지·키·틀린 종류와 함께 `problems`에 적는다. `defineTuning`은 콘솔에 경고하고, 콘텐츠 테스트는 `problems`가 빈 배열이기를 본다.
-- **`saveFiles()`:** 맨 앞은 `tuning.json`(따로 두는 페이지 뺌). 따로 두는 파일은 그 파일을 쓰는 페이지가 하나라도 바뀌었을 때만 더한다. 같은 파일을 여러 페이지가 쓰면(메인 페이지 `objects`·`camera`가 `layout.json`) 페이지 차례로 `write`를 이어 불러(앞 내용이 `base`) 모든 페이지의 지금 값을 한 내용에 넣는다.
+- **`saveFiles()`:** 맨 앞은 `tuning.json`(따로 두는 페이지 뺌). 따로 두는 파일은 그 파일을 쓰는 페이지가 하나라도 바뀌었을 때만 더한다. 같은 파일을 여러 페이지가 쓰면(방 씬 `objects`·`camera`가 `layout.json`) 페이지 차례로 `write`를 이어 불러(앞 내용이 `base`) 모든 페이지의 지금 값을 한 내용에 넣는다.
 - **`applyValues(tuning, file, only?)`:** 값 묶음을 넣고 맞지 않는 수를 돌려준다 (프리셋, A/B 비교).
 
 ## 콘텐츠가 값을 읽는 방식
@@ -66,7 +66,7 @@ TUNING.values.grass.saturation; // 0.7
 
 | 방식 | 언제 | 예 |
 |---|---|---|
-| uniform·공용 스타일 옵션이 `TUNING.uniform()`이나 `{ value: 튜닝 배열 }`을 쥔다 | uniform 하나에 값 하나 (배열을 그대로 넘기면 복사되어 따라가지 않는다) | 메인 페이지 커튼 결 (`look/curtain.ts`) |
+| uniform·공용 스타일 옵션이 `TUNING.uniform()`이나 `{ value: 튜닝 배열 }`을 쥔다 | uniform 하나에 값 하나 (배열을 그대로 넘기면 복사되어 따라가지 않는다) | 방 씬 커튼 결 (`look/curtain.ts`) |
 | 옛 상수 객체를 튜닝 값을 읽는 게터로 바꾼다 | 상수를 여러 곳이 읽을 때 | 초원 `MEADOW_ENVIRONMENT`, `WIND` |
 | `onChange`에서 다시 만들거나 칠한다 (`rebuild`) | 정점·인스턴스 색, 텍스처, 배치 | 구체 들판 `field` |
 | `reload` | 한 번 굽는 값 | 초원 너울 세기 |
@@ -87,7 +87,7 @@ TUNING.values.grass.saturation; // 0.7
 | 인터뷰 스튜디오 (`interview-studio`) | `src/content/interview-studio/tuning.json` | 카메라 1~9 구도, 렌즈와 움직임, 조명 모드 일곱, 조명 색(젤), 배경 종이와 둘레 빛, 나머지 배경 넷의 벽 색, 후처리 순서, SSAO, 피사계 심도, 블룸 | [interviewStudio.md](../../content/interviewStudio.md) |
 | 방 씬 (`home`) | `src/content/home/handheld/tuning.json` | 오브젝트 배치(`objects`, 값은 `layout.json`), 소품 재질(`materials`), 메인 카메라(`camera`, 값은 `layout.json`의 `camera`), 손에 든 카메라, 후처리 순서, SSAO, 피사계 심도, 창 틈새 빛줄기, 렌즈 왜곡, 젖은 렌즈, 필름 룩. 소리 탭: 배경 음악, 키보드, 마우스, 게임기 버튼, 모니터 버튼, 로봇, 의자 끼익, 선풍기 바람, 창밖 ([sound.md](../../content/home/sound.md)) | [home.md](../../content/home.md) |
 
-메인 페이지의 `objects`·`materials`는 오브젝트 모드에서, `camera`는 셰이더 창 숫자나 추상화 보기의 카메라 개체로 바꾼다. 후처리 모듈 페이지는 모듈 목록(`lib/shading/post/passes/modules.ts`)의 튜닝 조각을 모듈 이름 id로 넣은 것이다 ([screenPass.md](../../lib/screenPass.md)).
+방 씬의 `objects`·`materials`는 오브젝트 모드에서, `camera`는 셰이더 창 숫자나 추상화 보기의 카메라 개체로 바꾼다. 후처리 모듈 페이지는 모듈 목록(`lib/shading/post/passes/modules.ts`)의 튜닝 조각을 모듈 이름 id로 넣은 것이다 ([screenPass.md](../../lib/screenPass.md)).
 
 ## 저장 경로 (`tools/tuning/`)
 

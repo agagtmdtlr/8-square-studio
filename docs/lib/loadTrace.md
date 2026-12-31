@@ -19,15 +19,15 @@
 
 | 이름 | 뜻 |
 |---|---|
-| `prefetch:gpu`, `prefetch:homeGpuView` | 메인 페이지 첫 로딩에 병렬로 받는 모듈 (`main.ts`: gpu 층·그래픽 창구, 게임기 gpu 보기) |
+| `prefetch:gpu`, `prefetch:homeGpuView` | 방 씬 첫 로딩에 병렬로 받는 모듈 (`main.ts`: gpu 층·그래픽 창구, 게임기 gpu 보기) |
 | `boot:modules`, `boot:loadContent`, `boot:App.create` | 실행 틀과 콘텐츠 모듈을 받아 앱을 만들기까지 |
-| `content:create(id)` | 콘텐츠 `create` (메인 페이지는 `showHandheld`까지) |
+| `content:create(id)` | 콘텐츠 `create` (방 씬은 `showHandheld`까지) |
 | `home:resources` | 저장본 읽기와 워커 그림을 기다린 시간 ([resourceCache.md](resourceCache.md) "워커로 미리 그리기") |
 | `paint:worker <id>` | 워커가 그림 하나를 그려 돌려주기까지 |
 | `home:create-view` | 3D 방 장면을 짓는 동기 구간 (모델·재질 만들기) |
 | `home:compile` | 로딩 막 뒤에서 파이프라인을 미리 만들기를 기다린 시간(`warmUp`) |
 | `cache:hit/miss <id>`, `cache:init` | 코드로 만드는 그림의 저장본 읽기·다시 그리기 ([resourceCache.md](resourceCache.md)) |
-| `home:view-ready`, `app:start`, `ready` | 표시. `ready`는 메인 페이지면 로딩 막이 걷힌 때, 다른 콘텐츠는 기다리는 파이프라인 없이 처음 다 그린 프레임을 GPU가 끝낸 때다 (실행 틀이 찍는다) |
+| `home:view-ready`, `app:start`, `ready` | 표시. `ready`는 방 씬면 로딩 막이 걷힌 때, 다른 콘텐츠는 기다리는 파이프라인 없이 처음 다 그린 프레임을 GPU가 끝낸 때다 (실행 틀이 찍는다) |
 | `gpu:device`, `gpu:pipeline`, `content:preload(id)` | [gpu.md](gpu.md): 어댑터·장치 얻기, 처음 연 콘텐츠의 파이프라인이 다 준비될 때까지, 그림 코드 받기 |
 
 ## 노드 빌드 시간 (JS 변환 대 GPU 대기, 지운 측정)
@@ -75,7 +75,7 @@ LCP는 로딩 화면의 `loading…` 글, `ready`는 막이 다 걷혀 3D 장면
 
 - `MAX_STAGES`(200)를 넘는 단계는 조용히 버려진다. 지금은 약 50개다 (그림 캐시 `cache:*`가 반). 캐시 항목이 늘면 이 한도를 먼저 본다.
 - `?profile`의 LOAD 줄은 오래 걸린 단계 12개만 보인다. 작은 단계(`cache:*` 등)는 트레이스 파일에서 본다.
-- `@ready` 줄의 `net`은 `transferSize` 합이라 교차 출처 자원이 `Timing-Allow-Origin` 없이 오면 0으로 센다 (지금 메인 페이지는 같은 출처뿐).
+- `@ready` 줄의 `net`은 `transferSize` 합이라 교차 출처 자원이 `Timing-Allow-Origin` 없이 오면 0으로 센다 (R2에서 받는 리소스가 교차 출처다).
 - 로딩 기록은 페이지 안 프레임 계측과 별개라 편집기·콘텐츠 틀(iframe) 안에서는 그 문서의 것을 본다.
 - 파이프라인 컴파일이 GPU 프로세스에서 비동기로 돌면 `gpu:pipeline`과 뒤 프레임 정지로 나타난다. 그 정지는 프레임 줄의 `hitch`로 겹쳐 본다. (three 길 때 있던 `home:draw-N`·`home:gpu-N`·`home:tier2`·`renderer:*`·`home:pbr-*` 단계는 WebGPU 포팅 단계 8에 지웠다.)
 

@@ -1,6 +1,6 @@
 # 천 시뮬레이션 (lib/cloth)
 
-<!-- 색인: 천 시뮬레이션 | `lib/cloth/`, 성긴 격자 위치 기반 동역학, 메시 천 묶기, 바람 `gust`·`flutter`, 메인 커튼·Sponza 천 -->
+<!-- 색인: 천 시뮬레이션 | `lib/cloth/`, 성긴 격자 위치 기반 동역학, 메시 천 묶기, 바람 `gust`·`flutter`, 방 씬 커튼·Sponza 천 -->
 
 천을 성긴 격자로 바람에 흔들고 그 움직임을 고운 메시에 나눠 주는 `src/lib/cloth/`의 규약과 쓰는 절차를 다룬다.
 
@@ -9,14 +9,14 @@
 
 ## 한눈에
 
-- 2026-12-14 사용자 요청("cloth sin cloth mesh 공용 모듈로 빼고 sponza 씬에도 천 메쉬에 시뮬레이션을 적용하자")으로 메인 페이지 커튼의 천 시뮬레이션(`curtainCloth.ts`)을 공용으로 뺐다. 메인 커튼 움직임은 옮기기 전과 비트까지 같다 (Node에서 0·2·5·9.5초 자리·법선 비교).
-- GPU와 DOM에 의존하지 않는다. 쓰는 곳: 메인 페이지 커튼 `content/home/handheld/look/curtain.ts`([room.md](../content/home/room.md) "방"), Sponza 천 `content/sponza/graphics/sponzaCloth.ts`([sponza.md](../content/sponza.md)).
+- 2026-12-14 사용자 요청("cloth sin cloth mesh 공용 모듈로 빼고 sponza 씬에도 천 메쉬에 시뮬레이션을 적용하자")으로 방 씬 커튼의 천 시뮬레이션(`curtainCloth.ts`)을 공용으로 뺐다. 커튼 움직임은 옮기기 전과 비트까지 같다 (Node에서 0·2·5·9.5초 자리·법선 비교).
+- GPU와 DOM에 의존하지 않는다. 쓰는 곳: 방 씬 커튼 `content/home/handheld/look/curtain.ts`([room.md](../content/home/room.md) "방"), Sponza 천 `content/sponza/graphics/sponzaCloth.ts`([sponza.md](../content/sponza.md)).
 
 ## 파일
 
 | 자리 | 하는 일 |
 |---|---|
-| `cloth.ts` | `createCloth`: 성긴 격자를 위치 기반 동역학(Verlet + 거리 제약)으로 푸는 `Cloth`. `CLOTH_PHYSICS`(메인 커튼 값), `CLOTH_STEP`(1/60초) |
+| `cloth.ts` | `createCloth`: 성긴 격자를 위치 기반 동역학(Verlet + 거리 제약)으로 푸는 `Cloth`. `CLOTH_PHYSICS`(방 씬 커튼 값), `CLOTH_STEP`(1/60초) |
 | `drape.ts` | `bindCloth`: 고운 점마다 격자 칸과 쌍선형 무게를 정해 두고, 격자가 옮겨 간 몫(`dx·dy·dz`)·모인 정도(`gather`)·바람 없는 자리를 나눠 준다. `turnNormals`는 고운 법선을 격자 면이 돈 만큼 돌린다 |
 | `meshCloth.ts` | `createMeshCloth`: 모델의 천 메시(정점 자리만) 위에 격자를 저절로 깔아 묶는다. 바람 없는 모양이 모델 모양이다 |
 | `wind.ts` | `gust`(세졌다 잦아드는 0~1), `flutter`(천을 타고 오르는 물결, 1 둘레) |

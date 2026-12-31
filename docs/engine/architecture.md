@@ -9,7 +9,7 @@
 
 ## 한눈에
 
-콘텐츠는 플레이 방식과 상관없이 실행 틀 하나 위에서 돈다. 실행 틀은 프레임 고리·시계·놀이 상태·원시 입력·렌더러만 갖고, 콘텐츠가 장면·조작·화면 같은 모듈을 골라 조합한다. 메인 페이지도 진입 콘텐츠 `home`으로 같은 틀에서 돈다.
+콘텐츠는 플레이 방식과 상관없이 실행 틀 하나 위에서 돈다. 실행 틀은 프레임 고리·시계·놀이 상태·원시 입력·렌더러만 갖고, 콘텐츠가 장면·조작·화면 같은 모듈을 골라 조합한다. 메인 페이지도 진입 콘텐츠 `studio`로 같은 틀에서 돈다.
 
 ```
 main.ts ── content/index.ts (CONTENT_LOADERS, 연 콘텐츠만 내려받음) ── content/<id>/index.ts (ContentDefinition)
@@ -43,7 +43,7 @@ main.ts ── content/index.ts (CONTENT_LOADERS, 연 콘텐츠만 내려받음)
 `src/layers.test.ts`(`npm run test:only layers`)가 검사한다.
 
 - `runtime/`은 `content/`를 가져오지 않는다.
-- 콘텐츠끼리 가져오지 않는다. 등록부 `content/index.ts`만 모두를 가져온다. 메인 페이지는 등록부와 `main.ts`(로딩 화면 `bootCover.ts`), 추상화 보기만 가져온다.
+- 콘텐츠끼리 가져오지 않는다. 등록부 `content/index.ts`만 모두를 가져온다. `content/home/`은 등록부와 `main.ts`(방 씬의 로딩 화면 `bootCover.ts`와 미리 받기), 추상화 보기, 편집기 시작 화면(목록과 그린 미리 보기)만 가져온다.
 - `lib/`(테스트 포함)은 `runtime/`·`content/`를 가져오지 않는다. 예외는 약속 타입의 `import type`뿐이다.
 - three.js는 없다 (WebGPU 포팅 단계 8에 지웠다). `navigator.gpu`는 gpu 층 `lib/gpu/`만 만지고, scene 데이터와 gpu 층은 서로 모르며 render 층 `lib/render/`만 둘을 잇는다 ([rendering.md](rendering.md) "층과 맡는 일").
 - DOM·GPU를 쓰지 않는 상태 코드: `runtime/session.ts`, `loop.ts`, `controls/walkFly.ts`, `runtime/physics/`, `lib/math|physics|rapier|character|camera/`, `lib/tv/tvShape.ts`.
@@ -62,7 +62,7 @@ main.ts ── content/index.ts (CONTENT_LOADERS, 연 콘텐츠만 내려받음)
 `runtime/app.ts`의 `App`.
 
 - `await App.create(canvas, definition)`: 첫 콘텐츠의 `graphics`(`GraphicsOptions`)대로 WebGPU 장치를 한 번 얻고 원시 입력(`createDomInput`)을 잇는다. WebGPU가 없으면 "이 브라우저는 WebGPU를 지원하지 않습니다", 장치를 얻지 못하면 "그래픽을 초기화하지 못했습니다" 안내(`ui/notice.ts`, `#screen`에 단추 없이)를 띄우고 `null`. `optional`이면 안내 없이 `NoGraphics`(그리지 않음, `gpu`·`renderContext`는 `null`)로 연다 ([rendering.md](rendering.md) "장치 얻기"). 장치를 잃으면 먼저 다시 얻어 이어 그리고, 못 하면 "그래픽 장치와 연결이 끊겼습니다" ([lib/render.md](../lib/render.md) "장치 손실"). render 층 오류와 `ctx.onError`는 실패 안내를 띄우고 고리를 멈춘다.
-- `main.ts`가 캔버스를 고른다: 씬은 페이지 전체의 `#game`, 메인 페이지는 새로 만든 캔버스(제 무대 안에 둔다).
+- `main.ts`가 캔버스를 고른다: 메인 페이지와 씬은 페이지 전체의 `#game`, 방 씬은 새로 만든 캔버스(제 무대 안에 둔다).
 - **시계:** `FixedStepper`, 기본 `DEFAULT_FIXED_STEP_SECONDS` = 1/120초, 한 프레임 상한 `MAX_FRAME_SECONDS` = 0.1초(넘는 시간은 버린다). 콘텐츠가 `ctx.clock.setFixedStep(초)`로 바꾸고, 콘텐츠를 바꾸면 기본값으로 돌아간다. 느린 박자는 간격을 늦추지 말고 `physics/ticker.ts`의 `Ticker`로 고정 걸음을 센다 (`advance(dt)`가 찬 박자 수, `progress`가 다음 박자까지 비율).
 - **놀이 상태와 입력:** `PlaySession` 하나를 콘텐츠를 바꿔도 계속 쓴다. 실행 틀의 구독이 가장 먼저라, `playing`·`paused`로 갈 때 모듈보다 앞서 `input.clear()`하고 `playing`이면 캔버스에 포커스를 준다. 탭이 가려지면(`visibilitychange`) 멈춘다.
 - **프레임:** rAF마다 `ContentLoop.advance`(아래 차례) 뒤 `render(alpha)` → `renderContext.render(view)` (그래픽 없이 열었으면 그리지 않는다). 공용 프로파일러가 프레임·GPU 시간을 잰다 ([lib/profiler.md](../lib/profiler.md)).
@@ -96,8 +96,8 @@ ready ──start──▶ playing ──finish──▶ over ──reset──�
 
 - `start`·`pause`·`resume`·`finish`·`reset`은 정해진 상태에서만 바꾸고 바꿨으면 `true`. `play()`는 지금 상태에서 플레이로 간다 (`over`면 reset 뒤 시작). 시작 화면 단추가 쓴다.
 - `subscribe`는 바뀔 때마다 등록한 차례로 부르고, 끊는 함수를 돌려준다.
-- 멈추는 곳: 탭 가림(실행 틀), Esc·일시 정지 버튼(화면 모듈), 포인터 잠금 풀림(조작 모듈), 콘텐츠 틀이 덮을 때(메인 페이지).
-- 씬 넷은 `over`로 가지 않는다. 메인 페이지는 시작 화면 없이 `create`에서 바로 `start`하고, 탭에서 돌아오면 스스로 `resume`한다 (덮여 있지 않을 때).
+- 멈추는 곳: 탭 가림(실행 틀), Esc·일시 정지 버튼(화면 모듈), 포인터 잠금 풀림(조작 모듈), 콘텐츠 틀이 덮을 때(메인 페이지, 방 씬).
+- 씬 넷은 `over`로 가지 않는다. 메인 페이지와 방 씬은 시작 화면 없이 `create`에서 바로 `start`한다. 방 씬은 탭에서 돌아오면 스스로 `resume`한다 (덮여 있지 않을 때).
 
 ## 콘텐츠가 고르는 모듈
 
@@ -110,7 +110,7 @@ ready ──start──▶ playing ──finish──▶ over ──reset──�
 | 캐릭터 몸·걸음, 텔레비전 모양 | `lib/character/`, `lib/tv/` | 초원이 플레이어 몸(`Player`)과 하늘 텔레비전에 쓴다 ([lib/character.md](../lib/character.md)) |
 | 수학·충돌 | `lib/math/`, `lib/physics/collision.ts` | 벡터·사원수·행렬, 씨앗 난수(`createRandom`), 구·상자·캡슐·땅 충돌 |
 | 물리 엔진 | `lib/rapier/` (`PhysicsWorld`) | Rapier 강체 물리를 고정 간격·보간에 붙인다. 상자 쌓기 ([lib/rapier.md](../lib/rapier.md)) |
-| 길잡이 | `lib/contentFrame/`, `lib/linkMap/` | 주소, 콘텐츠 틀, 링크 지도 (메인 페이지) |
+| 길잡이 | `lib/contentFrame/`, `lib/linkMap/` | 주소, 콘텐츠 틀, 링크 지도 (메인 페이지, 방 씬) |
 
 씬 넷은 `create`에서 `PlayScreen`과 `WalkFlyControls`를 만들고 `beforeStep`에서 `controls.read()`한다. 조작·화면 모듈은 원시 입력·놀이 상태·화면 카드에 기대므로 `lib/`이 아니라 `runtime/` 안에 둔다.
 

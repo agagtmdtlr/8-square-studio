@@ -2,7 +2,7 @@
 
 <!-- 색인: 방 씬·콘텐츠 목록 | `content/home/`, `contents.json`, 미리 보기, 게임기·CRT·책상 소품, 콘텐츠 틀, 링크 지도, 배경 음악 -->
 
-방 씬 `home`(`src/content/home/`, `?content=home`)과, 모든 콘텐츠 작업이 함께 쓰는 콘텐츠 목록·미리 보기 절차를 다룬다. 방 씬은 2026-12-30까지 사이트 첫 화면이었고, 지금 첫 화면은 8 Square Studio 홈([home/studio.md](home/studio.md))이다. 이 문서와 나눈 문서에서 "메인 페이지"의 장면·모니터·게임기는 방 씬을 뜻한다.
+방 씬 `home`(`src/content/home/`, `?content=home`)과, 모든 콘텐츠 작업이 함께 쓰는 콘텐츠 목록·미리 보기 절차를 다룬다. 방 씬은 2026-12-30까지 사이트 첫 화면이었고, 지금 첫 화면은 8 Square Studio 홈([home/studio.md](home/studio.md))이다.
 
 - **기준:** main `bf595aa` (2026-12-13)
 - **규칙:** [rules.md](../rules.md)의 "컨셉"(첫 화면), "구조"(가져오기·콘텐츠 틀), "완료 조건"(미리 보기 최신화)
@@ -45,7 +45,7 @@
 | `handheld/view.ts` | 페이지 흐름과 3D 보기 사이의 타입 (`HandheldView`·`HandheldControl`·`MonitorSource`) |
 | `handheld/look/deskNodes.ts`, `look/deskEditing.ts`, `graphics/objects.ts` | 책상 장면 트리 / 편집 대상·놓이는 곳 / 추상화 보기 등록부 ([abstractView.md](../tools/abstractView.md)) |
 | `handheld/look/deskRoom.ts`, `look/outside.ts`, `look/window.ts`, `look/curtain.ts`·`look/curtainWeave.ts`, `look/room.ts`, `look/windowMask.ts`, `look/homeLights.ts`, `look/screenShadow.ts`, `look/ceilingLight.ts` | 방(벽), 창밖 풍경([outside.md](home/outside.md)), 미닫이 창, 커튼 자락과 천 시뮬레이션(공용 `lib/cloth`)·면 결, 방 치수, 창빛 가림 그림의 그늘 삼각형, 해 방향·빛 이름표, 모니터 화면 빛 그림자 카메라([screenShadow.md](home/screenShadow.md)), 천장 등([ceilingLight.md](home/ceilingLight.md)) |
-| `studio/` | 8 Square Studio 홈 시안(`?content=studio`): 끝없는 블록 밭 첫 화면과 Games·Web Works·About·Contact ([home/studio.md](home/studio.md)) |
+| `studio/` | 메인 페이지인 8 Square Studio 홈: 끝없는 블록 밭 첫 화면과 Games·Web Works 구역 ([home/studio.md](home/studio.md)) |
 | `handheld/graphics/gpu/` | WebGPU 보기: `homeGpuView.ts`가 페이지(`handheldPage.ts`)의 보기, `homeGpuScene.ts`가 방 장면·빛·그림자·모델·움직임, `homeCamera.ts` 카메라, `homeModels.ts` 모델(게임기·CRT·이어폰·가디건·침대 이불·담요·베개), `homeTouch.ts`·`homeInput.ts` 장면 누르기·끌기(문턱 값 `touchGestures.ts`), `homePost.ts` 후처리, `homeOutside.ts` 창밖, `homeScreens.ts` 모니터 화면, `duskEnvironment.ts` 환경 맵, `windowMaskFeature.ts`·`curtainMask.ts` 창빛 가림 그림, `screenShadow.ts` 화면 빛 그림자, `titleMaskFeature.ts` 제목 가림, `homeTypes.ts` 재질 WGSL ([plans/webgpuPort/homePort.md](../plans/webgpuPort/homePort.md)) |
 | 그 밖의 `handheld/look/*`, `graphics/lofiLoop.ts` | 모니터와 소품 ([crtMonitor.md](home/crtMonitor.md), [lofiScreen.md](home/lofiScreen.md), [desk.md](home/desk.md), [cups.md](home/cups.md), [gamepad.md](home/gamepad.md), [mouse.md](home/mouse.md), [radio.md](home/radio.md), [posters.md](home/posters.md), [backWall.md](home/backWall.md), [windowWall.md](home/windowWall.md), [businessCard.md](home/businessCard.md), [stickyPads.md](home/stickyPads.md), [diary.md](home/diary.md), [fan.md](home/fan.md), [bed.md](home/bed.md)) |
 
@@ -93,7 +93,7 @@
 
 ## 로딩 화면
 
-열 때마다 로파이 표지 같은 노을 화면으로 페이지 전체를 덮는다 (`bootCover.ts`의 `BootCover`, 2026-12-13 사용자 요청: 메인 페이지 테마에 맞춤). 2026-12-06~12-13에는 신호 없는 TV 노이즈였다.
+열 때마다 로파이 표지 같은 노을 화면으로 페이지 전체를 덮는다 (`bootCover.ts`의 `BootCover`, 2026-12-13 사용자 요청: 당시 메인 페이지이던 방 테마에 맞춤). 2026-12-06~12-13에는 신호 없는 TV 노이즈였다.
 
 - **모습:** 창밖과 같은 노을 하늘(`drawSunsetSky`, 반 해상도로 그려 키움)에 움직이는 필름 알갱이와 가장자리 그늘. 장면 제목 카드와 같은 자리(`bootTitleBox`: 4:3 틀 안, 튜닝 `titleCard`의 `width`·`top`·`offsetX`)·같은 그림(`drawTitleCard`)으로 블로그 제목. 아래 지붕 그늘에 가는 크림색 진행 줄과 손글씨 `loading…`. 색과 크기는 `style.css`의 `.home-boot*`.
 - **글꼴:** 로딩 화면이 제목 글꼴을 먼저 부르고 장면 제목이 같은 것을 쓴다 (`loadTitleCardFonts`가 한 번만 받는다). 글꼴이 오기 전에는 제목과 글을 숨겨 대체 글꼴이 번쩍이지 않게 한다. `loading…`에는 페이드를 걸지 않는다 ([LCP](../lib/loadTrace.md)).

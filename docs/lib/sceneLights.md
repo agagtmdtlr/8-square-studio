@@ -27,7 +27,7 @@
 
 | 콘텐츠 | 묶음 | 튜닝으로 뺀 값 |
 |---|---|---|
-| 메인 페이지 | `content/home/handheld/graphics/gpu/homeGpuScene.ts`의 `SceneLights`: 노을 해(창빛 가림 그림, 해 그림자), 방 빛, 판 광원(모니터 화면 둘·천장 등). 값은 `look/homeLights.ts`, 소품마다 방 빛을 더 받는 배율은 `look/roomBoost.ts`(`ROOM_BOOST`, 재질 값 묶음의 `roomBoost`) | `windowSun`(세기·색·방 빛·해 쪽 방향), `screenLight`(세기·판 크기·책상 번짐) |
+| 방 씬 | `content/home/handheld/graphics/gpu/homeGpuScene.ts`의 `SceneLights`: 노을 해(창빛 가림 그림, 해 그림자), 방 빛, 판 광원(모니터 화면 둘·천장 등). 값은 `look/homeLights.ts`, 소품마다 방 빛을 더 받는 배율은 `look/roomBoost.ts`(`ROOM_BOOST`, 재질 값 묶음의 `roomBoost`) | `windowSun`(세기·색·방 빛·해 쪽 방향), `screenLight`(세기·판 크기·책상 번짐) |
 | Sponza 등 다른 콘텐츠 | 제 `SceneLights`를 `RenderContext.lights`에 둔다 | 콘텐츠 튜닝 |
 
 - 해 쪽 방향(`windowSun.direction`)은 창빛 가림 그림·그림자 카메라·창밖이 처음 한 번 읽으므로 다시 불러야 따른다 (`apply: 'reload'`).
