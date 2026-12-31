@@ -8,6 +8,9 @@ export const WAKE_STRIDE = 12;
 /** 포인터 방향을 따라잡는 빠르기와, 포인터가 나타나고 사라질 때 벌어짐이 따라가는 빠르기 (1/초) */
 const FOLLOW = 14;
 const APPEAR = 5;
+/** 폭발이 퍼지는 동안 반응이 잦아드는 빠르기와, 멈춘 뒤 돌아오는 빠르기 (1/초) */
+const HUSH = 10;
+const RETURN = 1.5;
 /** 토막의 수명 가운데 세기가 차오르는 몫. 나머지 동안 잦아든다 */
 const RISE = 0.2;
 /** 한 토막 동안 이보다 적게 움직였으면(라디안쯤) 물살을 만들지 않는다 */
@@ -24,6 +27,9 @@ export class PointerWake {
   /** 토막 `WAKE_SEGMENTS`개를 이어 붙인 값. 끝 방향은 단위 벡터다 */
   readonly segments: number[] = new Array<number>(WAKE_SEGMENTS * WAKE_STRIDE).fill(0);
 
+  /** 반응 전체의 세기 0~1. 폭발이 퍼지는 동안 잦아들어, 셰이더가 옮긴 자리 때문에 부딪히는 개체들이 겹쳐 보이지 않게 한다 */
+  strength = 1;
+
   private readonly ages = new Float64Array(WAKE_SEGMENTS).fill(Infinity);
   private cursor = 0;
   private clock = 0;
@@ -39,8 +45,10 @@ export class PointerWake {
    * 시간을 `dt`초 보낸다.
    * @param target 포인터가 가리키는 단위 방향. 포인터가 화면에 없으면 `null`
    * @param seconds 물살 한 토막이 잦아들 때까지 (초)
+   * @param hushed 폭발이 퍼지고 있는가
    */
-  step(dt: number, eye: Vec3, target: Vec3 | null, seconds: number): void {
+  step(dt: number, eye: Vec3, target: Vec3 | null, seconds: number, hushed = false): void {
+    this.strength += ((hushed ? 0 : 1) - this.strength) * (1 - Math.exp(-(hushed ? HUSH : RETURN) * dt));
     const { hover, segments, ages } = this;
     if (target) {
       // 처음 나타날 때는 옛 방향에서 끌려오지 않게 바로 옮긴다
