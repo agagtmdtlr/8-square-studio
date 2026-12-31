@@ -1,4 +1,4 @@
-import { HAND, type CrumpleCloth } from './cloth';
+import { CLOTH_SOLVER, HAND, type CrumpleCloth } from './cloth';
 
 /** 손이 하는 일: 왼쪽 단추로 끌면 구기기, 오른쪽 단추로 끌면 펴기 */
 export type HandMode = 'crumple' | 'spread';
@@ -33,7 +33,7 @@ export class Hand {
   }
 
   /** 고정 걸음 하나: 손을 천에 쓰고 천을 진행한다. `press`가 `null`이면 손을 뗐다 */
-  step(cloth: CrumpleCloth, dt: number, press: HandPress | null, random: () => number = Math.random): void {
+  step(cloth: CrumpleCloth, dt: number, press: HandPress | null): void {
     if (this.steps++ % 12 === 0) this.drift = cloth.drift();
     let mx = 0;
     let mz = 0;
@@ -51,9 +51,9 @@ export class Hand {
     cloth.step(dt, (c) => {
       if (flattening) c.spread(0, 0, 0, HAND.flattenPull, this.drift);
       if (!press) return;
-      if (press.mode === 'crumple') c.crumple(press.x, press.z, mx, mz, random);
+      if (press.mode === 'crumple') c.crumple(press.x, press.z, mx, mz);
       else c.spread(press.x, press.z, HAND.spreadRadius, HAND.spreadPull, this.drift);
-    });
+    }, flattening ? CLOTH_SOLVER.flattenIterations : undefined);
     if (flattening) this.flatten = Math.max(0, this.flatten - dt);
   }
 }

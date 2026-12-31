@@ -1,14 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { CrumpleCloth } from './objects/cloth';
+import { ClothSurface } from './objects/clothSurface';
 import { Hand } from './objects/hand';
 import { HOLO_TUNING } from './tuning';
 
 const DT = 1 / 120;
-/** 같은 값을 내는 난수 (테스트가 늘 같게 돈다) */
-function seeded(seed = 1): () => number {
-  let s = seed;
-  return () => ((s = (s * 16807) % 2147483647) / 2147483647);
-}
+/** 천을 몇 초씩 흉내 낸다. 다른 테스트와 함께 돌면 기본 5초를 넘길 때가 있어 넉넉히 둔다 */
+const SLOW = { timeout: 30_000 };
 /** 바닥에서 뚜렷이 솟은 점 수 */
 const raised = (cloth: CrumpleCloth) => {
   let n = 0;
@@ -24,12 +22,12 @@ const raisedNear = (cloth: CrumpleCloth, x: number, z: number, radius: number) =
   }
   return n;
 };
-const run = (cloth: CrumpleCloth, hand: Hand, seconds: number, press: Parameters<Hand['step']>[2] | ((t: number) => Parameters<Hand['step']>[2]), random = seeded()) => {
+const run = (cloth: CrumpleCloth, hand: Hand, seconds: number, press: Parameters<Hand['step']>[2] | ((t: number) => Parameters<Hand['step']>[2])) => {
   const steps = Math.round(seconds / DT);
-  for (let s = 0; s < steps; s++) hand.step(cloth, DT, typeof press === 'function' ? press(s * DT) : press, random);
+  for (let s = 0; s < steps; s++) hand.step(cloth, DT, typeof press === 'function' ? press(s * DT) : press);
 };
 
-describe('천', () => {
+describe('천', SLOW, () => {
   it('내려놓으면 바닥 위에 놓이고 찢어지지 않는다', () => {
     const cloth = new CrumpleCloth();
     run(cloth, new Hand(), 1, null);
@@ -74,8 +72,7 @@ describe('천', () => {
     run(cloth, hand, 0.5, null);
     expect(raisedNear(cloth, 0, 0, 0.25)).toBeLessThan(crumpled / 4);
     expect(raisedNear(cloth, 1, 1, 0.4)).toBeGreaterThan(5);
-    // 천을 6.5초 흉내 내 혼자서도 3초쯤, CI에서는 3~5초 걸린다. 기본 5초를 넘길 때가 있어 넉넉히 둔다 (2026-12-25).
-  }, 20_000);
+  });
 
   it('광선이 천 위 가리킨 자리에 닿는다', () => {
     const cloth = new CrumpleCloth();
@@ -85,6 +82,57 @@ describe('천', () => {
     expect(hit!.point[0]).toBeCloseTo(0.3, 5);
     expect(hit!.point[1]).toBeCloseTo(cloth.thickness, 2);
     expect(cloth.raycast([0, 2, 0], [0, 1, 0])).toBeNull();
+  });
+});
+
+describe('그리는 면', SLOW, () => {
+  it('구긴 천에서도 이웃 법선이 이어지고 바닥 아래로 내려가지 않는다', () => {
+    const cloth = new CrumpleCloth();
+    const hand = new Hand();
+    run(cloth, hand, 1.5, (t) => ({ mode: 'crumple', x: -0.2 + t * 0.3, z: 0 }));
+    run(cloth, hand, 1, null);
+    const surface = new ClothSurface(cloth.pos, cloth.count);
+    const { positions, normals, side } = surface;
+    let lowest = Infinity;
+    for (let p = 1; p < positions.length; p += 3) lowest = Math.min(lowest, positions[p]);
+    expect(lowest).toBeGreaterThanOrEqual(cloth.thickness - 1e-6);
+    // 삼각형이 보이던 때는 접힌 자리에서 이웃 점의 법선이 거의 뒤집혔다. 99.9%는 30도 안쪽으로 이어져야 한다
+    let sharp = 0;
+    for (let j = 0; j < side; j++) {
+      for (let i = 1; i < side; i++) {
+        const a = (j * side + i) * 3;
+        if (normals[a] * normals[a - 3] + normals[a + 1] * normals[a - 2] + normals[a + 2] * normals[a - 1] < Math.cos(Math.PI / 6)) sharp++;
+      }
+    }
+    expect(sharp / (side * side)).toBeLessThan(0.001);
+  });
+
+  it('펴진 천은 위를 보고, 삼각형도 위를 본다', () => {
+    const cloth = new CrumpleCloth({ count: 6, size: 1, thickness: 0.01 });
+    const surface = new ClothSurface(cloth.rest, cloth.count);
+    for (let p = 1; p < surface.normals.length; p += 3) expect(surface.normals[p]).toBeCloseTo(1, 5);
+    const index = surface.index();
+    const at = (v: number) => [surface.positions[v * 3], surface.positions[v * 3 + 2]];
+    for (let t = 0; t < index.length; t += 3) {
+      const [[ax, az], [bx, bz], [cx, cz]] = [at(index[t]), at(index[t + 1]), at(index[t + 2])];
+      expect((bz - az) * (cx - ax) - (bx - ax) * (cz - az)).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('잠', SLOW, () => {
+  it('손을 떼고 가만히 두면 모두 잠들고, 다시 구기면 깬다', () => {
+    const cloth = new CrumpleCloth();
+    const hand = new Hand();
+    hand.flattenAll();
+    run(cloth, hand, 3, null);
+    expect(cloth.awakePoints()).toBe(0);
+    const version = cloth.version;
+    run(cloth, hand, 0.1, null);
+    expect(cloth.version).toBe(version);
+    run(cloth, hand, 0.5, { mode: 'crumple', x: 0, z: 0 });
+    expect(cloth.awakePoints()).toBeGreaterThan(50);
+    expect(cloth.highest()).toBeGreaterThan(0.05);
   });
 });
 

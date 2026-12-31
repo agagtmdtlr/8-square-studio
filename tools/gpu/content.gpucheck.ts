@@ -354,12 +354,10 @@ const dawn = await loadDawn();
  * 2026-12-22 구체 들판 안의 홀로그램 들판을 떼어 내 천 씬으로 바꿨다. 옛 시험 `holo`·`holo-close`·`holo-near`는 지웠다.
  */
 {
-  let seed = 7;
-  const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const cloth = new CrumpleCloth();
   const hand = new Hand();
-  for (let s = 0; s < 180; s++) hand.step(cloth, 1 / 120, { mode: 'crumple', x: -0.1 + s * 0.001, z: 0 }, random);
-  for (let s = 0; s < 120; s++) hand.step(cloth, 1 / 120, null, random);
+  for (let s = 0; s < 180; s++) hand.step(cloth, 1 / 120, { mode: 'crumple', x: -0.1 + s * 0.001, z: 0 });
+  for (let s = 0; s < 120; s++) hand.step(cloth, 1 / 120, null);
   const view = (): FrameView => ({ camera: holoCamera(2), environment: holoEnvironment() });
   CASES.push({
     name: 'holo',

@@ -104,7 +104,11 @@ fn fs(input: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4
   let r = reflect(-v, n);
   let fresnel = mix(0.55, 1.0, pow(1.0 - ndv, 5.0));
   var color = film * holoStudio(r) * material.envIntensity * fresnel * mix(material.shadowReflect, 1.0, shadow);
-  color += film * material.diffuse * max(dot(n, l), 0.0) * frame.lightColor * shadow;
+  // 부드러운 천: 빛이 비탈 뒤로 조금 감아 돌고, 비스듬한 면(접힌 능선의 어깨)에 솜털 같은 옅은 빛이 돈다
+  let wrapped = max((dot(geometryNormal, l) + 0.4) / 1.4, 0.0);
+  color += film * material.diffuse * wrapped * frame.lightColor * mix(0.35, 1.0, shadow);
+  let fuzz = pow(1.0 - clamp(dot(geometryNormal, v), 0.0, 1.0), 3.0);
+  color += mix(vec3f(1.0), film, 0.6) * fuzz * material.sheen * mix(0.4, 1.0, shadow);
   // 정반사 반짝임은 흰빛에 가깝게 (조금만 물든다)
   let spec = pow(max(dot(r, l), 0.0), material.specPower) * material.specIntensity * shadow;
   color += mix(vec3f(1.0), film, 0.25) * frame.lightColor * spec;
@@ -142,6 +146,7 @@ export const CLOTH_MATERIAL: MaterialType = {
     { name: 'envStripes', type: 'f32', default: 0 },
     { name: 'shadowReflect', type: 'f32', default: 1 },
     { name: 'diffuse', type: 'f32', default: 0 },
+    { name: 'sheen', type: 'f32', default: 0 },
     { name: 'specPower', type: 'f32', default: 1 },
     { name: 'specIntensity', type: 'f32', default: 0 },
     { name: 'sparkleScale', type: 'f32', default: 500 },
@@ -229,6 +234,7 @@ export function applyHoloLook(cloth: Material, floor: Material, time: number): v
     .set('envStripes', h.envStripes)
     .set('shadowReflect', h.shadowReflect)
     .set('diffuse', h.diffuse)
+    .set('sheen', h.sheen)
     .set('specPower', h.specPower)
     .set('specIntensity', h.specIntensity)
     .set('sparkleScale', h.sparkleScale)
