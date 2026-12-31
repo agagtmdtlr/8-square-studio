@@ -611,7 +611,7 @@ kbd {
   white-space: pre-wrap;
 }
 
-/* 디버그 패널 단추 줄 (lib/profiler): 접기(접어도 남아 다시 펼 수 있다)와 save trace. 휴대폰에서 누르기 쉽게 높이 32px 이상. */
+/* 디버그 패널 단추 줄 (lib/profiler): 접기(접어도 남아 다시 펼 수 있다), 숨기기(F2로 다시 보인다), save trace. 휴대폰에서 누르기 쉽게 높이 32px 이상. */
 .frame-counter-bar {
   display: flex;
   gap: 4px;
@@ -619,6 +619,7 @@ kbd {
 }
 
 .frame-counter-collapse,
+.frame-counter-hide,
 .frame-counter-trace {
   display: block;
   min-width: 72px;
@@ -634,7 +635,7 @@ kbd {
   touch-action: manipulation;
 }
 
-/* 접으면 첫 줄과 단추 줄(접기 단추)만 남는다 */
+/* 접으면 첫 줄과 단추 줄(접기·숨기기 단추)만 남는다 */
 .frame-counter.is-collapsed > :not(.frame-counter-head):not(.frame-counter-bar),
 .frame-counter.is-collapsed .frame-counter-trace {
   display: none;

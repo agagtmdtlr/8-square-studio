@@ -41,9 +41,9 @@ async function main(): Promise<void> {
   if (modern) history.replaceState(history.state, '', modern);
   const contentId = contentIdOf(window.location.search) ?? HOME_CONTENT_ID;
   const isHome = contentId === HOME_CONTENT_ID;
-  // 메인 페이지·씬 모두 왼쪽 위에 지금 프레임 수를 띄운다 (2026-12-06 사용자 요청, 배포 사이트에도).
-  // 메인 페이지는 디버그 패널이 회사 이름을 덮지 않게 접어서 시작한다.
-  showFrameCounter({ collapsed: isHome });
+  // 왼쪽 위에 지금 프레임 수와 디버그 패널을 띄운다 (2026-12-06 사용자 요청, 배포 사이트에도).
+  // 메인 페이지는 숨긴 채 열고 F2로 켠다 (2026-12-31 사용자 요청: 프로파일러는 작품에서 주로 쓴다).
+  showFrameCounter({ startHidden: isHome });
   if (!isHome) showHomeMenu();
   if (isHome) document.documentElement.classList.add('is-studio');
   const isRoom = contentId === ROOM_CONTENT_ID;
