@@ -1,5 +1,6 @@
 import type { Vec3 } from '../../../lib/math/math';
 import { createRandom } from '../../../lib/math/random';
+import { BurstPhysics, type BurstEngine } from './burstPhysics';
 import { materialPicker } from './materials';
 import { MESH_SHAPE_KINDS, SHAPE_KINDS, type SphereField, type SphereFieldSpec } from './sphereField';
 
@@ -7,31 +8,30 @@ import { MESH_SHAPE_KINDS, SHAPE_KINDS, type SphereField, type SphereFieldSpec }
 export interface BurstSpec {
   /** 폭발 한 번에 생기는 개체 수 */
   count: number;
-  /** 가장 멀리 퍼지는 거리 */
+  /** 부딪히지 않을 때 가장 멀리 퍼지는 거리 */
   reach: number;
-  /** 터져서 멈출 때까지 (초) */
+  /** 터져서 거의 멈출 때까지 (초) */
   seconds: number;
+  /** 부딪힌 뒤 되튀는 몫 (0~1). 없으면 0 */
+  bounce?: number;
 }
 
 /** 퍼지는 시간 가운데 개체들이 차례로 태어나는 몫. 나머지 시간에 제 자리까지 간다 */
 const EMIT_SHARE = 0.2;
 /** 제 자리까지 가는 시간 가운데 크기가 다 자라는 몫 */
 const GROW_SHARE = 0.35;
+/** 제 자리까지 가는 시간이 빠르기가 잦아드는 시간(1/drag)의 몇 배인가. 4면 그때까지 98%를 간다 */
+const SLOWDOWN = 4;
+/** 늦어도 `seconds`의 이 배 안에 모두 재운다 */
+const LIFE = 2.5;
+/** 태어날 때 한 점에 겹치지 않게 제 방향으로 떼어 두는 거리 */
+const APART = 0.05;
 /** 폭발의 색 말고 다음 팔레트 색을 섞는 몫 */
 const SECOND_COLOR_SHARE = 0.25;
 
-/** 퍼지고 있는 폭발 하나 */
-interface ActiveBurst {
-  id: number;
-  origin: Vec3;
-  start: number;
-  count: number;
-  age: number;
-  seconds: number;
-}
-
 /**
- * 클릭 폭발로 생긴 개체 (docs/content/spheres.md "클릭 폭발"). 한 점에서 태어나 사방으로 빠르게 퍼지다 느려져 멈추고, 멈춘 뒤에도 들판에 남는다.
+ * 클릭 폭발로 생긴 개체 (docs/content/spheres.md "클릭 폭발"). 한 점에서 태어나 사방으로 빠르게 퍼지며 서로 부딪혀 밀려나고, 느려져 멈춘 뒤에도 들판에 남는다.
+ * 움직임과 충돌은 `BurstPhysics`가 푼다.
  * 자리를 `capacity`개 미리 잡아 돌려 쓴다: 다 차면 가장 오래된 개체부터 새 개체로 바뀐다.
  * 자리마다 모양이 정해져 있어 그리는 층이 모양별 버퍼를 처음에 한 번만 잡는다. GPU와 DOM에 의존하지 않는다.
  */
@@ -48,19 +48,20 @@ export class BurstPool {
 
   private readonly random: () => number;
   private readonly pickMaterial: (u: number) => number;
-  /** 자리마다: 제 자리까지의 이동(xyz)과 다 자란 반지름 */
-  private readonly travel: Float32Array;
-  /** 자리마다 태어나는 때 (`EMIT_SHARE` 안의 0~1) */
-  private readonly delay: Float32Array;
-  /** 자리마다 마지막으로 쓴 폭발 번호. 새 폭발이 덮어쓴 자리를 옛 폭발이 움직이지 않게 한다 */
-  private readonly owner: Uint32Array;
-  private active: ActiveBurst[] = [];
+  private readonly physics: BurstEngine;
+  private bounce = 0;
   private cursor = 0;
   private bursts = 0;
 
+  /**
+   * @param obstacles 부딪히지만 움직이지 않는 개체들 (들판의 `bounds`)
+   * @param engine 충돌을 푸는 것. 기본은 이 스레드에서 바로 푼다
+   */
   constructor(
     readonly capacity: number,
     private readonly look: Pick<SphereFieldSpec, 'seed' | 'radius' | 'shapeShare' | 'palette' | 'materialWeights'>,
+    obstacles: readonly Float32Array[] = [],
+    engine: (capacity: number, maxRadius: number, obstacles: readonly Float32Array[]) => BurstEngine = (...args) => new BurstPhysics(...args),
   ) {
     this.random = createRandom(look.seed ^ 0xb0057);
     this.pickMaterial = materialPicker(look.materialWeights ?? [1]);
@@ -79,24 +80,31 @@ export class BurstPool {
       colors: new Uint8Array(capacity * 4),
       materials: new Uint8Array(capacity),
     };
-    this.travel = new Float32Array(capacity * 4);
-    this.delay = new Float32Array(capacity);
-    this.owner = new Uint32Array(capacity);
+    this.physics = engine(capacity, look.radius[1], obstacles);
   }
 
-  /** 아직 퍼지고 있는 폭발이 있는가 */
+  /** 아직 움직이는 개체가 있는가 */
   get moving(): boolean {
-    return this.active.length > 0;
+    return this.physics.moving;
+  }
+
+  /** 움직이는 개체 수 */
+  get movingCount(): number {
+    return this.physics.movingCount;
   }
 
   /** `origin`에서 터뜨린다. 폭발마다 팔레트 색을 차례로 쓴다 */
   explode(origin: Vec3, spec: BurstSpec): void {
     const count = Math.min(this.capacity, Math.max(0, Math.floor(spec.count)));
     if (count === 0) return;
-    const { random, field, travel } = this;
+    const { random, field, physics } = this;
     const { palette } = this.look;
     const [radiusMin, radiusMax] = this.look.radius;
     const id = ++this.bursts;
+    const seconds = Math.max(0.05, spec.seconds);
+    const travelSeconds = seconds * (1 - EMIT_SHARE);
+    const drag = SLOWDOWN / travelSeconds;
+    this.bounce = Math.min(1, Math.max(0, spec.bounce ?? 0));
     const main = palette[(id - 1) % palette.length];
     const second = palette[id % palette.length];
     for (let n = 0; n < count; n++) {
@@ -108,14 +116,22 @@ export class BurstPool {
       const turn = random() * 2 * Math.PI;
       const ring = Math.sqrt(1 - y * y);
       const distance = spec.reach * (0.12 + 0.88 * random());
-      travel[at] = ring * Math.cos(turn) * distance;
-      travel[at + 1] = y * distance;
-      travel[at + 2] = ring * Math.sin(turn) * distance;
+      const dx = ring * Math.cos(turn);
+      const dz = ring * Math.sin(turn);
       const u = random();
-      travel[at + 3] = radiusMin + (radiusMax - radiusMin) * u * u * u;
-      this.delay[i] = random();
-      this.owner[i] = id;
-
+      physics.launch(i, {
+        x: origin[0] + dx * APART,
+        y: origin[1] + y * APART,
+        z: origin[2] + dz * APART,
+        vx: dx * distance * drag,
+        vy: y * distance * drag,
+        vz: dz * distance * drag,
+        radius: radiusMin + (radiusMax - radiusMin) * u * u * u,
+        delay: random() * EMIT_SHARE * seconds,
+        grow: GROW_SHARE * travelSeconds,
+        life: LIFE * seconds,
+        drag,
+      });
       field.bounds[at] = origin[0];
       field.bounds[at + 1] = origin[1];
       field.bounds[at + 2] = origin[2];
@@ -134,40 +150,24 @@ export class BurstPool {
       field.colors[at + 3] = Math.floor(random() * 256);
       field.materials[i] = this.pickMaterial(random());
     }
-    this.active.push({ id, origin, start: this.cursor, count, age: 0, seconds: Math.max(0.05, spec.seconds) });
     this.count = Math.max(this.count, Math.min(this.capacity, this.cursor + count));
     this.cursor = (this.cursor + count) % this.capacity;
     this.version++;
   }
 
-  /** 시간을 `dt`초 보낸다. 자리는 `update`가 쓴다 (고정 걸음마다 다시 쓰지 않게) */
+  /** 시간을 `dt`초 보낸다. 충돌과 자리는 `update`가 쓴다 (고정 걸음마다 다시 풀지 않게) */
   step(dt: number): void {
-    for (const burst of this.active) burst.age += dt;
+    this.physics.advance(dt);
   }
 
-  /** 퍼지는 개체의 자리와 크기를 지금 시각으로 쓴다. 프레임마다 한 번 부른다 */
+  /** 밀린 시간만큼 충돌을 풀고 움직이는 개체의 자리와 크기를 쓴다. 프레임마다 한 번 부른다 */
   update(): void {
-    if (this.active.length === 0) return;
-    const { travel } = this;
-    const { bounds } = this.field;
-    for (const burst of this.active) {
-      const now = burst.age / burst.seconds;
-      const [x, y, z] = burst.origin;
-      for (let n = 0; n < burst.count; n++) {
-        const i = (burst.start + n) % this.capacity;
-        if (this.owner[i] !== burst.id) continue;
-        const t = Math.min(1, Math.max(0, (now - this.delay[i] * EMIT_SHARE) / (1 - EMIT_SHARE)));
-        const rest = 1 - t;
-        const moved = 1 - rest * rest * rest * rest;
-        const g = Math.min(1, t / GROW_SHARE);
-        const at = i * 4;
-        bounds[at] = x + travel[at] * moved;
-        bounds[at + 1] = y + travel[at + 1] * moved;
-        bounds[at + 2] = z + travel[at + 2] * moved;
-        bounds[at + 3] = travel[at + 3] * g * g * (3 - 2 * g);
-      }
-    }
-    this.active = this.active.filter((burst) => burst.age < burst.seconds);
+    if (!this.physics.moving) return;
+    this.physics.update(this.field.bounds, this.bounce);
     this.version++;
+  }
+
+  dispose(): void {
+    this.physics.dispose();
   }
 }

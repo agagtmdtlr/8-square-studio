@@ -296,7 +296,7 @@ export class SpheresGpuScene {
     for (const material of [this.material, this.shapeMaterial]) {
       this.look.apply(material);
       material.set('time', time).set('spinMax', TUNED.field.spinMax);
-      if (this.wake) material.set('wakeHover', this.wake.hover).set('wakeShape', [radius, spread, flow, limit]).set('wakeSegments', this.wake.segments);
+      if (this.wake) material.set('wakeHover', this.wake.hover).set('wakeShape', [radius, spread * this.wake.strength, flow * this.wake.strength, limit]).set('wakeSegments', this.wake.segments);
     }
   }
 }
