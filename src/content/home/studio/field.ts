@@ -52,6 +52,8 @@ export class BlockField {
   /** 흐른 거리: 화면 자리 = 밭 좌표 − `offset` */
   readonly offset: [number, number] = [0, 0];
   time = 0;
+  /** false면 밭이 흐르지 않고 물결만 친다 */
+  drifting = true;
   private readonly heights = new Float32Array(MEMORY * MEMORY);
   private readonly speeds = new Float32Array(MEMORY * MEMORY);
   /** 자리에 든 칸 번호 (다른 칸이면 새로 시작한다) */
@@ -76,8 +78,10 @@ export class BlockField {
 
   private step(dt: number, range: CellRange, pointer: Point | null): void {
     this.time += dt * TUNED.motion.speed;
-    this.offset[0] += DRIFT[0] * TUNED.motion.drift * dt;
-    this.offset[1] += DRIFT[1] * TUNED.motion.drift * dt;
+    if (this.drifting) {
+      this.offset[0] += DRIFT[0] * TUNED.motion.drift * dt;
+      this.offset[1] += DRIFT[1] * TUNED.motion.drift * dt;
+    }
     for (const ripple of this.ripples) ripple.age += dt;
     this.ripples = this.ripples.filter((r) => r.age < 5);
     const cells = this.cells(range);

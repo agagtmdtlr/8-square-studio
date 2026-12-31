@@ -7,6 +7,7 @@ import type { BloomValues } from '../../../lib/shading/post/passes/bloom/params'
 import { installShading } from '../../../lib/shading/wgsl';
 import type { CameraView, Environment, FrameView } from '../../../runtime/frame';
 import { BLOCK_MATERIAL } from './blockMaterial';
+import { addTitle, titleCalm, TITLE_LEVEL } from './titleScene';
 import { TUNED } from './tuning';
 import { BLOCK, cellNoise, crest, visibleRange, type BlockField } from './field';
 
@@ -42,7 +43,10 @@ export class FieldGpuScene {
   private readonly look: Look;
   private readonly bloom: { -readonly [K in keyof BloomValues]: BloomValues[K] };
 
-  constructor(render: RenderContext, private readonly tone: Tone) {
+  private readonly title: readonly InstanceSet[];
+
+  /** `titled`: 밭 위에 큐브로 쌓은 회사 이름을 세운다 (시안) */
+  constructor(render: RenderContext, private readonly tone: Tone, private readonly titled = false) {
     installShading(render);
     render.materials.register(BLOCK_MATERIAL);
     const look = (this.look = LOOKS[tone]);
@@ -54,6 +58,7 @@ export class FieldGpuScene {
     this.blocks.castShadow = true;
     this.blocks.receiveShadow = true;
     this.scene.add(this.blocks);
+    this.title = titled ? addTitle(render, this.scene) : [];
     render.enable(new ShadowFeature({ area: { center: [0, 0, 0], radius: 15 } }));
     render.setScreenPasses([createBloomGpu(this.bloom)]);
     render.addScene(this.scene);
@@ -62,6 +67,7 @@ export class FieldGpuScene {
   /** 첫 화면이 보이지 않는 동안(스크롤, 콘텐츠 틀에 덮임) 그리지 않는다 */
   rest(on: boolean): void {
     this.blocks.visible = !on;
+    for (const set of this.title) set.visible = !on;
     this.bloom.enabled = !on;
   }
 
@@ -80,19 +86,23 @@ export class FieldGpuScene {
     const [cx, , cz] = camera.position;
     const flat = Math.hypot(cx, cz);
     const wide = aspect > 1.2;
+    const height = (i: number, j: number): number => {
+      const h = field.height(i, j);
+      return this.titled ? h + (TITLE_LEVEL - 0.02 - h) * titleCalm(i - field.offset[0], j - field.offset[1]) : h;
+    };
     let at = 0;
     for (let i = i0; i <= i1; i++) {
       for (let j = j0; j <= j1; j++, at += stride) {
-        const top = field.height(i, j);
+        const top = height(i, j);
         data.fill(0, at + matrix, at + matrix + 16);
         data[at + matrix] = data[at + matrix + 5] = data[at + matrix + 10] = data[at + matrix + 15] = 1;
         data[at + matrix + 12] = i - field.offset[0];
         data[at + matrix + 13] = top;
         data[at + matrix + 14] = j - field.offset[1];
-        data[at + around] = field.height(i + 1, j);
-        data[at + around + 1] = field.height(i - 1, j);
-        data[at + around + 2] = field.height(i, j + 1);
-        data[at + around + 3] = field.height(i, j - 1);
+        data[at + around] = height(i + 1, j);
+        data[at + around + 1] = height(i - 1, j);
+        data[at + around + 2] = height(i, j + 1);
+        data[at + around + 3] = height(i, j - 1);
         data[at + tag] = top;
         // 틈 빛도 물결과 다른 박자로 밭을 훑는다
         const right = ((i - field.offset[0]) * cz - (j - field.offset[1]) * cx) / flat;
@@ -107,6 +117,8 @@ export class FieldGpuScene {
     return { camera, environment: this.look.environment };
   }
 }
+
+export { TITLE_CAMERA } from './titleScene';
 
 /** 비스듬히 내려다보는 카메라. 땅끝이 보이지 않아 블록이 화면을 가득 채운다 */
 export const FIELD_CAMERA: CameraView = { position: [8.2, 14.5, 10.2], target: [0, 0.4, 0], up: [0, 1, 0], fovY: 0.56, near: 1, far: 80 };

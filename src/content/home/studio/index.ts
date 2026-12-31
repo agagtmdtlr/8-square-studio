@@ -35,6 +35,9 @@ export const studioContent: ContentDefinition = {
     document.body.append(root);
     document.documentElement.classList.add('is-studio');
     root.dataset.tone = render ? tone : 'light';
+    // 시안: 회사 이름을 큐브 글자로 밭 위에 세운다 (`?title=blocks`)
+    const titled = render !== null && new URLSearchParams(window.location.search).get('title') === 'blocks';
+    root.classList.toggle('st-blocks', titled);
     root.append(buildStudioPage(!render), ...createCredits().nodes);
     ctx.own(() => {
       root.remove();
@@ -59,9 +62,10 @@ export const studioContent: ContentDefinition = {
     );
     if (!render || !gpu) return { update: () => undefined, render: (): FrameView => FALLBACK_VIEW };
 
-    const scene = new gpu.FieldGpuScene(render, tone);
-    const camera = gpu.FIELD_CAMERA;
+    const scene = new gpu.FieldGpuScene(render, tone, titled);
+    const camera = titled ? gpu.TITLE_CAMERA : gpu.FIELD_CAMERA;
     const field = new BlockField();
+    field.drifting = !titled;
     const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     let pointer: Point | null = null;
     /** 화면 점 아래의 밭 자리. 첫 화면 밖(아래 구역)이면 null */
