@@ -100,6 +100,8 @@ export class VoxelGi implements RenderFeature {
   attach(gpu: GpuContext): void {
     this.gpu = gpu;
     this.steps = this.total = 0;
+    // 컴파일이 길다: 장면(복셀)이 오기 전에 미리 맡긴다
+    void gpu.computePipelines.ready(PIPELINE);
     this.upload();
   }
 

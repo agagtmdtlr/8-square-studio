@@ -32,6 +32,14 @@ const FLOOR = { flatness: 0.05, area: 100 };
 /** 바닥 밑에 깔린 판으로 볼 높이 (m). 거울상을 가리므로 물막을 그리는 동안 감춘다 */
 const UNDER_FLOOR = -0.5;
 
+/**
+ * 모델 재질의 변형들 (그림·알파 자르기·양면). 모델(21MB)을 받는 동안 이 변형의 파이프라인을 미리 만든다.
+ * 모델과 어긋나도 그 변형을 모델이 온 뒤에 만들 뿐이다
+ */
+const WARM_VARIANTS: readonly (readonly string[])[] = [['MAP', 'NORMAL_MAP', 'METAL_ROUGH_MAP'], ['MAP', 'NORMAL_MAP', 'METAL_ROUGH_MAP', 'ALPHA_TEST', 'DOUBLE_SIDED'], ['MAP']];
+/** 미리 만드는 동안 그림자 보기를 켤 임시 경계 */
+const WARM_BOUNDS = { center: [0, 6, 0] as Vec3, radius: 20 };
+
 /** 월드 상자 */
 interface Box {
   readonly min: Vec3;
@@ -90,6 +98,8 @@ export class SponzaGpuScene {
   private readonly sky = new Material(SKY_MATERIAL.name, {}, 'sponza sky');
   private readonly skyMesh: Mesh;
   private bounds: { center: Vec3; radius: number } | null = null;
+  /** 모델이 오기 전에 파이프라인을 만들게 하는, 점으로 접힌 메시들 */
+  private readonly warmUp = new Node('sponza warm-up');
   private camera: CameraView | null = null;
   private clothShadowAt = Number.NEGATIVE_INFINITY;
   /** `advance`로 흐른 시간의 합 (초) */
@@ -117,11 +127,25 @@ export class SponzaGpuScene {
     this.scene.add(this.rain.node);
     this.reflected.visible = false;
     this.scene.add(this.reflected);
+    this.addWarmUp();
     render.addScene(this.scene);
     this.ready = options
       .source()
       .then((buffer) => this.load(parseGlb(buffer), options.decode))
       .catch((error: unknown) => options.onError(error));
+  }
+
+  private addWarmUp(): void {
+    const geometry = new Geometry('sponza warm-up').setAttribute('position', new Float32Array(9), 3).setAttribute('normal', new Float32Array(9), 3).setAttribute('uv', new Float32Array(6), 2);
+    for (const defines of WARM_VARIANTS) {
+      const material = new Material(STONE_MATERIAL.name, { alphaTest: defines.includes('ALPHA_TEST') ? 0.5 : 0 }, 'sponza warm-up');
+      for (const define of defines) material.define(define, true);
+      const mesh = new Mesh(geometry, material, 'sponza warm-up');
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      this.warmUp.add(mesh);
+    }
+    this.scene.add(this.warmUp);
   }
 
   private async load(doc: GltfDocument, decode: ImageDecoder | null): Promise<void> {
@@ -166,6 +190,7 @@ export class SponzaGpuScene {
     this.occlusion.setArea(this.bounds);
     this.prepareRain(model.parts, boxes, { min: [min[0], min[1], min[2]], max: [max[0], max[1], max[2]] }, (index) => this.material(infos[index], textures, FLOOR_MATERIAL.name));
     this.prepareGi(model.parts, { min: [min[0], min[1], min[2]], max: [max[0], max[1], max[2]] }, infos, textures);
+    this.scene.remove(this.warmUp);
     this.scene.add(model.root);
   }
 
@@ -336,11 +361,9 @@ export class SponzaGpuScene {
     const outside = luminance(sunLight.map((v, c) => v * Math.max(sun[1], 0) + skyLight[c]));
     const exposure = e.exposure * (Math.max(1, (FULL_DAYLIGHT * e.sunIntensity) / Math.max(outside, 1e-3)) ** e.adapt);
     this.lights.setSun(sun, sunLight).setAmbient(skyLight, groundLight);
-    const b = this.bounds;
-    if (b) {
-      const shadow = { center: b.center, radius: b.radius, distance: b.radius * 2, range: [b.radius * 0.5, b.radius * 3.5] as const, bias: m.shadowBias, normalBias: m.shadowNormalBias, softness: 1.5 };
-      if (JSON.stringify(this.lights.sun.shadow) !== JSON.stringify(shadow)) this.lights.setShadow(shadow);
-    }
+    const b = this.bounds ?? WARM_BOUNDS;
+    const shadow = { center: b.center, radius: b.radius, distance: b.radius * 2, range: [b.radius * 0.5, b.radius * 3.5] as const, bias: m.shadowBias, normalBias: m.shadowNormalBias, softness: 1.5 };
+    if (JSON.stringify(this.lights.sun.shadow) !== JSON.stringify(shadow)) this.lights.setShadow(shadow);
     this.gi?.setLighting({ sunDirection: sun, sun: sunLight, sky: skyLight, lift: TUNED.gi.lift, through: TUNED.gi.through });
     this.occlusion.setReading(m.occlusionBias, m.occlusionStrength);
     for (const material of [...this.materials, ...this.mirrors]) material.set('exposure', exposure).set('normalScale', m.normalScale);

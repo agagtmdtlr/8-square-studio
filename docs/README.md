@@ -72,6 +72,8 @@
 | 짓는 소리 | `lib/sound/`, 잡음·빗방울·울림 파형, 켜고 끄기 `SoundSwitch`(M 키), 초원·Sponza 빗소리 | [lib/sound.md](lib/sound.md) |
 | 실시간 간접광 (GI) | `lib/gi/`, 복셀 장면 `VoxelScene`, 프로브 `VoxelGi`(컴퓨트), 읽기 `GI_LOOKUP_WGSL`의 `giLight` | [lib/gi.md](lib/gi.md) |
 | 대기산란 하늘 | `lib/sky/`, `Atmosphere`(레일리·미·오존, CPU), 하늘 표 `SkyTable`, 읽기 `SKY_TABLE_WGSL`의 `skyRadiance` | [lib/sky.md](lib/sky.md) |
+| 작품 첫 로딩 전후 비교 | `meadow`·`rainforest`·`sponza` 첫 방문 시간, 워커 셈, 파이프라인 미리 만들기, `tools/dev/loadTime.mjs` | [lib/firstLoadComparison.md](lib/firstLoadComparison.md) |
+| 워커에 셈 맡기기 | `lib/worker/`, `runInWorker`, 장면 데이터를 메인 스레드 밖에서 만들기 | [lib/worker.md](lib/worker.md) |
 
 ## 개발 도구
 

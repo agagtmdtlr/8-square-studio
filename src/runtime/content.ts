@@ -59,6 +59,11 @@ export interface ContentInstance {
    * `graphics`에 등록한 것은 실행 틀이 지운다.
    */
   dispose?(): void;
+  /**
+   * 장면을 비동기로 마저 짓는 콘텐츠: 다 지으면 풀리는 약속. 있으면 실행 틀이 이 약속이 풀리고 기다리는 파이프라인 없이 그린 첫 프레임까지
+   * 캔버스를 가린다 (덜 만든 장면을 보이지 않는다). 던져도 가림은 걷힌다 (까닭은 `ctx.onError`로 알린다).
+   */
+  readonly loaded?: Promise<void>;
   /** 개발 서버에서 `window.__content`에 더해 둘 값 */
   readonly debug?: Readonly<Record<string, unknown>>;
 }
