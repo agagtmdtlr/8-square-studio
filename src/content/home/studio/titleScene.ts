@@ -12,10 +12,14 @@ import { BLOCK } from './field';
  */
 
 /** 줄마다의 글자와 놓이는 자리 (왼쪽 끝 칸, 앞뒤 칸). 앞줄이 뒷줄을 가리지 않게 띄운다 */
-const LINES = [
-  { text: '8', x: -13, z: -10 },
-  { text: 'SQUARE', x: -12, z: 0 },
-] as const;
+interface Line { readonly text: string; readonly x: number; readonly z: number }
+/** 가로 화면은 두 줄, 세로 화면(휴대폰)은 글자가 작아지지 않게 세 줄 */
+export type TitleShape = 'wide' | 'tall';
+export const titleShape = (aspect: number): TitleShape => (aspect < 1.2 ? 'tall' : 'wide');
+const LINES: Readonly<Record<TitleShape, readonly Line[]>> = {
+  wide: [{ text: '8', x: -13, z: -10 }, { text: 'SQUARE', x: -12, z: 0 }],
+  tall: [{ text: '8', x: -11, z: -11 }, { text: 'SQU', x: -6, z: 0 }, { text: 'ARE', x: -1, z: 11 }],
+};
 const GLYPHS: Readonly<Record<string, string>> = {
   '8': '111 101 111 101 111', S: '111 100 111 001 111', Q: '1110 1010 1010 1010 1111', U: '101 101 101 101 111',
   A: '111 101 111 101 101', R: '111 101 110 101 101', E: '111 100 110 100 111',
@@ -27,9 +31,9 @@ const MASCOT = { letter: 'U', column: 2, row: 0 };
 
 interface Cell { readonly x: number; readonly y: number; readonly z: number; readonly mascot: boolean }
 /** 글자를 이루는 칸 (바닥 칸 번호, 아래부터 0층) */
-export function titleCells(): Cell[] {
+export function titleCells(shape: TitleShape): Cell[] {
   const cells: Cell[] = [];
-  for (const line of LINES) {
+  for (const line of LINES[shape]) {
     let x: number = line.x;
     for (const ch of line.text) {
       const rows = GLYPHS[ch].split(' ');
@@ -43,24 +47,28 @@ export function titleCells(): Cell[] {
 }
 
 /** 줄마다 큐브가 놓인 범위 */
-const SPANS = LINES.map(({ z }) => {
-  const xs = titleCells().filter((cell) => cell.z === z).map((cell) => cell.x);
+const spansOf = (shape: TitleShape): { z: number; x0: number; x1: number }[] => LINES[shape].map(({ z }) => {
+  const xs = titleCells(shape).filter((cell) => cell.z === z).map((cell) => cell.x);
   return { z, x0: Math.min(...xs) - 0.5, x1: Math.max(...xs) + 0.5 };
 });
+const SPANS = { wide: spansOf('wide'), tall: spansOf('tall') };
 
-const TARGET: Vec3 = [-0.4, 0.9, -5.6];
+/** 보는 점 */
+const TARGETS: Readonly<Record<TitleShape, Vec3>> = { wide: [-0.4, 0.9, -5.6], tall: [-0.3, 1.6, 0.6] };
 /** 16:9에서 글자가 화면에 차는 자리 (보는 점에서 잰 카메라 위치) */
 const AWAY: Vec3 = [11.4, 21.1, 26.6];
 
 /** 글자를 비스듬히 내려다보는 카메라. 좁은 창에서는 글자가 잘리지 않게 물러선다. 땅끝이 보이지 않아 블록이 화면을 가득 채운다 */
 export function titleCamera(aspect: number): CameraView {
-  const back = Math.min(1.45, Math.max(1, 1.74 / aspect));
-  return { position: [TARGET[0] + AWAY[0] * back, TARGET[1] + AWAY[1] * back, TARGET[2] + AWAY[2] * back], target: TARGET, up: [0, 1, 0], fovY: 0.56, near: 1, far: 160 };
+  const shape = titleShape(aspect);
+  const back = shape === 'wide' ? Math.max(1, 1.74 / aspect) : Math.min(2, Math.max(1.25, 0.72 / aspect));
+  const target = TARGETS[shape];
+  return { position: [target[0] + AWAY[0] * back, target[1] + AWAY[1] * back, target[2] + AWAY[2] * back], target, up: [0, 1, 0], fovY: 0.56, near: 1, far: 160 };
 }
 
 /** 자리 (x, z)의 블록이 글자 받침으로 고르게 되는 정도 (0~1) */
-export function titleCalm(x: number, z: number): number {
-  const away = Math.min(...SPANS.map((s) => Math.hypot(Math.max(0, s.x0 - x, x - s.x1), Math.max(0, Math.abs(z - s.z) - 0.5))));
+export function titleCalm(shape: TitleShape, x: number, z: number): number {
+  const away = Math.min(...SPANS[shape].map((s) => Math.hypot(Math.max(0, s.x0 - x, x - s.x1), Math.max(0, Math.abs(z - s.z) - 0.5))));
   const t = Math.min(1, Math.max(0, (away - 1) / 4));
   return 1 - t * t * (3 - 2 * t);
 }
@@ -158,18 +166,19 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
 }`,
 };
 
+/** 큐브로 쌓은 회사 이름. `place`가 화면 꼴에 맞는 줄로 다시 세운다 */
+export interface Title { readonly sets: readonly InstanceSet[]; place(shape: TitleShape): void }
+
 /** 글자와 캐릭터를 장면에 더한다 */
-export function addTitle(render: RenderContext, scene: Scene): InstanceSet[] {
+export function addTitle(render: RenderContext, scene: Scene): Title {
   render.materials.register(MASCOT_MATERIAL);
   const shape = roundedBoxGeometry({ width: BLOCK, height: BLOCK, depth: BLOCK, segments: 2, radius: 0.03 });
   shape.label = 'studio letter block';
   const ink = new Material(BLOCK_MATERIAL.name, {}, 'studio letter').set('base', [0.3, 0.275, 0.245]).set('strength', 0);
-  const cells = titleCells();
-  const plain = cells.filter((cell) => !cell.mascot);
-  const letters = new InstanceSet(shape, ink, ['instanceMatrix', 'instanceData', 'instanceTag'], plain.length, 'title');
+  const count = titleCells('wide').length - 1;
+  const letters = new InstanceSet(shape, ink, ['instanceMatrix', 'instanceData', 'instanceTag'], count, 'title');
   const tag = letters.offsetOf('instanceTag');
-  letters.setCount(plain.length);
-  plain.forEach((cell, i) => {
+  const stack = (cells: readonly Cell[]): void => cells.forEach((cell, i) => {
     const y = TITLE_LEVEL + cell.y + 0.5;
     letters.setMatrix(i, [cell.x, y, cell.z], [0, 0, 0, 1], 1).setData(i, [-99, -99, -99, -99]);
     letters.data[i * letters.stride + tag] = y;
@@ -178,31 +187,41 @@ export function addTitle(render: RenderContext, scene: Scene): InstanceSet[] {
   const jelly = new Material(MASCOT_MATERIAL.name, {}, 'studio mascot');
   const body = new InstanceSet(mascotBody(), jelly, ['instanceMatrix', 'instanceTag'], 1, 'mascot');
   const eyes = new InstanceSet(sphereGeometry({ widthSegments: 40, heightSegments: 24 }), jelly, ['instanceMatrix', 'instanceTag'], 6, 'mascot eyes');
-  const home = cells.find((cell) => cell.mascot)!;
-  const at: Vec3 = [home.x, TITLE_LEVEL + home.y + 0.5, home.z];
   const size = BLOCK;
   const turn: Quat = [0, 0, 0, 1];
-  body.setCount(1).setMatrix(0, at, turn, size);
-  eyes.setCount(6);
-  // 눈: 가운데, 눈동자가 가운데로 몰린 만큼 (한 변 1 기준)
-  [[-0.2, 0.027], [0.18, -0.037]].forEach(([ex, look], e) => {
-    const parts: readonly [Vec3, Vec3][] = [
-      [[ex, 0.075, 0.494], [0.122, 0.1385, 0.045]],
-      [[ex + look, 0.071, 0.519], [0.065, 0.088, 0.0215]],
-      [[ex + look + 0.025, 0.109, 0.533], [0.021, 0.025, 0.0125]],
-    ];
-    parts.forEach(([offset, scale], part) => {
-      const o = offset;
-      const i = e * 3 + part;
-      eyes.setMatrix(i, [at[0] + o[0] * size, at[1] + o[1] * size, at[2] + o[2] * size], turn, [scale[0] * size, scale[1] * size, scale[2] * size]);
-      eyes.data[i * eyes.stride + eyes.offsetOf('instanceTag')] = part + 1;
+  const seat = (home: Cell): void => {
+    const at: Vec3 = [home.x, TITLE_LEVEL + home.y + 0.5, home.z];
+    body.setMatrix(0, at, turn, size);
+    // 눈: 가운데, 눈동자가 가운데로 몰린 만큼 (한 변 1 기준)
+    [[-0.2, 0.027], [0.18, -0.037]].forEach(([ex, look], e) => {
+      const parts: readonly [Vec3, Vec3][] = [
+        [[ex, 0.075, 0.494], [0.122, 0.1385, 0.045]],
+        [[ex + look, 0.071, 0.519], [0.065, 0.088, 0.0215]],
+        [[ex + look + 0.025, 0.109, 0.533], [0.021, 0.025, 0.0125]],
+      ];
+      parts.forEach(([offset, scale], part) => {
+        const o = offset;
+        const i = e * 3 + part;
+        eyes.setMatrix(i, [at[0] + o[0] * size, at[1] + o[1] * size, at[2] + o[2] * size], turn, [scale[0] * size, scale[1] * size, scale[2] * size]);
+        eyes.data[i * eyes.stride + eyes.offsetOf('instanceTag')] = part + 1;
+      });
     });
-  });
+  };
+  letters.setCount(count);
+  body.setCount(1);
+  eyes.setCount(6);
   const sets = [letters, body, eyes];
   for (const set of sets) {
     set.castShadow = set.receiveShadow = true;
-    set.markChanged();
     scene.add(set);
   }
-  return sets;
+  return {
+    sets,
+    place(shape) {
+      const cells = titleCells(shape);
+      stack(cells.filter((cell) => !cell.mascot));
+      seat(cells.find((cell) => cell.mascot)!);
+      for (const set of sets) set.markChanged();
+    },
+  };
 }

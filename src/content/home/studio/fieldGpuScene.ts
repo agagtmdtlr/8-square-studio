@@ -7,7 +7,7 @@ import type { BloomValues } from '../../../lib/shading/post/passes/bloom/params'
 import { installShading } from '../../../lib/shading/wgsl';
 import type { CameraView, Environment, FrameView } from '../../../runtime/frame';
 import { BLOCK_MATERIAL } from './blockMaterial';
-import { addTitle, titleCalm, TITLE_LEVEL } from './titleScene';
+import { addTitle, titleCalm, titleShape, TITLE_LEVEL, type Title, type TitleShape } from './titleScene';
 import { TUNED } from './tuning';
 import { BLOCK, cellNoise, crest, viewTest, visibleRange, type BlockField } from './field';
 
@@ -43,7 +43,8 @@ export class FieldGpuScene {
   private readonly look: Look;
   private readonly bloom: { -readonly [K in keyof BloomValues]: BloomValues[K] };
 
-  private readonly title: readonly InstanceSet[];
+  private readonly title: Title;
+  private shape: TitleShape | null = null;
   private range = '';
   private tops = new Float32Array(0);
   private calm = new Float32Array(0);
@@ -69,7 +70,7 @@ export class FieldGpuScene {
   /** 첫 화면이 보이지 않는 동안(스크롤, 콘텐츠 틀에 덮임) 그리지 않는다 */
   rest(on: boolean): void {
     this.blocks.visible = !on;
-    for (const set of this.title) set.visible = !on;
+    for (const set of this.title.sets) set.visible = !on;
     this.bloom.enabled = !on;
   }
 
@@ -79,7 +80,12 @@ export class FieldGpuScene {
     this.blocks.material.set('base', base).set('glow', glow).set('strength', strength).set('reach', reach);
     this.bloom.intensity = bloom;
     const { i0, i1, j0, j1 } = field.cells(visibleRange(camera, aspect));
-    const tops = this.settle(field, i0, i1, j0, j1);
+    const shape = titleShape(aspect);
+    if (shape !== this.shape) {
+      this.title.place((this.shape = shape));
+      this.range = '';
+    }
+    const tops = this.settle(shape, field, i0, i1, j0, j1);
     const across = j1 - j0 + 3;
     const seen = viewTest(camera, aspect);
     const blocks = this.blocks.setCount((i1 - i0 + 1) * (j1 - j0 + 1));
@@ -113,7 +119,7 @@ export class FieldGpuScene {
   }
 
   /** 칸의 윗면 높이 (둘레 한 칸 더). 글자 둘레는 받침 높이로 고르게 한다 */
-  private settle(field: BlockField, i0: number, i1: number, j0: number, j1: number): Float32Array {
+  private settle(shape: TitleShape, field: BlockField, i0: number, i1: number, j0: number, j1: number): Float32Array {
     const across = j1 - j0 + 3;
     const size = (i1 - i0 + 3) * across;
     const range = `${i0},${i1},${j0},${j1}`;
@@ -121,7 +127,7 @@ export class FieldGpuScene {
       this.range = range;
       this.tops = new Float32Array(size);
       this.calm = new Float32Array(size);
-      for (let k = 0; k < size; k++) this.calm[k] = titleCalm(i0 - 1 + Math.floor(k / across), j0 - 1 + (k % across));
+      for (let k = 0; k < size; k++) this.calm[k] = titleCalm(shape, i0 - 1 + Math.floor(k / across), j0 - 1 + (k % across));
     }
     for (let k = 0, i = i0 - 1; i <= i1 + 1; i++)
       for (let j = j0 - 1; j <= j1 + 1; j++, k++) {
