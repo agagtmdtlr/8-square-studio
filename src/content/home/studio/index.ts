@@ -18,7 +18,7 @@ export const toneFromSearch = (search: string): Tone => (new URLSearchParams(sea
 
 /**
  * 8 Square Studio 홈 (docs/content/home/studio.md): 회사 홈페이지를 겸하는 메인 페이지(진입 콘텐츠, 2026-12-30 사용자 승인).
- * 첫 화면은 한 재질의 블록이 끝없이 이어진 밭이 물결치고 틈으로 빛이 새며 마우스에 반응한다(WebGPU). 아래는 Games, Web Works 그리드.
+ * 첫 화면은 한 재질의 블록이 끝없이 이어진 밭 위에 회사 이름이 큐브 글자로 서 있고, 밭이 물결치고 틈으로 빛이 새며 마우스에 반응한다(WebGPU). 아래는 Games, Web Works 그리드.
  * 작품은 페이지를 옮기지 않고 콘텐츠 틀로 위에 띄우고, 덮인 동안 그리기와 영상을 쉰다. WebGPU가 없으면 CSS 도형 정물을 둔다.
  */
 export const studioContent: ContentDefinition = {
@@ -35,9 +35,8 @@ export const studioContent: ContentDefinition = {
     document.body.append(root);
     document.documentElement.classList.add('is-studio');
     root.dataset.tone = render ? tone : 'light';
-    // 시안: 회사 이름을 큐브 글자로 밭 위에 세운다 (`?title=blocks`)
-    const titled = render !== null && new URLSearchParams(window.location.search).get('title') === 'blocks';
-    root.classList.toggle('st-blocks', titled);
+    // 회사 이름은 밭 위의 큐브 글자가 대신한다
+    root.classList.toggle('st-blocks', render !== null);
     root.append(buildStudioPage(!render), ...createCredits().nodes);
     ctx.own(() => {
       root.remove();
@@ -62,10 +61,10 @@ export const studioContent: ContentDefinition = {
     );
     if (!render || !gpu) return { update: () => undefined, render: (): FrameView => FALLBACK_VIEW };
 
-    const scene = new gpu.FieldGpuScene(render, tone, titled);
-    const camera = titled ? gpu.TITLE_CAMERA : gpu.FIELD_CAMERA;
+    const scene = new gpu.FieldGpuScene(render, tone);
+    const { titleCamera } = gpu;
+    let camera = titleCamera(16 / 9);
     const field = new BlockField();
-    field.drifting = !titled;
     const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     let pointer: Point | null = null;
     /** 화면 점 아래의 밭 자리. 첫 화면 밖(아래 구역)이면 null */
@@ -90,6 +89,7 @@ export const studioContent: ContentDefinition = {
         // 첫 화면이 덮였거나 스크롤로 다 지나갔으면 쉰다
         if (resting) return;
         const aspect = ctx.canvas.clientWidth / Math.max(1, ctx.canvas.clientHeight);
+        camera = titleCamera(aspect);
         if (!calm) field.advance(seconds, visibleRange(camera, aspect), pointer);
         scene.sync(field, camera, aspect);
       },

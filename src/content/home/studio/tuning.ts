@@ -20,7 +20,7 @@ export const STUDIO_TUNING = defineTuning(
     motion: {
       label: '물결',
       files: ['./field.ts'],
-      params: { speed: amount(1, 3, '빠르기'), height: amount(1.35, 3, '높이'), drift: amount(1, 5, '밭이 흐르는 빠르기') },
+      params: { speed: amount(1, 3, '빠르기'), height: amount(1.35, 3, '높이') },
     },
     dark: tonePage('어두운 점토', [0.075, 0.072, 0.08], [1, 0.42, 0.12], 1, 0.4),
     light: tonePage('밝은 점토', [0.72, 0.67, 0.58], [1, 0.5, 0.14], 0.5, 0.25),

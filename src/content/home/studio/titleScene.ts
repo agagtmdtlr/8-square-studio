@@ -7,7 +7,7 @@ import { BLOCK_MATERIAL } from './blockMaterial';
 import { BLOCK } from './field';
 
 /**
- * 블록 밭 위에 바닥과 같은 크기의 큐브를 쌓아 세운 회사 이름 (시안, 주소에 `?title=blocks`일 때만). 큐브 한 칸은 회사 캐릭터다.
+ * 블록 밭 위에 바닥과 같은 크기의 큐브를 쌓아 세운 회사 이름 (2026-12-31 사용자 결정: 두 줄, STUDIO는 뺀다). 큐브 한 칸은 회사 캐릭터다.
  * 글자는 +z를 보고 +x로 이어지므로 비스듬히 내려다보는 카메라에서 대각선으로 놓인다. 큐브는 바닥 칸에 맞춰 선다.
  */
 
@@ -48,8 +48,15 @@ const SPANS = LINES.map(({ z }) => {
   return { z, x0: Math.min(...xs) - 0.5, x1: Math.max(...xs) + 0.5 };
 });
 
-/** 글자를 볼 때의 카메라: 바닥과 같은 크기의 글자가 한 줄로 들어오게 밭 카메라보다 물러서고 덜 내려다본다 */
-export const TITLE_CAMERA: CameraView = { position: [11, 22, 21], target: [-0.4, 0.9, -5.6], up: [0, 1, 0], fovY: 0.56, near: 1, far: 130 };
+const TARGET: Vec3 = [-0.4, 0.9, -5.6];
+/** 16:9에서 글자가 화면에 차는 자리 (보는 점에서 잰 카메라 위치) */
+const AWAY: Vec3 = [11.4, 21.1, 26.6];
+
+/** 글자를 비스듬히 내려다보는 카메라. 좁은 창에서는 글자가 잘리지 않게 물러선다. 땅끝이 보이지 않아 블록이 화면을 가득 채운다 */
+export function titleCamera(aspect: number): CameraView {
+  const back = Math.min(1.45, Math.max(1, 1.74 / aspect));
+  return { position: [TARGET[0] + AWAY[0] * back, TARGET[1] + AWAY[1] * back, TARGET[2] + AWAY[2] * back], target: TARGET, up: [0, 1, 0], fovY: 0.56, near: 1, far: 160 };
+}
 
 /** 자리 (x, z)의 블록이 글자 받침으로 고르게 되는 정도 (0~1) */
 export function titleCalm(x: number, z: number): number {

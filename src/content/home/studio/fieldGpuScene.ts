@@ -9,7 +9,7 @@ import type { CameraView, Environment, FrameView } from '../../../runtime/frame'
 import { BLOCK_MATERIAL } from './blockMaterial';
 import { addTitle, titleCalm, TITLE_LEVEL } from './titleScene';
 import { TUNED } from './tuning';
-import { BLOCK, cellNoise, crest, visibleRange, type BlockField } from './field';
+import { BLOCK, cellNoise, crest, viewTest, visibleRange, type BlockField } from './field';
 
 export type Tone = 'dark' | 'light';
 
@@ -44,22 +44,24 @@ export class FieldGpuScene {
   private readonly bloom: { -readonly [K in keyof BloomValues]: BloomValues[K] };
 
   private readonly title: readonly InstanceSet[];
+  private range = '';
+  private tops = new Float32Array(0);
+  private calm = new Float32Array(0);
 
-  /** `titled`: 밭 위에 큐브로 쌓은 회사 이름을 세운다 (시안) */
-  constructor(render: RenderContext, private readonly tone: Tone, private readonly titled = false) {
+  constructor(render: RenderContext, private readonly tone: Tone) {
     installShading(render);
     render.materials.register(BLOCK_MATERIAL);
     const look = (this.look = LOOKS[tone]);
     this.bloom = { enabled: true, intensity: TUNED[tone].bloom, tint: [1, 1, 1], threshold: look.threshold, knee: 0.25, levels: 6, radius: 1 };
-    const shape = roundedBoxGeometry({ width: BLOCK, height: DEPTH, depth: BLOCK, segments: 2, radius: 0.018 }).translate(0, -DEPTH / 2, 0);
+    const shape = roundedBoxGeometry({ width: BLOCK, height: DEPTH, depth: BLOCK, segments: 1, radius: 0.018 }).translate(0, -DEPTH / 2, 0);
     shape.label = 'studio block';
     const material = new Material(BLOCK_MATERIAL.name, {}, 'studio block');
     this.blocks = new InstanceSet(shape, material, ['instanceMatrix', 'instanceData', 'instanceTag'], 1024, 'blocks');
     this.blocks.castShadow = true;
     this.blocks.receiveShadow = true;
     this.scene.add(this.blocks);
-    this.title = titled ? addTitle(render, this.scene) : [];
-    render.enable(new ShadowFeature({ area: { center: [0, 0, 0], radius: titled ? 26 : 15 } }));
+    this.title = addTitle(render, this.scene);
+    render.enable(new ShadowFeature({ area: { center: [0, 0, 0], radius: 26 } }));
     render.setScreenPasses([createBloomGpu(this.bloom)]);
     render.addScene(this.scene);
   }
@@ -77,40 +79,56 @@ export class FieldGpuScene {
     this.blocks.material.set('base', base).set('glow', glow).set('strength', strength).set('reach', reach);
     this.bloom.intensity = bloom;
     const { i0, i1, j0, j1 } = field.cells(visibleRange(camera, aspect));
+    const tops = this.settle(field, i0, i1, j0, j1);
+    const across = j1 - j0 + 3;
+    const seen = viewTest(camera, aspect);
     const blocks = this.blocks.setCount((i1 - i0 + 1) * (j1 - j0 + 1));
     const { data, stride } = blocks;
     const matrix = blocks.offsetOf('instanceMatrix');
     const around = blocks.offsetOf('instanceData');
     const tag = blocks.offsetOf('instanceTag');
-    // 제목이 놓이는 화면 왼쪽은 빛을 낮춘다 (화면 오른쪽 방향으로 잰 자리)
-    const [cx, , cz] = camera.position;
-    const flat = Math.hypot(cx, cz);
-    const wide = aspect > 1.2;
-    const height = (i: number, j: number): number => {
-      const h = field.height(i, j);
-      return this.titled ? h + (TITLE_LEVEL - 0.02 - h) * titleCalm(i - field.offset[0], j - field.offset[1]) : h;
-    };
-    let at = 0;
+    let count = 0;
     for (let i = i0; i <= i1; i++) {
-      for (let j = j0; j <= j1; j++, at += stride) {
-        const top = height(i, j);
+      for (let j = j0; j <= j1; j++) {
+        if (!seen(i, j)) continue;
+        const at = count++ * stride;
+        const k = (i - i0 + 1) * across + (j - j0 + 1);
+        const top = tops[k];
         data.fill(0, at + matrix, at + matrix + 16);
         data[at + matrix] = data[at + matrix + 5] = data[at + matrix + 10] = data[at + matrix + 15] = 1;
-        data[at + matrix + 12] = i - field.offset[0];
+        data[at + matrix + 12] = i;
         data[at + matrix + 13] = top;
-        data[at + matrix + 14] = j - field.offset[1];
-        data[at + around] = height(i + 1, j);
-        data[at + around + 1] = height(i - 1, j);
-        data[at + around + 2] = height(i, j + 1);
-        data[at + around + 3] = height(i, j - 1);
+        data[at + matrix + 14] = j;
+        data[at + around] = tops[k + across];
+        data[at + around + 1] = tops[k - across];
+        data[at + around + 2] = tops[k + 1];
+        data[at + around + 3] = tops[k - 1];
         data[at + tag] = top;
         // 틈 빛도 물결과 다른 박자로 밭을 훑는다
-        const right = ((i - field.offset[0]) * cz - (j - field.offset[1]) * cx) / flat;
-        const quiet = wide ? 0.3 + 0.7 * Math.min(1, Math.max(0, (right + 7) / 9)) : 0.7;
-        data[at + tag + 1] = quiet * (0.12 + 1.05 * crest(i * 0.17 - j * 0.23 + field.time * 0.5) + 0.12 * cellNoise(i, j, 4));
+        data[at + tag + 1] = 0.75 * (0.12 + 1.05 * crest(i * 0.17 - j * 0.23 + field.time * 0.5) + 0.12 * cellNoise(i, j, 4));
       }
     }
+    blocks.setCount(count);
     blocks.markChanged();
+  }
+
+  /** 칸의 윗면 높이 (둘레 한 칸 더). 글자 둘레는 받침 높이로 고르게 한다 */
+  private settle(field: BlockField, i0: number, i1: number, j0: number, j1: number): Float32Array {
+    const across = j1 - j0 + 3;
+    const size = (i1 - i0 + 3) * across;
+    const range = `${i0},${i1},${j0},${j1}`;
+    if (range !== this.range) {
+      this.range = range;
+      this.tops = new Float32Array(size);
+      this.calm = new Float32Array(size);
+      for (let k = 0; k < size; k++) this.calm[k] = titleCalm(i0 - 1 + Math.floor(k / across), j0 - 1 + (k % across));
+    }
+    for (let k = 0, i = i0 - 1; i <= i1 + 1; i++)
+      for (let j = j0 - 1; j <= j1 + 1; j++, k++) {
+        const h = field.height(i, j);
+        this.tops[k] = h + (TITLE_LEVEL - 0.02 - h) * this.calm[k];
+      }
+    return this.tops;
   }
 
   view(camera: CameraView): FrameView {
@@ -118,7 +136,4 @@ export class FieldGpuScene {
   }
 }
 
-export { TITLE_CAMERA } from './titleScene';
-
-/** 비스듬히 내려다보는 카메라. 땅끝이 보이지 않아 블록이 화면을 가득 채운다 */
-export const FIELD_CAMERA: CameraView = { position: [8.2, 14.5, 10.2], target: [0, 0.4, 0], up: [0, 1, 0], fovY: 0.56, near: 1, far: 80 };
+export { titleCamera } from './titleScene';

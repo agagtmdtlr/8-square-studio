@@ -1,5 +1,5 @@
 {
-  "motion": { "speed": 1, "height": 1.35, "drift": 1 },
+  "motion": { "speed": 1, "height": 1.35 },
   "dark": { "base": [0.075, 0.072, 0.08], "glow": [1, 0.42, 0.12], "strength": 1, "reach": 0.28, "bloom": 0.4 },
   "light": { "base": [0.72, 0.67, 0.58], "glow": [1, 0.5, 0.14], "strength": 0.5, "reach": 0.28, "bloom": 0.25 }
 }
