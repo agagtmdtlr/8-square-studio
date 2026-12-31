@@ -17,6 +17,11 @@
       "bytes": 5581824,
       "kind": "model"
     },
+    "compare/flow-field-shapes": {
+      "file": "7e101d7144b0b8ed34fb7f2badb72527912b50be22d499122c361a86c102428d.jpg",
+      "bytes": 184153,
+      "kind": "texture"
+    },
     "compare/holo-folds": {
       "file": "a7e336ab63623451ac79cb755f07eaa1f56179afd3db5225cf0e8dbef6113c1d.jpg",
       "bytes": 440434,
@@ -198,8 +203,8 @@
       "kind": "texture"
     },
     "preview/flow-field": {
-      "file": "19ef1ba292e470b0a797e4d5e40d334c4e0880be262be450ddc04ac1557fc947.jpg",
-      "bytes": 68280,
+      "file": "a0b743d7c4557aeef9ea12d946d083d87a306af0f806e161422738a5bd3fa0cc.jpg",
+      "bytes": 72444,
       "kind": "texture"
     },
     "preview/holo": {
