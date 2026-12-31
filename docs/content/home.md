@@ -52,13 +52,13 @@
 ## 콘텐츠 목록 (`contents.json`)
 
 ```json
-{ "title": "바람 부는 초원", "added": "2026-11-25", "updated": "2026-12-02T19:15",
+{ "title": "거인이 걷는 초원", "added": "2026-11-25", "updated": "2026-12-02T19:15",
   "preview": { "image": "preview/meadow" }, "open": { "content": "meadow" } }
 ```
 
 | 키 | 값 |
 |---|---|
-| `title` | 스크린 리더 이름. 화면에 쓰지 않고 툴팁도 없다 |
+| `title` | 사람에게 보이는 작품 이름 (Web Works 타일, 스크린 리더). 화면에 보이는 장면을 부르는 짧은 한국어로 짓고, 작품 시작 화면(`ready`)의 제목도 같이 고친다. 문서와 코드 주석은 처음 붙인 작업 이름을 그대로 쓴다 |
 | `added` | 더한 날 `YYYY-MM-DD` |
 | `updated` | 마지막 최신화 `YYYY-MM-DDTHH:mm`(한국 시각). **놓이는 순서**: 최근 것이 맨 앞, 같으면 `added`가 늦은 것, 그다음 목록 뒤의 것 |
 | `preview` | 하나만: `image`·`video`(리소스 `preview/<콘텐츠>`), `youtube`(영상 id → 썸네일), `draw`(그린 미리 보기) |

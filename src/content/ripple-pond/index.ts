@@ -8,7 +8,7 @@ import { TUNED } from './tuning';
 
 const SCREEN_TEXT: PlayScreenText = {
   ...WALK_SCREEN_TEXT,
-  ready: ['빗방울 못', '비 오는 날 얕은 물 위로 번지는 물결을 내려다봅니다. 움직이면 물에 비친 모습과 밑바닥이 같이 일렁입니다.', '시작하기'],
+  ready: ['번지는 빗방울', '비 오는 날 얕은 물 위로 번지는 물결을 내려다봅니다. 움직이면 물에 비친 모습과 밑바닥이 같이 일렁입니다.', '시작하기'],
 };
 
 /** 그림 코드 (`preload`가 받는다) */

@@ -16,7 +16,7 @@ import { OVERGROWN_PASS_OPTIONS, OVERGROWN_TUNING, TUNED } from './tuning';
 import type { ScreenPass } from '../../lib/render';
 
 const SCREEN_TEXT: PlayScreenText = {
-  ready: ['이끼 낀 게임기', '풀밭에 묻힌 게임기를 돌려 보고, 버튼으로 화분을 키워 보세요.', '시작하기'],
+  ready: ['숲이 된 게임기', '풀밭에 묻힌 게임기를 돌려 보고, 버튼으로 화분을 키워 보세요.', '시작하기'],
   paused: ['일시 정지', '버튼을 누르면 이어서 봅니다.', '계속하기'],
   over: ['끝났습니다', '버튼을 누르면 처음부터 다시 합니다.', '다시 하기'],
 };
