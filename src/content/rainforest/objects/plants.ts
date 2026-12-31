@@ -10,7 +10,9 @@ import { createRandom } from '../../../lib/math/random';
 
 /** 숲의 왼쪽·오른쪽 끝 (월드 x) */
 export const FOREST_LEFT = -31;
-export const FOREST_RIGHT = 112;
+export const FOREST_RIGHT = 184;
+/** 구도에 드는 숲의 오른쪽 끝. 그 너머는 카메라를 돌렸을 때 숲이 끊겨 보이지 않게 따로 이어 심는다 */
+const MAIN_RIGHT = 112;
 /** 해가 있는 쪽 (왼쪽 위 앞) */
 export const SUN: readonly [number, number, number] = [-0.5, 0.78, 0.38];
 
@@ -72,12 +74,30 @@ export interface Plants {
   fill: Plant[];
 }
 
-/** 식물을 심는다 */
+/** 앞쪽 큰 나무: x, 윤곽에 대한 키 몫, 머리 반지름(가로·세로), 잎 모양, 색 */
+type GiantSpot = readonly [number, number, number, number, number, number];
+/** 키 큰 야자: x, 윤곽에 대한 키 몫 */
+type PalmSpot = readonly [number, number];
+
+/** 식물을 심는다. 오른쪽으로 이어 심는 숲은 난수를 따로 써서 구도 안의 배치를 바꾸지 않는다 */
 export function plantForest(random: Random = createRandom(20261231)): Plants {
+  const main = plantStretch(random, FOREST_LEFT, MAIN_RIGHT, [
+    [-24, 0.8, 6.2, 3.2, LEAF.rosette, HUE.deep], [-12, 1.04, 6.4, 3.4, LEAF.twig, HUE.bare], [1.5, 0.7, 8.4, 3.6, LEAF.rosette, HUE.olive],
+    [18, 0.86, 6.6, 3.6, LEAF.fine, HUE.fresh], [36, 0.68, 8, 3.6, LEAF.rosette, HUE.yellow], [53, 0.88, 7, 3.4, LEAF.fine, HUE.deep],
+    [72, 0.7, 8.6, 3.6, LEAF.rosette, HUE.olive], [92, 0.86, 7.4, 3.4, LEAF.fine, HUE.deep],
+  ], [[-21, 0.74], [-7.5, 0.6], [8.5, 0.72], [13.5, 0.5], [25.5, 0.86], [31, 0.63], [44, 0.76], [60, 0.7], [66, 0.88], [80, 0.66], [100, 0.8]]);
+  const beyond = plantStretch(createRandom(20261232), MAIN_RIGHT, FOREST_RIGHT, [
+    [112, 0.72, 8.2, 3.6, LEAF.rosette, HUE.yellow], [131, 0.86, 7.2, 3.4, LEAF.fine, HUE.fresh], [152, 0.72, 8.4, 3.6, LEAF.rosette, HUE.olive], [171, 0.84, 7.4, 3.4, LEAF.fine, HUE.deep],
+  ], [[107, 0.62], [121, 0.8], [140, 0.68], [146, 0.84], [163, 0.72], [177, 0.8]]);
+  return { palms: [...main.palms, ...beyond.palms], giants: [...main.giants, ...beyond.giants], fill: [...main.fill, ...beyond.fill] };
+}
+
+/** x가 `from`에서 `to`까지인 숲을 심는다 */
+function plantStretch(random: Random, from: number, to: number, giantSpots: readonly GiantSpot[], palmSpots: readonly PalmSpot[]): Plants {
   const fill: Plant[] = [];
   const pick = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)];
   TIERS.forEach((tier, index) => {
-    for (let x = FOREST_LEFT + tier.r[0] * 0.9 + random(); x < FOREST_RIGHT; x += tier.gap * mix(0.75, 1.25, random())) {
+    for (let x = from + tier.r[0] * 0.9 + random(); x < to; x += tier.gap * mix(0.75, 1.25, random())) {
       const big = random();
       const r = mix(tier.r[0], tier.r[1], big);
       const ry = r * tier.flat * mix(0.85, 1.15, random());
@@ -96,18 +116,14 @@ export function plantForest(random: Random = createRandom(20261231)): Plants {
 
   // 층 사이로 하늘이 새지 않게 맨 뒤를 메우는 그늘진 덤불 (층의 키를 재지 않게 번호는 8)
   for (const share of [0.12, 0.24, 0.42, 0.62, 0.8]) {
-    for (let x = FOREST_LEFT + 7; x < FOREST_RIGHT; x += 5) {
+    for (let x = from === FOREST_LEFT ? from + 7 : from; x < to; x += 5) {
       const h = hull(x) * share * reach(-63);
       fill.push({ x, z: -63, h, cx: x, cy: h - 5, cz: -63, r: 6.5, ry: 6.5, trunk: 0, leaf: LEAF.fine, hue: HUE.deep, seed: random(), tier: 8 });
     }
   }
 
   // 앞에 세운 큰 나무: 우산처럼 납작한 머리. 하나는 잎 없는 잔가지 나무
-  const giants: Plant[] = [
-    [-24, 0.8, 6.2, 3.2, LEAF.rosette, HUE.deep], [-12, 1.04, 6.4, 3.4, LEAF.twig, HUE.bare], [1.5, 0.7, 8.4, 3.6, LEAF.rosette, HUE.olive],
-    [18, 0.86, 6.6, 3.6, LEAF.fine, HUE.fresh], [36, 0.68, 8, 3.6, LEAF.rosette, HUE.yellow], [53, 0.88, 7, 3.4, LEAF.fine, HUE.deep],
-    [72, 0.7, 8.6, 3.6, LEAF.rosette, HUE.olive], [92, 0.86, 7.4, 3.4, LEAF.fine, HUE.deep],
-  ].map(([x, share, r, ry, leaf, hue]) => {
+  const giants: Plant[] = giantSpots.map(([x, share, r, ry, leaf, hue]) => {
     const h = hull(x) * share;
     const z = mix(-48.2, -45.6, random());
     return { x, z, h, cx: x + (random() - 0.5) * 3, cy: h - ry, cz: z - 0.8, r, ry, trunk: 0.5 + random() * 0.2, leaf, hue, seed: random(), tier: 7 };
@@ -119,12 +135,12 @@ export function plantForest(random: Random = createRandom(20261231)): Plants {
     palms.push({ x, z, h, cx: x + lean, cy: h, cz: z, r: length, ry: 0, trunk: tier === 7 ? 0.42 + random() * 0.12 : h > 1.5 ? 0.12 + h * 0.012 : 0.1, leaf: 0, hue: HUE.fresh, seed: random(), tier });
   };
   // 키 큰 야자: 윤곽의 절반에서 꼭대기 가까이까지
-  for (const [x, share] of [[-21, 0.74], [-7.5, 0.6], [8.5, 0.72], [13.5, 0.5], [25.5, 0.86], [31, 0.63], [44, 0.76], [60, 0.7], [66, 0.88], [80, 0.66], [100, 0.8]]) {
+  for (const [x, share] of palmSpots) {
     palm(x, hull(x) * share, mix(5.6, 7.4, random()), mix(-46.4, -44.9, random()), 7);
   }
   // 중간 키 야자와 바닥 고사리
-  for (let x = FOREST_LEFT + 3; x < FOREST_RIGHT; x += mix(5, 10, random())) palm(x, mix(4, 12.5, random()), mix(3.2, 4.6, random()), mix(-46.6, -45.2, random()), 2);
-  for (let x = FOREST_LEFT + 0.5; x < FOREST_RIGHT; x += mix(1.6, 4.4, random())) palm(x, mix(0.35, 0.9, random()), mix(1.3, 2.4, random()), mix(-44.9, -44.1, random()), 0);
+  for (let x = from + 3; x < to; x += mix(5, 10, random())) palm(x, mix(4, 12.5, random()), mix(3.2, 4.6, random()), mix(-46.6, -45.2, random()), 2);
+  for (let x = from + 0.5; x < to; x += mix(1.6, 4.4, random())) palm(x, mix(0.35, 0.9, random()), mix(1.3, 2.4, random()), mix(-44.9, -44.1, random()), 0);
   return { palms, giants, fill };
 }
 
@@ -216,7 +232,8 @@ export function buildForest(seed = 20261231): ForestData {
 
   const cards: number[][] = [];
   for (const p of crowns) {
-    const size = p.tier === 7 ? (p.leaf === LEAF.twig ? 3 : 1.35) : (TIERS[p.tier]?.card ?? 1.5) * (p.leaf === LEAF.blade ? 1.25 : 1);
+    // 구도 밖으로 이어 심은 먼 숲은 큰 잎을 적게 쓴다
+    const size = (p.cx > MAIN_RIGHT ? 1.35 : 1) * (p.tier === 7 ? (p.leaf === LEAF.twig ? 3 : 1.35) : (TIERS[p.tier]?.card ?? 1.5) * (p.leaf === LEAF.blade ? 1.25 : 1));
     const count = Math.ceil((p.leaf === LEAF.twig ? 1.1 : 2.6) * ((4 * Math.PI * p.r * (p.r + 2 * p.ry)) / 3) / (size * size));
     for (let i = 0; i < count; i++) {
       const up = random() * 2 - 1, turn = random() * Math.PI * 2, ring = Math.sqrt(1 - up * up);

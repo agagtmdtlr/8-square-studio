@@ -4,7 +4,7 @@ import { BufferUsage, type GpuBuffer, type GpuContext } from '../../../../lib/gp
 import type { RenderContext, RenderFeature } from '../../../../lib/render';
 import { BufferRef, Material, Mesh, Scene } from '../../../../lib/scene';
 import { installShading } from '../../../../lib/shading/wgsl';
-import type { ForestData } from '../../objects/plants';
+import { FOREST_RIGHT, type ForestData } from '../../objects/plants';
 import { TUNED } from '../../tuning';
 import {
   BRANCH_MATERIAL,
@@ -93,7 +93,7 @@ export class ForestGpuScene {
       });
 
     const { palmCount, giantCount, plantCount, cardCount, vineCount } = data;
-    both('sky', planeGeometry({ width: 1400, height: 400 }), SKY_MATERIAL, { place: (m) => m.setPosition(100, 200, -250) });
+    both('sky', sphereGeometry({ radius: 280, widthSegments: 64, heightSegments: 32 }), SKY_MATERIAL);
     both('cores', sphereGeometry({ widthSegments: 18, heightSegments: 10 }), CORE_MATERIAL, { count: plantCount - palmCount, first: palmCount, buffer: 'plants' });
     both('giant trunks', cylinderGeometry({ radialSegments: 20, heightSegments: 40, openEnded: true }), TRUNK_MATERIAL, { count: palmCount + giantCount, buffer: 'plants' });
     both('trunks', cylinderGeometry({ radialSegments: 7, heightSegments: 10, openEnded: true }), TRUNK_MATERIAL, { count: plantCount - palmCount - giantCount, first: palmCount + giantCount, buffer: 'plants' });
@@ -103,7 +103,7 @@ export class ForestGpuScene {
     both('vines', planeGeometry({ widthSegments: 1, heightSegments: 10 }), VINE_MATERIAL, { count: vineCount, buffer: 'vines' });
 
     // 풀밭 띠: 왼쪽 끝은 물로 가늘게 뻗는다
-    both('shore', boxGeometry({ width: 158, height: 0.3, depth: 3.4 }), SOLID_MATERIAL, { place: (m) => m.setPosition(47, 0.15, -45.2) });
+    both('shore', boxGeometry({ width: FOREST_RIGHT + 48, height: 0.3, depth: 3.4 }), SOLID_MATERIAL, { place: (m) => m.setPosition((FOREST_RIGHT - 16) / 2, 0.15, -45.2) });
     both('spit', cylinderGeometry({ radiusTop: 1, radiusBottom: 1.1, height: 0.3, radialSegments: 24 }), SOLID_MATERIAL, { place: (m) => m.setPosition(-33, 0.14, -44.6).setScale(7.5, 1, 1) });
 
     // 숲을 바라보며 앉은 사람 (등을 세우고 다리를 접었다)
