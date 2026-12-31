@@ -164,6 +164,8 @@ export interface PbrCoatOptions {
   readonly params?: MaterialType['params'];
   /** 막이 읽는 텍스처 자리 (PBR 자리 뒤에 붙는다) */
   readonly textures?: MaterialType['textures'];
+  /** 막이 읽는 저장 버퍼 자리 (`BufferRef`를 꽂는다. 예: GI 프로브) */
+  readonly buffers?: MaterialType['buffers'];
 }
 
 /**
@@ -176,6 +178,7 @@ export function pbrCoatMaterial(options: PbrCoatOptions): MaterialType {
     name: options.name,
     params: [...PBR_MATERIAL.params, ...(options.params ?? [])],
     textures: [...(PBR_MATERIAL.textures ?? []), ...(options.textures ?? [])],
+    ...(options.buffers ? { buffers: options.buffers } : {}),
     shader: pbrShader(options.coat ?? NO_COAT, options.world ?? PLAIN_WORLD, options.mirror ? MIRROR_VIEW : PLAIN_VIEW),
     ...(options.mirror ? { state: (material: Material) => ({ cull: doubleSided(material) ? ('none' as const) : ('front' as const), castShadow: false }) } : {}),
     // 막은 객체 행렬·인스턴스로 무엇을 하는지 몰라 묶지 않는다 (필요하면 콘텐츠가 따로 켠다)

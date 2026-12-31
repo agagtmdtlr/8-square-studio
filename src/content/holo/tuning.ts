@@ -50,6 +50,7 @@ export const HOLO_TUNING = defineTuning(
         envStripes: { type: 'number', default: 3, min: 0, max: 20, step: 0.1, label: '반사 빛 띠', help: '반사 속 비스듬한 빛 띠의 촘촘함', group: '반사' },
         shadowReflect: { type: 'number', default: 0.45, min: 0, max: 1, step: 0.01, label: '그늘 속 반사', help: '그림자 안에서 남는 반사 몫', group: '반사' },
         diffuse: { type: 'number', default: 0.1, min: 0, max: 1, step: 0.01, label: '확산광', group: '반사' },
+        sheen: { type: 'number', default: 0.35, min: 0, max: 2, step: 0.01, label: '솜털 빛', help: '비스듬한 면에 도는 옅은 빛. 천이 부드러워 보인다', group: '반사' },
         specPower: { type: 'number', default: 280, min: 4, max: 2000, step: 1, label: '반짝임 날카로움', group: '반짝임' },
         sparkleScale: { type: 'number', default: 180, min: 50, max: 2000, step: 1, label: '반짝이 촘촘함', help: '천 한 변에 반짝이 칸 몇 개', group: '반짝임' },
         sparkleAmount: { type: 'number', default: 0.01, min: 0, max: 0.5, step: 0.005, label: '반짝이 양', help: '반짝일 수 있는 칸의 몫', group: '반짝임' },
