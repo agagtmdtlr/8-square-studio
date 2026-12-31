@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FOREST_MATERIAL } from './graphics/gpu/forestMaterial';
-import { PERSON_AT, WALL_Z } from './graphics/gpu/forestGpuScene';
+import { FOREST_MATERIALS } from './graphics/gpu/forestMaterial';
+import { PERSON_AT } from './graphics/gpu/forestGpuScene';
 import { FOREST_TUNING } from './tuning';
 import { startCamera } from './index';
 
@@ -10,12 +10,14 @@ describe('우림 물가', () => {
   });
 
   it('재질 값 이름이 겹치지 않는다', () => {
-    const names = FOREST_MATERIAL.params!.map((p) => p.name);
-    expect(new Set(names).size).toBe(names.length);
+    for (const type of FOREST_MATERIALS) {
+      const names = type.params.map((p) => p.name);
+      expect(new Set(names).size).toBe(names.length);
+    }
   });
 
-  it('사람은 벽 앞에 있고 시작 카메라는 숲을 마주 본다', () => {
-    expect(PERSON_AT[2]).toBeGreaterThan(-WALL_Z);
+  it('사람은 숲 가장자리 밖에 앉고 시작 카메라는 숲을 마주 본다', () => {
+    expect(PERSON_AT[0]).toBeLessThan(-31);
     const camera = startCamera();
     expect(camera.pitch).toBeGreaterThan(0);
   });
