@@ -2,105 +2,105 @@
   "title": "Slop Blog",
   "contents": [
     {
-      "title": "바람 부는 초원",
+      "title": "거인이 걷는 초원",
       "added": "2026-11-25",
-      "updated": "2026-12-31T17:40",
+      "updated": "2026-12-31T18:05",
       "preview": { "image": "preview/meadow" },
       "open": { "content": "meadow" }
     },
     {
-      "title": "구체 들판",
+      "title": "떠도는 조각들",
       "added": "2026-12-04",
       "updated": "2026-12-22T21:35",
       "preview": { "image": "preview/spheres" },
       "open": { "content": "spheres" }
     },
     {
-      "title": "Sponza",
+      "title": "빛이 드는 회랑",
       "added": "2026-12-05",
       "updated": "2026-12-31T18:14",
       "preview": { "image": "preview/sponza" },
       "open": { "content": "sponza" }
     },
     {
-      "title": "홀로그래피 천",
+      "title": "구겨진 무지개",
       "added": "2026-12-05",
       "updated": "2026-12-26T14:06",
       "preview": { "image": "preview/holo" },
       "open": { "content": "holo" }
     },
     {
-      "title": "상자 쌓기",
+      "title": "무너지는 상자들",
       "added": "2026-12-14",
       "updated": "2026-12-14T22:27",
-      "preview": { "draw": "box-stack" },
+      "preview": { "image": "preview/box-stack" },
       "open": { "content": "box-stack" }
     },
     {
-      "title": "소시지",
+      "title": "의자 위의 소시지",
       "added": "2026-12-16",
       "updated": "2026-12-16T01:12",
       "preview": { "image": "preview/sausage" },
       "open": { "content": "sausage" }
     },
     {
-      "title": "이끼 낀 게임기",
+      "title": "숲이 된 게임기",
       "added": "2026-12-17",
       "updated": "2026-12-17T22:00",
       "preview": { "image": "preview/overgrown" },
       "open": { "content": "overgrown" }
     },
     {
-      "title": "작은 행성",
+      "title": "손바닥 행성",
       "added": "2026-12-21",
       "updated": "2026-12-26T14:06",
       "preview": { "image": "preview/planet" },
       "open": { "content": "planet" }
     },
     {
-      "title": "벡터 필드 파티클",
+      "title": "흐르는 빛",
       "added": "2026-12-26",
       "updated": "2026-12-26T14:50",
       "preview": { "image": "preview/flow-field" },
       "open": { "content": "flow-field" }
     },
     {
-      "title": "점토 촬영장",
+      "title": "점토 청년의 커피 시간",
       "added": "2026-12-27",
       "updated": "2026-12-27T14:30",
       "preview": { "image": "preview/clay-set" },
       "open": { "content": "clay-set" }
     },
     {
-      "title": "인터뷰 스튜디오",
+      "title": "아홉 대의 카메라",
       "added": "2026-12-29",
       "updated": "2026-12-29T17:30",
-      "preview": { "draw": "interview-studio" },
+      "preview": { "image": "preview/interview-studio" },
       "open": { "content": "interview-studio" }
     },
     {
-      "title": "빗방울 못",
+      "title": "번지는 빗방울",
       "added": "2026-12-30",
       "updated": "2026-12-30T22:40",
       "preview": { "image": "preview/ripple-pond" },
       "open": { "content": "ripple-pond" }
     },
     {
-      "title": "열대 해변",
+      "title": "유화 속 해변",
       "added": "2026-12-30",
-      "updated": "2026-12-31T18:00",
+      "updated": "2026-12-31T18:02",
       "preview": { "image": "preview/tropical-shore" },
       "open": { "content": "tropical-shore" }
     },
     {
-      "title": "우림 물가",
+      "title": "우림 앞의 한 사람",
       "added": "2026-12-30",
-      "updated": "2026-12-31T13:52",
+      "updated": "2026-12-31T17:56",
       "preview": { "image": "preview/rainforest" },
       "open": { "content": "rainforest" }
     },
     {
-      "title": "방",
+      "title": "해 질 녘의 방",
       "added": "2026-12-30",
       "updated": "2026-12-31T06:18",
       "preview": { "image": "preview/home" },

@@ -152,6 +152,7 @@ export const MEADOW_TUNING = defineTuning(
         clarity: { type: 'number', default: 0.3, min: 0, max: 1, label: '안개를 덜 받는 몫', help: '클수록 실루엣이 진하다' },
         fade: { type: 'vec2', default: [0.6, 0.9], min: 0, max: 1.4, step: 0.01, label: '공기 속으로 사라지는 높이', help: '키의 몫. 사라지기 시작하는 곳, 다 사라지는 곳. 어깨가 0.8쯤이다' },
         wisps: { type: 'number', default: 0.2, min: 0, max: 1, label: '사라지는 가장자리의 구름 결' },
+        footShade: { type: 'number', default: 0.8, min: 0, max: 1, label: '발밑 그늘' },
         relief: { type: 'number', default: 1, min: 0, max: 4, step: 0.05, label: '갈비·힘줄 결의 깊이' },
         reveal: { type: 'number', default: 0.35, min: 0, max: 1, label: '번개에 드러나는 윗몸' },
       },

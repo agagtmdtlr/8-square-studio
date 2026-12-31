@@ -175,6 +175,11 @@ class GroundPart implements MeadowPart {
 
   update(input: MeadowFrameInput, _view: FrameView, _drawHeight: number, shared: Shared): void {
     setAir(setLand(this.material, input, shared, this.albedo), input.time);
+    const feet = input.giants.flatMap(({ legs }) => legs.flatMap(({ ground, contact }) => [...ground, contact]));
+    this.material
+      .set('giantFeet', feet)
+      .set('footSize', 0.05 * GIANTS.height[1])
+      .set('footShade', TUNED.giant.footShade);
   }
 }
 
@@ -258,18 +263,17 @@ class GiantPart implements MeadowPart {
   readonly node = new Node('meadow-giants');
   private readonly depth = new Material(GIANT_DEPTH_MATERIAL.name, {}, 'meadow giant depth');
   private readonly body = new Material(GIANT_MATERIAL.name, {}, 'meadow giant');
-  private readonly sets: readonly InstanceSet[];
 
   constructor() {
     const { positions, normals, indices } = giantBodyArrays();
-    const geometry = new Geometry('meadow-giant').setAttribute('position', positions, 3).setAttribute('normal', normals, 3);
-    geometry.index = indices;
-    this.sets = [this.depth, this.body].map((material, i) => {
-      const set = new InstanceSet(geometry, material, ['instanceData', 'instanceData1', 'instanceTag', 'instanceColor'], GIANTS.count, `meadow-giants-${i}`);
-      set.renderOrder = i - 2;
-      return set;
+    const geometry = new Geometry('meadow-giant').setAttribute('position', positions, 3).setAttribute('normal', normals, 3).setIndex(indices);
+    [this.depth, this.body].forEach((material, i) => {
+      const mesh = new Mesh(geometry, material, `meadow-giants-${i}`);
+      mesh.instanceCount = GIANTS.count;
+      mesh.frustumCulled = false;
+      mesh.renderOrder = i - 2;
+      this.node.add(mesh);
     });
-    this.node.add(...this.sets);
   }
 
   update(input: MeadowFrameInput): void {
@@ -281,18 +285,15 @@ class GiantPart implements MeadowPart {
       .set('wisps', tuned.wisps)
       .set('relief', tuned.relief)
       .set('reveal', Math.min(1, input.flash) * tuned.reveal);
-    for (const set of this.sets) {
-      set.setCount(input.giants.length);
-      const { stride, data } = set;
-      input.giants.forEach((g, i) => {
-        const o = i * stride;
-        data.set([...g.base, g.height], o + set.offsetOf('instanceData'));
-        data.set(g.rotation, o + set.offsetOf('instanceData1'));
-        data.set([g.sway, g.seed], o + set.offsetOf('instanceTag'));
-        data.set([g.phase % (Math.PI * 2), g.stride, 0], o + set.offsetOf('instanceColor'));
-      });
-      set.markChanged();
-    }
+    // 거인마다 네 칸짜리 줄 `GIANT_ROWS`개 (셰이더 `giantPosed`와 같은 차례)
+    const pose = input.giants.flatMap((g) => [
+      ...g.base, g.height,
+      ...g.rotation,
+      ...g.legs.flatMap((l) => [l.hip, l.spread, l.knee, l.arm, l.footPitch, l.footRoll, l.footYaw, l.toe]),
+      g.lean, g.tilt, g.twist, g.seed,
+    ]);
+    this.depth.set('pose', pose);
+    this.body.set('pose', pose);
   }
 }
 

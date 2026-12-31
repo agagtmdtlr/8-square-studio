@@ -9,18 +9,14 @@ R2 미리 보기 그림이 아직 없는 콘텐츠를 메인 페이지 목록에
 
 - `contents.json` 항목의 `"preview": { "draw": "<이름>" }`. 이름은 소문자·숫자·`-`이고 `drawnPreviews.ts`의 `PICTURES`에 있어야 한다 (테스트가 본다).
 - `handheldPage.ts`가 불러올 때 `drawPreview`로 640 × 480 캔버스(모니터 화면 타깃과 같은 크기)에 **한 번** 그린다. 모니터는 그 캔버스를 미리 보기처럼 받아 바뀔 때만 다시 그리고, 액정은 같은 캔버스를 디더링한다. 프레임마다 드는 비용은 없다.
-- 그림마다 자료를 만드는 함수(DOM 없이 테스트됨)와 캔버스에 칠하는 함수를 `PICTURES`에 짝지어 둔다 (`drawn(make, paint)`). 상자 쌓기는 다각형 목록(`PreviewPicture`), 작은 행성은 원·다각형·점 목록(`PlanetPicture`)이다.
+- 그림마다 캔버스에 칠하는 함수(`Painter`)를 `PICTURES`에 이름으로 둔다. 그릴 것이 많으면 자료를 만드는 함수(DOM 없이 테스트)를 파일로 나눈다.
 
 ## 지금 있는 그림
 
-| 이름 | 파일 | 그림 |
-|---|---|---|
-| `box-stack` | `boxStackPreview.ts` | 상자 쌓기: 피라미드(맨 아래 6×6)와 양옆 기둥 둘(10개), 오른쪽 앞 위에서 본 원근, 면마다 툰 세 단계, 꼭대기로 날아가는 공과 바람 줄 |
-| `interview-studio` | `interviewStudioPreview.ts` | 인터뷰 스튜디오: 종이 배경 앞에서 부드러운 등을 받고 앉은 점토 청년, 왼쪽 앞에 그를 담는 카메라의 작은 화면 (640 × 480 자리에 바로 칠한다) |
+없다. 마지막 둘(`box-stack`, `interview-studio`)은 2026-12-31에 진짜 장면을 찍어 바꾸고 지웠다 (전의 그림 코드는 main `2225cbc`의 `boxStackPreview.ts`·`interviewStudioPreview.ts`).
 
 ## 함정·남은 일
 
-- 메인 페이지는 다른 콘텐츠를 가져오지 않으므로(R5) 쌓는 모양·색은 상자 쌓기의 2026-12-14 값(`box-stack/tuning.json`, `world.ts`)을 옮겨 적었다. 상자 쌓기를 바꿔도 그림은 따라 바뀌지 않는다.
-- 진짜 장면을 찍어 넣으려면 로컬에서 편집기 "미리 보기 자리에"로 `preview/box-stack`을 찍어 확정하고([home.md](../home.md) "미리 보기 최신화"), 항목을 `"image": "preview/box-stack"`로 바꾼 뒤 그린 그림을 지운다.
-- 인터뷰 스튜디오도 진짜 장면을 찍으면 같은 차례로 바꾼다. 구도는 [interviewStudio.md](../interviewStudio.md) "미리 보기 구도"에 있다.
+- 메인 페이지는 다른 콘텐츠를 가져오지 않으므로(R5) 모양·색을 옮겨 적는다. 콘텐츠를 바꿔도 그림은 따라 바뀌지 않는다.
+- 진짜 장면을 찍으면([home.md](../home.md) "미리 보기 최신화") 항목을 `"image": "preview/<콘텐츠>"`로 바꾸고 그린 그림을 지운다.
 - 오른쪽 아래는 플레이 버튼 자리라 주인공을 두지 않는다 ([crtMonitor.md](crtMonitor.md) "플레이 버튼").

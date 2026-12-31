@@ -510,23 +510,24 @@ fn fs(in: VOut) -> @location(0) vec4f {
 const SKY = /* wgsl */ `
 ${COMMON}
 
+// 카메라를 따라다니는 둥근 지붕. 어느 쪽으로 돌려도 가장자리가 없다 (물 높이에서 끊어 물 밑 비침과 맞닿는다)
 @vertex
 fn vs(v: VertexIn) -> VOut {
-  let world = (modelMatrix(v) * vec4f(v.position, 1.0)).xyz;
+  let world = vec3f(frame.cameraPosition.x, 0.0, frame.cameraPosition.z) + v.position;
   var out = emptyOut();
   out.clip = clipOf(world);
   out.world = world;
-  out.uv = vec2f(0.0);
-  out.n = vec3f(0.0, 0.0, 1.0);
-  out.data = vec4f(0.0);
   return out;
 }
 
 @fragment
 fn fs(in: VOut) -> @location(0) vec4f {
-  let x = in.world.x;
-  let y = in.world.y;
-  // 높이 (미터, 이 벽은 250m 앞에 있다): 위는 옅은 회청색, 수평선 쪽은 더 희다
+  if (in.world.y < 0.0) { discard; }
+  let d = in.world - vec3f(frame.cameraPosition.x, 0.0, frame.cameraPosition.z);
+  // 방향을 260m 앞에 펼친 자리로 바꾼다
+  let x = atan2(d.x, -d.z) * 260.0 - 4.0;
+  let y = d.y / max(length(d.xz), 1.0) * 260.0;
+  // 높이 (260m 앞에서 잰 미터): 위는 옅은 회청색, 수평선 쪽은 더 희다
   let ang = y / 250.0;
   var col = mix(vec3f(0.82, 0.86, 0.88), vec3f(0.58, 0.65, 0.73), smoothstep(0.0, 0.65, ang));
   col += (fbm2(vec2f(x, y) * 0.012) - 0.45) * 0.05;

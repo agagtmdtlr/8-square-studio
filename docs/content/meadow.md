@@ -35,7 +35,7 @@
 | `graphics/gpu/meadowTypes.ts` | 하늘 / 전봇대·전선 / 거인 / 텔레비전 화면·광택·번짐·줄 / 비 / 번개 |
 | `graphics/gpu/camcorderHud.ts`, `graphics/hudAtlas.ts`, `graphics/gpu/tapePass.ts` | HUD 도형 / 점 글꼴 글자 / 테이프 열화 |
 | `objects/soundscape.ts`, `sound/` | 무엇이 언제 어디서 들리나 / 소리 짓기 ("소리") |
-| `objects/lightning.ts`, `giants.ts`, `rain.ts`, `wind.ts`, `camcorder.ts` | `LIGHTNING`(거리, 구름 높이, 모양), `GIANTS`(수, 고리, 비키는 거리, 키, 걸음)·`GIANT_GAIT`(관절 각), `RAIN`, `WIND`, HUD 자리 |
+| `objects/lightning.ts`, `giants.ts`, `rain.ts`, `wind.ts`, `camcorder.ts` | `LIGHTNING`(거리, 구름 높이, 모양), `GIANTS`(수, 고리, 비키는 거리, 키, 걸음)·`GIANT_GAIT`(걸음새), `RAIN`, `WIND`, HUD 자리 |
 | `firstPersonCamera.ts` | `FIRST_PERSON`: 눈 높이, 시야각, 감도 |
 | `meadow.test.ts` | 땅·월드·바람·텔레비전·번개·정적·소리·거인 |
 
@@ -48,7 +48,8 @@
 - **공기:** 안개 = 거리(`environment.fogFar`) × 낮은 곳의 물안개 × 높은 곳의 구름. 색은 그 방향의 하늘색이라 먼 것이 뒤의 하늘로 녹는다. 지평선은 말려 올라간 반대쪽이 밝다.
 - **하늘 텔레비전:** 하늘을 수평 칸 × 층 셋으로 나눠 플레이어 둘레 칸에만 칸 해시로 스폰하고 멀어지면 없앤다 (같은 칸은 늘 같은 텔레비전). 스폰 반경 앞(`fadeRadius`)에서 공기로 녹는다. 가까운 여섯이 땅과 풀을 비춘다.
 - **번개:** 번쩍이는 동안 `MeadowWorld.environment`가 직사광·앰비언트·하늘색을 밝히고 빛 방향을 번개 쪽으로 기울인다.
-- **거인:** 키 290~450으로 하늘에 닿는다. 어깨 위로 갈수록 뒤의 하늘이 비쳐 사라지고(`giant.fade`, 키의 몫), 구름 결이 그 가장자리를 지난다. 번개가 칠 때만 윗몸이 잠깐 드러난다(`giant.reveal`). 플레이어가 가까우면 비켜 간다.
+- **거인:** 키 290~450으로 하늘에 닿는다. 어깨 위로 갈수록 뒤의 하늘이 비쳐 사라지고(`giant.fade`, 키의 몫), 구름 결이 그 가장자리를 지난다. 번개가 칠 때만 윗몸이 잠깐 드러난다(`giant.reveal`). 플레이어가 가까우면 비켜 가고, 거인끼리는 안팎으로 갈라서며 뒤따르는 쪽이 늦춘다.
+- **거인의 걸음:** 발이 먼저다. 디딘 발은 땅의 한 자리에 박혀 기울기에 붙고(`stepGiant`의 `feet`), 뜬 발만 다음 자리로 간다. `giantPose`가 두 발목에서 거꾸로 푼다: 두 다리가 닿는 높이로 골반을 정하고, 엉덩이·무릎·발목 각을 IK로 구한다. 디디면 골반이 가라앉고 디딘 발 쪽으로 옮겨 가며, 어깨와 팔은 골반과 엇갈린다. 발목이 더 굽지 못하면 뒤꿈치가 들린다(`ankleLimit`). 정점 셰이더(`giantPosed`)는 받은 각으로 굽히기만 하므로 굽히는 차례와 `bendPitch`·`bendRoll`의 방향을 함께 바꾼다. 발밑 그늘은 땅 셰이더의 `giantShade`다(`giant.footShade`).
   - 몸은 `objects/giantBody.ts`가 뼈·근육 덩어리의 거리장을 한 번 메시로 뜬 것이다 (삼각형 6만, 0.3초쯤). 모델 파일은 없다.
   - 자세는 정점 셰이더가 관절마다 굽힌다(`GIANT_POSE`). CPU는 걸음 주기와 딛은 발의 높이만 센다. 갈비·힘줄 결은 픽셀 셰이더가 새긴다(`giant.relief`).
   - 비치는 몸에서 뒤쪽 팔다리가 겹쳐 보이지 않게 깊이를 먼저 적고(`meadow.giantDepth`) 색을 그린다.
@@ -84,7 +85,7 @@
 | `graphics/gpu/meadowGpuScene.ts` | 그림 조각 (`MeadowPart`). `sync(input, view, drawHeight)`가 프레임 값(`MeadowFrameInput`, `meadowFrameInput`)을 재질·인스턴스로 옮긴다 |
 | `graphics/screenPasses.ts` | 튜닝 `post.chain`의 모듈 사이에 HUD와 테이프를 끼운다: 선형 모듈 → HUD → 테이프 → `display` 모듈 |
 
-- 잔디·비는 인스턴스 버퍼 없이 `Mesh.instanceCount`만큼 그리고 셰이더가 `v.instanceIndex`로 칸·줄기를 짓는다. 텔레비전·거인은 `InstanceSet`의 자유 값(`instanceData`·`instanceData1`·`instanceTag`·`instanceColor`)을 쓴다. 텔레비전 부품 색은 부품 번호(`uv1.x`)로 재질 값에서 고른다.
+- 잔디·비는 인스턴스 버퍼 없이 `Mesh.instanceCount`만큼 그리고 셰이더가 `v.instanceIndex`로 칸·줄기를 짓는다. 텔레비전은 `InstanceSet`의 자유 값(`instanceData`·`instanceData1`·`instanceTag`·`instanceColor`)을 쓴다. 텔레비전 부품 색은 부품 번호(`uv1.x`)로 재질 값에서 고른다. 거인은 재질 값 배열 `pose`(한 명에 vec4 `GIANT_ROWS`줄)를 `v.instanceIndex`로 읽는다.
 - 불투명 차례: 텔레비전·전봇대·풀 → 땅(50) → 하늘(100). 가린 땅과 하늘을 칠하지 않는다.
 - 반투명 차례는 `renderOrder`로 정한다 (거인 → 빛 번짐 → 줄 → 번개 → 비).
 - 확인: `npm run test:gpu`(`tools/gpu/content.gpucheck.ts`)의 `meadow`(위를 본 자리)·`meadow-grass`(발치)가 번개가 친 프레임을 그려 기준값(`tools/gpu/content.reference.json`)과 견준다 (후처리·HUD 없이. 기준값은 2026-12-31 씬 개선 때 다시 썼다). HUD와 테이프는 `post.gpucheck`가 본다.
