@@ -17,8 +17,12 @@ export const profiler = new Profiler(undefined, undefined, undefined, () => !Num
 const DETAIL_KEY = 'gameblog.profile';
 /** 자세한 표시를 켜고 끄는 주소 쿼리: `?profile`(켜기), `?profile=0`(끄기) */
 const DETAIL_PARAM = 'profile';
-/** 자세한 표시를 접었는지 기억하는 열쇠 (`'1'`이면 접힘, `'0'`이면 폄, 없으면 화면의 기본) */
+/** 자세한 표시를 접었는지 기억하는 열쇠 (`'1'`이면 접힘, 없거나 `'0'`이면 폄) */
 const COLLAPSE_KEY = 'gameblog.profile.collapsed';
+/** 창을 통째로 숨긴 것을 기억하는 열쇠 (`'1'`이면 숨김). 숨긴 채 여는 화면(메인 페이지)은 읽지도 쓰지도 않는다 */
+const HIDDEN_KEY = 'gameblog.profile.hidden';
+/** 창을 숨기고 다시 보이는 키 (`KeyboardEvent.code`). 콘텐츠가 글자 키를 두루 써서(인터뷰 스튜디오는 `P`도) 겹치지 않는 기능 키로 둔다 */
+const HIDE_KEY = 'F2';
 /** 사람이 접거나 편 묶음을 기억하는 열쇠 (`{"cpu":false,"draw":true}`) */
 const GROUPS_KEY = 'gameblog.profile.groups';
 /** 이보다 좁은 화면(CSS px)에서는 측정 묶음이 접힌 채 시작한다 */
@@ -70,12 +74,41 @@ function readDetailFlag(): boolean {
   }
 }
 
-function readCollapsed(initial: boolean): boolean {
+/**
+ * 창을 숨긴 채 열지 정한다. 주소에 `?profile`(켜기)이 있으면 어디서나 보인다. 없으면 숨긴 채 여는 화면(`startHidden`)은 늘 숨기고,
+ * 나머지는 기억한 값(`'1'`이면 숨김)을 따른다.
+ */
+export function startsHidden(search: string, stored: string | null, startHidden: boolean): boolean {
+  if (detailFlag(search, '0').show) return false;
+  return startHidden || stored === '1';
+}
+
+function readHidden(startHidden: boolean): boolean {
   try {
-    const stored = window.localStorage.getItem(storageKey(COLLAPSE_KEY));
-    return stored === null ? initial : stored === '1';
+    const key = storageKey(HIDDEN_KEY);
+    const hidden = startsHidden(window.location.search, window.localStorage.getItem(key), startHidden);
+    // `?profile`로 다시 켰으면 숨긴 기억도 지운다
+    if (!hidden && !startHidden) window.localStorage.removeItem(key);
+    return hidden;
   } catch {
-    return initial;
+    return startsHidden(window.location.search, null, startHidden);
+  }
+}
+
+function writeHidden(hidden: boolean): void {
+  try {
+    if (hidden) window.localStorage.setItem(storageKey(HIDDEN_KEY), '1');
+    else window.localStorage.removeItem(storageKey(HIDDEN_KEY));
+  } catch {
+    // 저장소를 막은 브라우저: 이번 방문에서만 숨는다.
+  }
+}
+
+function readCollapsed(): boolean {
+  try {
+    return window.localStorage.getItem(storageKey(COLLAPSE_KEY)) === '1';
+  } catch {
+    return false;
   }
 }
 
@@ -119,8 +152,8 @@ function writeGroups(groups: Record<string, boolean>): void {
  * 자세한 표시를 접고 펴는 단추를 단추 줄에 둔다. 접으면 첫 줄과 단추 줄만 남아 다시 펼 수 있다.
  * 접힘은 localStorage에 기억한다 (2026-12-15 사용자 요청). 단추는 휴대폰에서도 누르기 쉽게 키웠다.
  */
-function createCollapseButton(panel: HTMLElement, bar: HTMLElement, initial: boolean, onChange: (collapsed: boolean) => void): void {
-  let collapsed = readCollapsed(initial);
+function createCollapseButton(panel: HTMLElement, bar: HTMLElement, onChange: (collapsed: boolean) => void): void {
+  let collapsed = readCollapsed();
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'frame-counter-collapse';
@@ -139,6 +172,20 @@ function createCollapseButton(panel: HTMLElement, bar: HTMLElement, initial: boo
   apply();
 }
 
+/** 창을 통째로 숨기는 단추. 숨기면 단추도 사라지므로 다시 켜는 키를 이름에 적는다 */
+function createHideButton(bar: HTMLElement, onHide: () => void): void {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'frame-counter-hide';
+  button.textContent = `hide [${HIDE_KEY}]`;
+  button.addEventListener('click', () => {
+    // 숨은 단추에 초점이 남지 않게 한다 (콘텐츠 키 조작이 이어진다)
+    button.blur();
+    onHide();
+  });
+  bar.append(button);
+}
+
 /**
  * 화면 왼쪽 위에 지금 프레임 수와 디버그 패널을 띄운다 (docs/lib/profiler/debugPanel.md "디버그 패널"). 메인 페이지·씬 모두 `main.ts`가 한 번 부른다.
  * 콘텐츠의 그리기 고리와 따로 requestAnimationFrame을 돌려 브라우저가 실제로 화면을 그리는 빠르기를 재고,
@@ -147,13 +194,14 @@ function createCollapseButton(panel: HTMLElement, bar: HTMLElement, initial: boo
  * 접을 수 있는 측정 묶음(`panelModel.ts`), 단추 줄 둘(씬 값 `scene`, 주소 값 `url`, `debugControls.ts`), 버전 줄(PR·커밋·시각)을 둔다. `?profile=0`이면 첫 줄만 보인다.
  * 버전은 콘솔에도 한 번 적는다. 배포 사이트에서는 배포된 버전을 1분마다 다시 받아 더 새 배포가 나왔으면 `new 2026.12.14-4: reload`로 알린다.
  * 글은 누르기를 막지 않고(`pointer-events: none`, 단추·묶음 제목·구간 줄만 누를 수 있다), 캔버스 그림(`toDataURL` 미리 보기)에는 들지 않는다.
- * `collapsed`: 사람이 접거나 편 적이 없을 때 접어서 시작한다 (글이 있는 메인 페이지).
+ * 단추 줄의 `hide [F2]`나 F2 키로 첫 줄까지 창을 통째로 숨기고, F2로 다시 보인다 (2026-12-31 사용자 요청). 숨긴 동안은 DOM을 고치지 않고,
+ * 숨긴 채 열었으면 처음 보일 때까지 자세히 재지 않는다.
+ * `startHidden`: 기억과 상관없이 숨긴 채 연다 (메인 페이지). 여기서 보이게 한 것은 기억하지 않는다.
  */
-export function showFrameCounter({ host = document.body, collapsed = false }: { host?: HTMLElement; collapsed?: boolean } = {}): void {
+export function showFrameCounter({ host = document.body, startHidden = false }: { host?: HTMLElement; startHidden?: boolean } = {}): void {
   if (installed) return;
   installed = true;
   const detailed = readDetailFlag();
-  if (detailed) profiler.enable();
   const label = document.createElement('div');
   label.className = 'frame-counter';
   const head = document.createElement('div');
@@ -170,23 +218,41 @@ export function showFrameCounter({ host = document.body, collapsed = false }: { 
     check();
     window.setInterval(check, VERSION_CHECK_MS);
   }
-  const panel = detailed ? createPanel(label, version, collapsed) : null;
+  let hidden = readHidden(startHidden);
+  const applyHidden = () => {
+    label.hidden = hidden;
+    if (detailed && !hidden) profiler.enable();
+  };
+  const toggleHidden = () => {
+    hidden = !hidden;
+    if (!startHidden) writeHidden(hidden);
+    applyHidden();
+  };
+  const panel = detailed ? createPanel(label, version, toggleHidden) : null;
+  applyHidden();
+  window.addEventListener('keydown', (event) => {
+    if (event.code !== HIDE_KEY || event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    event.preventDefault();
+    toggleHidden();
+  });
   const meter = new FrameMeter();
   let lastGraph = -Infinity;
   const loop = (now: number) => {
     const stats = meter.tick(now);
-    if (panel && !panel.collapsed && now - lastGraph >= GRAPH_REFRESH_MS) {
+    if (panel && !hidden && !panel.collapsed && now - lastGraph >= GRAPH_REFRESH_MS) {
       lastGraph = now;
       panel.graph.draw((out) => profiler.recentIntervals(out), profiler.hitchThresholdMs);
     }
     if (stats) {
       latest = stats;
       latestStats = profiler.collect(stats);
-      const tag = formatVersionTag(version, versionCheck);
-      head.textContent = tag ? `${formatFrameStats(stats)}  ${tag}` : formatFrameStats(stats);
-      if (panel && !panel.collapsed) {
-        panel.version.textContent = formatVersionLine(version, versionCheck);
-        panel.refresh(latestStats);
+      if (!hidden) {
+        const tag = formatVersionTag(version, versionCheck);
+        head.textContent = tag ? `${formatFrameStats(stats)}  ${tag}` : formatFrameStats(stats);
+        if (panel && !panel.collapsed) {
+          panel.version.textContent = formatVersionLine(version, versionCheck);
+          panel.refresh(latestStats);
+        }
       }
     }
     requestAnimationFrame(loop);
@@ -202,14 +268,15 @@ interface Panel {
   refresh(stats: ProfileStats): void;
 }
 
-/** 디버그 패널: 단추 줄(접기·트레이스), 그래프, 측정 묶음, 단추 줄 둘, 버전 줄 */
-function createPanel(label: HTMLElement, version: BuildVersion | null, initial: boolean): Panel {
+/** 디버그 패널: 단추 줄(접기·숨기기·트레이스), 그래프, 측정 묶음, 단추 줄 둘, 버전 줄 */
+function createPanel(label: HTMLElement, version: BuildVersion | null, onHide: () => void): Panel {
   label.classList.add('is-panel');
   const bar = document.createElement('div');
   bar.className = 'frame-counter-bar';
   label.append(bar);
   let collapsed = false;
-  createCollapseButton(label, bar, initial, (value) => (collapsed = value));
+  createCollapseButton(label, bar, (value) => (collapsed = value));
+  createHideButton(bar, onHide);
   createTraceButton(bar, version);
   // 최근 프레임 간격 막대 그래프 (튄 프레임은 빨강, docs/lib/profiler.md "튄 프레임")
   const graph = new FrameGraph(label);

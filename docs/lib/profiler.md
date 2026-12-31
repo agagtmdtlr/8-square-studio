@@ -14,10 +14,10 @@
 
 ## 쓰는 법
 
-- **보는 사람:** 모든 화면에 기본으로 프레임 수 밑에 디버그 패널(그래프, 측정 묶음, 씬 단추, 버전 줄)이 뜬다 (2026-12-21 사용자 요청). `▾ fold`로 접고, `?profile=0`으로 끄고(기억함), `?profile`로 다시 켠다 ([profiler/debugPanel.md](profiler/debugPanel.md)).
+- **보는 사람:** 모든 작품에 기본으로 프레임 수 밑에 디버그 패널(그래프, 측정 묶음, 씬 단추, 버전 줄)이 뜬다 (2026-12-21 사용자 요청). F2로 통째로 숨기고 다시 보이며, 메인 페이지는 숨긴 채 연다 (2026-12-31 사용자 요청). `▾ fold`로 접고, `?profile=0`으로 끄고(기억함), `?profile`로 다시 켠다 ([profiler/debugPanel.md](profiler/debugPanel.md)).
 - **콘텐츠·디버그 보기:** 따로 재지 말고 `latestFrameStats()`(프레임 수)나 `latestProfile()`(`ProfileStats`)를 읽는다. 0.25초(`FRAME_WINDOW_SECONDS`)마다 바뀐다. GPU·메모리·그리기 호출·CPU 부담까지 필요하면 `profiler.enable()`을 한 번 부른다 (켜면 끄지 않는다). 패널에 줄·단추를 올리려면 `profiler.note`·`debugControls`를 쓴다 (예: 구체 들판 `debugPanel.ts`).
 - **실행 틀:** `runtime/app.ts`가 렌더러를 만든 뒤 `profiler.attach(webgl)`(렌더러 없는 콘텐츠는 `null`)을 부르고, 프레임마다 `beginFrame` → (콘텐츠 갱신) → `beginGpu` → (그리기) → `endGpu` → `endFrame`을 부른다. 콘텐츠가 예외를 던져도 `finally`로 닫는다. 콘텐츠는 이것을 부르지 않는다.
-- **표시:** `main.ts`가 `main()` 맨 앞에서 `showFrameCounter()`를 불러 메인 페이지·씬 모두에 붙인다.
+- **표시:** `main.ts`가 `main()` 맨 앞에서 `showFrameCounter()`를 불러 메인 페이지·씬 모두에 붙인다 (메인 페이지는 `startHidden`).
 - **구간:** 콘텐츠는 한 프레임 일을 `profiler.time(이름, 일)`로 나눠 잴 수 있다 (아래 "구간 시간").
 - **콘텐츠 줄:** 콘텐츠는 `profiler.note(이름, 내용)`으로 제 이름의 묶음을 올릴 수 있다(`null`이면 지운다, `\n`이면 첫 줄이 제목 옆 요약, 나머지가 본문). 값이 바뀔 때만 부른다.
 
@@ -66,7 +66,7 @@
 | `frameTrace.ts`, `frameGraph.ts` | 최근 프레임 고리 버퍼·튄 프레임·트레이스, 실시간 그래프 (위 "튄 프레임") |
 | `workWindow.ts`, `memory.ts`, `pressure.ts` | 작업 ms 평균·최대·합, `performance.memory` 읽기, `PressureObserver` 보기 |
 | `version.ts` | 사이트 버전 읽기·줄 만들기·배포된 `version.json`과 견주기 ([profiler/version.md](profiler/version.md)) |
-| `frameCounter.ts` | 페이지의 공용 `profiler`, `showFrameCounter`(`.frame-counter` 표시와 디버그 패널, 한 번만 붙음, 버전 줄과 콘솔 한 줄), `detailFlag`, `latestFrameStats`, `latestProfile` |
+| `frameCounter.ts` | 페이지의 공용 `profiler`, `showFrameCounter`(`.frame-counter` 표시와 디버그 패널, 한 번만 붙음, F2로 숨기기, 버전 줄과 콘솔 한 줄), `detailFlag`, `startsHidden`, `latestFrameStats`, `latestProfile` |
 | `debugControls.ts` | 패널의 씬 단추 목록 `debugControls`(바로 단추 `toggle`, 주소 단추 `flag`), `flagHref` ([profiler/debugPanel.md](profiler/debugPanel.md)) |
 | `src/style.css` `.frame-counter` | 왼쪽 위(안전 영역 안), `z-index` 최상(로딩 화면·편집기 위), `pointer-events: none`, `white-space: pre` |
 

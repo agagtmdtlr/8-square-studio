@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detailFlag, parseGroups } from './frameCounter';
+import { detailFlag, parseGroups, startsHidden } from './frameCounter';
 import { readJsHeap } from './memory';
 import { watchCpuPressure, type CpuPressure } from './pressure';
 import { Profiler, type ProfiledRenderer } from './profiler';
@@ -254,6 +254,17 @@ describe('detailFlag', () => {
     expect(detailFlag('?content=meadow&profile', '0')).toEqual({ show: true, store: null });
     // 옛 기억(켬)
     expect(detailFlag('?content=meadow', '1')).toEqual({ show: true, store: undefined });
+  });
+});
+
+describe('startsHidden', () => {
+  it('작품은 숨긴 기억을 따르고, 메인 페이지는 늘 숨긴 채 열고, ?profile이면 어디서나 보인다', () => {
+    expect(startsHidden('?content=meadow', null, false)).toBe(false);
+    expect(startsHidden('?content=meadow', '1', false)).toBe(true);
+    expect(startsHidden('?content=meadow&profile', '1', false)).toBe(false);
+    expect(startsHidden('?content=meadow&profile=0', '1', false)).toBe(true);
+    expect(startsHidden('', null, true)).toBe(true);
+    expect(startsHidden('?profile', null, true)).toBe(false);
   });
 });
 
