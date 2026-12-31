@@ -6,6 +6,7 @@
 
 - **기준:** main `d3185e4` (2026-12-22)
 - **규칙:** [rules.md](../rules.md)의 "구조", "WebGPU", "공용 셰이더"
+- **전후 비교:** [holo/clothComparison.md](holo/clothComparison.md) (천을 GPU로 옮기기 전과 후)
 
 ## 놀이
 

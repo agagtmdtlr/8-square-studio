@@ -6,6 +6,7 @@
 
 - **기준:** main `e883403` 위 (2026-12-30)
 - **규칙:** [rules.md](../rules.md)의 "컨셉", "구조"
+- **전후 비교:** [tropicalShore/sceneComparison.md](tropicalShore/sceneComparison.md) (2026-12-31에 고치기 전과 후)
 
 ## 놀이
 
