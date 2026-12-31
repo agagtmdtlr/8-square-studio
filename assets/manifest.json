@@ -312,6 +312,66 @@
       "bytes": 7128,
       "kind": "texture"
     },
+    "tech/clay-set/base": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/clay-set/faces": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/clay-set/final": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/clay-set/focus": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/clay-set/lamp": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/clay-set/occlusion": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/clay-set/occlusion-view": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/clay-set/printed": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/clay-set/prints": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/clay-set/shadow": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/clay-set/shadow-view": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/clay-set/smooth": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
     "tech/flow-field/advect": {
       "draft": true,
       "kind": "texture",

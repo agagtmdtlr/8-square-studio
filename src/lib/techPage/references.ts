@@ -185,3 +185,27 @@ export const IQ_WARP: TechReference = {
   url: 'https://iquilezles.org/articles/warp/',
   about: 'Noise로 Noise의 자리를 비틀어 무늬를 만드는 방법',
 };
+export const LEARN_SSAO: TechReference = {
+  title: 'SSAO',
+  by: 'Joey de Vries, LearnOpenGL',
+  url: 'https://learnopengl.com/Advanced-Lighting/SSAO',
+  about: 'Depth로 구하는 Screen Space Ambient Occlusion',
+};
+export const DOF_SURVEY: TechReference = {
+  title: 'GPU Gems, Chapter 23. Depth of Field: A Survey of Techniques',
+  by: 'Joe Demers, NVIDIA',
+  url: 'https://developer.nvidia.com/gpugems/gpugems/part-iv-image-processing/chapter-23-depth-field-survey-techniques',
+  about: 'Circle of Confusion과 Depth of Field 방법들',
+};
+export const SKELETAL: TechReference = {
+  title: 'Skeletal Animation',
+  by: 'LearnOpenGL, 2020',
+  url: 'https://learnopengl.com/Guest-Articles/2020/Skeletal-Animation',
+  about: '뼈 행렬을 무게로 섞는 Linear Blend Skinning',
+};
+export const PHYS_BLOOM: TechReference = {
+  title: 'Phys. Based Bloom',
+  by: 'LearnOpenGL, 2022',
+  url: 'https://learnopengl.com/Guest-Articles/2022/Phys.-Based-Bloom',
+  about: '13-tap Downsample과 Tent Filter Upsample로 만드는 Bloom',
+};

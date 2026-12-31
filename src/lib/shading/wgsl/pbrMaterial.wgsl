@@ -70,7 +70,7 @@ var<private> coatSkyLimit: f32 = 1.0;
 //#coat
 
 /// 채널 보기 (`CHANNEL_VIEW` 변형, 번호는 `materials.ts`의 `PBR_CHANNELS`): 빛을 섞기 전후의 값 하나를 그대로 색으로 낸다. 값(0~1)은 화면 값으로, 색은 선형으로 낸다
-fn channelColor(surface: CoatSurface, geometryNormal: vec3f, shadow: f32, sky: f32, bounce: vec3f) -> vec3f {
+fn channelColor(surface: CoatSurface, geometryNormal: vec3f, shadow: f32, sky: f32, bounce: vec3f, panel: f32) -> vec3f {
   switch (i32(material.channel + 0.5)) {
     case 1: { return outputFromLinear(surface.base); }
     case 2: { return outputFromSrgb(geometryNormal * 0.5 + 0.5); }
@@ -79,6 +79,7 @@ fn channelColor(surface: CoatSurface, geometryNormal: vec3f, shadow: f32, sky: f
     case 5: { return outputFromSrgb(vec3f(surface.metallic)); }
     case 6: { return outputFromSrgb(vec3f(shadow)); }
     case 7: { return outputFromSrgb(vec3f(sky)); }
+    case 9: { return outputFromSrgb(vec3f(panel)); }
     default: { return outputFromLinear(saturate(bounce * material.exposure)); }
   }
 }
@@ -229,7 +230,7 @@ fn fs(input: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4
     discard;
   }
   if (CHANNEL_VIEW) {
-    return vec4f(channelColor(CoatSurface(base, roughness, metallic, n), geometryNormal, shadow, sky, coatBounce.rgb), 1.0);
+    return vec4f(channelColor(CoatSurface(base, roughness, metallic, n), geometryNormal, shadow, sky, coatBounce.rgb, panelShadow(0u, world, geometryNormal)), 1.0);
   }
   let mapped = toneMap(color);
   // 반투명은 three 길처럼 sRGB로 바꾼 값을 선형 값처럼 내고, three 노드 재질의 미리 곱한 알파 출력처럼 알파를 한 번 더 곱한다

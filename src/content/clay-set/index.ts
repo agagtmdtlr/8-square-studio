@@ -53,6 +53,7 @@ type Target = 'lamp' | 'youth' | 'camera';
 /** 책상 위 점토 세트에 앉은 청년을 작업등으로 비춰 보는 촬영장 (docs/content/claySet.md) */
 export const claySetContent: ContentDefinition = {
   id: 'clay-set',
+  stages: () => import('./stages').then((m) => m.STAGES),
   async preload() {
     earlySet = fetchSet();
     // 실패는 씬이 받아 알린다. 씬을 만들기 전에 실패해도 처리 안 된 오류로 남지 않게 한다
