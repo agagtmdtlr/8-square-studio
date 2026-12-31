@@ -562,6 +562,66 @@
       "kind": "texture",
       "ext": "webp"
     },
+    "tech/planet/bands": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/planet/final": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/planet/grown": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/planet/land": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/planet/matte": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/planet/painted": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/planet/relief": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/planet/sea": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/planet/shadow": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/planet/shadow-view": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/planet/shape": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/planet/smooth": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
     "tech/rainforest/cards": {
       "draft": true,
       "kind": "texture",

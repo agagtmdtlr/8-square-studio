@@ -21,6 +21,7 @@ import {
   type HeightEdit,
   type SphereHeightField,
 } from '../../lib/heightField';
+import { stageName } from '../../lib/stageView';
 import { normalize } from '../../lib/math/math';
 import { debugControls } from '../../lib/profiler';
 import { ScreenPassList } from '../../lib/shading/post';
@@ -88,6 +89,7 @@ interface PlanetPass extends ScreenPass {
  */
 export const planetContent: ContentDefinition = {
   id: 'planet',
+  stages: () => import('./stages').then((m) => m.STAGES),
   async preload() {
     if (!gpuGraphics) {
       const [scene, post] = await Promise.all([import('./graphics/gpu/planetGpuScene'), import('../../lib/shading/post/gpu')]);
@@ -113,6 +115,8 @@ class PlanetContent implements ContentInstance {
   private idle = 0;
   /** 해가 처음 방향에서 돈 각 (라디안) */
   private sunAngle = 0;
+  /** 단계 보기의 시각(밀리초): 구름과 배가 늘 같은 자리에 온다. 평소에는 `null` (실제 시계) */
+  private stageClock: number | null = stageName() === null ? null : 0;
   /** 후처리를 쓰는지 (`?post=off`면 끈다). 렌더 모드가 실제가 아니면 땅 모양을 보도록 끈다 */
   private readonly post = new URLSearchParams(location.search).get('post') !== 'off';
   private renderMode: RenderMode = 'lit';
@@ -321,6 +325,7 @@ class PlanetContent implements ContentInstance {
   update(seconds: number): void {
     // 가만히 두면 천천히 돈다: 기다린 뒤 2초에 걸쳐 빨라진다. 편집기가 열려 있으면 돌지 않는다
     this.idle += seconds;
+    if (this.stageClock !== null) this.stageClock += seconds * 1000;
     const { spin, idleDelay } = TUNED.camera;
     if (spin > 0 && !isEditorOpen()) this.camera.turn(spin * seconds * Math.min(1, Math.max(0, (this.idle - idleDelay) / 2)));
     // 해도 행성 둘레를 돈다. 편집기에서는 튜닝의 해 방향 그대로 멈춘다 (값을 맞추기 쉽게)
@@ -343,7 +348,7 @@ class PlanetContent implements ContentInstance {
   render(): FrameView {
     const l = TUNED.light;
     const sun = sunAround(normalize(l.sunDirection) as Vec3, this.sunAngle);
-    this.scene.sync(sun);
+    this.scene.sync(sun, this.stageClock ?? undefined);
     return {
       camera: this.camera.view(TUNED.camera.fovDegrees, NEAR, FAR),
       environment: {

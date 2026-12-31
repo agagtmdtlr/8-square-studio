@@ -269,3 +269,21 @@ export const IQ_INTERSECTORS: TechReference = {
   url: 'https://iquilezles.org/articles/intersectors/',
   about: 'Ray와 구를 비롯한 도형의 교차',
 };
+export const WORLEY: TechReference = {
+  title: 'A Cellular Texture Basis Function (PDF)',
+  by: 'Steven Worley, SIGGRAPH 1996',
+  url: 'https://cedric.cnam.fr/~cubaud/PROCEDURAL/worley.pdf',
+  about: '흩은 점까지의 거리로 만드는 칸 무늬',
+};
+export const IQ_VORONOI_EDGES: TechReference = {
+  title: 'voronoi edges',
+  by: 'Inigo Quilez, 2012',
+  url: 'https://iquilezles.org/articles/voronoilines/',
+  about: 'Voronoi 칸의 경계까지 재는 방법',
+};
+export const CUBE_SPHERE: TechReference = {
+  title: 'Cube Sphere',
+  by: 'Jasper Flick, Catlike Coding',
+  url: 'https://catlikecoding.com/unity/tutorials/cube-sphere/',
+  about: '정육면체를 부풀려 만든 구 격자',
+};
