@@ -78,7 +78,22 @@ const PLAIN_WORLD = /* wgsl */ `fn pbrWorld(v: VertexIn) -> vec4f {
   return modelMatrix(v) * vec4f(v.position, 1.0);
 }`;
 
-const pbrShader = (coat: string, world: string): string => pbrSource.replace(COAT_MARK, coat).replace(WORLD_MARK, world);
+/** PBR 템플릿에서 보는 자리 함수가 들어갈 자리 */
+const VIEW_MARK = '//#view';
+
+/** 거울상이 아닌 PBR: 월드 자리를 그대로 그린다 */
+const PLAIN_VIEW = /* wgsl */ `const PBR_FLIPPED = false;
+fn pbrView(world: vec4f) -> vec4f {
+  return world;
+}`;
+
+/** 월드 y = 0 평면의 거울상: 화면 자리만 뒤집고 빛·그림자는 제자리 값으로 계산한다 (앞뒤 면이 바뀐다) */
+const MIRROR_VIEW = /* wgsl */ `const PBR_FLIPPED = true;
+fn pbrView(world: vec4f) -> vec4f {
+  return vec4f(world.x, -world.y, world.zw);
+}`;
+
+const pbrShader = (coat: string, world: string, view = PLAIN_VIEW): string => pbrSource.replace(COAT_MARK, coat).replace(WORLD_MARK, world).replace(VIEW_MARK, view);
 
 export const PBR_MATERIAL: MaterialType = {
   name: 'pbr',
@@ -143,6 +158,8 @@ export interface PbrCoatOptions {
    * `instanceTransform(v)`, 객체 행렬은 `object.world`로 읽는다. 깊이 맛(`DEPTH_PASS`)에서도 같은 함수를 부른다.
    */
   readonly world?: string;
+  /** 월드 y = 0 평면의 거울상으로 그린다 (바닥 물막에 비칠 장면). 앞뒤 면이 바뀌므로 면 고르기도 뒤집고 그림자는 드리우지 않는다 */
+  readonly mirror?: boolean;
   /** 막이 읽는 재질 값 (PBR 값 뒤에 붙는다) */
   readonly params?: MaterialType['params'];
   /** 막이 읽는 텍스처 자리 (PBR 자리 뒤에 붙는다) */
@@ -159,7 +176,8 @@ export function pbrCoatMaterial(options: PbrCoatOptions): MaterialType {
     name: options.name,
     params: [...PBR_MATERIAL.params, ...(options.params ?? [])],
     textures: [...(PBR_MATERIAL.textures ?? []), ...(options.textures ?? [])],
-    shader: pbrShader(options.coat ?? NO_COAT, options.world ?? PLAIN_WORLD),
+    shader: pbrShader(options.coat ?? NO_COAT, options.world ?? PLAIN_WORLD, options.mirror ? MIRROR_VIEW : PLAIN_VIEW),
+    ...(options.mirror ? { state: (material: Material) => ({ cull: doubleSided(material) ? ('none' as const) : ('front' as const), castShadow: false }) } : {}),
     // 막은 객체 행렬·인스턴스로 무엇을 하는지 몰라 묶지 않는다 (필요하면 콘텐츠가 따로 켠다)
     batch: false,
   };

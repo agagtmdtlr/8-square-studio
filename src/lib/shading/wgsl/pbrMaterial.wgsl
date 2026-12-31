@@ -19,11 +19,13 @@ struct VertexOut {
 
 //#world
 
+//#view
+
 @vertex
 fn vs(v: VertexIn) -> VertexOut {
   let world = pbrWorld(v);
   var out: VertexOut;
-  out.clip = frame.viewProjection * world;
+  out.clip = frame.viewProjection * pbrView(world);
   out.world = world.xyz;
   out.normal = normalMatrix(v) * vertexNormal(v);
   out.uv = vertexUv(v);
@@ -58,12 +60,15 @@ struct CoatSurface {
   normal: vec3f,
 }
 
+/// 콘텐츠 막이 적는 비친 그림 (물막에 비친 장면 따위): rgb는 노출 전 선형 빛, a는 반구 반사를 이것으로 바꾸는 몫. 적지 않으면 0이라 그대로다
+var<private> coatMirror: vec4f = vec4f(0.0);
+
 //#coat
 
 @fragment
 fn fs(input: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   let world = input.world;
-  let geometryNormal = select(-normalize(input.normal), normalize(input.normal), front);
+  let geometryNormal = select(-normalize(input.normal), normalize(input.normal), front != PBR_FLIPPED);
   var n = geometryNormal;
   let v = normalize(frame.cameraPosition - world);
   var base = input.color;
@@ -173,6 +178,10 @@ fn fs(input: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4
     if (SHEEN) {
       ambient += pbrSheenAmbient(n, v, material.sheen, mix(groundLight, skyLight, dot(n, frame.up) * 0.5 + 0.5));
     }
+  }
+  if (coatMirror.a > 0.0) {
+    let hemi = mix(groundLight, skyLight, dot(n, frame.up) * 0.5 + 0.5);
+    ambient = mix(ambient, pbrAmbientLit(n, v, base, metallic, roughness, hemi, coatMirror.rgb), coatMirror.a);
   }
   var color = (direct + ambient + material.emissive) * material.exposure;
   var outAlpha = 1.0;

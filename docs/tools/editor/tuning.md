@@ -80,7 +80,7 @@ TUNING.values.grass.saturation; // 0.7
 | 바람 부는 초원 (`meadow`) | `src/content/meadow/tuning.json` | 환경 (공용), 땅, 잔디, 하늘 텔레비전, 텔레비전 빛 번짐, 텔레비전 매단 줄, 거인, 번개, 비, 캠코더 HUD, 후처리 순서, 렌즈 왜곡, 젖은 렌즈, 필름 룩 | [meadow.md](../../content/meadow.md) |
 | 구체 들판 (`spheres`) | `src/content/spheres/tuning.json` | 환경 (공용), 구체·도형, 구체 배치, 재질 비중 | [spheres.md](../../content/spheres.md) |
 | 홀로그래피 천 (`holo`) | `src/content/holo/tuning.json` | 환경, 홀로그래피 천, 바닥, 후처리 순서, 블룸, 렌즈 플레어, 렌즈 왜곡, 필름 룩 | [holo.md](../../content/holo.md) |
-| Sponza (`sponza`) | `src/content/sponza/tuning.json` | 환경, PBR 재질 | [sponza.md](../../content/sponza.md) |
+| Sponza (`sponza`) | `src/content/sponza/tuning.json` | 환경, PBR 재질, 비, 빗소리, 후처리 순서 | [sponza.md](../../content/sponza.md) |
 | 작은 행성 (`planet`) | `src/content/planet/tuning.json` | 빛과 배경, 땅 색, 바다, 붓 조각, 산 그림자, 후처리 순서, 수채화, 필름 룩, 소품 배치(`objects`, 값은 `layout.json`), 숲(`forest`), 누르면 서는 집(`village`), 배(`boats`), 구도. 땅 높이는 지형 도구(`terrain.json`) | [planet.md](../../content/planet.md) |
 | 벡터 필드 파티클 (`flow-field`) | `src/content/flow-field/tuning.json` | 배경과 카메라, 흐름, 빛줄기, 필드 화살표, 후처리 순서, 블룸, HDR 카메라 | [flowField.md](../../content/flowField.md) |
 | 점토 촬영장 (`clay-set`) | `src/content/clay-set/tuning.json` | 작업등, 둘레 빛과 배경, 점토, 구도, 스톱모션, 후처리 순서, SSAO, 피사계 심도, 블룸 | [claySet.md](../../content/claySet.md) |
