@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { takeExcerpt } from '../../../lib/techPage/excerpt';
+import { parseMath } from '../../../lib/techPage/math';
 import { hdrActive } from '..';
 import { SPONZA_STAGES, stageOf, type SponzaStage } from '../stages';
 import { sponzaTech } from '.';
@@ -7,6 +8,17 @@ import { sponzaTech } from '.';
 describe('Sponza 기술 페이지', () => {
   it('보이는 셰이더 자리가 모두 지금 소스에 있다', () => {
     for (const stage of sponzaTech.stages) for (const excerpt of stage.code) expect(takeExcerpt(excerpt).code.length, `${stage.id}: ${excerpt.note}`).toBeGreaterThan(0);
+  });
+
+  it('단계마다 왜 이 방법인지 있고, 식을 읽을 수 있으며 기호의 코드가 보이는 셰이더에 있다', () => {
+    for (const stage of sponzaTech.stages) {
+      const code = stage.code.map((c) => takeExcerpt(c).code).join('\n');
+      expect(stage.why.length, stage.id).toBeGreaterThan(0);
+      for (const { formula, symbols } of stage.why) {
+        for (const tex of [...(formula ?? []), ...(symbols ?? []).map((s) => s.tex)]) expect(() => parseMath(tex)).not.toThrow();
+        for (const s of symbols ?? []) expect(code.includes(s.code), `${stage.id}: ${s.code}`).toBe(true);
+      }
+    }
   });
 
   it('그림이 모두 있는 단계를 가리킨다', () => {

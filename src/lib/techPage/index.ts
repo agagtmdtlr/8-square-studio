@@ -1,7 +1,8 @@
 import { contentHref } from '../contentFrame';
 import { takeExcerpt } from './excerpt';
 import { highlight } from './highlight';
-import type { TechExcerpt, TechPage, TechReference, TechShot, TechStage } from './types';
+import { mathElement } from './math';
+import type { TechExcerpt, TechPage, TechReference, TechShot, TechStage, TechWhy } from './types';
 import './techPage.css';
 
 export { takeExcerpt } from './excerpt';
@@ -121,6 +122,19 @@ class StageFigure {
   }
 }
 
+function why({ title, text, formula, symbols }: TechWhy): HTMLElement {
+  const box = el('div', 'tp-why', el('h3', undefined, title));
+  if (formula) box.append(el('div', 'tp-formula', ...formula.map((tex) => mathElement(tex, 'block'))));
+  if (symbols) {
+    const body = el('tbody');
+    for (const s of symbols) body.append(el('tr', undefined, el('td', undefined, mathElement(s.tex, 'inline')), el('td', undefined, el('code', undefined, s.code)), el('td', undefined, s.means)));
+    const head = el('thead', undefined, el('tr', undefined, ...['기호', '코드', '뜻'].map((t) => el('th', undefined, t))));
+    box.append(el('table', 'tp-symbols', head, body));
+  }
+  box.append(...text.map((t) => el('p', undefined, t)));
+  return box;
+}
+
 function code(excerpt: TechExcerpt, repository: string): HTMLElement {
   const { code: text, first, last } = takeExcerpt(excerpt);
   const { path } = excerpt.source;
@@ -137,7 +151,7 @@ function stageSection(page: TechPage, stage: TechStage, number: number, options:
   const text = el('div', 'tp-text', el('h2', undefined, el('span', 'tp-number', String(number)), stage.title), ...stage.text.map((t) => el('p', undefined, t)));
   if (stage.used?.length) text.append(el('h3', undefined, '참고한 자료'), el('ul', 'tp-refs', ...stage.used.map(reference)));
   if (stage.related?.length) text.append(el('h3', undefined, '관련 자료'), el('ul', 'tp-refs', ...stage.related.map(reference)));
-  const work = el('div', 'tp-work', new StageFigure(page.content, stage).root, ...stage.code.map((c) => code(c, options.repository)));
+  const work = el('div', 'tp-work', new StageFigure(page.content, stage).root, ...stage.why.map(why), ...stage.code.map((c) => code(c, options.repository)));
   const section = el('section', 'tp-stage', text, work);
   section.id = stage.id;
   return section;

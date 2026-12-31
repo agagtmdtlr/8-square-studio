@@ -48,9 +48,21 @@
 .tp-buffers { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px 24px; margin-bottom: 24px; }
 .tp-buffers img { border-radius: 4px; }
 .tp-buffer-side { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 12px; }
-.tp-code { margin-top: 26px; }
+.tp-why { max-width: 76ch; margin-top: 30px; }
+.tp-why h3 { margin: 0 0 8px; font-size: 19px; line-height: 1.4; }
+.tp-why p { margin: 0 0 10px; }
+.tp-formula { margin: 0 0 12px; padding: 14px 18px; overflow-x: auto; border-radius: 6px; background: #ece5d8; font-size: 19px; }
+.tp-formula math + math { margin-top: 16px; }
+.tp-vector { font-weight: 700; }
+.tp-symbols { margin: 0 0 14px; border-collapse: collapse; font-size: 14px; line-height: 1.5; }
+.tp-symbols th { padding: 4px 24px 4px 0; border-bottom: 1px solid var(--line); color: var(--soft); font-weight: 600; text-align: left; }
+.tp-symbols td { padding: 5px 24px 5px 0; border-bottom: 1px solid var(--line); vertical-align: baseline; }
+.tp-symbols td:first-child { white-space: nowrap; font-size: 16px; }
+.tp-symbols code { font: 13px/1.5 'Cascadia Code', Consolas, Menlo, 'D2Coding', monospace; white-space: nowrap; }
+.tp-code { margin-top: 30px; }
 .tp-code p { margin: 0 0 8px; max-width: 72ch; }
 .tp-code pre { max-height: 520px; margin: 0 0 6px; padding: 16px 18px; overflow: auto; border-radius: 6px; background: #211d1b; color: #e9e1d8; font: 13px/1.6 'Cascadia Code', Consolas, Menlo, 'D2Coding', monospace; word-break: normal; overflow-wrap: normal; tab-size: 2; }
+.tp-code pre code { font: inherit; }
 .tp-code > a { font-size: 13px; }
 .tk-comment { color: #a3988c; }
 .tk-keyword { color: #f0a58c; }

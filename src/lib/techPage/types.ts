@@ -20,6 +20,22 @@ export interface TechSource {
 /** 소스에서 떼어 보일 자리: 함수 하나(`fn`), 또는 `from`이 든 줄부터 그 뒤 처음 `to`가 든 줄까지 */
 export type TechExcerpt = { readonly source: TechSource; readonly note: string } & ({ readonly fn: string } | { readonly from: string; readonly to: string });
 
+/** 식의 기호 하나와 그것에 해당하는 셰이더 표현. `code`는 같은 단계가 보이는 코드에 그대로 있어야 한다 (테스트가 확인한다) */
+export interface TechSymbol {
+  readonly tex: string;
+  readonly code: string;
+  readonly means: string;
+}
+
+/** 왜 이 식·알고리즘이고 그것이 화면의 무엇이 되는지. 고른 이유의 기록이 없으면 방법의 성질로 설명한다 */
+export interface TechWhy {
+  readonly title: string;
+  readonly text: readonly string[];
+  /** 식들 (`math.ts`가 읽는 TeX의 부분) */
+  readonly formula?: readonly string[];
+  readonly symbols?: readonly TechSymbol[];
+}
+
 export interface TechReference {
   readonly title: string;
   readonly by: string;
@@ -38,6 +54,7 @@ export interface TechStage {
   readonly after: TechShot;
   /** 이 단계가 만든 중간 값 */
   readonly buffers?: readonly TechShot[];
+  readonly why: readonly TechWhy[];
   readonly code: readonly TechExcerpt[];
   /** 구현 때 참고한 기록이 있는 자료 */
   readonly used?: readonly TechReference[];
