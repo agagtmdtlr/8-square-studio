@@ -6,6 +6,7 @@ Crytek Sponza 아트리움을 공용 PBR(WGSL판)로 그리고 자유 카메라�
 
 - **기준:** main `519dbc6` + gpu 길 (2026-12-21)
 - **규칙:** [rules.md](../rules.md)의 "컨셉", "공용 셰이더", "리소스"
+- **전후 비교:** [sponza/lightingComparison.md](sponza/lightingComparison.md) (빛을 실시간 간접광과 대기산란 하늘로 바꾸기 전과 후)
 
 ## 놀이
 
@@ -73,7 +74,6 @@ Crytek Sponza 아트리움을 공용 PBR(WGSL판)로 그리고 자유 카메라�
 - **천:** 아치마다 커튼이 걸려 있어 커튼을 벽으로 보면 회랑이 새까맣다. 천에 닿은 빛의 `gi.through`만큼은 천 색으로 물들어 지나가고, 천도 뒤에서 받은 빛이 비쳐 보인다. 회랑 천장의 붉고 푸른 빛이 이것이다.
 - **실제와 다른 값:** 모델 그림의 돌이 석회암보다 어두워(평균 반사율 0.15~0.2) 튕길 때만 색을 `gi.lift`배 밝히고, 튕긴 빛을 `gi.strength`배로 본다.
 - **하늘 가림은 1:** `occlusionStrength`가 1보다 작으면 모자란 만큼의 하늘빛이 지붕 아래 바닥에만 고르게 깔린다 (흐린 날 바닥은 환하고 천장은 새까맣다).
-- **전후 비교:** 화면 밝기와 프레임 시간의 기록은 [sponza/lightingComparison.md](sponza/lightingComparison.md).
 - **견주기:** `?gi=off`는 튕긴 빛 대신 고른 땅 빛으로 그린다. `?quality=low`는 프로브를 1.6m 간격, 광선 16개로 줄인다.
 - **확인:** `sponza.test.ts`(시각, 해 방향), `lib/sky`·`lib/gi` 시험, `npm run shot -- sponza --play --query hour=17.3`.
 
