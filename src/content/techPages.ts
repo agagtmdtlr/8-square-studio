@@ -8,6 +8,7 @@ export const TECH_PAGES: Readonly<Record<string, () => Promise<TechPage>>> = {
   holo: () => import('./holo/tech').then((m) => m.holoTech),
   rainforest: () => import('./rainforest/tech').then((m) => m.rainforestTech),
   'ripple-pond': () => import('./ripple-pond/tech').then((m) => m.ripplePondTech),
+  sausage: () => import('./sausage/tech').then((m) => m.sausageTech),
   sponza: () => import('./sponza/tech').then((m) => m.sponzaTech),
   'tropical-shore': () => import('./tropical-shore/tech').then((m) => m.tropicalShoreTech),
 };

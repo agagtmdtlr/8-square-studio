@@ -29,6 +29,7 @@ fn vs(v: VertexIn) -> VertexOut {
 fn fs(input: VertexOut) -> @location(0) vec4f {
   let n = normalize(input.normal);
   let ndl = dot(n, frame.lightDirection);
+  if (VIEW_NORMAL) { return vec4f(outputFromSrgb(n * 0.5 + 0.5), 1.0); }
   if (VIEW_FLAT || VIEW_INSTANCE) { return vec4f(outputFromSrgb(input.color), 1.0); }
   if (VIEW_LAMBERT) { return vec4f(outputFromSrgb(input.color * mix(material.shadeLevels.z, material.shadeLevels.x, max(ndl, 0.0))), 1.0); }
   var shaded = input.color * toonShade(ndl, material.shadeEdges, material.shadeLevels);

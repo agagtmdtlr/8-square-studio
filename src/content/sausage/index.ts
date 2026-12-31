@@ -9,6 +9,8 @@ import { OrbitCamera } from '../../lib/camera/orbitCamera';
 import { normalize, sub, type Vec3 } from '../../lib/math/math';
 import { hitBody, SausageActor, seatOrigin, type ActionName, type Vowel } from './actor';
 import type { SausageGpuScene } from './graphics/gpu/sausageGpuScene';
+import { stageName } from '../../lib/stageView';
+import { stageStep } from './stages';
 import { TUNED } from './tuning';
 
 /** 그림 코드 (`preload`가 받는다) */
@@ -51,6 +53,7 @@ const FAR = 40;
  */
 export const sausageContent: ContentDefinition = {
   id: 'sausage',
+  stages: () => import('./stages').then((m) => m.STAGES),
   async preload() {
     gpuGraphics ??= await import('./graphics/gpu/sausageGpuScene');
   },
@@ -69,6 +72,7 @@ class SausageContent implements ContentInstance {
   private readonly actor = new SausageActor();
   private readonly scene: SausageGpuScene;
   private readonly drawCanvas: { readonly height: number };
+  private readonly stage = stageName();
   private readonly held = new Set<ActionName>();
   readonly debug: Readonly<Record<string, unknown>>;
 
@@ -110,6 +114,8 @@ class SausageContent implements ContentInstance {
   }
 
   update(seconds: number): void {
+    // 단계 보기에서는 시작하지 않아도 정해 둔 몸짓을 한다
+    if (this.stage !== null) stageStep(this.stage, this.actor, seconds);
     this.camera.update(seconds);
   }
 

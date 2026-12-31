@@ -597,6 +597,51 @@
       "kind": "texture",
       "ext": "webp"
     },
+    "tech/sausage/bind": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/sausage/face": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/sausage/final": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/sausage/flat": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/sausage/highlight": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/sausage/hull": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/sausage/neutral": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/sausage/posed": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/sausage/shade": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
     "tech/sponza/base": {
       "draft": true,
       "kind": "texture",

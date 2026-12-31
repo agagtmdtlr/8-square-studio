@@ -239,3 +239,9 @@ export const X_TOON: TechReference = {
   url: 'https://maverick.inria.fr/Publications/2006/BTM06a/',
   about: 'Toon Shading과 그 확장',
 };
+export const BLEND_SHAPES: TechReference = {
+  title: 'GPU Gems 3, Chapter 3. DirectX 10 Blend Shapes: Breaking the Limits',
+  by: 'Tristan Lorach, NVIDIA',
+  url: 'https://developer.nvidia.com/gpugems/gpugems3/part-i-geometry/chapter-3-directx-10-blend-shapes-breaking-limits',
+  about: '표정을 무게로 섞는 Blend Shape',
+};
