@@ -1,10 +1,10 @@
-import { clayBall, clayBox, clayRoll, clayTurned, knead, rod } from '../../lib/clay/shapes';
-import { cylinderGeometry, type Geometry, mergeGeometries, planeGeometry, sphereGeometry } from '../../lib/geometry';
-import type { Vec3 } from '../../lib/math/math';
-import { Material, Mesh, Node } from '../../lib/scene';
-import { PAPER, paperLine, ROOM } from './layout';
+import { clayBall, clayBox, clayRoll, clayTurned, knead, rod } from '../clay/shapes';
+import { cylinderGeometry, type Geometry, mergeGeometries, planeGeometry, sphereGeometry } from '../../src/lib/geometry';
+import type { Vec3 } from '../../src/lib/math/math';
+import { Material, Mesh, Node } from '../../src/lib/scene';
+import { PAPER, paperLine, ROOM } from '../../src/content/interview-studio/layout';
 import * as pieces from './setPieces';
-import type { BaseGroup, FiledSet, SetGroup, StudioMaterial, ViewLayer } from './studioLook';
+import type { BaseGroup, FiledSet, SetGroup, StudioMaterial, ViewLayer } from '../../src/content/interview-studio/studioLook';
 
 /**
  * 인터뷰 스튜디오의 모양을 빚는다 (docs/content/interviewStudio.md "스튜디오 파일"). 결과를 `tools/interview-studio/`가 파일 다섯(리소스 `interview-studio/*`)으로 굽고,

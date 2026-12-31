@@ -6,7 +6,7 @@
 
 - **기준:** main `c7af8d4` + 세트 파일 (2026-12-29)
 - **규칙:** [rules.md](../rules.md)의 "컨셉", "공용 셰이더", "리소스"
-- **관련:** 점토 모양·재질·청년 [lib/clay.md](../lib/clay.md), 모델·동작 읽기 [lib/gltf.md](../lib/gltf.md), 작업등 그림자 [lib/render/sceneReads.md](../lib/render/sceneReads.md) "판 광원 그림자"
+- **관련:** 점토 재질·청년 [lib/clay.md](../lib/clay.md), 모델·동작 읽기 [lib/gltf.md](../lib/gltf.md), 작업등 그림자 [lib/render/sceneReads.md](../lib/render/sceneReads.md) "판 광원 그림자"
 
 ## 놀이
 
@@ -25,9 +25,9 @@
 | 등이 다니는 범위·거리, 팔 길이, 끄는 계산 | `lamp.ts` |
 | 세트 치수, 청년·카메라 자리, 누르는 상자 | `layout.ts` |
 | 세트와 소품의 색·거칠기, 그림자 여부 | `setLook.ts` |
-| 세트와 소품의 모양·자리 | `setParts.ts`를 고치고 다시 굽는다 (아래 "세트 파일") |
+| 세트와 소품의 모양·자리 | `tools/clay-set/setParts.ts`를 고치고 다시 굽는다 (아래 "세트 파일") |
 | 빛, 파일 받아 달기 | `graphics/gpu/claySetGpuScene.ts` |
-| 점토 모양, 손자국 재질, 청년 모델과 동작 차례 | 공용 `src/lib/clay/` ([lib/clay.md](../lib/clay.md)) |
+| 손자국 재질, 청년 모델과 동작 차례 | 공용 `src/lib/clay/` ([lib/clay.md](../lib/clay.md)) |
 | 처음 구도, 조작, 시작 화면 글 | `index.ts` |
 
 ## 단위와 모델
@@ -39,8 +39,8 @@
 
 세트, 책상, 작업등, 촬영 카메라, 남은 점토의 모양을 미리 구워 리소스 `clay-set/set`(GLB, 2.5MB)으로 받는다 (2026-12-29 사용자 요청: "리소스를 미리 생성하고 r2에 올릴수 있어, 그리고 나서, 코드 생성로직은 제거하는거야").
 
-- **만드는 길:** `setParts.ts`가 빚고 `tools/clay/packScene.ts`가 GLB로 굽는다. 이 둘은 사이트에 들어가지 않는다.
-- **고치는 법:** `setParts.ts`를 고친 뒤 `npm run assets:build -- clay-set/set`으로 개발 화면에서 보고, `npm run assets:promote -- clay-set/set`으로 확정한다 (키가 있는 로컬에서만). 다시 굽지 않으면 화면이 바뀌지 않고, 테스트도 이것을 알려 주지 않는다.
+- **만드는 길:** `tools/clay-set/setParts.ts`가 빚고 `tools/clay/packScene.ts`가 GLB로 굽는다. 이 둘은 사이트에 들어가지 않는다.
+- **고치는 법:** `tools/clay-set/setParts.ts`를 고친 뒤 `npm run assets:build -- clay-set/set`으로 개발 화면에서 보고, `npm run assets:promote -- clay-set/set`으로 확정한다 (키가 있는 로컬에서만). 다시 굽지 않으면 화면이 바뀌지 않고, 테스트도 이것을 알려 주지 않는다.
 - **파일에 든 것:** 노드 이름과 자리, 꼭짓점 자리·법선, 재질 이름. 색은 `setLook.ts`가 이름으로 입히므로 색만 바꿀 때는 굽지 않는다.
 - **이름 약속:** 씬은 `LAMP_NODES`로 작업등의 팔과 갓을 찾고 `SHADOWLESS`로 그림자를 끈다. 이름을 바꾸면 양쪽을 함께 고친다 (`tools/clay-set/packScene.test.mjs`가 본다).
 - **합치지 않는다:** 손자국은 메시마다 제 좌표로 찍힌다. 메시를 합치거나 좌표를 옮기면 자국 자리가 달라진다.

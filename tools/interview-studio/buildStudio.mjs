@@ -4,4 +4,4 @@ import { bakeTo } from '../clay/bake.mjs';
 
 const part = process.argv[2];
 if (!/^(base|set-(black|study|window|bare))$/.test(part ?? '')) throw new Error(`모르는 파일입니다: ${part}`);
-await bakeTo(process.argv, '/src/content/interview-studio/studioParts.ts', ({ buildStudioBase, buildStudioSet }) => (part === 'base' ? buildStudioBase() : buildStudioSet(part.slice('set-'.length))));
+await bakeTo(process.argv, '/tools/interview-studio/studioParts.ts', ({ buildStudioBase, buildStudioSet }) => (part === 'base' ? buildStudioBase() : buildStudioSet(part.slice('set-'.length))));

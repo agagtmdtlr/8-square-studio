@@ -1,11 +1,11 @@
-import { clayBall, clayBox, clayLeaf, clayRoll, clayStick, clayTurned, cutBelow, donut, knead, rod, rugCoil, sleepingCat, wallDots } from '../../lib/clay/shapes';
-import { cylinderGeometry, type Geometry, latheGeometry, mergeGeometries, planeGeometry, sphereGeometry, torusGeometry } from '../../lib/geometry';
-import { length, normalize, quatFromEuler, quatFromUnitVectors, type Vec3 } from '../../lib/math/math';
-import { createRandom } from '../../lib/math/random';
-import { Material, Mesh, Node } from '../../lib/scene';
-import { lampJoints } from './lamp';
-import { DESK_Y, FILM_CAMERA, SET, WALL_Z, WINDOW } from './layout';
-import { LAMP_NODES, type SetMaterialName } from './setLook';
+import { clayBall, clayBox, clayLeaf, clayRoll, clayStick, clayTurned, cutBelow, donut, knead, rod, rugCoil, sleepingCat, wallDots } from '../clay/shapes';
+import { cylinderGeometry, type Geometry, latheGeometry, mergeGeometries, planeGeometry, sphereGeometry, torusGeometry } from '../../src/lib/geometry';
+import { length, normalize, quatFromEuler, quatFromUnitVectors, type Vec3 } from '../../src/lib/math/math';
+import { createRandom } from '../../src/lib/math/random';
+import { Material, Mesh, Node } from '../../src/lib/scene';
+import { lampJoints } from '../../src/content/clay-set/lamp';
+import { DESK_Y, FILM_CAMERA, SET, WALL_Z, WINDOW } from '../../src/content/clay-set/layout';
+import { LAMP_NODES, type SetMaterialName } from '../../src/content/clay-set/setLook';
 
 /**
  * 점토 촬영장의 모양을 빚는다 (docs/content/claySet.md "세트 파일"). 결과를 `tools/clay-set/`이 파일(리소스 `clay-set/set`)로 굽고,

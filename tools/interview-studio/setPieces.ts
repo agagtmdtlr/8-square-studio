@@ -1,9 +1,9 @@
-import { clayBall, clayBox, clayLeaf, clayRoll, clayTurned, cutBelow, rod, rugCoil, sleepingCat } from '../../lib/clay/shapes';
-import { boxGeometry, Geometry, GeometryAttribute, mergeGeometries, planeGeometry } from '../../lib/geometry';
-import { linearHex } from '../../lib/math';
-import { createRandom } from '../../lib/math/random';
-import { FLOOR_LAMP, PAPER, paperLine, ROOM } from './layout';
-import type { ViewLayer } from './studioLook';
+import { clayBall, clayBox, clayLeaf, clayRoll, clayTurned, cutBelow, rod, rugCoil, sleepingCat } from '../clay/shapes';
+import { boxGeometry, Geometry, GeometryAttribute, mergeGeometries, planeGeometry } from '../../src/lib/geometry';
+import { linearHex } from '../../src/lib/math';
+import { createRandom } from '../../src/lib/math/random';
+import { FLOOR_LAMP, PAPER, paperLine, ROOM } from '../../src/content/interview-studio/layout';
+import type { ViewLayer } from '../../src/content/interview-studio/studioLook';
 
 /**
  * 배경에 놓는 것의 모양 (docs/content/interviewStudio.md "배경"). 색을 꼭짓점에 칠해 한 덩어리로 합친다: 배경 하나가 몇 번 만에 그려진다.

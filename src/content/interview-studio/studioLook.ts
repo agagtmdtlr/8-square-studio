@@ -2,7 +2,7 @@ import type { SetName } from './sets';
 
 /**
  * 스튜디오 파일(리소스 `interview-studio/*`)과 씬의 약속 (docs/content/interviewStudio.md "스튜디오 파일"): 파일에는 모양과 이 이름만 있고, 재질은 씬이 이름으로 입힌다.
- * 점토와 창밖의 색은 여기서 바꾸면 바로 보인다. 배경 소품의 색은 꼭짓점에 칠해 구워 두었다 (`setPieces.ts`). 이름을 바꾸면 다시 구워야 한다.
+ * 점토와 창밖의 색은 여기서 바꾸면 바로 보인다. 배경 소품의 색은 꼭짓점에 칠해 구워 두었다 (`tools/interview-studio/setPieces.ts`). 이름을 바꾸면 다시 구워야 한다.
  */
 
 /** 점토 색 (sRGB 16진). `painted`는 꼭짓점에 칠한 색을 그대로 낸다 */

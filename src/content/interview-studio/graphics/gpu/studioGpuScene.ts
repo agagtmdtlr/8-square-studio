@@ -69,7 +69,7 @@ interface Rig {
 
 /**
  * 인터뷰 스튜디오의 장면 (docs/content/interviewStudio.md): 둥글게 두른 종이 배경, 나머지 배경 넷(`StudioSets`), 앉은 청년, 점토 인터뷰어, 조명 넷과 카메라 모형 9대.
- * 모양은 모두 파일로 받고(`studioParts.ts`가 빚어 구운 것) 움직이는 마디와 재질은 여기서 만든다. 어느 카메라가 켜졌는지는 콘텐츠가 넘긴다.
+ * 모양은 모두 파일로 받고(`tools/interview-studio/studioParts.ts`가 빚어 구운 것) 움직이는 마디와 재질은 여기서 만든다. 어느 카메라가 켜졌는지는 콘텐츠가 넘긴다.
  */
 export class StudioGpuScene {
   readonly scene = new Scene('interview studio');

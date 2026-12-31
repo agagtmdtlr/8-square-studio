@@ -84,7 +84,7 @@ export const BUILDERS = {
   },
   // 점토 촬영장의 세트와 소품: 저장소의 빚는 코드가 만든 모양을 GLB로 (docs/content/claySet.md "세트 파일")
   'clay-set/set': {
-    inputs: ['src/content/clay-set/setParts.ts', 'src/content/clay-set/layout.ts', 'src/lib/clay/shapes.ts', 'tools/clay-set/buildSet.mjs', 'tools/clay/bake.mjs', 'tools/clay/packScene.ts'],
+    inputs: ['tools/clay-set/setParts.ts', 'src/content/clay-set/layout.ts', 'tools/clay/shapes.ts', 'tools/clay-set/buildSet.mjs', 'tools/clay/bake.mjs', 'tools/clay/packScene.ts'],
     sources: [],
     ext: 'glb',
     command: (out) => [process.execPath, ['tools/clay-set/buildSet.mjs', '--out', out]],
@@ -94,7 +94,7 @@ export const BUILDERS = {
     ['base', 'set-black', 'set-study', 'set-window', 'set-bare'].map((part) => [
       `interview-studio/${part}`,
       {
-        inputs: ['src/content/interview-studio/studioParts.ts', 'src/content/interview-studio/setPieces.ts', 'src/content/interview-studio/layout.ts', 'src/lib/clay/shapes.ts', 'tools/interview-studio/buildStudio.mjs', 'tools/clay/bake.mjs', 'tools/clay/packScene.ts'],
+        inputs: ['tools/interview-studio/studioParts.ts', 'tools/interview-studio/setPieces.ts', 'src/content/interview-studio/layout.ts', 'tools/clay/shapes.ts', 'tools/interview-studio/buildStudio.mjs', 'tools/clay/bake.mjs', 'tools/clay/packScene.ts'],
         sources: [],
         ext: 'glb',
         command: (out) => [process.execPath, ['tools/interview-studio/buildStudio.mjs', part, '--out', out]],
