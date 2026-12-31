@@ -12,24 +12,30 @@ import './studio.css';
 
 /** 그림 코드 (`preload`가 받는다) */
 let gpu: typeof import('./fieldGpuScene') | null = null;
+let room: typeof import('./roomGpuScene') | null = null;
+
+/** 첫 화면은 방 사진 책상 위에 글자가 선 그림이다 (2026-12-31 사용자 결정). 주소의 `?title=field`면 전의 블록 밭 */
+export const roomFromSearch = (search: string): boolean => new URLSearchParams(search).get('title') !== 'field';
 
 /** 주소의 `?tone=`: 첫 화면의 밝기 (없으면 밝은 점토, `dark`면 어두운 점토. 2026-12-30 사용자 결정: 밝은 쪽) */
 export const toneFromSearch = (search: string): Tone => (new URLSearchParams(search).get('tone') === 'dark' ? 'dark' : 'light');
 
 /**
  * 8 Square Studio 홈 (docs/content/home/studio.md): 회사 홈페이지를 겸하는 메인 페이지(진입 콘텐츠, 2026-12-30 사용자 승인).
- * 첫 화면은 한 재질의 블록이 끝없이 이어진 밭 위에 회사 이름이 큐브 글자로 서 있고, 밭이 물결치고 틈으로 빛이 새며 마우스에 반응한다(WebGPU). 아래는 Games, Web Works 그리드.
+ * 첫 화면은 사용자의 방 사진 책상 위에 회사 이름이 큐브 글자로 서 있고, 틈의 빛·모니터 속 작품·캐릭터의 눈이 움직이며 마우스에 반응한다(WebGPU). 아래는 Games, Web Works 그리드.
  * 작품은 페이지를 옮기지 않고 콘텐츠 틀로 위에 띄우고, 덮인 동안 그리기와 영상을 쉰다. WebGPU가 없으면 CSS 도형 정물을 둔다.
  */
 export const studioContent: ContentDefinition = {
   id: 'studio',
   graphics: { antialias: true, powerPreference: 'default', optional: true },
   async preload() {
-    if (!gpu) gpu = await import('./fieldGpuScene');
+    if (roomFromSearch(window.location.search)) room ??= await import('./roomGpuScene');
+    else gpu ??= await import('./fieldGpuScene');
   },
   create(ctx: RuntimeContext): ContentInstance {
     const render = ctx.graphics.renderContext;
-    const tone = toneFromSearch(window.location.search);
+    const inRoom = roomFromSearch(window.location.search);
+    const tone = inRoom ? 'dark' : toneFromSearch(window.location.search);
     const root = document.createElement('main');
     root.id = 'studio';
     document.body.append(root);
@@ -37,6 +43,7 @@ export const studioContent: ContentDefinition = {
     root.dataset.tone = render ? tone : 'light';
     // 회사 이름은 밭 위의 큐브 글자가 대신한다
     root.classList.toggle('st-blocks', render !== null);
+    root.classList.toggle('st-room', render !== null && inRoom);
     root.append(buildStudioPage(!render), ...createCredits().nodes);
     ctx.own(() => {
       root.remove();
@@ -59,6 +66,35 @@ export const studioContent: ContentDefinition = {
         },
       }),
     );
+    if (render && room) {
+      const { RoomGpuScene, roomView } = room;
+      const scene = new RoomGpuScene(render, () => root.classList.remove('st-blocks'));
+      const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+      let view = roomView(16 / 9);
+      let pointer: [number, number] | null = null;
+      const under = (e: PointerEvent): [number, number] | null => {
+        if (!(e.target instanceof Element) || !e.target.closest('.st-hero')) return null;
+        const rect = ctx.canvas.getBoundingClientRect();
+        return [view.x + ((e.clientX - rect.left) / rect.width) * view.width, view.y + ((e.clientY - rect.top) / rect.height) * view.height];
+      };
+      root.addEventListener('pointermove', (e) => void (pointer = under(e)));
+      root.addEventListener('pointerleave', () => void (pointer = null));
+      root.addEventListener('pointerdown', (e) => {
+        const at = under(e);
+        if (at) scene.tap(at);
+      });
+      return {
+        update(seconds) {
+          const resting = covered || root.scrollTop >= root.clientHeight;
+          if (!resting) {
+            view = roomView(ctx.canvas.clientWidth / Math.max(1, ctx.canvas.clientHeight));
+            scene.sync(seconds, view, pointer, still);
+          }
+          scene.rest(resting);
+        },
+        render: () => scene.view(),
+      };
+    }
     if (!render || !gpu) return { update: () => undefined, render: (): FrameView => FALLBACK_VIEW };
 
     const scene = new gpu.FieldGpuScene(render, tone);

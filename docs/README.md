@@ -104,7 +104,7 @@
 | 빗방울 못 씬 | `content/ripple-pond/`, `?content=ripple-pond`, 물결, 빗방울, 물에 비친 배경, 이끼 타일 바닥 | [content/ripplePond.md](content/ripplePond.md) |
 | 열대 해변 씬 | `content/tropical-shore/`, `?content=tropical-shore`, 파도, 해변, 야자숲, 걷는 사람, 유화 질감 | [content/tropicalShore.md](content/tropicalShore.md) |
 | 우림 물가 씬 | `content/rainforest/`, `?content=rainforest`, 거대한 우림, 작은 사람, 물에 비친 숲, 야자수, 덩굴 | [content/rainforest.md](content/rainforest.md) |
-| 8 Square Studio 홈 | studio 회사 홈페이지 8x8 격자 입체 도형 게임 회사 웹 작품 그리드 글꼴 | [content/home/studio.md](content/home/studio.md) |
+| 8 Square Studio 홈 | studio 회사 홈페이지 방 사진 책상 큐브 글자 블록 밭 게임 회사 웹 작품 그리드 글꼴 | [content/home/studio.md](content/home/studio.md) |
 
 ## 결정 번호
 

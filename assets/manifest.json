@@ -216,6 +216,36 @@
       "file": "0bc75db81a6559eb0b512c226abd93ac74c175ed28aa1d877cda4627aa493405.glb",
       "bytes": 21225736,
       "kind": "model"
+    },
+    "studio/room-tall-glow": {
+      "file": "b6994468cf549ff50fde01e2e2f4bb1f663a80f6a571e60e54f1c8afc6bf446d.webp",
+      "bytes": 29274,
+      "kind": "texture"
+    },
+    "studio/room-tall-plate": {
+      "file": "93211541fee5fd060031f70d82ac20aa8f640dfe6451f0f204c74ed4311a7f7d.webp",
+      "bytes": 108316,
+      "kind": "texture"
+    },
+    "studio/room-tall-vis": {
+      "file": "d3bac01127a9ce02e3447fc306ff6d2babebe3f5f9868a817ff35e662fb4308b.webp",
+      "bytes": 4584,
+      "kind": "texture"
+    },
+    "studio/room-wide-glow": {
+      "file": "c94391505af2899b542135d820d617b4affe91ace77409c6f89cbb9ec37f2be8.webp",
+      "bytes": 45808,
+      "kind": "texture"
+    },
+    "studio/room-wide-plate": {
+      "file": "8d38103b1761d46702aca8ae81e0b994e6ce161d9d3d134d73e2357294b87143.webp",
+      "bytes": 191294,
+      "kind": "texture"
+    },
+    "studio/room-wide-vis": {
+      "file": "3d540b1409434573dce53fb36e648ac5017bebda50fd276725d31917076dd031.webp",
+      "bytes": 7128,
+      "kind": "texture"
     }
   },
   "sources": {
