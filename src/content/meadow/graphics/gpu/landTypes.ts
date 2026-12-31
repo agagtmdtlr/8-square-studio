@@ -1,3 +1,4 @@
+import { GIANTS } from '../../objects/giants';
 import type { MaterialType } from '../../../../lib/render';
 import { AIR_PARAMS, MEADOW_SHADING } from './airShader';
 import { f, ROAD_SHAPE, TERRAIN } from './terrainShader';
@@ -69,7 +70,13 @@ fn landColor(p: vec2f, n: vec3f, tv: vec3f) -> vec3f {
 /** 땅: CPU가 한 번 지은 휜 격자. 꼭짓점 `uv`는 펼친 땅의 수평 좌표다 */
 export const GROUND_MATERIAL: MaterialType = {
   name: 'meadow.ground',
-  params: [...LAND_PARAMS],
+  params: [
+    ...LAND_PARAMS,
+    // 거인의 발: 자리, 붙은 정도. 넓이는 `footSize`
+    { name: 'giantFeet', type: 'vec4f', count: GIANTS.count * 2 },
+    { name: 'footSize', type: 'f32', default: 1 },
+    { name: 'footShade', type: 'f32' },
+  ],
   vertex: ['position', 'normal', 'uv'],
   state: { castShadow: false },
   shader: /* wgsl */ `${MEADOW_SHADING}${LAND}
@@ -90,6 +97,18 @@ fn vs(v: VertexIn) -> VertexOut {
   return out;
 }
 
+// 거인이 디딘 발밑의 그늘: 발 둘레는 짙게, 몸 아래는 넓고 옅게
+fn giantShade(world: vec3f) -> f32 {
+  var light = 1.0;
+  for (var i = 0; i < ${GIANTS.count * 2}; i++) {
+    let foot = material.giantFeet[i];
+    let d = (world - foot.xyz) / material.footSize;
+    let r2 = dot(d, d);
+    light = light * (1.0 - material.footShade * (0.85 * foot.w * exp(-r2 * 1.1) + 0.3 * exp(-r2 * 0.07)));
+  }
+  return light;
+}
+
 @fragment
 fn fs(input: VertexOut) -> @location(0) vec4f {
   let p = input.land;
@@ -98,7 +117,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   // 풀 포기의 얼룩: 가까이는 잘게, 멀리는 크게 (픽셀보다 잘면 지운다)
   let fine = (fbm2(p * 1.7) - 0.47) * (1.0 - smoothstep(30.0, 110.0, dist));
   let coarse = (fbm2(p * vec2f(0.16, 0.21)) - 0.47) * (1.0 - smoothstep(300.0, 900.0, dist));
-  let color = landColor(p, n, landTvLight(input.world, n)) * (1.0 + fine * 1.1 + coarse * 1.0);
+  let color = landColor(p, n, landTvLight(input.world, n)) * (1.0 + fine * 1.1 + coarse * 1.0) * giantShade(input.world);
   return meadowFinish(color, input.world, 1.0);
 }
 `,

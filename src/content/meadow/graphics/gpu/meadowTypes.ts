@@ -1,6 +1,6 @@
 import type { MaterialType } from '../../../../lib/render';
 import { GIANT_JOINTS } from '../../objects/giantBody';
-import { GIANT_GAIT } from '../../objects/giants';
+import { GIANT_GAIT, GIANTS } from '../../objects/giants';
 import { SKY_TVS } from '../../objects/skyTvs';
 import { SCREEN_CENTER, SCREEN_HALF, STRING_ATTACH } from '../look';
 import { AIR_PARAMS, MEADOW_SHADING } from './airShader';
@@ -113,10 +113,13 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
 `,
 };
 
+/** 거인 하나의 자세 값 (vec4 줄 수): 자리·키 / 회전 / 왼다리 둘 / 오른다리 둘 / 허리 */
+export const GIANT_ROWS = 7;
+const GIANT_POSE_PARAM = { name: 'pose', type: 'vec4f', count: GIANTS.count * GIANT_ROWS } as const;
+
 /**
- * 거인의 자세 (WGSL). 쉬는 자세의 몸(`objects/giantBody.ts`)을 관절마다 옆 축 둘레로 굽힌다: 발목 → 무릎 → 엉덩이, 팔꿈치 → 어깨, 허리.
- * 굽힘은 관절 앞뒤로 풀려 살이 접히지 않는다. 각도는 `objects/giants.ts`의 `legAngles`와 같은 식이다.
- * 인스턴스: `instanceData` (땅 자리, 키), `instanceData1` (사원수), `instanceTag` (기울기, 고유 값), `instanceColor` (걸음 주기, 걷는 크기).
+ * 거인의 자세 (WGSL). 쉬는 자세의 몸(`objects/giantBody.ts`)을 관절마다 굽힌다: 발가락 → 발목 → 무릎 → 엉덩이, 팔꿈치 → 어깨, 허리.
+ * 각도는 CPU가 두 발에서 거꾸로 풀어 준다 (`objects/giants.ts`의 `giantPose`). 굽힘은 관절 앞뒤로 풀려 살이 접히지 않는다.
  */
 const GIANT_POSE = /* wgsl */ `
 struct GiantPoint {
@@ -124,60 +127,82 @@ struct GiantPoint {
   normal: vec3f,
 }
 
-// y의 관절 둘레로 앞으로 angle만큼 흔든다 (아래로 뻗은 것이 +z로 간다)
-fn giantBend(p: GiantPoint, joint: f32, angle: f32) -> GiantPoint {
-  let c = cos(angle);
-  let s = sin(angle);
-  let y = p.position.y - joint;
-  return GiantPoint(
-    vec3f(p.position.x, joint + y * c + p.position.z * s, p.position.z * c - y * s),
-    vec3f(p.normal.x, p.normal.y * c + p.normal.z * s, p.normal.z * c - p.normal.y * s),
-  );
+fn giantPitch(v: vec3f, a: f32) -> vec3f {
+  let c = cos(a);
+  let s = sin(a);
+  return vec3f(v.x, v.y * c + v.z * s, v.z * c - v.y * s);
+}
+
+fn giantRoll(v: vec3f, a: f32) -> vec3f {
+  let c = cos(a);
+  let s = sin(a);
+  return vec3f(v.x * c - v.y * s, v.x * s + v.y * c, v.z);
+}
+
+fn giantYaw(v: vec3f, a: f32) -> vec3f {
+  let c = cos(a);
+  let s = sin(a);
+  return vec3f(v.x * c + v.z * s, v.y, v.z * c - v.x * s);
+}
+
+// 축 joint 둘레로 앞으로 a만큼 흔든다 (아래로 뻗은 것이 +z로 간다)
+fn giantBend(p: GiantPoint, joint: vec3f, a: f32) -> GiantPoint {
+  return GiantPoint(joint + giantPitch(p.position - joint, a), giantPitch(p.normal, a));
+}
+
+fn giantRow(v: VertexIn, row: u32) -> vec4f {
+  return material.pose[v.instanceIndex * ${GIANT_ROWS}u + row];
 }
 
 fn giantPosed(v: VertexIn) -> GiantPoint {
   let rest = v.position;
-  let body = instanceData(v);
-  let turn = instanceData1(v);
-  let sway = instanceTag(v).x;
-  let seed = instanceTag(v).y;
-  let gait = instanceColor(v);
+  let body = giantRow(v, 0u);
+  let turn = giantRow(v, 1u);
+  let foot = select(2u, 4u, rest.x > 0.0);
+  let limb = giantRow(v, foot);
+  let sole = giantRow(v, foot + 1u);
+  let torso = giantRow(v, 6u);
+  let seed = torso.w;
   let side = abs(rest.x);
-  let phase = gait.x + select(${f(Math.PI)}, 0.0, rest.x > 0.0);
-  let swing = gait.y * sin(phase);
-  let hip = swing * ${f(GIANT_GAIT.leg)};
-  let knee = gait.y * ${f(GIANT_GAIT.knee)} * max(0.0, -cos(phase));
+  let hand = sign(rest.x);
 
   // 팔은 몸통 옆에서 갈라진다. 어깨에서는 넓게, 겨드랑이 아래에서는 좁게
   let high = smoothstep(0.7, 0.8, rest.y);
   let arm = smoothstep(mix(0.093, 0.078, high), mix(0.108, 0.13, high), side) * step(0.28, rest.y) * smoothstep(0.86, 0.82, rest.y) * step(0.1 + max(0.0, 0.56 - rest.y) * 0.25, side);
-  let leg = (1.0 - arm) * smoothstep(0.545, 0.44, rest.y) * smoothstep(0.0, 0.028, side + max(0.0, 0.47 - rest.y));
+  let leg = (1.0 - arm) * smoothstep(0.585, 0.405, rest.y) * smoothstep(0.0, 0.03, side + max(0.0, 0.47 - rest.y));
 
-  var p = GiantPoint(rest, vertexNormal(v));
-  p = giantBend(p, ${f(GIANT_JOINTS.ankle)}, (knee - hip) * 0.85 * leg * smoothstep(0.06, 0.03, rest.y));
-  p = giantBend(p, ${f(GIANT_JOINTS.knee)}, -knee * leg * smoothstep(0.295, 0.235, rest.y));
-  p = giantBend(p, ${f(GIANT_JOINTS.hip)}, hip * leg);
-  p = giantBend(p, ${f(GIANT_JOINTS.elbow)}, (${f(GIANT_GAIT.elbow)} + 0.12 * swing) * arm * smoothstep(0.63, 0.57, rest.y));
-  p = giantBend(p, ${f(GIANT_JOINTS.shoulder)}, (${f(GIANT_GAIT.armRest)} * (0.4 + seed) - ${f(GIANT_GAIT.arm)} * swing) * arm);
-  // 목과 허리: 앞으로 굽고, 걸을 때 어깨가 다리와 엇갈려 돈다
-  p = giantBend(p, ${f(GIANT_JOINTS.neck)}, -(0.12 + 0.3 * seed) * smoothstep(0.84, 0.9, rest.y) * (1.0 - arm));
+  // 몸집은 굽히기 전에 곱해 다리 길이가 바뀌지 않게 한다
+  let girth = 0.9 + 0.26 * fract(seed * 7.31);
+  let build = vec3f(girth, 1.0, 0.92 + 0.2 * fract(seed * 3.17));
+  var p = GiantPoint(rest * build, normalize(vertexNormal(v) / build));
+
+  let toes = leg * smoothstep(0.045, 0.066, rest.z) * smoothstep(0.05, 0.035, rest.y);
+  p = giantBend(p, vec3f(0.0, 0.006, ${f(GIANT_JOINTS.toe)}), sole.w * toes);
+  let ankle = vec3f(hand * ${f(GIANT_JOINTS.ankleSide)} * girth, ${f(GIANT_JOINTS.ankle)}, 0.0);
+  let inFoot = leg * smoothstep(0.062, 0.03, rest.y);
+  let turned = sole.xyz * inFoot;
+  p = GiantPoint(ankle + giantPitch(giantRoll(giantYaw(p.position - ankle, turned.z), turned.y), turned.x), giantPitch(giantRoll(giantYaw(p.normal, turned.z), turned.y), turned.x));
+  p = giantBend(p, vec3f(0.0, ${f(GIANT_JOINTS.knee)}, 0.0), -limb.z * leg * smoothstep(0.295, 0.235, rest.y));
+  let hip = vec3f(hand * ${f(GIANT_JOINTS.hipSide)} * girth, ${f(GIANT_JOINTS.hip)}, 0.0);
+  p = giantBend(p, hip, limb.x * leg);
+  p = GiantPoint(hip + giantRoll(p.position - hip, limb.y * leg), giantRoll(p.normal, limb.y * leg));
+
+  p = giantBend(p, vec3f(0.0, ${f(GIANT_JOINTS.elbow)}, 0.0), (${f(GIANT_GAIT.elbow)} + 0.6 * max(limb.w, 0.0)) * arm * smoothstep(0.63, 0.57, rest.y));
+  p = giantBend(p, vec3f(0.0, ${f(GIANT_JOINTS.shoulder)}, 0.0), (${f(GIANT_GAIT.armRest)} * (0.4 + seed) + limb.w) * arm);
+  // 목과 허리: 앞으로 굽고, 걸을 때 어깨가 골반과 엇갈려 돌고 기운다
+  p = giantBend(p, vec3f(0.0, ${f(GIANT_JOINTS.neck)}, 0.0), -(0.12 + 0.3 * seed) * smoothstep(0.84, 0.9, rest.y) * (1.0 - arm));
   let upper = max(smoothstep(0.52, 0.74, rest.y), arm);
-  p = giantBend(p, ${f(GIANT_JOINTS.waist)}, -(${f(GIANT_GAIT.lean)} * (0.5 + seed) + sway) * upper);
-  let twist = ${f(GIANT_GAIT.twist)} * gait.y * sin(gait.x) * (upper - 0.35);
-  let tc = cos(twist);
-  let ts = sin(twist);
-  p.position = vec3f(p.position.x * tc + p.position.z * ts, p.position.y, p.position.z * tc - p.position.x * ts);
-  p.normal = vec3f(p.normal.x * tc + p.normal.z * ts, p.normal.y, p.normal.z * tc - p.normal.x * ts);
-
-  let build = vec3f(0.9 + 0.26 * fract(seed * 7.31), 1.0, 0.92 + 0.2 * fract(seed * 3.17));
-  return GiantPoint(body.xyz + rotateByQuat(turn, p.position * build) * body.w, rotateByQuat(turn, normalize(p.normal / build)));
+  let waist = vec3f(0.0, ${f(GIANT_JOINTS.waist)}, 0.0);
+  p = giantBend(p, waist, -torso.x * upper);
+  p = GiantPoint(waist + giantRoll(giantYaw(p.position - waist, torso.z * upper), torso.y * upper), giantRoll(giantYaw(p.normal, torso.z * upper), torso.y * upper));
+  return GiantPoint(body.xyz + rotateByQuat(turn, p.position) * body.w, rotateByQuat(turn, p.normal));
 }
 `;
 
 /** 거인의 깊이만 먼저 적는다. 비쳐 보이는 윗몸에서 뒤쪽 팔다리가 겹쳐 보이지 않게 한다 */
 export const GIANT_DEPTH_MATERIAL: MaterialType = {
   name: 'meadow.giantDepth',
-  params: [...AIR_PARAMS],
+  params: [...AIR_PARAMS, GIANT_POSE_PARAM],
   vertex: ['position', 'normal'],
   state: { bucket: 'transparent', blend: 'alpha', castShadow: false },
   shader: /* wgsl */ `${MEADOW_SHADING}${GIANT_POSE}
@@ -207,6 +232,7 @@ export const GIANT_MATERIAL: MaterialType = {
     { name: 'wisps', type: 'f32' },
     { name: 'relief', type: 'f32' },
     { name: 'reveal', type: 'f32' },
+    GIANT_POSE_PARAM,
   ],
   vertex: ['position', 'normal'],
   state: { bucket: 'transparent', blend: 'alpha', depthWrite: false, depthCompare: 'less-equal', castShadow: false },
@@ -224,11 +250,11 @@ struct VertexOut {
 @vertex
 fn vs(v: VertexIn) -> VertexOut {
   let p = giantPosed(v);
-  let body = instanceData(v);
+  let body = giantRow(v, 0u);
   var out: VertexOut;
   out.world = p.position;
   out.normal = p.normal;
-  out.rest = vec4f(v.position, instanceTag(v).y);
+  out.rest = vec4f(v.position, giantRow(v, 6u).w);
   out.reach = vec2f((p.position.y - body.y) / body.w, body.w);
   out.clip = frame.viewProjection * vec4f(p.position, 1.0);
   return out;
@@ -271,9 +297,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   // 구름 결이 느리게 어깨를 지난다
   let drift = fbm2(vec2f(dot(w.xz, vec2f(0.0068, 0.0053)) + material.airTime * 1.5, w.y * 0.011)) - 0.5;
   let gone = smoothstep(material.fade.x, material.fade.y, input.reach.x + drift * material.wisps);
-  // 발은 풀밭에 고인 물안개에 잠긴다
-  let sunk = smoothstep(-0.005, 0.06, input.reach.x + drift * 0.03);
-  let shown = sunk * max(1.0 - gone, material.reveal * (1.0 - 0.5 * gone));
+  let shown = max(1.0 - gone, material.reveal * (1.0 - 0.5 * gone));
   return vec4f(meadowFinish(color, w, 1.0 - material.clarity).rgb, shown);
 }
 `,
