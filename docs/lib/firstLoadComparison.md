@@ -5,7 +5,7 @@
 초원·우림·Sponza를 처음 열 때의 멈춤을 줄인 기록. 구조는 [loadTrace.md](loadTrace.md) "작품의 첫 로딩", [worker.md](worker.md)에 있다.
 
 - **전:** main `c3bc1b8f` (2026-12-31)
-- **후:** 브랜치 `claude/project-thread-rvw8n9` (2026-12-31)
+- **후:** 브랜치 `claude/project-thread-rvw8n9`, [PR 424](https://github.com/agagtmdtlr/8-square-studio/pull/424) (2026-12-31)
 
 ## 무엇이 달라졌나
 
