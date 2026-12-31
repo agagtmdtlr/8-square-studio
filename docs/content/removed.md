@@ -14,6 +14,7 @@
 | 콘텐츠 여섯, 그 분석 문서(`docs/analysis/<이름>.md`), 스티커 도구 `tools/sticker/` | `492373c` |
 | 행성 산책이 쓰던 엔진 그리기 경로(`src/engine/render/`: 툰 셰이더, 그림자 패스, 빌보드, CPU 스키닝, 영상 화면) | `7cad6c5` |
 | 구도 연습용 씬 둘 `src/content/train/`·`src/content/giant-hand/`, 문서 `docs/content/train.md`·`giantHand.md` | `1df321d` |
+| 겨울 유리 방 씬 `src/content/winter-window/`(통유리 모서리 방, 눈 내리는 밤거리; 2026-12-31 원본 이미지 느낌이 살지 않아 지움), 문서 `docs/content/winterWindow.md` | `36e77985` |
 | 메인 페이지의 코믹 프레임·카드 목록 보기(`src/home/`, 설명은 그 커밋 `docs/analysis/home.md` "숨긴 보기") | `4212ab2` |
 
 ```bash

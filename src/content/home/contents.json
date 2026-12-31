@@ -100,13 +100,6 @@
       "open": { "content": "rainforest" }
     },
     {
-      "title": "겨울 유리 방",
-      "added": "2026-12-30",
-      "updated": "2026-12-30T23:15",
-      "preview": { "image": "preview/winter-window" },
-      "open": { "content": "winter-window" }
-    },
-    {
       "title": "방",
       "added": "2026-12-30",
       "updated": "2026-12-31T06:18",
