@@ -104,8 +104,8 @@ export const flowFieldTech: TechPage = {
         },
         {
           title: '공간을 채우는 흐름에는 왜 Curl을 쓰나',
-          formula: [tex`\mathbf{v} = \nabla \times \mathbf{\psi} , \quad \nabla \cdot (\nabla \times \mathbf{\psi}) = 0`],
-          symbols: [{ tex: tex`\mathbf{\psi}`, code: 'potentials', means: '부드러운 Noise 셋을 묶은 벡터' }],
+          formula: [tex`\mathbf{v} = \nabla \times \psi , \quad \nabla \cdot (\nabla \times \psi) = 0`],
+          symbols: [{ tex: tex`\psi`, code: 'potentials', means: '부드러운 Noise 셋을 묶은 벡터' }],
           text: ['Noise를 그대로 속도로 쓰면 어떤 곳은 흐름이 모이고 어떤 곳은 비어, 곧 파티클이 몇 군데에 뭉칩니다. Curl을 취하면 발산이 언제나 0이라 들어온 만큼 나갑니다. 고르게 퍼진 채 소용돌이치므로, 모양이 바뀔 때 흩어지는 흐름으로도 씁니다.'],
         },
       ],

@@ -4,6 +4,7 @@ import type { TechPage } from '../lib/techPage';
 export const TECH_PAGES: Readonly<Record<string, () => Promise<TechPage>>> = {
   'flow-field': () => import('./flow-field/tech').then((m) => m.flowFieldTech),
   holo: () => import('./holo/tech').then((m) => m.holoTech),
+  rainforest: () => import('./rainforest/tech').then((m) => m.rainforestTech),
   'ripple-pond': () => import('./ripple-pond/tech').then((m) => m.ripplePondTech),
   sponza: () => import('./sponza/tech').then((m) => m.sponzaTech),
 };

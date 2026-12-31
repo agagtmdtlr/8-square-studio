@@ -7,10 +7,10 @@ export interface MathNode {
 }
 
 const LETTERS: Record<string, string> = {
-  alpha: 'α', beta: 'β', gamma: 'γ', theta: 'θ', lambda: 'λ', pi: 'π', rho: 'ρ', sigma: 'σ', phi: 'φ', omega: 'ω', tau: 'τ', Delta: 'Δ', Omega: 'Ω', Psi: 'Ψ',
+  alpha: 'α', beta: 'β', gamma: 'γ', theta: 'θ', lambda: 'λ', pi: 'π', rho: 'ρ', sigma: 'σ', phi: 'φ', omega: 'ω', ell: 'ℓ', tau: 'τ', Delta: 'Δ', Omega: 'Ω', Psi: 'Ψ',
   delta: 'δ', epsilon: 'ε', eta: 'η', mu: 'μ', nu: 'ν', kappa: 'κ', psi: 'ψ', partial: '∂', nabla: '∇', infty: '∞',
 };
-const OPERATORS: Record<string, string> = { cdot: '·', times: '×', le: '≤', ge: '≥', approx: '≈', propto: '∝', int: '∫', in: '∈', leftarrow: '←', rightarrow: '→', quad: '\u2003', lfloor: '⌊', rfloor: '⌋', oplus: '⊕', ldots: '…' };
+const OPERATORS: Record<string, string> = { cdot: '·', times: '×', le: '≤', ge: '≥', approx: '≈', propto: '∝', int: '∫', in: '∈', leftarrow: '←', rightarrow: '→', quad: '\u2003', circ: '∘', lfloor: '⌊', rfloor: '⌋', oplus: '⊕', ldots: '…' };
 const FUNCTIONS = new Set(['max', 'min', 'exp', 'log', 'sin', 'cos', 'tan', 'atan', 'tanh']);
 
 const row = (children: MathNode[]): MathNode => (children.length === 1 ? children[0] : { tag: 'mrow', children });

@@ -85,6 +85,7 @@ fn clipOf(w: vec3f) -> vec4f {
 
 // 빛: 하늘빛(위를 볼수록)과 해. light.x = 해가 보이는 몫, light.y = 하늘이 보이는 몫
 fn lightOf(n: vec3f, light: vec2f) -> f32 {
+  if (VIEW_FLAT) { return 0.6; }
   let nn = normalize(n);
   let sun = clamp(dot(nn, normalize(SUN)) * 0.75 + 0.25, 0.0, 1.0);
   let sky = (0.35 + 0.65 * clamp(nn.y * 0.5 + 0.5, 0.0, 1.0)) * (0.18 + 0.82 * light.y);
@@ -106,7 +107,9 @@ fn foliage(hue: f32, light: f32) -> vec3f {
 }
 
 // 숲 깊이만큼 옅은 공기를 섞고, 물 밑 비침은 물빛을 입힌다
-fn finish(color: vec3f, world: vec3f) -> vec4f {
+fn finish(color: vec3f, world: vec3f, light: vec2f) -> vec4f {
+  if (VIEW_SUN) { return vec4f(outputFromLinear(vec3f(light.x)), 1.0); }
+  if (VIEW_SKY) { return vec4f(outputFromLinear(vec3f(light.y)), 1.0); }
   var c = color;
   let depth = clamp((-44.0 - world.z) / 20.0, 0.0, 1.0);
   let low = exp(-max(world.y, 0.0) / 9.0);
@@ -184,7 +187,7 @@ fn bark(palm: f32, along: f32, arc: f32, seed: f32) -> vec3f {
 @fragment
 fn fs(in: VOut) -> @location(0) vec4f {
   let col = bark(in.data.x, in.data.y, in.data.z, in.data.w);
-  return finish(srgbToLinear(col) * (0.12 + 1.35 * lightOf(in.n, in.light.xy)), in.world);
+  return finish(srgbToLinear(col) * (0.12 + 1.35 * lightOf(in.n, in.light.xy)), in.world, in.light.xy);
 }
 `;
 
@@ -312,7 +315,7 @@ fn fs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   light += 0.12 * in.light.x * (1.0 - aa);
   var col = foliage(4.0 + 0.8 * in.data.y, light);
   col = mix(col, srgbToLinear(vec3f(0.50, 0.56, 0.28)) * light, rib * 0.7);
-  return finish(col * material.leaf, in.world);
+  return finish(col * material.leaf, in.world, in.light.xy);
 }
 `;
 
@@ -344,7 +347,7 @@ fn fs(in: VOut) -> @location(0) vec4f {
   // 잎 틈으로 보이는 그늘진 속 잎
   let speck = valueNoise2(in.world.xy * 3.1 + in.world.z) * valueNoise2(in.world.xy * vec2f(7.3, 6.1) - in.world.z);
   let light = lightOf(in.n, in.light.xy) * (0.25 + 1.5 * speck);
-  return finish(foliage(floor(in.data.x) + 0.4, light) * material.leaf, in.world);
+  return finish(foliage(floor(in.data.x) + 0.4, light) * material.leaf, in.world, in.light.xy);
 }
 `;
 
@@ -457,13 +460,14 @@ fn leafShape(p: vec2f, kind: i32, seed: f32) -> vec3f {
 @fragment
 fn fs(in: VOut) -> @location(0) vec4f {
   let s = leafShape(in.uv, i32(in.data.x + 0.5), in.data.y);
+  if (VIEW_CARD) { return vec4f(outputFromLinear(foliage(in.data.z, 0.25 + 0.7 * in.data.w)), 1.0); }
   if (s.x < 0.5) { discard; }
   // 잎마다 조금씩 다른 각도로 빛을 받는다. 가장자리는 말려 어둡고, 끝 쪽이 밝다
   var light = lightOf(in.n, in.light.xy) * (0.78 + 0.4 * in.data.w);
   light *= 1.0 - 0.3 * s.z * s.z + 0.12 * in.uv.y * -1.0;
   var col = foliage(in.data.z, light);
   col *= 1.0 + 0.35 * s.y;
-  return finish(col * material.leaf, in.world);
+  return finish(col * material.leaf, in.world, in.light.xy);
 }
 `;
 
@@ -502,7 +506,7 @@ fn fs(in: VOut) -> @location(0) vec4f {
   if (length(lp) > 0.7 + 0.4 * h && stem < 0.5) { discard; }
   var light = lightOf(in.n, in.light.xy) * (0.55 + 0.75 * h);
   let hue = select(0.0, 4.0, in.data.z > 0.5);
-  return finish(foliage(hue + h * 0.9, light) * mix(1.0, 0.6, stem) * material.leaf, in.world);
+  return finish(foliage(hue + h * 0.9, light) * mix(1.0, 0.6, stem) * material.leaf, in.world, in.light.xy);
 }
 `;
 
@@ -614,13 +618,16 @@ fn fs(in: VOut) -> @location(0) vec4f {
     let tuft = valueNoise2(in.world.xz * vec2f(3.0, 6.0));
     var col = foliage(4.0 + 0.7 * tuft, light * 0.75);
     col = mix(col, srgbToLinear(vec3f(0.17, 0.20, 0.11)), 0.7 * smoothstep(0.6, 0.1, in.n.y));
-    return finish(col * material.leaf, in.world);
+    return finish(col * material.leaf, in.world, in.light.xy);
   }
-  return finish(srgbToLinear(material.solid) * (0.7 + 0.9 * light), in.world);
+  return finish(srgbToLinear(material.solid) * (0.7 + 0.9 * light), in.world, in.light.xy);
 }
 `;
 
-const type = (name: string, shader: string, vertex: MaterialType['vertex'], state: MaterialType['state'], buffers?: MaterialType['buffers']): MaterialType => ({ name, params: PARAMS, vertex, shader, state, buffers });
+/** 기술 페이지의 단계 보기 (`stages.ts`): 고른 밝기, 자르지 않은 카드, 해와 하늘이 보이는 몫 */
+const VIEWS = ['VIEW_FLAT', 'VIEW_CARD', 'VIEW_SUN', 'VIEW_SKY'];
+
+const type = (name: string, shader: string, vertex: MaterialType['vertex'], state: MaterialType['state'], buffers?: MaterialType['buffers']): MaterialType => ({ name, params: PARAMS, vertex, shader, state, buffers, defines: VIEWS });
 
 const OPAQUE = { cull: 'none', castShadow: false } as const;
 const CUTOUT = { bucket: 'cutout', cull: 'none', castShadow: false } as const;

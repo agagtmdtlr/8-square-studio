@@ -161,3 +161,27 @@ export const IQ_SHADOWS: TechReference = {
   url: 'https://iquilezles.org/articles/rmshadows/',
   about: 'SDF를 따라 걸어가며 가림을 재는 방법',
 };
+export const GRASS_GEMS: TechReference = {
+  title: 'GPU Gems, Chapter 7. Rendering Countless Blades of Waving Grass',
+  by: 'Kurt Pelzer',
+  url: 'https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-7-rendering-countless-blades-waving-grass',
+  about: '카드에 풀을 그려 넣고 바람에 흔드는 방법',
+};
+export const CRYSIS_VEGETATION: TechReference = {
+  title: 'GPU Gems 3, Chapter 16. Vegetation Procedural Animation and Shading in Crysis',
+  by: 'Tiago Sousa, Crytek',
+  url: 'https://developer.nvidia.com/gpugems/gpugems3/part-iii-rendering/chapter-16-vegetation-procedural-animation-and-shading-crysis',
+  about: 'Vertex Shader로 흔드는 식물과 잎의 음영',
+};
+export const IQ_FOG: TechReference = {
+  title: 'better fog',
+  by: 'Inigo Quilez, 2010',
+  url: 'https://iquilezles.org/articles/fog/',
+  about: '거리와 높이에 따라 달라지는 안개',
+};
+export const IQ_WARP: TechReference = {
+  title: 'domain warping',
+  by: 'Inigo Quilez, 2002',
+  url: 'https://iquilezles.org/articles/warp/',
+  about: 'Noise로 Noise의 자리를 비틀어 무늬를 만드는 방법',
+};

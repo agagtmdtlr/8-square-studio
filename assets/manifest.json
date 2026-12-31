@@ -412,6 +412,56 @@
       "kind": "texture",
       "ext": "webp"
     },
+    "tech/rainforest/cards": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/rainforest/cores": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/rainforest/final": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/rainforest/haze": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/rainforest/leaves": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/rainforest/lit": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/rainforest/mirror": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/rainforest/sky": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/rainforest/sun": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/rainforest/wood": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
     "tech/ripple-pond/above": {
       "draft": true,
       "kind": "texture",

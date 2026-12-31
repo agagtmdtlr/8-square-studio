@@ -14,7 +14,7 @@ export interface StageView {
   readonly defines?: readonly string[];
   /** 재질 값. 그 값을 가진 재질에만 쓴다 */
   readonly set?: Readonly<Record<string, MaterialValue>>;
-  /** 숨기는 노드 이름 (끝이 `*`이면 그 글로 시작하는 것 모두) */
+  /** 숨기는 노드 이름 (끝이 `*`이면 그 글로 시작하는 것, 앞이 `*`이면 그 글로 끝나는 것 모두) */
   readonly hide?: readonly string[];
   /** 이 메시만 그린다 */
   readonly only?: readonly string[];
@@ -45,7 +45,7 @@ export function openStage({ tuning, stages }: StageSet, name: string): StageView
   return stage;
 }
 
-const matches = (names: readonly string[], name: string): boolean => names.some((n) => (n.endsWith('*') ? name.startsWith(n.slice(0, -1)) : n === name));
+const matches = (names: readonly string[], name: string): boolean => names.some((n) => (n.endsWith('*') ? name.startsWith(n.slice(0, -1)) : n.startsWith('*') ? name.endsWith(n.slice(1)) : n === name));
 
 /** 그리기 바로 앞에서 부른다. 콘텐츠가 프레임마다 쓰는 값 위에 단계의 값을 덮는다 */
 export function applyStage(stage: StageView, render: Pick<RenderContext, 'scenes' | 'materials' | 'disable' | 'tone'>): void {
