@@ -19,7 +19,7 @@ const fetchAsset = (id: 'sausage/model' | 'sausage/chair') => () =>
   fetch(assetUrl(id)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`${id}: ${r.status}`))));
 
 const SCREEN_TEXT: PlayScreenText = {
-  ready: ['소시지', '돌려 보고, 눌러 보고, 춤추게 해 보세요.', '시작하기'],
+  ready: ['의자 위의 소시지', '돌려 보고, 눌러 보고, 춤추게 해 보세요.', '시작하기'],
   paused: ['일시 정지', '버튼을 누르면 이어서 봅니다.', '계속하기'],
   over: ['끝났습니다', '버튼을 누르면 처음부터 다시 합니다.', '다시 하기'],
 };

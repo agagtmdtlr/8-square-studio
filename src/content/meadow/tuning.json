@@ -71,6 +71,7 @@
     "clarity": 0.3,
     "fade": [0.6, 0.9],
     "wisps": 0.2,
+    "footShade": 0.8,
     "relief": 1,
     "reveal": 0.35
   },

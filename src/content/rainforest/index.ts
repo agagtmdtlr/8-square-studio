@@ -9,7 +9,7 @@ import { TUNED } from './tuning';
 
 const SCREEN_TEXT: PlayScreenText = {
   ...WALK_SCREEN_TEXT,
-  ready: ['우림 물가', '물 건너에 벽처럼 선 거대한 우림과, 풀밭 끝에 앉은 아주 작은 사람을 바라봅니다. 정해진 자리에서 조금만 움직이고, 휠로 다가가 줄기와 잎을 살펴보세요. 숲은 물 위에 그대로 거꾸로 비칩니다.', '시작하기'],
+  ready: ['우림 앞의 한 사람', '물 건너에 벽처럼 선 거대한 우림과, 풀밭 끝에 앉은 아주 작은 사람을 바라봅니다. 정해진 자리에서 조금만 움직이고, 휠로 다가가 줄기와 잎을 살펴보세요. 숲은 물 위에 그대로 거꾸로 비칩니다.', '시작하기'],
 };
 
 /** 그림 코드 (`preload`가 받는다) */
@@ -44,10 +44,19 @@ export function clampCamera(camera: FlyCamera): void {
   camera.position = [c(camera.position[0], LIMITS.x), c(camera.position[1], LIMITS.y), c(camera.position[2], LIMITS.z)];
 }
 
+/** 이보다 납작한 화면(21:9 너머)은 가로로 더 넓게 보지 않고 세로 시야를 줄인다. 숲의 오른쪽 끝이 드러나지 않게 한다 */
+export const WIDEST = 2.4;
+
+/** 세로 시야각 (도) */
+export function forestFov(aspect: number, zoom = 0): number {
+  const half = Math.tan((TUNED.environment.fovDegrees * (1 - 0.68 * zoom) * Math.PI) / 360);
+  return (Math.atan(half * Math.min(1, WIDEST / aspect)) * 360) / Math.PI;
+}
+
 /** 이번 프레임의 카메라와 배경 */
-export function forestView(camera: FlyCamera, alpha: number, zoom = 0): FrameView {
+export function forestView(camera: FlyCamera, alpha: number, zoom = 0, aspect = 1.6): FrameView {
   return {
-    camera: camera.view(alpha, TUNED.environment.fovDegrees * (1 - 0.68 * zoom), 500),
+    camera: camera.view(alpha, forestFov(aspect, zoom), 500),
     environment: { lightDirection: [0, 1, 0], lightColor: [1, 1, 1], skyColor: [0.7, 0.75, 0.8], groundColor: [0.1, 0.2, 0.1], background: [0.7, 0.75, 0.8] },
   };
 }
@@ -96,6 +105,7 @@ class RainforestContent implements ContentInstance {
 
   render(alpha: number): FrameView {
     this.scene.sync();
-    return forestView(this.camera, alpha, this.zoom);
+    const { clientWidth, clientHeight } = this.ctx.canvas;
+    return forestView(this.camera, alpha, this.zoom, clientWidth / Math.max(1, clientHeight));
   }
 }

@@ -14,7 +14,7 @@ const PHYSICS_STEP_SECONDS = 1 / 60;
 const THROW_AHEAD = 1;
 
 const SCREEN_TEXT: PlayScreenText = {
-  ready: ['쌓인 상자', 'Space로 공을 던지고, R로 다시 쌓습니다.', '시작하기'],
+  ready: ['무너지는 상자들', 'Space로 공을 던지고, R로 다시 쌓습니다.', '시작하기'],
   paused: ['일시 정지', '버튼을 누르면 이어서 플레이합니다.', '계속하기'],
   over: ['끝났습니다', '버튼을 누르면 처음부터 다시 합니다.', '다시 하기'],
 };

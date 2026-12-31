@@ -159,7 +159,7 @@
 
 ## 미리 보기 구도
 
-메인 페이지에는 그린 미리 보기로 놓여 있다 ([home/drawnPreview.md](home/drawnPreview.md)). 진짜 장면으로 바꿀 때는 `?content=interview-studio&camera=3&set=3&light=4`(정면 응시, 서재, 저녁 스탠드)로 연다. 주인공이 가운데 앉아 4:3으로 잘려도 얼굴이 남고, 오른쪽 아래 플레이 버튼이 얼굴을 가리지 않는다.
+미리 보기 그림은 `preview/interview-studio`: 시작 화면 뒤에 보이는 스튜디오 전체(`0`번)를 가운데 3:2로 잘랐다. 카메라 9대와 마주 앉은 두 사람이 모두 보인다 (2026-12-31, 작품 이름 "아홉 대의 카메라"에 맞춤). 한 사람만 크게 담으려면 `?content=interview-studio&camera=3&set=3&light=4`(정면 응시, 서재, 저녁 스탠드)로 연다.
 
 ## 함정
 

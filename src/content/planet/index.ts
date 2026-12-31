@@ -44,7 +44,7 @@ import type { GpuRenderModes } from '../../lib/editable/gpu/renderModes';
 import type { ScreenPass } from '../../lib/render';
 
 const SCREEN_TEXT: PlayScreenText = {
-  ready: ['작은 행성', '손바닥만 한 행성을 이리저리 돌려 봅니다.', '시작하기'],
+  ready: ['손바닥 행성', '손바닥만 한 행성을 이리저리 돌려 봅니다.', '시작하기'],
   paused: ['일시 정지', '버튼을 누르면 이어서 봅니다.', '계속하기'],
   over: ['끝났습니다', '버튼을 누르면 처음부터 다시 봅니다.', '다시 하기'],
 };
