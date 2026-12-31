@@ -22,6 +22,8 @@ const HOLO_CYAN = vec3f(0.12, 0.7, 1.0);
 const HOLO_MINT = vec3f(0.35, 1.0, 0.75);
 const HOLO_CREAM = vec3f(1.0, 0.85, 0.6);
 
+const HOLO_BUMP_SCALE = 100.0;
+
 // 홀로그램 호일의 색 고리 (0~1 한 바퀴). 노랑·초록은 짧게 지나간다
 fn holoHue(t: f32) -> vec3f {
   let x = fract(t) * 5.0;
@@ -85,12 +87,14 @@ fn fs(input: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4
   let rp = vec3f(input.uv * material.rippleScale, 0.37);
   let ripple = holoRipple(rp, material.time * material.rippleFlow);
   let rippleKeep = 1.0 - smoothstep(0.25, 0.9, length(fwidth(rp)));
-  let rippled = surfaceBump(geometryNormal, input.world, ripple * 0.33 + 0.5, rippleKeep * material.rippleDepth);
+  // surfaceBump는 픽셀이 약 1mm보다 잘면 요철을 버려, 큰 화면에서 가까운 쪽 결이 가로 줄로 끊긴다. 자리와 깊이를 함께 키우면 모양은 같고 끊기지 않는다
+  let bumpAt = input.world * HOLO_BUMP_SCALE;
+  let rippled = surfaceBump(geometryNormal, bumpAt, ripple * 0.33 + 0.5, rippleKeep * material.rippleDepth * HOLO_BUMP_SCALE);
   // 실 격자 결 (0~1). 화면에서 결이 픽셀보다 잘아지면 뺀다
   let w = input.uv * material.weaveScale;
   let weave = 0.5 + 0.25 * (sin(w.x * HOLO_TAU) + sin(w.y * HOLO_TAU));
   let keep = 1.0 - smoothstep(0.15, 0.5, length(fwidth(w)));
-  let n = surfaceBump(rippled, input.world, weave, keep * material.weaveDepth);
+  let n = surfaceBump(rippled, bumpAt, weave, keep * material.weaveDepth * HOLO_BUMP_SCALE);
 
   let ndv = clamp(dot(n, v), 0.0, 1.0);
   let tilt = 1.0 - abs(dot(geometryNormal, frame.up));
