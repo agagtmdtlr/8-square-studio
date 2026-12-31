@@ -95,11 +95,11 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
       // 그물처럼 갈라진 거품: 굵은 잎맥 모양(릿지) 무늬가 해변까지 이어진다
       let r1 = 1.0 - abs(fbm3(vec3f(p.x * 0.3 + f32(k) * 5.0, p.y * 0.3, t * 0.07)) * 2.0 - 1.0);
       let r2 = 1.0 - abs(fbm3(vec3f(p.x * 0.85, p.y * 0.85 + f32(k) * 3.0, t * 0.1 + 4.0)) * 2.0 - 1.0);
-      let web = smoothstep(0.72, 0.93, r1) * 0.85 + smoothstep(0.8, 0.95, r2) * 0.55;
+      let web = smoothstep(0.8, 0.95, r1) * 1.0 + smoothstep(0.84, 0.96, r2) * 0.8;
       let near = smoothstep(10.0, 0.5, y);
-      foam += band * web * 0.42 * material.foamAmount;
+      foam += band * web * 0.6 * material.foamAmount;
       wash += band;
-      foam += band * (0.3 * sheet * (0.4 + 0.6 * near) + 0.2 * cells + 0.15 * speck) * material.foamAmount;
+      foam += band * (0.2 * sheet * (0.4 + 0.6 * near) + 0.14 * cells + 0.1 * speck) * material.foamAmount;
     }
     wash = clamp(wash, 0.0, 1.0);
     // 물가 가까운 얕은 물: 옅은 청록 위로 결 무늬
