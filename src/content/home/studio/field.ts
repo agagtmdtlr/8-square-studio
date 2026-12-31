@@ -2,17 +2,15 @@ import type { CameraView } from '../../../runtime/frame';
 import { TUNED } from './tuning';
 
 /**
- * 첫 화면의 끝없는 블록 밭 (GPU 없이 계산해 테스트한다). 정사각 블록이 거의 틈 없이 화면 끝까지 이어지고, 밭 전체가 천천히 흘러 새 블록이 계속 들어온다.
+ * 첫 화면의 끝없는 블록 밭 (GPU 없이 계산해 테스트한다). 정사각 블록이 거의 틈 없이 화면 끝까지 이어진다.
  * 높이는 휘어진 물결 둘을 겹친 목표를 칸마다 다른 스프링이 따라가 정한다: 칸마다 조금 늦고, 넘쳤다가 가라앉는다.
  */
 
 /** 블록 간격 (틈 포함). 블록 한 변은 `BLOCK` */
 export const PITCH = 1;
 export const BLOCK = 0.986;
-/** 밭이 흐르는 속도 (칸/초) */
-export const DRIFT = [0.16, 0.09] as const;
 /** 기억하는 칸 수 (한 변). 화면에 보이는 범위보다 넓어야 한다 */
-const MEMORY = 128;
+const MEMORY = 192;
 const MAX_STEP = 1 / 60;
 
 export type Point = { readonly x: number; readonly z: number };
@@ -49,8 +47,6 @@ interface Ripple {
 
 /** 블록 높이의 상태. 자리는 밭 좌표 (블록 (i, j)의 가운데가 (i, j)) */
 export class BlockField {
-  /** 흐른 거리: 화면 자리 = 밭 좌표 − `offset` */
-  readonly offset: [number, number] = [0, 0];
   time = 0;
   private readonly heights = new Float32Array(MEMORY * MEMORY);
   private readonly speeds = new Float32Array(MEMORY * MEMORY);
@@ -64,7 +60,7 @@ export class BlockField {
 
   /** 누른 자리에서 물결 고리가 퍼진다 (화면 자리) */
   tap(at: Point): void {
-    this.ripples = [...this.ripples.slice(-5), { x: at.x + this.offset[0], z: at.z + this.offset[1], age: 0 }];
+    this.ripples = [...this.ripples.slice(-5), { x: at.x, z: at.z, age: 0 }];
   }
 
   /** 화면 범위의 블록을 `seconds`만큼 움직인다. `pointer`는 화면 자리 */
@@ -76,8 +72,6 @@ export class BlockField {
 
   private step(dt: number, range: CellRange, pointer: Point | null): void {
     this.time += dt * TUNED.motion.speed;
-    this.offset[0] += DRIFT[0] * TUNED.motion.drift * dt;
-    this.offset[1] += DRIFT[1] * TUNED.motion.drift * dt;
     for (const ripple of this.ripples) ripple.age += dt;
     this.ripples = this.ripples.filter((r) => r.age < 5);
     const cells = this.cells(range);
@@ -96,17 +90,17 @@ export class BlockField {
   /** 화면 범위를 덮는 칸 번호 */
   cells(range: CellRange): { i0: number; i1: number; j0: number; j1: number } {
     return {
-      i0: Math.floor(range.x0 + this.offset[0]),
-      i1: Math.ceil(range.x1 + this.offset[0]),
-      j0: Math.floor(range.z0 + this.offset[1]),
-      j1: Math.ceil(range.z1 + this.offset[1]),
+      i0: Math.floor(range.x0),
+      i1: Math.ceil(range.x1),
+      j0: Math.floor(range.z0),
+      j1: Math.ceil(range.z1),
     };
   }
 
   private touch(i: number, j: number, pointer: Point | null): number {
     let lift = 0;
     if (pointer) {
-      const d = Math.hypot(i - this.offset[0] - pointer.x, j - this.offset[1] - pointer.z);
+      const d = Math.hypot(i - pointer.x, j - pointer.z);
       lift += 0.85 * Math.exp(-(d * d) / 4.5);
     }
     for (const r of this.ripples) {
@@ -162,4 +156,17 @@ export function visibleRange(camera: CameraView, aspect: number): CellRange {
   const xs = seen.map((p) => p.x);
   const zs = seen.map((p) => p.z);
   return { x0: Math.min(...xs) - 1, x1: Math.max(...xs) + 1, z0: Math.min(...zs) - 1, z1: Math.max(...zs) + 1 };
+}
+
+/** 칸이 화면에 걸리는지. 여유를 둬 화면 밖 블록의 그림자도 남는다 */
+export function viewTest(camera: CameraView, aspect: number, margin = 3.5): (x: number, z: number) => boolean {
+  const corners = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([x, y]) => planePoint(camera, x, y, aspect, 1));
+  if (corners.some((p) => p === null)) return () => true;
+  const at = corners as Point[];
+  const sides = at.map((a, k) => {
+    const b = at[(k + 1) % 4];
+    const l = Math.hypot(b.x - a.x, b.z - a.z);
+    return { x: a.x, z: a.z, nx: -(b.z - a.z) / l, nz: (b.x - a.x) / l };
+  });
+  return (x, z) => sides.every((s) => (x - s.x) * s.nx + (z - s.z) * s.nz > -margin);
 }

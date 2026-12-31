@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { CameraView } from '../../../runtime/frame';
-import { BlockField, cellNoise, planePoint, targetHeight, visibleRange } from './field';
-import { FIELD_CAMERA } from './fieldGpuScene';
+import { BlockField, cellNoise, planePoint, targetHeight, viewTest, visibleRange } from './field';
 import { toneFromSearch } from './index';
+import { titleCalm, titleCamera, titleCells } from './titleScene';
 import { STUDIO_TUNING } from './tuning';
 import { studioWorks } from './works';
 
@@ -20,12 +20,10 @@ describe('studio 블록 밭', () => {
     expect(cellNoise(3, 4)).toBe(cellNoise(3, 4));
   });
 
-  it('오래 돌려도 높이가 튀지 않고, 흘러서 새 칸이 들어온다', () => {
+  it('오래 돌려도 높이가 튀지 않는다', () => {
     const field = new BlockField();
-    const first = field.cells(RANGE);
     for (let k = 0; k < 60 * 20; k++) field.advance(1 / 60, RANGE, null);
     const cells = field.cells(RANGE);
-    expect(cells.i0).toBeGreaterThan(first.i0);
     for (let i = cells.i0; i <= cells.i1; i++)
       for (let j = cells.j0; j <= cells.j1; j++) {
         expect(field.height(i, j)).toBeGreaterThan(-0.4);
@@ -52,11 +50,22 @@ describe('studio 블록 밭', () => {
     expect(planePoint(camera, 1, 0, 1.6)?.x).toBeGreaterThan(1);
   });
 
-  it('넓은 화면에서도 땅끝이 보이지 않고, 기억하는 칸(128) 안에 든다', () => {
-    for (const aspect of [0.5, 16 / 9, 32 / 9]) {
-      for (const x of [-1, 1]) for (const y of [-1, 1]) expect(planePoint(FIELD_CAMERA, x, y, aspect)).not.toBeNull();
-      const r = visibleRange(FIELD_CAMERA, aspect);
-      expect(Math.max(r.x1 - r.x0, r.z1 - r.z0)).toBeLessThan(120);
+  it('넓은 화면에서도 땅끝이 보이지 않고, 기억하는 칸(192) 안에 든다', () => {
+    for (const aspect of [0.5, 4 / 3, 16 / 9, 32 / 9]) {
+      const camera = titleCamera(aspect);
+      for (const x of [-1, 1]) for (const y of [-1, 1]) expect(planePoint(camera, x, y, aspect)).not.toBeNull();
+      const r = visibleRange(camera, aspect);
+      expect(Math.max(r.x1 - r.x0, r.z1 - r.z0)).toBeLessThan(184);
+    }
+  });
+
+  it('회사 이름은 PC 창 비율마다 화면 안에 들고, 캐릭터가 한 칸을 대신한다', () => {
+    const cells = titleCells();
+    expect(cells.filter((cell) => cell.mascot)).toHaveLength(1);
+    for (const cell of cells) expect(titleCalm(cell.x, cell.z)).toBe(1);
+    for (const aspect of [4 / 3, 16 / 10, 16 / 9, 21 / 9]) {
+      const inside = viewTest(titleCamera(aspect), aspect, 0);
+      for (const cell of cells.filter((c) => c.y === 0)) expect(inside(cell.x, cell.z)).toBe(true);
     }
   });
 
