@@ -502,6 +502,76 @@
       "kind": "texture",
       "ext": "webp"
     },
+    "tech/interview-studio/ambient": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/interview-studio/base": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/interview-studio/daylight": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/interview-studio/fill": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/interview-studio/final": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/interview-studio/focus": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/interview-studio/hard": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/interview-studio/key": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/interview-studio/lit": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/interview-studio/long": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/interview-studio/occlusion": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/interview-studio/shadow-view": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/interview-studio/short": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/interview-studio/soft": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
     "tech/overgrown/base": {
       "draft": true,
       "kind": "texture",

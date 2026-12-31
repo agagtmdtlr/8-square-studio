@@ -368,11 +368,11 @@ export const sponzaTech: TechPage = {
       why: [
         {
           title: '왜 방향마다 Cosine을 곱해 평균하나',
-          formula: [tex`V(\mathbf{n}) = \frac{\sum_{i=1}^{16} s_i \, \max(\mathbf{n} \cdot \mathbf{\omega}_i, 0)}{\sum_{i=1}^{16} \max(\mathbf{n} \cdot \mathbf{\omega}_i, 0)}`],
+          formula: [tex`V(\mathbf{n}) = \frac{\sum_{i=1}^{16} s_i \, \max(\mathbf{n} \cdot \omega_i, 0)}{\sum_{i=1}^{16} \max(\mathbf{n} \cdot \omega_i, 0)}`],
           symbols: [
             { tex: 's_i', code: 'seen', means: 'i번째 방향으로 하늘이 보이면 1, 막히면 0' },
-            { tex: tex`\mathbf{\omega}_i`, code: 'occlusionData.directions[i]', means: 'i번째 하늘 방향' },
-            { tex: tex`\max(\mathbf{n} \cdot \mathbf{\omega}_i, 0)`, code: 'let w', means: '그 방향의 빛이 이 면을 밝히는 정도' },
+            { tex: tex`\omega_i`, code: 'occlusionData.directions[i]', means: 'i번째 하늘 방향' },
+            { tex: tex`\max(\mathbf{n} \cdot \omega_i, 0)`, code: 'let w', means: '그 방향의 빛이 이 면을 밝히는 정도' },
           ],
           text: [
             '3단계의 n·l과 같은 이유입니다. 바닥에는 머리 위 하늘이 지평선 쪽 하늘보다 큰 몫을 하므로, 단순히 트인 방향의 수를 세면 틀립니다. Cosine으로 가중하면 Sky Light에 곱할 비율이 됩니다.',

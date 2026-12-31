@@ -287,3 +287,33 @@ export const CUBE_SPHERE: TechReference = {
   url: 'https://catlikecoding.com/unity/tutorials/cube-sphere/',
   about: '정육면체를 부풀려 만든 구 격자',
 };
+export const PCSS: TechReference = {
+  title: 'Percentage-Closer Soft Shadows (PDF)',
+  by: 'Randima Fernando, NVIDIA, 2005',
+  url: 'https://developer.download.nvidia.com/shaderlibrary/docs/shadow_PCSS.pdf',
+  about: '막는 것까지의 거리로 그림자의 번짐을 정하는 방법',
+};
+export const PLANCKIAN: TechReference = {
+  title: 'Planckian locus',
+  by: 'Wikipedia',
+  url: 'https://en.wikipedia.org/wiki/Planckian_locus',
+  about: '색온도를 색도로 바꾸는 Kim 외의 3차식',
+};
+export const CHROMATIC_ADAPTATION: TechReference = {
+  title: 'Chromatic Adaptation',
+  by: 'Bruce Lindbloom',
+  url: 'http://www.brucelindbloom.com/index.html?Eqn_ChromAdapt.html',
+  about: '기준이 되는 흰색을 바꾸는 식',
+};
+export const THREE_POINT: TechReference = {
+  title: 'Three-point lighting',
+  by: 'Wikipedia',
+  url: 'https://en.wikipedia.org/wiki/Three-point_lighting',
+  about: 'Key, Fill, Back Light의 역할',
+};
+export const CIRCLE_OF_CONFUSION: TechReference = {
+  title: 'Circle of confusion',
+  by: 'Wikipedia',
+  url: 'https://en.wikipedia.org/wiki/Circle_of_confusion',
+  about: '얇은 렌즈에서 흐림의 크기를 셈하는 식',
+};

@@ -1111,4 +1111,4 @@ kbd {
 }
 
 /* 렌더링 단계 보기 (`?stage=`, docs/content/tech.md): 장면만 보인다. 콘텐츠의 안내 막대·패널은 숨긴다 */
-.is-stage :is(.flow-controls, .aim-dot) { display: none; }
+.is-stage :is(.flow-controls, .aim-dot, .studio-finder) { display: none; }

@@ -191,7 +191,7 @@
     "white": {"kind":"texture","usage":["sampled"],"format":"rgba8unorm","sizes":["1×1"],"count":1,"uploaded":4,"frameUpload":0}
   },
   "passes": [
-    {"label":"sky occlusion","kind":"render","when":"frame","passes":1,"calls":115,"writes":["panel shadow maps"]},
+    {"label":"panel shadow","kind":"render","when":"frame","passes":1,"calls":115,"writes":["panel shadow maps"]},
     {"label":"scene","kind":"render","when":"frame","passes":1,"calls":130,"writes":["scene msaa color","scene color","scene depth"]},
     {"label":"post.depthResolve","kind":"render","when":"frame","passes":1,"calls":1,"writes":["post depth"]},
     {"label":"ssao.gather","kind":"render","when":"frame","passes":1,"calls":1,"writes":["ssao occlusion"]},
