@@ -3,7 +3,7 @@
 //   start <feature|fix|docs/주제>  원래 폴더에서: 최신 main으로 워크트리·브랜치·node_modules 정션 만들기
 //   sync                          워크트리에서: 최신 main을 브랜치로 병합, 의존성 비교, 겹칠 파일 미리 알림
 //   check [--allow-local]         워크트리에서: sync → 바뀐 곳 테스트 → build → 리소스·기록 확인 → 통과 기록
-//   pr [--draft] [--test] [--no-wait]  워크트리에서: 로컬 검사 → push → main으로 PR → CI가 병합하면 정리 (pr.mjs, M28)
+//   pr [--draft] [--test] [--no-wait] [--no-share]  워크트리에서: 로컬 검사 → push → 웹 미리 보기 → main으로 PR → CI가 병합하면 정리 (pr.mjs, M28)
 //   preview [--release]           워크트리에서: 미리 보기 자리(하나, 포트 25180) 받기·기다리기·돌려주기
 //   overlay [대상 --arg … --env K=V --clear | 대상 --promote '<JSON>' | promote]   세션별 로컬 기록
 //   status                        작업·열린 PR·최근 배포·자리·남은 폴더
@@ -821,8 +821,11 @@ async function main(argv) {
     case 'check': return checkTask({ allowLocal: flag('--allow-local') });
     case 'pr': {
       const { prTask } = await import('./pr.mjs');
-      const result = await prTask({ draft: flag('--draft'), test: flag('--test'), wait: !flag('--no-wait') });
+      // 쓸 때 읽는다: share.mjs가 이 파일을 거꾸로 가져다 쓴다
+      const share = flag('--no-share') ? null : (await import('../dev/share.mjs')).share;
+      const result = await prTask({ draft: flag('--draft'), test: flag('--test'), wait: !flag('--no-wait'), share });
       console.log(`결과: ${result.status}${result.url ? ` ${result.url}` : ''}. ${result.message}`);
+      if (result.preview) console.log(`웹 미리 보기: ${result.preview}`);
       if (result.status === 'waiting') process.exitCode = EXIT_WAIT;
       else if (!['landed', 'opened'].includes(result.status)) process.exitCode = 1;
       return result;
@@ -837,7 +840,7 @@ async function main(argv) {
     case 'report': return reportTask();
     case 'drop': return dropTask({ branch: positional[0], force: flag('--force') });
     default:
-      fail(`명령: start <feature|fix|docs/주제> | sync | check [--allow-local] | pr [--draft] [--test] [--no-wait] | preview [--release] | overlay … | status | report | drop [브랜치] [--force]`);
+      fail(`명령: start <feature|fix|docs/주제> | sync | check [--allow-local] | pr [--draft] [--test] [--no-wait] [--no-share] | preview [--release] | overlay … | status | report | drop [브랜치] [--force]`);
   }
 }
 

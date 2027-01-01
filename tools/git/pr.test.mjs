@@ -157,6 +157,24 @@ describe('task:pr', { timeout: 60_000 }, () => {
     expect(existsSync(top)).toBe(true);
   });
 
+  it('웹 미리 보기 주소를 본문과 결과에 적고, 올리지 못해도 PR은 연다', async () => {
+    const top = startTask({ branch: 'feature/pond-share', cwd: mainRoot, log: quiet }).path;
+    commit(top, 'src/content/pond/share.ts', 's\n');
+    const { gh, calls } = fakeGh(() => {});
+    const url = 'https://r2.test/preview/feature-pond-share/';
+    expect(await run(top, gh, { draft: true, share: async () => ({ url }) })).toMatchObject({ status: 'opened', preview: url });
+    expect(JSON.stringify(calls)).toContain(url);
+
+    const other = startTask({ branch: 'feature/pond-share-b', cwd: mainRoot, log: quiet }).path;
+    commit(other, 'src/content/pond/share-b.ts', 's\n');
+    const failing = async () => {
+      throw new Error('R2 키 파일을 찾지 못했습니다');
+    };
+    const result = await run(other, fakeGh(() => {}).gh, { draft: true, share: failing });
+    expect(result.status).toBe('opened');
+    expect(result.preview).toBeUndefined();
+  });
+
   it('CI가 실패하면 check-failed로 돌려주고 워크트리를 둔다', async () => {
     const top = startTask({ branch: 'fix/pond-c', cwd: mainRoot, log: quiet }).path;
     commit(top, 'src/content/pond/c.ts', 'c\n');
