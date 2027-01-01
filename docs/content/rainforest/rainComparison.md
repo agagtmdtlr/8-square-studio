@@ -33,7 +33,7 @@
 
 ![우림 비 전후: 나무 머리](https://pub-07564ce795cf473887f32e5777e9ccee.r2.dev/3d3df54bc1d406a7d40c496679f8de2c3b9d66ba40e05f3cc48fa923834be315.jpg)
 
-물 건너에 우림을 한 겹 더했을 때 (PR_LINK). "전"은 [PR 429](https://github.com/agagtmdtlr/8-square-studio/pull/429)의 모습이다.
+물 건너에 우림을 한 겹 더했을 때 ([PR 430](https://github.com/agagtmdtlr/8-square-studio/pull/430)). "전"은 [PR 429](https://github.com/agagtmdtlr/8-square-studio/pull/429)의 모습이다.
 
 ![우림 전후: 물 건너 우림 한 겹](https://pub-07564ce795cf473887f32e5777e9ccee.r2.dev/641da5af0f37a2dbde554c38cd61023af143ac610e30099ef70e6bc99c446404.jpg)
 
