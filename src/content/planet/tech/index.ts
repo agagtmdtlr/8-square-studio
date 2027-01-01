@@ -10,6 +10,7 @@ import focusSoft from '../../../lib/shading/post/gpu/depthOfFieldSoft.ts?raw';
 import focusCommon from '../../../lib/shading/post/gpu/depthOfFieldSoftCommon.wgsl?raw';
 import voronoi from '../../../lib/shading/wgsl/voronoi.wgsl?raw';
 import focus from '../focus.ts?raw';
+import moon from '../moon.ts?raw';
 import forest from '../forest.ts?raw';
 import scene from '../graphics/gpu/planetGpuScene.ts?raw';
 import types from '../graphics/gpu/planetTypes.ts?raw';
@@ -27,6 +28,7 @@ const DOF = source('src/lib/shading/post/gpu/depthOfFieldSoft.ts', focusSoft);
 const DOF_COMMON = source('src/lib/shading/post/gpu/depthOfFieldSoftCommon.wgsl', focusCommon);
 const VORONOI = source('src/lib/shading/wgsl/voronoi.wgsl', voronoi);
 const FOCUS = source(`${DIR}/focus.ts`, focus);
+const MOON = source(`${DIR}/moon.ts`, moon);
 const FOREST = source(`${DIR}/forest.ts`, forest);
 const SCENE = source(`${DIR}/graphics/gpu/planetGpuScene.ts`, scene);
 const TYPES = source(`${DIR}/graphics/gpu/planetTypes.ts`, types);
@@ -87,6 +89,14 @@ export const planetTech: TechPage = {
       when: '한 번, 집을 지을 때',
       text: ['나무가 설 자리를 골라 행렬과 잎의 색을 Instance Buffer에 담습니다. 집을 지으면 둘레의 나무를 솎아 다시 올립니다.'],
       fills: ['forest-pine-crown instances', 'forest-pine-trunk instances', 'forest-roundTree-crown instances', 'forest-roundTree-trunk instances'],
+    },
+    {
+      title: '달에 분화구를 판다',
+      where: 'CPU → GPU',
+      when: '한 번, 씬을 열 때',
+      text: ['고르게 나눈 구의 정점을 분화구까지의 각으로 밀고 당깁니다. 바닥은 낮추고 테두리는 살짝 올리며, 낮은 곳의 정점 색을 어둡게 합니다. 행성과 달을 매단 실은 얇은 원기둥 하나를 늘여 함께 씁니다.'],
+      fills: ['icosahedron vertices', 'icosahedron indices'],
+      code: [{ source: MOON, from: 'for (const { at, reach } of CRATERS)', to: 'shade *= 1 - 0.36', note: '분화구의 바닥과 테두리입니다 (TypeScript).' }],
     },
     {
       title: '구름과 배를 움직인다',
@@ -289,7 +299,7 @@ export const planetTech: TechPage = {
     {
       id: 'focus',
       title: 'Depth of Field',
-      text: ['화면 가운데의 땅에 초점을 맞추고 가장자리와 뒤쪽을 흐립니다. 행성이 손에 쥘 만한 모형으로 보입니다.'],
+      text: ['화면 가운데의 땅에 초점을 맞추고 앞뒤로 벗어난 곳을 흐립니다. 행성이 손에 쥘 만한 모형으로 보입니다.'],
       before: shadow,
       after: final,
       why: [
@@ -302,7 +312,7 @@ export const planetTech: TechPage = {
             { tex: 'A', code: 'params.aperture', means: '조리개' },
             { tex: tex`E(\mathbf{u})`, code: 'edgeShare(uv)', means: '화면 가장자리에서 더하는 흐림' },
           ],
-          text: ['렌즈의 흐림은 거리의 역수의 차이에 비례합니다. 손바닥만 한 물건을 가까이서 볼 때만 앞뒤가 크게 흐려지므로, 눈은 이 흐림을 보고 작다고 느낍니다. 화면 가장자리는 거리와 상관없이 더 흐립니다. 렌즈를 기울여 풍경을 모형처럼 찍는 Tilt-Shift 사진의 모습입니다.'],
+          text: ['렌즈의 흐림은 거리의 역수의 차이에 비례합니다. 손바닥만 한 물건을 가까이서 볼 때만 앞뒤가 크게 흐려지므로, 눈은 이 흐림을 보고 작다고 느낍니다. 땅에 다가가면 화면 가장자리도 거리와 상관없이 더 흐립니다. 렌즈를 기울여 풍경을 모형처럼 찍는 Tilt-Shift 사진의 모습입니다. 행성이 다 보이는 거리에서는 쓰지 않습니다. 가장자리에 놓인 얇은 실이 굵은 띠로 번지기 때문입니다.'],
         },
         {
           title: '초점은 무엇을 따라가나',

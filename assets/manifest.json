@@ -37,6 +37,11 @@
       "bytes": 907936,
       "kind": "texture"
     },
+    "compare/planet-hanging": {
+      "file": "b769fdef35c75b96378a793e0bea6bfc8564f818f3064a38d2744edbd721f66e.jpg",
+      "bytes": 234558,
+      "kind": "texture"
+    },
     "compare/rainforest-edges": {
       "file": "ba1f1bb246a033b65e4672d9623715ff533956b5bfc2fa749f24b37beb064b1b.jpg",
       "bytes": 806624,
@@ -263,8 +268,8 @@
       "kind": "texture"
     },
     "preview/planet": {
-      "file": "479777157a818f433c0e6657d8b06b1e37b07513f37816312b97d66bdaeaa2be.jpg",
-      "bytes": 66461,
+      "file": "272a42da1d0e021ba6b34a5c6e13541c39d151124c3b7d5324b9713ad52e6037.jpg",
+      "bytes": 55179,
       "kind": "texture"
     },
     "preview/rainforest": {
@@ -868,13 +873,13 @@
       "kind": "texture"
     },
     "tech/planet/final": {
-      "file": "ef7cf2e172c046b817844e23ce8886950039b59690acbdb519503d9076f1692e.webp",
-      "bytes": 67400,
+      "file": "086c13932fcfaecf5c55797b6fdd9024f370661eff01fd4131bf9319b5a4f8a6.webp",
+      "bytes": 68596,
       "kind": "texture"
     },
     "tech/planet/grown": {
-      "file": "fb88d736933e7b76517c6d6a008534b90fa042d8f1065d87b3b7ee45dcebb653.webp",
-      "bytes": 66758,
+      "file": "d120acbdee8a3ead8ad77fd59adfdbe19adf7516a3c4105b793a9d5a699289e5.webp",
+      "bytes": 68216,
       "kind": "texture"
     },
     "tech/planet/land": {
@@ -903,13 +908,13 @@
       "kind": "texture"
     },
     "tech/planet/shadow": {
-      "file": "8ef37ac17e65b318772c58573a1f3cfb1e742bf89ba6bc3fd3b6c91e6f97358e.webp",
-      "bytes": 68310,
+      "file": "141faa60e8cda4fea8e3e729065484997c8a6c66517210a5d927cbbdbf7355c8.webp",
+      "bytes": 69944,
       "kind": "texture"
     },
     "tech/planet/shadow-view": {
-      "file": "80acba503d05f587a48af30eaf467a3823a2cd6181872f3e13a4722657a2a3b2.webp",
-      "bytes": 36772,
+      "file": "cd1fc1d996aa87eeac08fdd1a7657ccc4e023825f6bbd1e2d5924297569e1f4a.webp",
+      "bytes": 36138,
       "kind": "texture"
     },
     "tech/planet/shape": {

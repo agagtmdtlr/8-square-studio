@@ -157,6 +157,8 @@ export interface SoftFocus {
   readonly far: number;
   /** 디옵터 차이 1당 흐림 반지름 (화면 높이에 대한 몫) */
   readonly aperture: number;
+  /** 가장자리 흐림의 배율 */
+  readonly edge: number;
   readonly blurScale: number;
   readonly samples: number;
 }
@@ -174,7 +176,7 @@ export function recordSoftDepthOfField(ctx: ScreenPassContext, io: ScreenPassIO,
     focus: [1 / focus.far, 1 / focus.near],
     edge: [...edgeScale(ctx.size[0] / ctx.size[1]), values.edgeStart ?? 0, 1 / Math.max(1e-3, values.edgeWidth ?? 1)],
     aperture: focus.aperture,
-    edgeBlur: (values.edgeBlur ?? 0) * focus.blurScale,
+    edgeBlur: (values.edgeBlur ?? 0) * focus.edge * focus.blurScale,
     maxRadius,
   };
   const target = (label: string, size: readonly [number, number], format: GPUTextureFormat) => graph.createTexture({ label: `depthOfField ${label}`, format, size: { width: size[0], height: size[1] } });
