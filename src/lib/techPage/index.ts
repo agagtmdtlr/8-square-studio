@@ -5,7 +5,7 @@ import { bytesText, kindText, shapeText, sourceText, type GpuRecord } from './gp
 import { highlight } from './highlight';
 import { mathElement } from './math';
 import { PASSES, PREPARE, SOURCES, partId, tocOf, tocPanel } from './toc';
-import type { TechExcerpt, TechPage, TechPrepare, TechReference, TechResource, TechShot, TechStage, TechWhy } from './types';
+import type { TechExcerpt, TechLayout, TechPage, TechPrepare, TechReference, TechResource, TechShot, TechStage, TechTable, TechWhy } from './types';
 import './techPage.css';
 
 export { takeExcerpt } from './excerpt';
@@ -138,6 +138,34 @@ function resources(list: readonly TechResource[], gpu: GpuRecord): HTMLElement {
   return el('div', 'tp-resources', el('h3', undefined, '이 단계의 버퍼와 텍스처'), table('tp-symbols', ['이름표', '종류와 크기', '채우는 쪽', '셰이더', '담긴 것'], rows));
 }
 
+/** 버퍼 원소 하나의 바이트 배치: 한 줄이 16 B인 그림과 칸마다의 표 */
+function layout({ label, element, count, index, fields, text }: TechLayout): HTMLElement {
+  const stride = fields.reduce((sum, field) => sum + field.bytes, 0);
+  const map = el('div', 'tp-bytes');
+  map.setAttribute('aria-hidden', 'true');
+  let offset = 0;
+  const rows = fields.map(({ name, type, bytes, holds, pad }) => {
+    const cell = el('span', pad ? 'tp-pad' : undefined, name);
+    cell.style.gridColumn = `span ${bytes / 4}`;
+    map.append(cell);
+    const row = [String(offset), el('code', undefined, type), pad ? name : el('code', undefined, name), `${bytes} B`, holds];
+    offset += bytes;
+    return row;
+  });
+  return el(
+    'div',
+    'tp-layout',
+    el('h3', undefined, '버퍼의 구조: ', el('code', undefined, label)),
+    el('p', undefined, `${element} ${stride} B × ${count.toLocaleString('en-US')}개 = ${bytesText(stride * count)}`),
+    map,
+    table('tp-symbols', ['시작 (B)', '형', '이름', '크기', '담긴 것'], rows),
+    el('p', 'tp-index', '찾는 식: ', el('code', undefined, index)),
+    ...(text ?? []).map((t) => el('p', undefined, t)),
+  );
+}
+
+const sheet = ({ title, heads, rows, text }: TechTable): HTMLElement => el('div', 'tp-layout', el('h3', undefined, title), table('tp-symbols', heads, rows), ...(text ?? []).map((t) => el('p', undefined, t)));
+
 /** 준비 작업: CPU에서 만들어 GPU로 올리기까지 */
 function prepare(page: TechPage, options: TechPageOptions): HTMLElement {
   const step = ({ title, where, when, text, fills, code: excerpts }: TechPrepare, index: number) => {
@@ -196,7 +224,7 @@ function stageSection(page: TechPage, stage: TechStage, number: number, options:
   const text = el('div', 'tp-text', el('h2', undefined, el('span', 'tp-number', String(number)), stage.title), ...stage.text.map((t) => el('p', undefined, t)));
   if (stage.used?.length) text.append(el('h3', undefined, '참고한 자료'), el('ul', 'tp-refs', ...stage.used.map(reference)));
   if (stage.related?.length) text.append(el('h3', undefined, '관련 자료'), el('ul', 'tp-refs', ...stage.related.map(reference)));
-  const work = el('div', 'tp-work', new StageFigure(page.content, stage).root, ...stage.why.map((w, i) => why(w, partId(stage.id, i))), resources(stage.resources, page.gpu), ...stage.code.map((c) => code(c, options.repository)));
+  const work = el('div', 'tp-work', new StageFigure(page.content, stage).root, ...(stage.layouts ?? []).map(layout), ...(stage.tables ?? []).map(sheet), ...(stage.figure ? [stage.figure()] : []), ...stage.why.map((w, i) => why(w, partId(stage.id, i))), resources(stage.resources, page.gpu), ...stage.code.map((c) => code(c, options.repository)));
   const section = el('section', 'tp-stage', text, work);
   section.id = stage.id;
   return section;

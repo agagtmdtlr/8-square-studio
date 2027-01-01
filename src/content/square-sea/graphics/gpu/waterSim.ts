@@ -28,6 +28,7 @@ const PIPELINES = {
   settleLight: pipeline(CAUSTICS_WGSL, LIGHT_GROUP, 'settleLight'),
 };
 type Stage = keyof typeof PIPELINES;
+const INSIDE = ['particles', 'grid', 'counts'] as const;
 
 /** 이번 프레임에 물이 느끼는 것. 길이는 칸, 시간은 시뮬레이션 단위다 (`tank.ts`) */
 export interface WaterInput {
@@ -69,6 +70,10 @@ export class WaterSim implements RenderFeature {
   readonly field = new BufferRef('water field');
   /** 바닥에 모인 빛 */
   readonly floor = new BufferRef('water floor light');
+  /** 시뮬레이션 보기(`simView.ts`)가 읽는 안쪽 버퍼: 입자, 격자, 번지기 전의 밀도 칸 */
+  readonly particles = new BufferRef('water particles');
+  readonly grid = new BufferRef('water grid');
+  readonly counts = new BufferRef('water counts');
   readonly input: WaterInput = {
     force: [0, -0.2, 0], stirOrigin: [0, 0, 0], stirDirection: [0, 0, 1], stirVelocity: [0, 0, 0], stirHold: 0, stirRadius: 4,
     stiffness: 8, viscosity: 0.05, sun: [0, 1, 0], refraction: 1.333, smoothing: 1.6,
@@ -117,6 +122,7 @@ export class WaterSim implements RenderFeature {
     buffers.particles.write(state);
     this.provided.set(this.field, buffers.field);
     this.provided.set(this.floor, buffers.floor);
+    for (const name of INSIDE) this.provided.set(this[name], buffers[name]);
     const group = (layout: BindGroupLayoutDesc, list: readonly GpuBuffer[], label: string) =>
       gpu.device.createBindGroup({ label, layout: gpu.bindGroupLayouts.get(layout), entries: list.map((buffer, binding) => ({ binding, resource: { buffer: buffer.gpu } })) });
     const { uniforms, particles, grid, counts, first, second, field, light, floor } = buffers;
@@ -199,6 +205,7 @@ export class WaterSim implements RenderFeature {
   detach(): void {
     this.provided.delete(this.field);
     this.provided.delete(this.floor);
+    for (const name of INSIDE) this.provided.delete(this[name]);
     for (const buffer of Object.values(this.buffers ?? {})) (buffer as GpuBuffer).destroy();
     this.buffers = this.groups = this.gpu = null;
   }

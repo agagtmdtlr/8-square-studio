@@ -1232,6 +1232,41 @@
       "bytes": 37102,
       "kind": "texture"
     },
+    "tech/square-sea/sim-counts": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/square-sea/sim-density": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/square-sea/sim-mass": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/square-sea/sim-particles": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/square-sea/sim-pressure": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/square-sea/sim-spin": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
+    "tech/square-sea/sim-velocity": {
+      "draft": true,
+      "kind": "texture",
+      "ext": "webp"
+    },
     "tech/square-sea/surface": {
       "file": "6c21d878a7e0210bf8ea92f5a8c0ad2c53b1df349462d559f7a55604d1e62189.webp",
       "bytes": 35394,

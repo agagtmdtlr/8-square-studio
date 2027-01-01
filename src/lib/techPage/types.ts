@@ -55,6 +55,38 @@ export interface TechResource {
   readonly holds: string;
 }
 
+/** 버퍼 원소 하나 안의 칸. 16 B 줄을 넘지 않게 나눠 적는다 */
+export interface TechField {
+  readonly name: string;
+  /** WGSL 형 */
+  readonly type: string;
+  readonly bytes: number;
+  readonly holds: string;
+  /** 정렬 때문에 비는 자리 */
+  readonly pad?: boolean;
+}
+
+/** 버퍼의 바이트 배치: 원소 하나의 칸들과 원소를 찾는 식. 원소 크기 × 수는 `gpu`의 기록과 같아야 한다 (테스트가 확인한다) */
+export interface TechLayout {
+  /** `gpu.json`의 키 */
+  readonly label: string;
+  /** 원소 하나를 부르는 말 (입자 하나, 격자 칸 하나) */
+  readonly element: string;
+  readonly count: number;
+  /** 몇 번째 원소인지 구하는 식 (셰이더 글) */
+  readonly index: string;
+  readonly fields: readonly TechField[];
+  readonly text?: readonly string[];
+}
+
+/** 단계에 붙는 표 */
+export interface TechTable {
+  readonly title: string;
+  readonly heads: readonly string[];
+  readonly rows: readonly (readonly string[])[];
+  readonly text?: readonly string[];
+}
+
 /** CPU에서 GPU로 옮기기까지의 준비 작업 하나 */
 export interface TechPrepare {
   readonly title: string;
@@ -78,6 +110,11 @@ export interface TechStage {
   /** 이 단계가 만든 중간 값 */
   readonly buffers?: readonly TechShot[];
   readonly why: readonly TechWhy[];
+  /** 이 단계의 중심이 되는 버퍼의 바이트 배치 */
+  readonly layouts?: readonly TechLayout[];
+  readonly tables?: readonly TechTable[];
+  /** 만져 볼 수 있는 그림. 페이지를 그릴 때 한 번 부른다 */
+  readonly figure?: () => HTMLElement;
   readonly resources: readonly TechResource[];
   readonly code: readonly TechExcerpt[];
   /** 구현 때 참고한 기록이 있는 자료 */

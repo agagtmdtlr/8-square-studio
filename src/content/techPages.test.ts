@@ -38,6 +38,20 @@ describe.each(Object.entries(TECH_PAGES))('기술 페이지 %s', (id, open) => {
     expect(page.prepare.length).toBeGreaterThan(0);
   });
 
+  it('버퍼의 바이트 배치가 기록한 크기와 맞고 16 B 줄을 넘는 칸이 없다', async () => {
+    const page = await open();
+    for (const { label, count, fields } of page.stages.flatMap((s) => s.layouts ?? [])) {
+      const buffer = page.gpu.resources[label];
+      expect(buffer, label).toBeDefined();
+      expect(fields.reduce((sum, field) => sum + field.bytes, 0) * count, label).toBe(buffer.bytes! / buffer.count);
+      let offset = 0;
+      for (const { name, bytes } of fields) {
+        expect((offset % 16) + bytes, `${label}: ${name}`).toBeLessThanOrEqual(16);
+        offset += bytes;
+      }
+    }
+  });
+
   it('그림이 모두 있는 단계를 가리킨다', async () => {
     const page = await open();
     const names = await stageNames(id);
