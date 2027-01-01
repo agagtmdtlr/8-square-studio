@@ -1,8 +1,8 @@
 import { VORONOI_CHUNK } from '../../../../lib/shading/wgsl/voronoi';
-import { cylinderGeometry, icosahedronGeometry, mergeGeometries, sphereGeometry, type Geometry } from '../../../../lib/geometry';
+import { cylinderGeometry, icosahedronGeometry, mergeVertices, sphereGeometry, type Geometry } from '../../../../lib/geometry';
 import { surfaceAxes, surfaceDirection, surfaceLatLon } from '../../../../lib/editable';
 import { HeightData, SphereTerrainMesh, type SphereHeightField } from '../../../../lib/heightField';
-import type { Vec3 } from '../../../../lib/math/math';
+import { normalize, type Vec3 } from '../../../../lib/math/math';
 import { pickIndex, type PropKind } from '../../../../lib/props';
 import { PROP_LINEAR_COLORS, propParts, treeShapes } from '../../../../lib/props/shapes';
 import { ScenePicker } from '../../../../lib/editable/gpu/scenePicker';
@@ -13,7 +13,7 @@ import { BRUSH_MAP_SIZE, drawBrushStrokeMap } from '../../../../lib/shading/brus
 import { installShading, PBR_MATERIAL } from '../../../../lib/shading/wgsl';
 import { DataTexture } from '../../../../lib/texture';
 import { BoatFleet } from '../../boats';
-import { cloudBand, type Cloud } from '../../clouds';
+import { cloudBand, cloudSurface, type Cloud } from '../../clouds';
 import { underCord } from '../../cord';
 import { MAX_TREES, scatterForest, type Tree, type TreeKind } from '../../forest';
 import { PLANET_RADIUS } from '../../objects/terrain';
@@ -99,11 +99,17 @@ const accentColor = (kind: PropKind, id: string): Vec3 => {
 };
 const ACCENT_ROUGHNESS: Readonly<Record<PropKind, number>> = { house: 0.8, lighthouse: 0.8, pine: 0.8, roundTree: 0.8, rock: 0.9 };
 
-/** 구름 하나의 도형: 아래를 눌러 합친 뭉게들 */
+/** 구름 하나의 도형: 고르게 나눈 구를 뭉게들을 녹여 이은 매끈한 겉까지 민다 */
 function cloudGeometry(cloud: Cloud): Geometry {
-  return mergeGeometries(
-    cloud.puffs.map((puff) => icosahedronGeometry({ radius: puff.radius, detail: 1 }).scale(1, 0.72, 1).translate(puff.x, puff.y, puff.z).computeVertexNormals()),
-  );
+  const geometry = mergeVertices(icosahedronGeometry({ radius: 1, detail: 18 }).deleteAttribute('normal').deleteAttribute('uv'));
+  const position = geometry.attribute('position');
+  const normals = new Float32Array(position.count * 3);
+  for (let i = 0; i < position.count; i++) {
+    const { point, normal } = cloudSurface(cloud.puffs, normalize([position.get(i, 0), position.get(i, 1), position.get(i, 2)]));
+    position.setXYZ(i, ...point);
+    normals.set(normal, i * 3);
+  }
+  return geometry.setAttribute('normal', normals, 3).markChanged();
 }
 
 /**
