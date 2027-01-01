@@ -3,6 +3,7 @@ import { createRandom } from '../../../lib/math/random';
 import { KIND } from './courtyard';
 import { Heap, noise, ramp, type V3 } from './heap';
 import { BEDS, KEY, LAMP, TREES, WALL } from './layout';
+import { floorRise } from './pavement';
 import { soilHeight } from './soil';
 
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
@@ -354,8 +355,8 @@ export function pondPlants(seed = 7): Plants {
       }
     }
   }
-  // 바닥돌에도 몇 잎 떨어져 젖어 붙어 있다
-  for (let i = 0; i < 46; i++) fallen(random() < 0.5 ? -5.9 + spread(0.35) : spread(5), i % 3 ? 4.6 + random() * 2.2 : 4.6 + random(), () => 0.004);
+  // 바닥에도 몇 잎 떨어져, 솟은 돌에는 붙어 있고 웅덩이에는 떠 있다
+  for (let i = 0; i < 46; i++) fallen(random() < 0.5 ? -5.9 + spread(0.35) : spread(5), i % 3 ? 4.6 + random() * 2.2 : 4.6 + random(), (x, z) => Math.max(0.002, floorRise(x, z) + 0.01));
   for (const s of [-1, 1]) puff([s * 1.75, 0.82, 6.45], 0.42, 130, 0.24, hues[2], undefined, 0.5, 1);
   puff([LAMP[0] - 0.75, 0.3, LAMP[2] + 0.5], 0.36, 70, 0.24, hues[1], undefined, 0.08, 1);
 

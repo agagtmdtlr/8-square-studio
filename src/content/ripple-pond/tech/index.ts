@@ -72,7 +72,7 @@ export const ripplePondTech: TechPage = {
       where: 'CPU → GPU',
       when: '한 번',
       text: ['담은 4.5cm 간격의 그물을 밀어 회벽의 굴곡과 그 밑에 드러난 속돌을 만들고, 돌 테두리는 이가 빠진 덩이를 하나씩 놓은 것입니다. 나무는 가지 끝마다 잎 카드를 공 모양 속까지 흩뿌리고, 카드마다 머리 겉에서 얼마나 깊은지를 재어 하늘이 보이는 몫으로 적어 둡니다. 카드는 가운데가 골이 되게 접히고 끝이 뒤로 휩니다.', '그다음 안뜰을 16cm 칸으로 나눠 칸마다 잎의 빽빽함을 쌓고, 카드마다 해 쪽과 하늘 여러 쪽으로 걸으며 막힌 만큼 빛을 줄입니다. 그래서 Shadow Map 없이도 잎이 잎에 그늘을 드리웁니다.'],
-      fills: ['courtyard wall vertices', 'courtyard stone vertices', 'courtyard ground vertices', 'pond limbs vertices', 'pond leaves vertices'],
+      fills: ['courtyard wall vertices', 'courtyard stone vertices', 'courtyard ground vertices', 'courtyard puddle vertices', 'pond limbs vertices', 'pond leaves vertices'],
       code: [{ source: PLANTS, from: 'let depth = k;', to: 'const open = Math.min(', note: '머리 안쪽일수록 하늘이 덜 보이게 합니다 (TypeScript).' }, { source: PLANTS, from: 'const through = (at: V3, d: V3): number => {', to: 'return Math.exp(', note: '빛 쪽으로 걸으며 잎의 빽빽함을 더합니다 (TypeScript).' }],
     },
     {
@@ -302,17 +302,19 @@ export const ripplePondTech: TechPage = {
           ],
         },
         {
-          title: '젖은 바닥과 웅덩이도 같은 거울을 쓴다',
-          formula: [tex`D = 5 \, (B(\mathbf{p}) - B_0) \, W - 0.45 \, (H(\mathbf{p}) - 0.5)`, tex`\text{water} = \text{smoothstep}(0, \, 0.1, \, D)`],
+          title: '웅덩이의 물과 바닥돌은 따로 된 두 면이다',
+          formula: [tex`D = -\left( B(\mathbf{p}) + (H(\mathbf{p}) - 0.5) \, R \right)`, tex`\mathbf{q} = \mathbf{p} + D \, \mathbf{l}`],
           symbols: [
-            { tex: 'D', code: 'deep', means: '고인 물의 깊이. 0보다 크면 돌이 잠긴다' },
-            { tex: 'B', code: 'basin', means: '바닥의 넓은 기복 (fBm). 여기서는 클수록 낮은 곳이다' },
-            { tex: 'H', code: 'scan.height', means: '스캔한 바닥돌의 높이. 이음매가 가장 낮다' },
-            { tex: 'W', code: 'wet', means: '젖은 정도. 처마 밑은 작다' },
+            { tex: 'D', code: 'deep', means: '그 자리의 물의 깊이. 0보다 작으면 돌이 물 위로 솟아 물을 그리지 않는다' },
+            { tex: 'B', code: 'broad', means: '바닥의 넓은 기복. 모형의 높이와 같은 값이다' },
+            { tex: 'H', code: 'textureSampleGrad', means: '스캔한 바닥돌의 높이. 이음매가 가장 낮다' },
+            { tex: 'R', code: 'STONE_RISE', means: '돌의 높이 차. 4.6 cm다' },
+            { tex: tex`\mathbf{l}`, code: 'lean', means: '물에서 꺾인 시선이 1 m 내려가는 동안 옆으로 가는 거리' },
           ],
           text: [
-            '바닥을 물과 같은 높이에 두었기 때문에, 못을 위해 뒤집어 그린 안뜰이 바닥에도 그대로 들어맞는 거울상입니다. 바닥의 셰이더는 같은 그림을 웅덩이에서는 또렷하게, 젖은 돌에서는 흐린 Mip으로 읽습니다.',
-            '물은 넓게 꺼진 곳에 고이되 이음매부터 차오르고 돌의 솟은 데는 남습니다. 웅덩이의 물결도 못과 같은 버퍼에서 와서, 빗줄기가 닿은 바로 그 자리에서 퍼집니다.',
+            '바닥돌은 3.5 cm 간격의 그물을 스캔한 높이만큼 밀어 올린 모형이고, 물은 그 위에 놓은 평평한 판입니다. 돌이 판보다 높은 자리에서는 물을 버리므로, 돌의 생김새가 그대로 물가가 됩니다.',
+            '물의 셰이더는 수면에서 꺾인 시선이 바닥돌에 닿는 자리를 두 번 고쳐 찾고, 그 돌의 색을 물을 지난 길이만큼 흐리게 합니다. 그래서 물결이 일면 비친 것과 물속의 돌이 서로 다르게 흔들립니다.',
+            '물의 판이 못의 물과 같은 높이라, 못을 위해 뒤집어 그린 안뜰이 웅덩이에도 그대로 들어맞는 거울상입니다. 물결도 못과 같은 버퍼에서 와서, 빗줄기가 닿은 바로 그 자리에서 퍼집니다.',
           ],
         },
         {
@@ -334,7 +336,7 @@ export const ripplePondTech: TechPage = {
         { source: POND, fn: 'rwAbove', note: 'Fragment Shader: 튕긴 시선이 닿을 화면 자리를 읽습니다.' },
         { source: POND, from: 'let refl = reflect(', to: 'let above =', note: '물결의 Normal로 시선을 튕깁니다.' },
         { source: COURTYARD, from: 'let slide = -vec2f(', to: 'uv += slide * depth;', note: 'Fragment Shader: 시선이 스캔한 높이와 만나는 자리를 찾습니다.' },
-        { source: GROUND, from: 'let basin = fbm3(', to: 'let film = wet', note: 'Fragment Shader: 바닥의 어디에 물이 고이는지 정합니다.' },
+        { source: GROUND, from: 'let down = refract(', to: 'let bed = vec3f(', note: 'Fragment Shader: 수면에서 꺾인 시선이 물속 바닥돌에 닿는 자리를 찾습니다.' },
       ],
     },
     {

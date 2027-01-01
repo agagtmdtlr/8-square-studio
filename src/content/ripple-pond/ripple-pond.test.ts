@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { POND_MATERIAL } from './graphics/gpu/pondMaterial';
 import { MAX_RAIN, NEARBY_COLUMNS, NEARBY_ROWS } from './graphics/gpu/rainSplashes';
-import { courtyardGeometry, groundGeometry } from './objects/courtyard';
+import { courtyardGeometry } from './objects/courtyard';
 import { BED, BEDS, CAMERA_BOX, CURB, insideCourtyard, POOL, TREES, WALL, YARD_SHARE } from './objects/layout';
+import { floorRise, groundGeometry, puddleGeometry } from './objects/pavement';
 import { pondPlants } from './objects/plants';
 import { soilGeometry, soilHeight } from './objects/soil';
 import { pondMix, rainLoop } from './sound/pondSound';
@@ -45,12 +46,27 @@ describe('빗방울 못', () => {
     for (const tree of TREES) expect(tree.x > POOL.minX - CURB.width && tree.x < POOL.maxX + CURB.width && tree.z > POOL.minZ - CURB.width && tree.z < POOL.maxZ + CURB.width).toBe(false);
   });
 
-  it('바닥은 물과 같은 높이라 뒤집어 그린 안뜰이 그대로 거울상이 되고, 못 위로 들어오지 않는다', () => {
-    const at = groundGeometry().attribute('position').array;
-    for (let i = 0; i < at.length; i += 3) {
-      expect(Math.abs(at[i + 1])).toBeLessThan(1e-6);
-      expect(at[i] > POOL.minX && at[i] < POOL.maxX && at[i + 2] > POOL.minZ && at[i + 2] < POOL.maxZ).toBe(false);
+  it('웅덩이의 물은 못과 같은 높이의 판이고, 바닥돌은 그 위아래로 굴곡지며, 둘 다 못 위로 들어오지 않는다', () => {
+    const inPond = (at: ArrayLike<number>) => {
+      let count = 0;
+      for (let i = 0; i < at.length; i += 3) if (at[i] > POOL.minX && at[i] < POOL.maxX && at[i + 2] > POOL.minZ && at[i + 2] < POOL.maxZ) count++;
+      return count;
+    };
+    const water = puddleGeometry().attribute('position').array;
+    const floor = groundGeometry().attribute('position').array;
+    expect(inPond(water) + inPond(floor)).toBe(0);
+    let under = 0;
+    let highest = -Infinity;
+    for (let i = 0; i < floor.length; i += 3) {
+      if (floor[i + 1] < 0) under++;
+      highest = Math.max(highest, floor[i + 1]);
     }
+    // 물에 잠긴 데와 마른 데가 고루 있고, 솟은 돌도 못의 테두리보다 낮다
+    expect(under / (floor.length / 3)).toBeGreaterThan(0.25);
+    expect(under / (floor.length / 3)).toBeLessThan(0.75);
+    expect(highest + 0.02).toBeLessThan(CURB.height);
+    for (let i = 1; i < water.length; i += 3) if (water[i] !== 0) throw new Error(`물이 y = 0이 아니다: ${water[i]}`);
+    expect(floorRise(0, 6.6)).toBeGreaterThan(0);
   });
 
   it('빗줄기를 가장 많이 두어도 안뜰 전체의 몫이 물결 칸에 든다', () => {

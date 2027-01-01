@@ -1,4 +1,4 @@
-import { boxGeometry, cylinderGeometry, mergeGeometries, planeGeometry, type Geometry } from '../../../lib/geometry';
+import { boxGeometry, cylinderGeometry, mergeGeometries, type Geometry } from '../../../lib/geometry';
 import { BED, BEDS, CURB, LAMP, POOL, WALL } from './layout';
 import { Heap, lathe, noise } from './heap';
 import { block, course, wallFaces } from './masonry';
@@ -22,22 +22,6 @@ function paint(geometry: Geometry, kind: number, color: Color): Geometry {
   geometry.deleteAttribute('uv');
   geometry.clearGroups();
   return geometry.setAttribute('color', data, 4);
-}
-
-/** 못 둘레의 바닥 (y = 0, 물 높이와 같다): 돌 테두리와 담 사이의 네모 넷. 비친 안뜰이 그 밑에 보이게 따로 그린다 (`groundMaterial.ts`) */
-export function groundGeometry(): Geometry {
-  // 돌 테두리의 이가 빠진 자리로 밑이 비지 않게 그 밑까지 깐다
-  const under = CURB.width - 0.12;
-  const outer = { minX: POOL.minX - under, maxX: POOL.maxX + under, minZ: POOL.minZ - under, maxZ: POOL.maxZ + under };
-  const quad = (x0: number, x1: number, z0: number, z1: number) => planeGeometry({ width: x1 - x0, height: z1 - z0 }).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
-  const merged = mergeGeometries([
-    quad(WALL.minX, WALL.maxX, WALL.minZ, outer.minZ),
-    quad(WALL.minX, WALL.maxX, outer.maxZ, WALL.maxZ),
-    quad(WALL.minX, outer.minX, outer.minZ, outer.maxZ),
-    quad(outer.maxX, WALL.maxX, outer.minZ, outer.maxZ),
-  ]);
-  merged.label = 'courtyard ground';
-  return merged;
 }
 
 /** 못 둘레의 붙박이를 재질별 지오메트리로: 담·갓돌, 돌 테두리, 화단, 나무 문, 석등, 긴 의자, 화분 */

@@ -3,12 +3,14 @@
     "bone matrices": {"kind":"buffer","usage":["storage"],"bytes":256,"count":1,"uploaded":0,"frameUpload":0},
     "courtyard bark color": {"kind":"texture","usage":["sampled","target"],"format":"rgba8unorm-srgb","sizes":["1024×1024"],"mips":11,"count":1,"uploaded":5592404,"frameUpload":0},
     "courtyard bark surface": {"kind":"texture","usage":["sampled","target"],"format":"rgba8unorm","sizes":["1024×1024"],"mips":11,"count":1,"uploaded":5592404,"frameUpload":0},
-    "courtyard ground indices": {"kind":"buffer","usage":["index"],"bytes":48,"count":1,"uploaded":48,"frameUpload":0},
-    "courtyard ground vertices": {"kind":"buffer","usage":["vertex"],"bytes":192,"count":1,"uploaded":192,"frameUpload":0},
+    "courtyard ground indices": {"kind":"buffer","usage":["index"],"bytes":1749200,"count":1,"uploaded":1749192,"frameUpload":0},
+    "courtyard ground vertices": {"kind":"buffer","usage":["vertex"],"bytes":1831328,"count":1,"uploaded":1831320,"frameUpload":0},
     "courtyard leaves color": {"kind":"texture","usage":["sampled","target"],"format":"rgba8unorm-srgb","sizes":["1024×1024"],"mips":11,"count":1,"uploaded":5592404,"frameUpload":0},
     "courtyard leaves surface": {"kind":"texture","usage":["sampled","target"],"format":"rgba8unorm","sizes":["1024×1024"],"mips":11,"count":1,"uploaded":5592404,"frameUpload":0},
     "courtyard paving color": {"kind":"texture","usage":["sampled","target"],"format":"rgba8unorm-srgb","sizes":["1024×1024"],"mips":11,"count":1,"uploaded":5592404,"frameUpload":0},
     "courtyard paving surface": {"kind":"texture","usage":["sampled","target"],"format":"rgba8unorm","sizes":["1024×1024"],"mips":11,"count":1,"uploaded":5592404,"frameUpload":0},
+    "courtyard puddle indices": {"kind":"buffer","usage":["index"],"bytes":108496,"count":1,"uploaded":108492,"frameUpload":0},
+    "courtyard puddle vertices": {"kind":"buffer","usage":["vertex"],"bytes":204768,"count":1,"uploaded":204760,"frameUpload":0},
     "courtyard soil color": {"kind":"texture","usage":["sampled","target"],"format":"rgba8unorm-srgb","sizes":["1024×1024"],"mips":11,"count":1,"uploaded":5592404,"frameUpload":0},
     "courtyard soil indices": {"kind":"buffer","usage":["index"],"bytes":3028032,"count":1,"uploaded":3028032,"frameUpload":0},
     "courtyard soil surface": {"kind":"texture","usage":["sampled","target"],"format":"rgba8unorm","sizes":["1024×1024"],"mips":11,"count":1,"uploaded":5592404,"frameUpload":0},
@@ -30,6 +32,7 @@
     "field particles surface": {"kind":"buffer","usage":["storage"],"bytes":2016,"count":1,"uploaded":0,"frameUpload":0},
     "frame uniforms": {"kind":"buffer","usage":["uniform"],"bytes":544,"count":1,"uploaded":544,"frameUpload":4},
     "material courtyard ground": {"kind":"buffer","usage":["uniform"],"bytes":112,"count":1,"uploaded":112,"frameUpload":4},
+    "material courtyard puddle": {"kind":"buffer","usage":["uniform"],"bytes":112,"count":1,"uploaded":112,"frameUpload":4},
     "material courtyard soil": {"kind":"buffer","usage":["uniform"],"bytes":96,"count":1,"uploaded":96,"frameUpload":4},
     "material courtyard soil mirror": {"kind":"buffer","usage":["uniform"],"bytes":96,"count":1,"uploaded":96,"frameUpload":4},
     "material courtyard stone": {"kind":"buffer","usage":["uniform"],"bytes":96,"count":1,"uploaded":96,"frameUpload":4},
@@ -48,7 +51,7 @@
     "no backdrop": {"kind":"texture","usage":["sampled"],"format":"rgba8unorm","sizes":["1×1"],"count":1,"uploaded":4,"frameUpload":0},
     "no shadow": {"kind":"texture","usage":["sampled","target"],"format":"depth32float","sizes":["1×1"],"count":1,"uploaded":0,"frameUpload":0},
     "no sky occlusion": {"kind":"texture","usage":["sampled","target"],"format":"depth32float","sizes":["1×1"],"count":1,"uploaded":0,"frameUpload":0},
-    "object uniforms": {"kind":"buffer","usage":["uniform"],"bytes":16384,"count":1,"uploaded":16384,"frameUpload":4096},
+    "object uniforms": {"kind":"buffer","usage":["uniform"],"bytes":16384,"count":1,"uploaded":16384,"frameUpload":4352},
     "panel shadow uniforms (none)": {"kind":"buffer","usage":["uniform"],"bytes":336,"count":1,"uploaded":336,"frameUpload":0},
     "pass uniforms (no shadow)": {"kind":"buffer","usage":["uniform"],"bytes":80,"count":1,"uploaded":80,"frameUpload":0},
     "pond leaves indices": {"kind":"buffer","usage":["index"],"bytes":11061216,"count":1,"uploaded":11061216,"frameUpload":0},
@@ -81,6 +84,6 @@
     {"label":"particles","kind":"compute","when":"frame","passes":1,"calls":1,"writes":["field particles state","field particles surface"]},
     {"label":"scene (before backdrop)","kind":"render","when":"frame","passes":1,"calls":13,"writes":["scene msaa color","scene backdrop","scene depth"]},
     {"label":"post.mip *","kind":"render","when":"frame","passes":10,"calls":10,"writes":["scene backdrop"]},
-    {"label":"scene","kind":"render","when":"frame","passes":1,"calls":3,"writes":["scene msaa color","(캔버스)","scene depth"]}
+    {"label":"scene","kind":"render","when":"frame","passes":1,"calls":4,"writes":["scene msaa color","(캔버스)","scene depth"]}
   ]
 }

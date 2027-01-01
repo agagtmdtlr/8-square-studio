@@ -4,12 +4,13 @@ import { ShadowFeature, SkyOcclusionFeature, type RenderContext } from '../../..
 import { Material, Mesh, Scene, SceneLights } from '../../../../lib/scene';
 import { installShading } from '../../../../lib/shading/wgsl';
 import { VectorField } from '../../../../lib/vectorField';
-import { courtyardGeometry, groundGeometry } from '../../objects/courtyard';
+import { courtyardGeometry } from '../../objects/courtyard';
 import { KEY, POOL, WALL, YARD_SHARE } from '../../objects/layout';
+import { groundGeometry, puddleGeometry } from '../../objects/pavement';
 import { pondPlants } from '../../objects/plants';
 import { TUNED } from '../../tuning';
 import { COURTYARD_MATERIALS, LEAF_MATERIAL, SKY_MATERIAL, SOLID_MATERIAL } from './courtyardMaterial';
-import { GROUND_MATERIAL } from './groundMaterial';
+import { GROUND_MATERIAL, PUDDLE_MATERIAL } from './groundMaterial';
 import { POND_MATERIAL } from './pondMaterial';
 import { MAX_RAIN, RainSplashes } from './rainSplashes';
 import { loadSkins, SKINS, type SkinName } from './skins';
@@ -33,7 +34,7 @@ const SKY_DIRECTIONS = Array.from({ length: 9 }, (_, i): [number, number, number
 const TINT: Readonly<Record<SkinName, readonly [number, number, number]>> = { wall: [1, 1, 1], paving: [1.25, 1.6, 2.2], stone: [0.75, 0.82, 0.85], soil: [1, 1, 1], wood: [1.9, 1.75, 1.6], bark: [1, 1, 1] };
 const BUMP: Readonly<Record<SkinName, number>> = { wall: 2.1, paving: 2.2, stone: 1.7, soil: 1.8, wood: 1.9, bark: 1.8 };
 /** 그림의 높이만큼 실제로 파이는 깊이 (m) */
-const RELIEF: Readonly<Record<SkinName, number>> = { wall: 0.035, paving: 0.05, stone: 0.02, soil: 0.03, wood: 0.02, bark: 0.04 };
+const RELIEF: Readonly<Record<SkinName, number>> = { wall: 0.035, paving: 0.016, stone: 0.02, soil: 0.03, wood: 0.02, bark: 0.04 };
 
 /**
  * 못의 장면: 물 판, 둘레의 안뜰(담·화단·나무·하늘), 빗줄기 파티클. 안뜰은 한 번 더 뒤집어 물 밑에 그리고 물 재질이 그 그림을 읽는다.
@@ -48,6 +49,7 @@ export class PondGpuScene {
   readonly loaded: Promise<void>;
   private readonly water: Material;
   private readonly ground: Material;
+  private readonly puddle: Material;
   private readonly courtyard: Material[] = [];
   private readonly foliage: Material[] = [];
   private readonly worn: { material: Material; skin: SkinName }[] = [];
@@ -74,6 +76,7 @@ export class PondGpuScene {
 
     for (const type of COURTYARD_MATERIALS) render.materials.register(type);
     render.materials.register(GROUND_MATERIAL);
+    render.materials.register(PUDDLE_MATERIAL);
     const { skins, leaves, loaded } = loadSkins();
     // 잎 사진이 와야 그림자에 잎 모양 구멍이 난다
     this.loaded = loaded.then(() => {
@@ -108,12 +111,19 @@ export class PondGpuScene {
     add('sky', sphereGeometry({ radius: 1, widthSegments: 32, heightSegments: 16 }), SKY_MATERIAL, 0);
 
     // 바닥돌은 못처럼 비친 안뜰을 읽어 웅덩이에 비춘다
-    this.ground = wear(new Material(GROUND_MATERIAL.name, {}, 'courtyard ground').setBuffer('splashes', null), 'paving');
+    this.ground = wear(new Material(GROUND_MATERIAL.name, {}, 'courtyard ground'), 'paving');
+    this.puddle = wear(new Material(PUDDLE_MATERIAL.name, {}, 'courtyard puddle').setBuffer('splashes', null), 'paving');
     const ground = new Mesh(groundGeometry(), this.ground, 'courtyard ground');
+    const puddle = new Mesh(puddleGeometry(), this.puddle, 'courtyard puddle');
+    // 물부터 그려, 잠긴 바닥돌은 칠하지 않는다
+    puddle.renderOrder = -2;
     ground.renderOrder = -1;
-    ground.receiveShadow = true;
-    this.courtyard.push(this.ground);
-    this.scene.add(ground);
+    for (const mesh of [ground, puddle]) {
+      mesh.frustumCulled = false;
+      mesh.receiveShadow = true;
+      this.scene.add(mesh);
+    }
+    this.courtyard.push(this.ground, this.puddle);
 
     const field = new VectorField({ size: [2, 2, 2], min: [...RAIN_BOX.min], max: [...RAIN_BOX.max] }).fill(() => [0, -1, 0]);
     this.particles = new FieldParticles(render.buffers, {
@@ -126,7 +136,7 @@ export class PondGpuScene {
     // 물결을 모으는 기능이 파티클 걸음보다 먼저 돈다
     render.enable(this.splashes);
     render.enable(this.particles);
-    for (const material of [this.water, this.ground]) material.setBuffer('splashes', this.splashes.nearby);
+    for (const material of [this.water, this.puddle]) material.setBuffer('splashes', this.splashes.nearby);
     this.streaks = streakMesh(this.particles, 'rain streaks');
     this.scene.add(this.streaks);
     render.addScene(this.scene);
@@ -169,6 +179,7 @@ export class PondGpuScene {
     }
     for (const { material, skin } of this.worn) material.set('tint', skin === 'wall' ? scenery.wall : TINT[skin]).set('bump', BUMP[skin] * scenery.bump).set('relief', RELIEF[skin] * scenery.bump);
     for (const material of this.foliage) material.set('leafBump', scenery.leafBump);
-    this.ground.set('bump', BUMP.paving * scenery.bump).set('relief', RELIEF.paving * scenery.bump).set('tint', TINT.paving).set('reach', rain.reach).set('chop', rain.chop).set('puddles', scenery.puddles);
+    for (const material of [this.ground, this.puddle]) material.set('bump', BUMP.paving * scenery.bump).set('relief', RELIEF.paving * scenery.bump).set('tint', TINT.paving).set('puddles', scenery.puddles);
+    this.puddle.set('reach', rain.reach).set('chop', rain.chop);
   }
 }
