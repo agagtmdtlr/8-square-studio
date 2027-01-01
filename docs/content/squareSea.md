@@ -1,0 +1,63 @@
+# 네모난 바다 (`?content=square-sea`)
+
+<!-- 색인: 네모난 바다 씬 | `content/square-sea/`, `?content=square-sea`, 출렁이는 3D 물, 유체 시뮬레이션, MLS-MPM, 수조, 굴절, 코스틱 -->
+
+유리 수조에 담긴 물이 출렁인다. 입자 약 16만 개를 GPU에서 굴리고, 그 밀도를 시선으로 따라가며 굴절·반사·바닥 빛무늬를 그린다.
+
+- **기준:** main `9bd5d084` 위 (2027-01-01 사용자 요청: "fluid simulation 새 씬", "출렁이는 3d 물")
+- **규칙:** [rules.md](../rules.md)의 "컨셉", "구조"
+
+## 놀이
+
+- **물 위로 끌기:** 시선을 막대 삼아 물을 젓는다. 수조 밖을 끌면 돌려 본다.
+- **화살표(또는 WASD):** 수조를 기울인다. 놓으면 돌아온다.
+- **Space:** 수조를 옆으로 홱 민다. 누를 때마다 반대쪽으로 간다.
+- **오른쪽 끌기, 바퀴:** 돌려 보기, 다가가기.
+- 가만히 두어도 아주 조금씩 기울며 출렁인다. 시작 화면 뒤에서도 움직이고, 일시 정지하면 멈춘다. 처음에는 왼쪽에 세운 물기둥이 무너지며 첫 물결을 만든다.
+
+## 시뮬레이션
+
+MLS-MPM(입자가 물을 나르고 격자가 힘을 푼다). 단위는 칸과 시간 단위(1초에 30)이고 한 걸음은 0.2다. 60FPS에서 프레임마다 두세 걸음을 돈다.
+
+| 컴퓨트 패스 | 하는 일 |
+|---|---|
+| `water steps` | 걸음마다: 격자 비우기 → 질량·운동량 뿌리기 → 압력·끈끈함 뿌리기 → 힘·막대·벽 → 입자로 되읽기 |
+| `water surface` | 입자를 두 배 고운 칸에 담고 세 축으로 번져 매끈한 밀도를 만든다 |
+| `water light` | 해에서 쏜 빛줄기를 수면에서 꺾어 바닥에 떨어뜨리고 모인 빛을 센다 |
+
+여러 입자가 한 칸에 더하므로 격자는 고정 소수점 원자 정수다.
+
+## 그리기
+
+화면 전체 판 하나(`seaMaterial.ts`)가 픽셀마다 시선을 수조 좌표로 옮겨 밀도 0.5인 수면을 찾는다. 만날 때마다 꺾고, 물속에서 얕게 만나면 모두 되비치며(최대 6번), 지난 물의 두께만큼 붉은빛을 삼킨다. 타일·유리·배경은 식이라 리소스가 없다.
+
+## 고칠 곳
+
+| 바꿀 것 | 자리 (`src/content/square-sea/`) |
+|---|---|
+| 수조 크기, 물의 양, 걸음 | `tank.ts` (`TANK_CELLS`, `START_COLUMN`, `REST_DENSITY`, `STEP_TIME`) |
+| 기울기·밀기·젓기의 힘 | `tank.ts` (`Tank`) |
+| 물빛, 배경, 저절로 기우는 정도, 끈끈함, 수면 매끈함 | `tuning.ts`·`tuning.json` |
+| 시뮬레이션·수면·빛무늬 셰이더 | `graphics/gpu/waterSim.wgsl.ts` (버퍼와 차례는 `waterSim.ts`) |
+| 물·타일·유리·배경 그리기 | `graphics/gpu/seaMaterial.ts` |
+| 키와 마우스 | `index.ts`, `pointer.ts` |
+
+## 함정
+
+- **벽에서 한 칸 안쪽 격자점까지 벽으로 막는다.** 벽 밖 점만 막으면 벽 곁 입자의 압력이 어긋나 물이 스스로 끓는다 (기울이지 않아도 물보라가 그치지 않았다).
+- 압력에 쓰는 밀도는 잰 값을 그대로 쓰지 않고, 속도의 퍼짐으로 이어 온 값에 10%씩 섞는다 (`RELAX`). 1로 두면 알갱이 무늬가 힘이 된다.
+- `motion.stiffness`를 크게 하면 소리 빠르기가 한 걸음에 칸 하나를 넘어 터진다. 올리려면 `STEP_TIME`을 줄인다.
+- `motion.rockSeconds`가 물이 혼자 오가는 주기(약 2.8초)에 가까우면 물결이 계속 커져 부서진다.
+- 입자를 늘리면 걸음의 시간이 거의 그대로 늘어난다.
+
+## 잰 값
+
+RTX 2060 SUPER, 1920 × 1080 (2027-01-01, 입자 158,760개): 60FPS, GPU 6.5~8.7ms (`water steps` 4.6~5.9, 그리기 1.3~2.2, `water surface` 0.4~0.5, `water light` 0.2).
+
+## 참고한 자료
+
+- Hu 외, [A Moving Least Squares Material Point Method…](https://yuanming.taichi.graphics/publication/2018-mlsmpm/) (SIGGRAPH 2018): 힘을 뿌리는 식
+- Jiang 외, [The Affine Particle-In-Cell Method](https://www.math.ucla.edu/~cffjiang/research/apic/paper.pdf) (SIGGRAPH 2015): 입자와 격자 사이를 오가는 식
+- nialltl, [notes and examples for the material point method](https://nialltl.neocities.org/articles/mpm_guide): 물의 압력·끈끈함을 MLS-MPM에 넣는 법
+- matsuoka-601, [WebGPU Fluid Simulations](https://tympanus.net/codrops/2025/02/26/webgpu-fluid-simulations-high-performance-real-time-rendering/): WebGPU에서 고정 소수점 원자 더하기로 뿌리기
+- Evan Wallace, [Rendering Realtime Caustics in WebGL](https://medium.com/@evanwallace/rendering-realtime-caustics-in-webgl-2a99a29a0b2c): 수면에서 꺾인 빛으로 바닥 무늬 만들기 (여기서는 메시 대신 빛줄기를 센다)

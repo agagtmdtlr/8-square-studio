@@ -46,6 +46,7 @@ const BUILT_IN_LOADERS: Readonly<Record<string, ContentLoader>> = {
   'ripple-pond': () => import('./ripple-pond').then((m) => m.ripplePondContent),
   rainforest: () => import('./rainforest').then((m) => m.rainforestContent),
   'tropical-shore': () => import('./tropical-shore').then((m) => m.tropicalShoreContent),
+  'square-sea': () => import('./square-sea').then((m) => m.squareSeaContent),
 };
 
 /** 코드로 만든 콘텐츠의 id (편집기는 새 씬에 이 id를 쓰지 않는다) */
