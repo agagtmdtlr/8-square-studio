@@ -183,7 +183,7 @@ export class PondGpuScene {
     const count = rainCount();
     this.splashes.reach = rain.reach;
     this.splashes.drips = rain.eaves;
-    this.drips.set('clock', this.clock).set('amount', rain.eaves).set('brightness', rain.streakBrightness).set('tint', rain.streakColor).set('haze', weather.haze);
+    this.drips.set('clock', this.clock).set('amount', rain.eaves).set('brightness', rain.streakBrightness).set('tint', rain.streakColor);
     this.particles.count = this.streaks.instanceCount = count;
     this.particles.motion = { speed: rain.fallSpeed, response: 0.05, life: [1000, 1000], spawn: RAIN_SPREAD };
     for (const name of ['slow', 'mid', 'fast'] as const) this.streaks.material.set(name, rain.streakColor);

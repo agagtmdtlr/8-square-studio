@@ -18,7 +18,7 @@ export const POND_TUNING = defineTuning(
       params: {
         count: { type: 'int', default: 76, min: 4, max: 140, label: '못 위의 빗줄기 수', help: '안뜰의 나머지에도 같은 촘촘함으로 내린다. 많을수록 물결이 자주 생긴다 (물결이 남는 시간은 1.8~2.4초)' },
         fallSpeed: { type: 'number', default: 8, min: 2, max: 20, step: 0.1, label: '떨어지는 빠르기(m/s)' },
-        eaves: { type: 'number', default: 1, min: 0, max: 2, step: 0.01, label: '처마의 낙숫물', help: '대문과 기와집, 석등의 처마 끝에서 떨어지는 물의 양. 크면 물줄기가 길게 이어진다' },
+        eaves: { type: 'number', default: 1, min: 0, max: 2, step: 0.01, label: '처마의 낙숫물', help: '대문과 석등의 처마 끝에서 떨어지는 물의 양. 크면 물줄기가 길게 이어진다' },
         streakColor: { type: 'color', default: [0.9, 0.95, 1], space: 'linear', label: '빗줄기 색' },
         streakBrightness: { type: 'number', default: 1.6, min: 0, max: 4, step: 0.05, label: '빗줄기 밝기' },
         reach: { type: 'number', default: 1.0, min: 0.3, max: 3, step: 0.05, label: '물결이 퍼지는 거리', help: '가장 큰 물방울이 퍼지는 거리(m)' },

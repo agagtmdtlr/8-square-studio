@@ -1,7 +1,6 @@
 import { Geometry } from '../../../lib/geometry';
 import { pick } from './heap';
 import { LAMP, WALL } from './layout';
-import { houseEaves } from './outland';
 
 /** 처마 끝에서 떨어지는 낙숫물의 자리와 띠 (docs/content/ripplePond.md "낙숫물"). GPU와 DOM에 의존하지 않는다 */
 export interface Spout {
@@ -29,7 +28,7 @@ const spout = (x: number, y: number, z: number, out: readonly [number, number], 
   phase: pick(x, y, z),
 });
 
-/** 안뜰 안의 낙숫물: 대문 기왓골 열다섯과 석등 지붕의 여섯 귀 */
+/** 낙숫물: 대문 기왓골 열다섯과 석등 지붕의 여섯 귀. 담 너머 기와집에서는 떨어뜨리지 않는다 (2027-01-01 사용자: 가까운 쪽만) */
 export const YARD_SPOUTS: readonly Spout[] = [
   ...Array.from({ length: 15 }, (_, i) => {
     const x = -1.54 + i * 0.22;
@@ -50,7 +49,7 @@ const STEPS = 10;
 
 /**
  * 낙숫물의 띠와 튀는 방울. 움직임은 모두 셰이더가 시계로 정한다.
- * `position` 처마 자리, `normal` (밀려나는 x, 튀는 방울의 번호(띠는 -1), 밀려나는 z), `uv` (가로 -1~1, 떨어진 시간의 몫 0~1), `color` (떨어지는 시간, 물의 양, 박자, 담 너머)
+ * `position` 처마 자리, `normal` (밀려나는 x, 튀는 방울의 번호(띠는 -1), 밀려나는 z), `uv` (가로 -1~1, 떨어진 시간의 몫 0~1), `color` (떨어지는 시간, 물의 양, 박자)
  */
 export function dripGeometry(): Geometry {
   const position: number[] = [];
@@ -58,27 +57,25 @@ export function dripGeometry(): Geometry {
   const uv: number[] = [];
   const color: number[] = [];
   const index: number[] = [];
-  const point = (s: Spout, kind: number, u: number, v: number, far: number): void => {
+  const point = (s: Spout, kind: number, u: number, v: number): void => {
     position.push(...s.at);
     normal.push(s.out[0], kind, s.out[1]);
     uv.push(u, v);
-    color.push(s.fall, s.flow, s.phase, far);
+    color.push(s.fall, s.flow, s.phase);
   };
-  const ribbon = (s: Spout, kind: number, steps: number, far: number): void => {
+  const ribbon = (s: Spout, kind: number, steps: number): void => {
     const base = position.length / 3;
-    for (let i = 0; i <= steps; i++) for (const u of [-1, 1]) point(s, kind, u, i / steps, far);
+    for (let i = 0; i <= steps; i++) for (const u of [-1, 1]) point(s, kind, u, i / steps);
     for (let i = 0; i < steps; i++) index.push(base + i * 2, base + i * 2 + 1, base + i * 2 + 2, base + i * 2 + 1, base + i * 2 + 3, base + i * 2 + 2);
   };
   for (const s of YARD_SPOUTS) {
-    ribbon(s, -1, STEPS, 0);
-    for (let i = 0; i < SPRAY; i++) ribbon(s, i, 1, 0);
+    ribbon(s, -1, STEPS);
+    for (let i = 0; i < SPRAY; i++) ribbon(s, i, 1);
   }
-  // 이웃집의 처마는 담 위로 보이는 만큼만 떨어진다
-  for (const e of houseEaves()) ribbon(spout(...e.at, [e.out[0] * 0.2, e.out[1] * 0.2], WALL.height - 1, 0.3 + 0.7 * pick(...e.at)), -1, 4, 1);
   return new Geometry('eave drips')
     .setAttribute('position', new Float32Array(position), 3)
     .setAttribute('normal', new Float32Array(normal), 3)
     .setAttribute('uv', new Float32Array(uv), 2)
-    .setAttribute('color', new Float32Array(color), 4)
+    .setAttribute('color', new Float32Array(color), 3)
     .setIndex(new Uint32Array(index));
 }

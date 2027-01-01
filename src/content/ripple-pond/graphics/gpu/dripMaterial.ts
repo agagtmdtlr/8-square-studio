@@ -12,7 +12,6 @@ export const DRIP_MATERIAL: MaterialType = {
     { name: 'clock', type: 'f32', default: 0 },
     { name: 'brightness', type: 'f32', default: 1 },
     { name: 'amount', type: 'f32', default: 1 },
-    { name: 'haze', type: 'f32', default: 1 },
     { name: 'tint', type: 'vec3f', default: [0.9, 0.95, 1] },
   ],
   vertex: ['position', 'normal', 'uv', 'color'],
@@ -22,7 +21,7 @@ struct VertexOut {
   @builtin(position) clip: vec4f,
   /// x 가로 -1~1, y 처마를 떠난 지 지난 시간(초)
   @location(0) at: vec2f,
-  @location(1) @interpolate(flat) spout: vec4f,
+  @location(1) @interpolate(flat) spout: vec3f,
   @location(2) @interpolate(flat) kind: f32,
   @location(3) shown: f32,
 }
@@ -69,7 +68,7 @@ fn vs(v: VertexIn) -> VertexOut {
   let pixel = 2.0 * distance / (frame.projection[1][1] * frame.resolution.y);
   let width = max(size, pixel * 1.3);
   world += normalize(cross(along, eye) + vec3f(1e-6, 0.0, 0.0)) * v.uv.x * width * 0.5;
-  out.shown = shown * size / width * smoothstep(0.15, 0.6, distance) * mix(1.0, exp(-max(distance - 14.0, 0.0) * 0.03 * material.haze) * 2.6, v.color.w);
+  out.shown = shown * size / width * smoothstep(0.15, 0.6, distance);
   out.spout = v.color;
   out.kind = v.normal.y;
   out.clip = frame.viewProjection * vec4f(world, 1.0);
