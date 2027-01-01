@@ -30,11 +30,11 @@ const ARRIVED = 0.97;
 const COMFORT = 0.93;
 const MAX_LEAN = 0.32;
 
-/** 손목이 `wrist`에 닿기에 팔이 모자라면 몸을 기울이듯 어깨를 내민다. `share`는 그 가운데 지금의 몫 */
-export function leanToward(rest: ArmRest, shoulder: Vec3, wrist: Vec3, share: number): Vec3 {
+/** 손목이 `wrist`에 닿기에 팔이 모자라면 몸을 기울이듯 어깨를 내민다. `share`는 그 가운데 지금의 몫, `limit`은 한도 (미터) */
+export function leanToward(rest: ArmRest, shoulder: Vec3, wrist: Vec3, share: number, limit = MAX_LEAN): Vec3 {
   const arm = length(sub(rest.elbow, rest.shoulder)) + length(sub(rest.wrist, rest.elbow));
   const way = sub(wrist, shoulder);
-  return add(shoulder, scale(normalize(way), clamp(length(way) - arm * COMFORT, 0, MAX_LEAN) * share));
+  return add(shoulder, scale(normalize(way), clamp(length(way) - arm * COMFORT, 0, limit) * share));
 }
 
 /** 자세를 풀었을 때 손가락 끝의 자리 */

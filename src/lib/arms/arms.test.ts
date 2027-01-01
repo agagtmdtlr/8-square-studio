@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { add, dot, length, normalize, quatRotateVec3, sub, type Vec3 } from '../math/math';
-import { GRASP, GRASP_AT, GripMotion, ARM_SIDES, type ArmRest, ArmsMotion, type ArmSide, FINGERS, fingertip, type FingerRest, FIST, pressDepth, PressMotion, type PressTarget, RELAXED, solveArm, solveTwoBone, twistedFore } from './index';
+import { add, cross, dot, length, normalize, quatRotateVec3, sub, type Vec3 } from '../math/math';
+import { GRASP, GRASP_AT, GripMotion, ARM_SIDES, type ArmRest, ArmsMotion, type ArmSide, FINGERS, fingertip, type FingerRest, FIST, PINCH, pressDepth, PressMotion, type PressTarget, RELAXED, solveArm, solveTwoBone, TURN_REACH, TurnMotion, twistedFore } from './index';
 
 /** 시험용 팔: 옆으로 뻗고 손바닥이 아래를 본다 */
 function restArm(side: ArmSide): ArmRest {
@@ -158,5 +158,55 @@ describe('막대 쥐기', () => {
     run(grip, 2.5, false);
     expect(grip.holding).toBe(false);
     near(goalOf(grip, 'right', [0, -0.2, -0.45]).wrist, new ArmsMotion().goal('right').wrist, 3);
+  });
+});
+
+describe('다이얼 돌리기', () => {
+  const knob: Vec3 = [0, -0.25, -0.5];
+  const normal: Vec3 = [0, 1, 0];
+  const goalOf = (turn: TurnMotion, side: ArmSide) => turn.goal(restArm(side), new ArmsMotion().goal(side), knob, normal);
+  const run = (turn: TurnMotion, seconds: number, held: boolean) => {
+    for (let t = 0; t < seconds; t += 1 / 120) turn.step(1 / 120, held);
+  };
+
+  it.each(ARM_SIDES)('%s: 손이 꼭지 둘레를 시계 방향으로 돌고 꼭지까지의 거리는 그대로다', (side) => {
+    const turn = new TurnMotion();
+    run(turn, 1.5, true);
+    expect(turn.holding).toBe(true);
+    const before = goalOf(turn, side);
+    expect(turn.carry(0.4)).toBeCloseTo(0.4);
+    const after = goalOf(turn, side);
+    const [a, b] = [sub(before.wrist, knob), sub(after.wrist, knob)];
+    expect(length(b)).toBeCloseTo(length(a), 5);
+    expect(b[1]).toBeCloseTo(a[1], 5);
+    // 위에서 보아 시계 방향은 위쪽 축으로 - 회전이다
+    expect(Math.atan2(cross(a, b)[1], a[0] * b[0] + a[2] * b[2])).toBeCloseTo(-0.4, 4);
+    expect(dot(after.forward, after.palm)).toBeCloseTo(0, 5);
+    expect(after.shape.index[1]).toBeCloseTo(PINCH.index[1], 2);
+  });
+  it('두 손의 집는 자세는 좌우가 거울처럼 맞는다', () => {
+    const turn = new TurnMotion();
+    run(turn, 1.5, true);
+    const [left, right] = ARM_SIDES.map((side) => goalOf(turn, side));
+    near(right.wrist, [-left.wrist[0], left.wrist[1], left.wrist[2]]);
+    near(right.palm, [-left.palm[0], left.palm[1], left.palm[2]]);
+  });
+  it('손목이 끝까지 돌면 손을 떼고 되돌아가 다시 집는다', () => {
+    const turn = new TurnMotion();
+    run(turn, 1.5, true);
+    expect(turn.carry(1)).toBeCloseTo(TURN_REACH);
+    expect(turn.holding).toBe(false);
+    expect(turn.carry(1)).toBe(0);
+    run(turn, 1.2, true);
+    expect(turn.holding).toBe(true);
+    expect(turn.twist).toBeLessThan(-TURN_REACH * 0.7);
+  });
+  it('놓으면 쉬는 자세로 돌아온다', () => {
+    const turn = new TurnMotion();
+    run(turn, 1.5, true);
+    turn.carry(0.5);
+    run(turn, 2.5, false);
+    expect(turn.twist).toBeCloseTo(0, 2);
+    near(goalOf(turn, 'left').wrist, new ArmsMotion().goal('left').wrist, 3);
   });
 });

@@ -6,5 +6,6 @@ export { alignFrame, FINGERS, flexAxis, solveArm, solveTwoBone, twistAngle, twis
 export type { ArmGoal, ArmPose, ArmRest, Finger, FingerBend, FingerRest, HandShape, JointPose } from './pose';
 export { fingertip, POINT, pressDepth, PressMotion } from './press';
 export { GRASP, GRASP_AT, GripMotion } from './grip';
+export { PINCH, PINCH_KNOB, TURN_REACH, TurnMotion } from './turn';
 export type { PressTarget } from './press';
 export { SKIN_MATERIAL } from './skinMaterial';

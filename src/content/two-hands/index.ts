@@ -1,4 +1,4 @@
-import { ARM_SIDES, type ArmGoal, type ArmSide, ArmsMotion, fingertip, GripMotion, pressDepth, PressMotion, type PressTarget } from '../../lib/arms';
+import { ARM_SIDES, type ArmGoal, type ArmSide, ArmsMotion, fingertip, GripMotion, pressDepth, PressMotion, type PressTarget, TurnMotion } from '../../lib/arms';
 import { assetUrl } from '../../lib/assets/assetUrl';
 import { FlyCamera } from '../../lib/camera/flyCamera';
 import { add, normalize, quatFromEuler, quatMultiply, quatRotateVec3, scale, sub, type Quat, type Vec3 } from '../../lib/math/math';
@@ -8,13 +8,14 @@ import type { FrameView } from '../../runtime/frame';
 import { PlayScreen, type PlayScreenText } from '../../runtime/ui/playScreen';
 import type { ControlHint } from '../../runtime/ui/screenCard';
 import { BUTTON, ButtonState, CAP, inSight, pickTarget, pressHand } from './button';
+import { DIAL_AT, DIAL_MIDDLE, DialState } from './dial';
 import { GrabControls } from './grabControls';
 import type { HandsGpuScene } from './graphics/gpu/handsGpuScene';
 import { gripHand, leverGrip, LeverState } from './lever';
 import { TUNED } from './tuning';
 
 const SCREEN_TEXT: PlayScreenText = {
-  ready: ['두 손', '빨간 버튼을 누르고, 레버를 밀고 당겨 보세요.', '시작하기'],
+  ready: ['두 손', '빨간 버튼을 누르고, 레버를 밀고 당기고, 다이얼을 돌려 보세요.', '시작하기'],
   paused: ['일시 정지', '버튼을 누르면 이어서 봅니다.', '계속하기'],
   over: ['끝났습니다', '버튼을 누르면 처음부터 다시 합니다.', '다시 하기'],
 };
@@ -23,6 +24,7 @@ const CONTROLS: readonly ControlHint[] = [
   [['마우스 왼쪽'], '왼손으로 누르기·쥐기'],
   [['마우스 오른쪽'], '오른손으로 누르기·쥐기'],
   [['레버를 쥔 채 앞뒤로'], '밀기·당기기'],
+  [['다이얼을 쥔 채 좌우로'], '돌리기'],
   [['Esc'], '일시 정지'],
 ];
 
@@ -57,7 +59,7 @@ function makeWay(idle: ArmGoal, side: ArmSide, other: number, at: Vec3): ArmGoal
 const otherOf = (side: ArmSide): ArmSide => (side === 'left' ? 'right' : 'left');
 
 /** 누른 손이 맡은 일. 누르는 순간 정하고 뗄 때까지 바꾸지 않는다 */
-type Task = 'button' | 'lever' | 'fist' | null;
+type Task = 'button' | 'lever' | 'dial' | 'fist' | null;
 
 class TwoHandsContent implements ContentInstance {
   private readonly look: WalkFlyControls;
@@ -66,11 +68,15 @@ class TwoHandsContent implements ContentInstance {
   private readonly motion = new ArmsMotion();
   private readonly press: Readonly<Record<ArmSide, PressMotion>> = { left: new PressMotion(), right: new PressMotion() };
   private readonly grip: Readonly<Record<ArmSide, GripMotion>> = { left: new GripMotion(), right: new GripMotion() };
+  private readonly turning: Readonly<Record<ArmSide, TurnMotion>> = { left: new TurnMotion(), right: new TurnMotion() };
   private readonly task: Record<ArmSide, Task> = { left: null, right: null };
   private readonly button = new ButtonState();
   private readonly lever = new LeverState();
   /** 이번 프레임에 레버를 민 만큼 */
   private push = 0;
+  private readonly dial = new DialState();
+  /** 이번 프레임에 다이얼을 돌리려 한 각 */
+  private spin = 0;
   private readonly scene: HandsGpuScene;
   private pressed: Record<ArmSide, boolean> = { left: false, right: false };
   private lastYaw = 0;
@@ -90,16 +96,18 @@ class TwoHandsContent implements ContentInstance {
     this.scene = scene;
     this.loaded = scene.ready;
     ctx.own({ dispose: () => scene.dispose() });
-    this.debug = { camera: this.camera, motion: this.motion, button: this.button, lever: this.lever, task: this.task, scene, inspect: this.inspect };
+    this.debug = { camera: this.camera, motion: this.motion, button: this.button, lever: this.lever, dial: this.dial, turning: this.turning, task: this.task, scene, inspect: this.inspect };
   }
 
   beforeStep(): void {
     const { lookX, lookY } = this.look.read();
     this.pressed = this.grab.read();
     this.choose();
-    // 레버를 잡는 동안은 마우스가 시점 대신 레버를 움직인다
-    if (ARM_SIDES.some((side) => this.task[side] === 'lever')) this.push -= lookY * TUNED.lever.pull;
-    else this.camera.applyLook(lookX, lookY);
+    // 레버나 다이얼을 잡는 동안은 마우스가 시점 대신 그것을 움직인다
+    const [lever, dial] = [this.sideOf('lever'), this.sideOf('dial')];
+    if (lever) this.push -= lookY * TUNED.lever.pull;
+    if (dial) this.spin += lookX * TUNED.dial.turn;
+    if (!lever && !dial) this.camera.applyLook(lookX, lookY);
   }
 
   update(seconds: number): void {
@@ -108,15 +116,18 @@ class TwoHandsContent implements ContentInstance {
     const dt = Math.min(seconds, 0.1);
     const sees = inSight(this.target().at);
     for (const side of ARM_SIDES) {
-      const [press, grip, task] = [this.press[side], this.grip[side], this.task[side]];
+      const [press, grip, turning, task] = [this.press[side], this.grip[side], this.turning[side], this.task[side]];
       // 하던 일에서 손이 돌아온 다음에 다른 일로 간다
-      press.step(dt, task === 'button' && sees && grip.amount < 0.05);
-      grip.step(dt, task === 'lever' && press.amount < 0.05);
+      press.step(dt, task === 'button' && sees && grip.amount + turning.amount < 0.05);
+      grip.step(dt, task === 'lever' && press.amount + turning.amount < 0.05);
+      turning.step(dt, task === 'dial' && press.amount + grip.amount < 0.05);
     }
-    const holding = ARM_SIDES.some((side) => this.task[side] === 'lever' && this.grip[side].holding);
-    this.lever.step(dt, holding, this.push);
-    this.push = 0;
-    const fist = (side: ArmSide) => this.task[side] === 'fist' && this.press[side].amount + this.grip[side].amount < 0.05;
+    const holder = this.sideOf('lever');
+    this.lever.step(dt, holder !== undefined && this.grip[holder].holding, this.push);
+    const turner = this.sideOf('dial');
+    this.dial.step(dt, turner !== undefined, this.spin, (by) => (turner ? this.turning[turner].carry(by) : 0));
+    this.push = this.spin = 0;
+    const fist = (side: ArmSide) => this.task[side] === 'fist' && this.press[side].amount + this.grip[side].amount + this.turning[side].amount < 0.05;
     this.motion.step(dt, this.lastYaw - yaw, pitch - this.lastPitch, { left: fist('left'), right: fist('right') });
     this.lastYaw = yaw;
     this.lastPitch = pitch;
@@ -129,11 +140,20 @@ class TwoHandsContent implements ContentInstance {
       if (!this.pressed[side]) this.task[side] = null;
       else if (!this.task[side]) {
         const other = otherOf(side);
-        const spots = ([{ name: 'button', at: this.target().at, busy: this.press[other].amount }, { name: 'lever', at: this.bar(), busy: this.grip[other].amount }] as const)
+        const spots = ([
+          { name: 'button', at: this.target().at, busy: this.press[other].amount },
+          { name: 'lever', at: this.bar(), busy: this.grip[other].amount },
+          { name: 'dial', at: this.toEye(sub(DIAL_MIDDLE, EYE)), busy: this.turning[other].amount },
+        ] as const)
           .filter((spot) => spot.busy < 0.3 && this.task[other] !== spot.name);
         this.task[side] = pickTarget(side, spots) ?? 'fist';
       }
     }
+  }
+
+  /** 그 일을 맡은 손 */
+  private sideOf(task: Task): ArmSide | undefined {
+    return ARM_SIDES.find((side) => this.task[side] === task);
   }
 
   private turn(): Quat {
@@ -159,16 +179,19 @@ class TwoHandsContent implements ContentInstance {
   private goals(): { arms: Record<ArmSide, ArmGoal>; target: PressTarget } {
     const target = this.target();
     const bar = this.bar();
+    const knob = this.toEye(sub(DIAL_AT, EYE));
     const goal = (side: ArmSide): ArmGoal => {
       const other = otherOf(side);
       let goal = makeWay(this.motion.goal(side, TUNED.arms), side, this.press[other].amount, target.at);
       goal = makeWay(goal, side, this.grip[other].amount, bar);
+      goal = makeWay(goal, side, this.turning[other].amount, knob);
       const rest = this.scene.arms?.rest(side);
       if (!rest) return goal;
       const press = pressHand(side);
       const grip = gripHand(side);
       goal = this.press[side].goal(rest, goal, target, this.toEye(press.forward), this.toEye(press.palm));
-      return this.grip[side].goal(rest, goal, bar, this.toEye(grip.forward), this.toEye(grip.palm));
+      goal = this.grip[side].goal(rest, goal, bar, this.toEye(grip.forward), this.toEye(grip.palm));
+      return this.turning[side].goal(rest, goal, knob, target.normal);
     };
     return { arms: { left: goal('left'), right: goal('right') }, target };
   }
@@ -183,7 +206,7 @@ class TwoHandsContent implements ContentInstance {
 
   render(alpha: number): FrameView {
     const { light, camera } = TUNED;
-    this.scene.sync(EYE, this.turn(), this.goals().arms, this.button, this.lever.at);
+    this.scene.sync(EYE, this.turn(), this.goals().arms, this.button, this.lever.at, this.dial.angle);
     const view = this.camera.view(alpha, camera.fovDegrees, 60);
     const { from, at, fov } = this.inspect;
     return {

@@ -3,8 +3,8 @@
     "fovDegrees": 58
   },
   "arms": {
-    "side": 0.18,
-    "drop": 0.18,
+    "side": 0.2,
+    "drop": 0.215,
     "ahead": 0.31,
     "reach": 0.16,
     "breath": 0.004,
@@ -25,6 +25,10 @@
   "lever": {
     "grip": [0.022, 0.022, 0.024],
     "pull": 0.0065
+  },
+  "dial": {
+    "knob": [0.03, 0.031, 0.034],
+    "turn": 0.0075
   },
   "light": {
     "sunDirection": [-0.55, 0.75, 0.15],
