@@ -1,10 +1,12 @@
 import { type ArmGoal, type ArmSide, FirstPersonArms, SKIN_MATERIAL } from '../../../../lib/arms';
 import { circleGeometry } from '../../../../lib/geometry';
-import { add, normalize, quatFromEuler, quatMultiply, quatRotateVec3, scale, type Quat, type Vec3 } from '../../../../lib/math/math';
+import { add, normalize, quatRotateVec3, scale, type Quat, type Vec3 } from '../../../../lib/math/math';
 import { type RenderContext, ShadowFeature } from '../../../../lib/render';
 import { Material, Mesh, Scene, SceneLights } from '../../../../lib/scene';
 import { installShading } from '../../../../lib/shading/wgsl';
 import { TUNED } from '../../tuning';
+import type { ButtonState } from '../../button';
+import { BUTTON_MATERIAL, ButtonModel } from './buttonModel';
 import { FLOOR_MATERIAL } from './floorMaterial';
 
 /** 손 둘레의 그림자 구: 눈에서 이만큼 앞, 반지름 (미터). 좁을수록 손가락 그림자가 또렷하다 */
@@ -18,6 +20,7 @@ export class HandsGpuScene {
   arms: FirstPersonArms | null = null;
   private readonly lights = new SceneLights();
   private readonly shadow = new ShadowFeature({ size: 2048 });
+  private readonly button = new ButtonModel();
   private readonly floor = new Material(FLOOR_MATERIAL.name, {}, 'hands floor');
   private disposed = false;
 
@@ -29,11 +32,12 @@ export class HandsGpuScene {
     installShading(render);
     render.materials.register(SKIN_MATERIAL);
     render.materials.register(FLOOR_MATERIAL);
+    render.materials.register(BUTTON_MATERIAL);
     render.lights = this.lights;
     render.enable(this.shadow);
     const floor = new Mesh(circleGeometry({ radius: 40, segments: 64 }).rotateX(-Math.PI / 2), this.floor, 'floor');
     floor.receiveShadow = true;
-    this.scene.add(floor);
+    this.scene.add(floor, this.button.root);
     render.addScene(this.scene);
     this.ready = model()
       .then((bytes) => FirstPersonArms.load(bytes))
@@ -45,10 +49,11 @@ export class HandsGpuScene {
       .catch(onError);
   }
 
-  /** 눈의 자리와 방향(`yaw` 왼쪽 +, `pitch` 위 +)에 팔을 놓는다 */
-  sync(eye: Vec3, yaw: number, pitch: number, goals: Readonly<Record<ArmSide, ArmGoal>>): void {
-    const turn: Quat = quatMultiply(quatFromEuler(0, yaw, 0), quatFromEuler(pitch, 0, 0));
-    const { light, skin } = TUNED;
+  /** 눈의 자리와 방향에 팔을 놓고 버튼을 움직인다 */
+  sync(eye: Vec3, turn: Quat, goals: Readonly<Record<ArmSide, ArmGoal>>, pressed: ButtonState): void {
+    const { light, skin, button } = TUNED;
+    this.button.sync(pressed.depth, pressed.glow, button.color, button.glow);
+    this.button.body.set('baseColor', button.body);
     this.lights
       .setSun(normalize(light.sunDirection as Vec3), scale(light.sunColor as Vec3, light.sunStrength))
       .setAmbient(light.sky, light.ground)

@@ -101,6 +101,11 @@ export class FirstPersonArms {
     return new FirstPersonArms(mesh.geometry, mesh.skeleton.bones.map((b) => b.name), joints, material);
   }
 
+  /** 그 팔의 묶은 자세 (손끝 자리를 셈할 때 쓴다) */
+  rest(side: ArmSide): ArmRest {
+    return this.arms[side].rest;
+  }
+
   /** 두 팔을 목표로 옮긴다 (눈 기준) */
   pose(goals: Readonly<Record<ArmSide, ArmGoal>>): void {
     for (const side of ARM_SIDES) {

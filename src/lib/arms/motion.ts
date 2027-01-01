@@ -25,7 +25,7 @@ export interface ArmsLook {
 export const ARMS_LOOK: ArmsLook = { side: 0.135, drop: 0.15, ahead: 0.34, reach: 0.16, breath: 0.004, lag: 1 };
 
 const deg = Math.PI / 180;
-const shape = (values: Record<Finger, FingerBend>): HandShape =>
+export const shape = (values: Record<Finger, FingerBend>): HandShape =>
   Object.fromEntries(Object.entries(values).map(([name, bend]) => [name, bend.map((v) => v * deg)])) as unknown as HandShape;
 
 /** 힘을 뺀 손: 새끼 쪽으로 갈수록 더 굽는다 */

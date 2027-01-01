@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { add, dot, length, normalize, quatRotateVec3, sub, type Vec3 } from '../math/math';
-import { ARM_SIDES, type ArmRest, ArmsMotion, type ArmSide, FINGERS, type FingerRest, FIST, RELAXED, solveArm, solveTwoBone, twistedFore } from './index';
+import { ARM_SIDES, type ArmRest, ArmsMotion, type ArmSide, FINGERS, fingertip, type FingerRest, FIST, pressDepth, PressMotion, type PressTarget, RELAXED, solveArm, solveTwoBone, twistedFore } from './index';
 
 /** 시험용 팔: 옆으로 뻗고 손바닥이 아래를 본다 */
 function restArm(side: ArmSide): ArmRest {
@@ -98,5 +98,37 @@ describe('기본 움직임', () => {
     const motion = new ArmsMotion();
     motion.step(0.5, 3, -3, { left: true, right: true });
     expect(motion.goal('left').wrist.every((v) => Math.abs(v) < 1)).toBe(true);
+  });
+});
+
+describe('검지로 누르기', () => {
+  const target: PressTarget = { at: [0, -0.2, -0.5], normal: normalize([0, 0.88, 0.48]), travel: 0.011 };
+  const goalOf = (press: PressMotion, side: ArmSide) => press.goal(restArm(side), new ArmsMotion().goal(side), target, normalize([side === 'left' ? 0.3 : -0.3, -0.12, -0.95]), [0, -1, 0]);
+  const depth = (press: PressMotion, side: ArmSide) => pressDepth(fingertip(restArm(side), goalOf(press, side), 'index'), target, 0.036);
+  const hold = (press: PressMotion, seconds: number, held: boolean, each = () => {}) => {
+    for (let t = 0; t < seconds; t += 1 / 120) {
+      press.step(1 / 120, held);
+      each();
+    }
+  };
+
+  it.each(ARM_SIDES)('%s: 누르고 있으면 손끝이 버튼을 끝까지 밀고, 떼면 쉬는 자세로 돌아온다', (side) => {
+    const press = new PressMotion();
+    hold(press, 1.5, true);
+    expect(depth(press, side)).toBeCloseTo(target.travel, 3);
+    hold(press, 2, false);
+    expect(depth(press, side)).toBe(0);
+    near(goalOf(press, side).wrist, new ArmsMotion().goal(side).wrist, 3);
+  });
+  it('짧게 눌렀다 떼도 한 번 끝까지 누른다', () => {
+    const press = new PressMotion();
+    hold(press, 0.05, true);
+    let deepest = 0;
+    hold(press, 2, false, () => (deepest = Math.max(deepest, depth(press, 'right'))));
+    expect(deepest).toBeGreaterThan(target.travel * 0.9);
+    expect(press.active).toBe(false);
+  });
+  it('머리 밖을 짚으면 눌리지 않는다', () => {
+    expect(pressDepth([0.05, -0.25, -0.5], target, 0.036)).toBe(0);
   });
 });

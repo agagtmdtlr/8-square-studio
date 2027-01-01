@@ -1,6 +1,6 @@
 # 1인칭 팔 (lib/arms)
 
-<!-- 색인: 1인칭 팔과 손 | `lib/arms/`, `FirstPersonArms`, `ArmsMotion`, 손가락 쥐기, 팔 IK, 살갗 재질 `skin`, 리소스 `arms/left` -->
+<!-- 색인: 1인칭 팔과 손 | `lib/arms/`, `FirstPersonArms`, `ArmsMotion`, 손가락 쥐기, 검지로 누르기 `PressMotion`, 팔 IK, 살갗 재질 `skin`, 리소스 `arms/left` -->
 
 눈 기준의 목표(손목 자리, 손 방향, 손가락 굽힘)로 두 팔과 손을 움직이고 그린다. 첫 쓰임은 [content/twoHands.md](../content/twoHands.md).
 
@@ -13,6 +13,7 @@
 |---|---|
 | `pose.ts` | 두 마디 IK, 손가락 마디의 회전. 모델을 모르고 묶은 자세(`ArmRest`)만 받는다 |
 | `motion.ts` | `ArmsMotion`: 숨쉬기, 시점 지연, 뻗기와 쥐기. 손 모양 `RELAXED`·`OPEN`·`FIST` |
+| `press.ts` | `PressMotion`: 검지로 누르기. `fingertip`, `pressDepth` |
 | `armModel.ts` | `FirstPersonArms`: GLB를 읽어 왼팔과 거울로 뒤집은 오른팔을 만들고 뼈에 자세를 넣는다 |
 | `skinMaterial.ts` | 살갗 재질 `skin` |
 
@@ -22,6 +23,12 @@
 - 팔뚝의 비틀림은 두 뼈가 0.25와 0.8로 나눠 갖는다. 손목 한 곳에서 돌면 살이 사탕 껍질처럼 꼬인다.
 - 쥘 때 끝 마디는 가운데 마디의 약 2/3만큼 굽는다 (Rijpkema, Girard 1991, "Computer animation of knowledge-based human grasping").
 - 손가락이 새끼부터 조금씩 늦게 감긴다 (`GRIP_DELAY`).
+
+## 누르기
+
+- 손끝이 갈 곳을 정하고, 푼 자세에서 잰 손목→손끝 거리로 손목 자리를 거꾸로 구한다.
+- 다가가기(손끝이 3.5cm 위에 선다)가 끝나야 누르기가 시작되고, 뗄 때는 손끝부터 든다. 다가갈 때는 누르는 면의 위쪽으로 둥글게 간다.
+- 팔 길이의 93%로 모자라면 몸을 기울이듯 어깨를 최대 32cm 내민다. 그보다 먼 것은 닿지 않는다.
 
 ## 살갗
 

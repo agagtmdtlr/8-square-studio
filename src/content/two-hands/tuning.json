@@ -17,6 +17,11 @@
     "scatter": 0.7,
     "through": 0.25
   },
+  "button": {
+    "color": [0.46, 0.008, 0.007],
+    "glow": 3,
+    "body": [0.46, 0.44, 0.41]
+  },
   "light": {
     "sunDirection": [-0.55, 0.75, 0.15],
     "sunColor": [1, 0.93, 0.84],

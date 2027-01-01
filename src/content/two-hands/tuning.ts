@@ -36,6 +36,15 @@ export const HANDS_TUNING = defineTuning(
         through: { type: 'number', default: 0.25, min: 0, max: 1.5, step: 0.05, label: '가장자리로 비치는 빛' },
       },
     },
+    button: {
+      label: '빨간 버튼',
+      files: ['./graphics/gpu/buttonModel.ts'],
+      params: {
+        color: { type: 'color', default: [0.46, 0.008, 0.007], space: 'linear', label: '머리 색' },
+        glow: { type: 'number', default: 3, min: 0, max: 8, step: 0.05, label: '불 세기' },
+        body: { type: 'color', default: [0.46, 0.44, 0.41], space: 'linear', label: '받침 색' },
+      },
+    },
     light: {
       label: '빛과 둘레',
       files: ['./graphics/gpu/handsGpuScene.ts'],
@@ -59,6 +68,7 @@ export const HANDS_TUNING = defineTuning(
       { ref: 'light.sunColor', group: '빛', label: '해 색' },
       { ref: 'skin.tint', group: '색', label: '살빛' },
       { ref: 'skin.relief', group: '빛', label: '주름 깊이' },
+      { ref: 'button.color', group: '색', label: '버튼 색' },
       { ref: 'light.background', group: '색', label: '배경 색' },
     ],
   },
