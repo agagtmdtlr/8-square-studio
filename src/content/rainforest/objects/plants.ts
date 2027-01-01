@@ -17,7 +17,7 @@ const MAIN_RIGHT = 112;
 export const SUN: readonly [number, number, number] = [-0.5, 0.78, 0.38];
 
 /** 잎 모양 (셰이더 `leafShape`와 같은 번호) */
-export const LEAF = { compound: 0, rosette: 1, fine: 2, blade: 3, twig: 4, grass: 5 } as const;
+export const LEAF = { compound: 0, rosette: 1, fine: 2, blade: 3, twig: 4 } as const;
 /** 잎 색 (셰이더 `palette`와 같은 번호) */
 export const HUE = { deep: 0, yellow: 1, blue: 2, olive: 3, fresh: 4, bare: 5 } as const;
 
@@ -122,6 +122,12 @@ function plantStretch(random: Random, from: number, to: number, giantSpots: read
     }
   }
 
+  // 줄기 사이 눈높이로 보이는 안쪽 덤불. 자리를 수식으로 정해 다른 식물의 난수를 건드리지 않는다
+  for (let x = from === FOREST_LEFT ? from + 5 : from; x < to; x += 3.2) {
+    const wave = 0.5 + 0.5 * Math.sin(x * 1.7), h = 6 + 5 * wave;
+    fill.push({ x, z: -56.5 - wave, h, cx: x, cy: h - 4, cz: -56.5 - wave, r: 3.6, ry: 4, trunk: 0, leaf: wave > 0.5 ? LEAF.rosette : LEAF.compound, hue: wave > 0.3 ? HUE.deep : HUE.blue, seed: wave, tier: 8 });
+  }
+
   // 앞에 세운 큰 나무: 우산처럼 납작한 머리. 하나는 잎 없는 잔가지 나무
   const giants: Plant[] = giantSpots.map(([x, share, r, ry, leaf, hue]) => {
     const h = hull(x) * share;
@@ -144,8 +150,48 @@ function plantStretch(random: Random, from: number, to: number, giantSpots: read
   return { palms, giants, fill };
 }
 
-/** 머리 안쪽 어두운 덩이가 머리 반지름의 얼마인가 (셰이더 `CORE`와 같다) */
-export const CORE = 0.82;
+/** 나무 머리를 이루는 잎 뭉치 하나. 가지 하나가 줄기에서 여기까지 뻗는다 */
+export interface Lobe {
+  x: number;
+  y: number;
+  z: number;
+  r: number;
+  ry: number;
+  hue: number;
+  leaf: number;
+  seed: number;
+  /** 가지가 있는가 (가운데 속 덩이는 없다) */
+  branch: boolean;
+}
+
+/** 머리를 크기가 다른 뭉치로 나눈다. 황금각으로 돌려 고르게 흩고, 가운데에 그늘진 속 덩이를 둔다 */
+export function lobesOf(p: Plant, random: Random): Lobe[] {
+  // 맨 뒤의 그늘진 덤불은 틈을 메우는 벽이라 나누지 않는다
+  if (p.tier === 8) return [{ x: p.cx, y: p.cy, z: p.cz, r: p.r * 1.2, ry: p.ry * 1.2, hue: p.hue, leaf: p.leaf, seed: p.seed, branch: false }];
+  const count = p.tier === 7 ? 15 : p.tier >= 3 ? 10 : p.tier === 2 ? 8 : 5;
+  const lobes: Lobe[] = [{ x: p.cx, y: p.cy, z: p.cz, r: p.r * 0.6, ry: p.ry * 0.6, hue: p.hue, leaf: p.leaf, seed: p.seed, branch: false }];
+  for (let k = 0; k < count; k++) {
+    const turn = k * 2.39996 + p.seed * 6.28;
+    const up = mix(0.95, -0.45, (k + 0.5) / count) + (random() - 0.5) * 0.25;
+    const ring = Math.sqrt(Math.max(0, 1 - up * up));
+    const reachOut = mix(0.56, 0.78, random());
+    const r = p.r * mix(0.3, 0.5, random()) * (count < 6 ? 1.25 : 1);
+    lobes.push({
+      x: p.cx + Math.cos(turn) * ring * p.r * reachOut, y: p.cy + up * p.ry * reachOut, z: p.cz + Math.sin(turn) * ring * p.r * reachOut,
+      r, ry: Math.min(r * mix(0.62, 0.85, random()), p.ry * 0.75),
+      // 뭉치 몇은 이웃한 나무의 색과 잎이 섞여 든다
+      hue: p.hue !== HUE.bare && random() < 0.2 ? [HUE.deep, HUE.fresh, HUE.olive, HUE.blue][Math.floor(random() * 4)] : p.hue,
+      leaf: p.leaf !== LEAF.twig && random() < 0.3 ? [LEAF.fine, LEAF.compound, LEAF.rosette][Math.floor(random() * 3)] : p.leaf,
+      seed: random(), branch: p.trunk > 0,
+    });
+  }
+  return lobes;
+}
+
+/** 잎 뭉치 안쪽의 어두운 덩이가 뭉치 반지름의 얼마인가 (셰이더 `CORE`와 같다) */
+export const CORE = 0.74;
+/** 머리 전체를 타원체 하나로 보고 가림을 셈할 때의 크기. 뭉치 사이가 비므로 머리보다 작다 */
+const SOLID = 0.72;
 
 /** 광선이 머리 안쪽 덩이에 막히는지 본다 (x로 나눈 칸으로 후보를 줄인다) */
 export class Occluders {
@@ -163,7 +209,7 @@ export class Occluders {
   }
 
   /** (o)에서 (d)로 나가는 광선이 숲을 벗어나기 전에 막히는가. `skip`은 보지 않는다 */
-  blocked(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, skip: Plant | null, scale = CORE): boolean {
+  blocked(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, skip: Plant | null, scale = SOLID): boolean {
     let far = 60;
     if (dz > 1e-4) far = Math.min(far, (-43 - oz) / dz);
     if (dy > 1e-4) far = Math.min(far, (50 - oy) / dy);
@@ -193,6 +239,8 @@ export const VIEWPOINTS: readonly (readonly [number, number, number])[] = [[-12,
 export const CARD_FLOATS = 12;
 /** 덩굴 하나의 값 수 (vec4 둘: 꼭대기 자리·길이 / 너비·난수·해·밝기) */
 export const VINE_FLOATS = 8;
+/** 잎 뭉치 하나의 값 수 (vec4 셋: 가운데·반지름 / 세로 반지름·색·하늘·식물 번호 / 난수·가지가 나는 높이·가지 유무·0) */
+export const LOBE_FLOATS = 12;
 /** 식물 하나의 값 수 (vec4 셋) */
 export const PLANT_FLOATS = 12;
 
@@ -207,6 +255,8 @@ export interface ForestData {
   cardCount: number;
   vines: Float32Array;
   vineCount: number;
+  lobes: Float32Array;
+  lobeCount: number;
 }
 
 /** 배치를 GPU에 올릴 배열로 만든다 */
@@ -230,32 +280,53 @@ export function buildForest(seed = 20261231): ForestData {
     return seen / 4;
   };
 
+  /** 같은 나무의 다른 뭉치에 가리는가 */
+  const hidden = (own: readonly Lobe[], self: Lobe, x: number, y: number, z: number, dx: number, dy: number, dz: number) => own.some((l) => {
+    if (l === self) return false;
+    const ir = 1 / (l.r * 0.8), iy = 1 / (l.ry * 0.8);
+    const qx = (x - l.x) * ir, qy = (y - l.y) * iy, qz = (z - l.z) * ir, ex = dx * ir, ey = dy * iy, ez = dz * ir;
+    const c = qx * qx + qy * qy + qz * qz - 1;
+    if (c < 0) return true;
+    const b = qx * ex + qy * ey + qz * ez;
+    return b < 0 && b * b > (ex * ex + ey * ey + ez * ez) * c;
+  });
+
+  const all = [...palms, ...crowns];
   const cards: number[][] = [];
-  for (const p of crowns) {
-    // 구도 밖으로 이어 심은 먼 숲은 큰 잎을 적게 쓴다
-    const size = (p.cx > MAIN_RIGHT ? 1.35 : 1) * (p.tier === 7 ? (p.leaf === LEAF.twig ? 3 : 1.35) : (TIERS[p.tier]?.card ?? 1.5) * (p.leaf === LEAF.blade ? 1.25 : 1));
-    const count = Math.ceil((p.leaf === LEAF.twig ? 1.1 : 2.6) * ((4 * Math.PI * p.r * (p.r + 2 * p.ry)) / 3) / (size * size));
-    for (let i = 0; i < count; i++) {
-      const up = random() * 2 - 1, turn = random() * Math.PI * 2, ring = Math.sqrt(1 - up * up);
-      const nx = ring * Math.cos(turn), nz = ring * Math.sin(turn);
-      // 겉이 매끈한 타원체로 보이지 않게 머리마다 울퉁불퉁하게 부푼다
-      const bump = 1 + 0.13 * Math.sin(turn * 3 + p.seed * 40) * Math.sin(up * 5 + p.seed * 17);
-      const shell = mix(p.leaf === LEAF.twig ? 0.45 : 0.86, 1.04, random()) * bump;
-      const x = p.cx + nx * p.r * shell, y = p.cy + up * p.ry * shell, z = p.cz + nz * p.r * shell;
-      if (y < 0.3) continue;
-      if (VIEWPOINTS.every(([vx, vy, vz]) => {
-        const l = Math.hypot(vx - x, vy - y, vz - z);
-        return occluders.blocked(x, y, z, (vx - x) / l, (vy - y) / l, (vz - z) / l, null, CORE * 0.96);
-      })) continue;
-      const nl = Math.hypot(nx / p.r, up / p.ry, nz / p.r);
-      cards.push([x, y, z, size * mix(0.75, 1.25, random()), nx / p.r / nl, up / p.ry / nl, nz / p.r / nl, p.leaf, p.hue + Math.min(0.999, p.seed * 0.6 + random() * 0.4), sunAt(x, y, z, p), skyAt(x, y, z, p), random()]);
+  const lobes: number[][] = [];
+  crowns.forEach((p, index) => {
+    const own = lobesOf(p, random);
+    const twig = p.leaf === LEAF.twig;
+    const crownSky = skyAt(p.cx, p.cy + p.ry, p.cz + p.r * 0.5, p);
+    for (const lobe of own) {
+      lobes.push([lobe.x, lobe.y, lobe.z, lobe.r, lobe.ry, lobe.hue + 0.4, crownSky, palms.length + index, lobe.seed, mix(0.55, 0.95, random()), lobe.branch ? 1 : 0, 0]);
+      if (!lobe.branch && p.trunk > 0) continue;
+      // 구도 밖으로 이어 심은 먼 숲은 큰 잎을 적게 쓴다
+      const size = (p.cx > MAIN_RIGHT ? 1.35 : 1) * (p.tier === 7 ? (twig ? 2.2 : 1.1) : (TIERS[p.tier]?.card ?? 1.8) * 0.84 * (lobe.leaf === LEAF.blade ? 1.25 : 1));
+      const count = Math.ceil((twig ? 0.8 : p.tier === 8 ? 1.4 : 2.7) * ((4 * Math.PI * lobe.r * (lobe.r + 2 * lobe.ry)) / 3) / (size * size));
+      for (let i = 0; i < count; i++) {
+        const up = random() * 2 - 1, turn = random() * Math.PI * 2, ring = Math.sqrt(1 - up * up);
+        const nx = ring * Math.cos(turn), nz = ring * Math.sin(turn);
+        // 셋 중 하나는 안쪽에 들여 두 겹으로 보이고, 몇은 밖으로 삐져나와 윤곽을 흐트러뜨린다
+        const inner = random() < 0.33;
+        const shell = inner ? mix(0.66, 0.9, random()) : mix(0.9, 1.22, random() * random());
+        const x = lobe.x + nx * lobe.r * shell, y = lobe.y + up * lobe.ry * shell, z = lobe.z + nz * lobe.r * shell;
+        if (y < 0.3) continue;
+        if (VIEWPOINTS.every(([vx, vy, vz]) => {
+          const l = Math.hypot(vx - x, vy - y, vz - z);
+          const dx = (vx - x) / l, dy = (vy - y) / l, dz = (vz - z) / l;
+          return hidden(own, lobe, x, y, z, dx, dy, dz) || occluders.blocked(x, y, z, dx, dy, dz, p);
+        })) continue;
+        // 볼록한 뭉치와 머리 전체의 방향을 섞어, 뭉치도 나무도 둥글게 빛을 받는다
+        const gx = nx / lobe.r + (0.5 * (x - p.cx)) / (p.r * lobe.r), gy = up / lobe.ry + (0.5 * (y - p.cy)) / (p.ry * lobe.r), gz = nz / lobe.r + (0.5 * (z - p.cz)) / (p.r * lobe.r);
+        const nl = Math.hypot(gx, gy, gz);
+        const own1 = hidden(own, lobe, x, y, z, sun[0], sun[1], sun[2]) ? 0.25 : 1;
+        const own2 = hidden(own, lobe, x, y, z, 0, 0.9, 0.44) ? 0.55 : 1;
+        const deep = inner ? 0.6 : 1;
+        cards.push([x, y, z, size * mix(0.6, 1.3, random()), gx / nl, gy / nl, gz / nl, lobe.leaf, (random() < 0.25 ? p.hue : lobe.hue) + Math.min(0.999, lobe.seed * 0.5 + random() * 0.5), sunAt(x, y, z, p) * own1 * deep, skyAt(x, y, z, p) * own2 * deep, random()]);
+      }
     }
-  }
-  // 물가의 풀
-  for (let x = FOREST_LEFT - 7; x < FOREST_RIGHT; x += 0.3) {
-    const wild = x < FOREST_LEFT ? 0.45 : 1;
-    cards.push([x, 0.4 + 0.16 * wild, mix(-43.9, -43.5, random()), mix(0.5, 1, random()) * wild, 0, 0.7, 0.7, LEAF.grass, HUE.fresh + random() * 0.99, 0.75, 1, random()]);
-  }
+  });
   cards.sort((a, b) => b[2] - a[2]);
 
   const vines: number[][] = [];
@@ -276,12 +347,12 @@ export function buildForest(seed = 20261231): ForestData {
   for (const p of giants) if (p.leaf !== LEAF.twig) for (let i = 0; i < 7; i++) bunch(p.cx + (random() - 0.5) * p.r * 1.7, p.cy - p.ry * 0.3, p.cz + random() * p.r * 0.3, mix(3, 13, random()), 0.6, 6, 0.4);
   for (const p of fill) if (p.tier >= 3 && p.tier < 7 && random() < 0.35) bunch(p.cx + (random() - 0.5) * p.r, p.cy - p.ry * 0.2, p.cz + p.r * 0.95, mix(3, 8, random()), 0.6, 5, 0.25);
 
-  const all = [...palms, ...crowns];
   const plants = new Float32Array(all.length * PLANT_FLOATS);
   all.forEach((p, i) => plants.set([p.x, p.z, p.cy, p.trunk, p.cx - p.x, p.cz - p.z, p.r, p.ry, p.ry === 0 ? 1 : 0, p.hue + Math.min(0.999, p.seed), p.seed, skyAt(p.cx, p.cy + p.ry, p.cz + p.r * 0.5, p)], i * PLANT_FLOATS));
   return {
     plants, palmCount: palms.length, giantCount: giants.length, plantCount: all.length,
     cards: new Float32Array(cards.flat()), cardCount: cards.length,
     vines: new Float32Array(vines.flat()), vineCount: vines.length,
+    lobes: new Float32Array(lobes.flat()), lobeCount: lobes.length,
   };
 }

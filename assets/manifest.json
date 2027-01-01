@@ -42,6 +42,26 @@
       "bytes": 806624,
       "kind": "texture"
     },
+    "compare/rainforest-rain-person": {
+      "file": "fd2af27cd6c15d87b50fb3806ce77e6753bccf54c7a572c52cf774e9790fc37f.jpg",
+      "bytes": 92638,
+      "kind": "texture"
+    },
+    "compare/rainforest-rain-shore": {
+      "file": "c0173177d78c475c964da341b224516f3b53f5a28fcf4d34d18cbaa16395c844.jpg",
+      "bytes": 317539,
+      "kind": "texture"
+    },
+    "compare/rainforest-rain-tree": {
+      "file": "3d3df54bc1d406a7d40c496679f8de2c3b9d66ba40e05f3cc48fa923834be315.jpg",
+      "bytes": 266146,
+      "kind": "texture"
+    },
+    "compare/rainforest-rain-whole": {
+      "file": "7d26e0d3c8a5cd054e06db5a35e748005752bdbbf69ac65b492e604fb77c62a6.jpg",
+      "bytes": 280353,
+      "kind": "texture"
+    },
     "compare/rainforest-scene": {
       "file": "6f5809568855191ea7f0891972f0e2c88c03136c14a9514c7b8fe5e9f0a4c204.jpg",
       "bytes": 274589,
@@ -238,8 +258,8 @@
       "kind": "texture"
     },
     "preview/rainforest": {
-      "file": "2d49c6cc3fe726a0a12b4bfadf05f6cc7b8e7627ad7b8294edafd08a1d80b58f.jpg",
-      "bytes": 130030,
+      "file": "812febe7018f25123dde6d07dd2b11bf3620bbb16db6abccc537010cd52470f0.jpg",
+      "bytes": 121999,
       "kind": "texture"
     },
     "preview/ripple-pond": {
@@ -883,53 +903,58 @@
       "kind": "texture"
     },
     "tech/rainforest/cards": {
-      "file": "dfcfeb23442c47e7fb1accff0c6026b5867457b7a0511406fdb4e4d8879bc155.webp",
-      "bytes": 123222,
+      "file": "63387be435c30c1675aada3ecbc0d2b10cc77e3db490de4438e01bfc36a93018.webp",
+      "bytes": 145278,
       "kind": "texture"
     },
     "tech/rainforest/cores": {
-      "file": "98075f13198d0e57f2b43261e13680b7def1cf652e733e1c7929c0406d8680a0.webp",
-      "bytes": 133814,
+      "file": "79b34f9e7b5c4c16ed05f8d033226e595d0f607ed6a0c459b058bf7b4b5cb5b4.webp",
+      "bytes": 193622,
       "kind": "texture"
     },
     "tech/rainforest/final": {
-      "file": "4d201ca663c7d746a20d9fc0f7c620d4f4efb7645f02ce3cb3392d785754f9d2.webp",
-      "bytes": 308486,
+      "file": "bcc939f3b6389cd779319edf850c67d871bfe4038a5cf249f9f0e0ef1c42283b.webp",
+      "bytes": 340662,
       "kind": "texture"
     },
     "tech/rainforest/haze": {
-      "file": "dd06378ada55ef96ed2fca7d1568760bbac3fd9f25e6a03ad8b7d09791ccbf2e.webp",
-      "bytes": 206062,
+      "file": "d4be6930072f3960aaeb7467b96d775af3f9ef538cf6bd48cef86e3552735f84.webp",
+      "bytes": 218550,
       "kind": "texture"
     },
     "tech/rainforest/leaves": {
-      "file": "12a01b8798d7794ac85d54f45b8e79455dcca133628627cbeb2ba82dfad519d4.webp",
-      "bytes": 192956,
+      "file": "ab835e6b4e267075dc5b0596db7a91f3c719d3eb930199d70fd2aee7c51721a2.webp",
+      "bytes": 212926,
       "kind": "texture"
     },
     "tech/rainforest/lit": {
-      "file": "20de1396da1e7e621fa539f3beef193898b098a4579f734c44ff6c7b0d2208b5.webp",
-      "bytes": 220908,
+      "file": "7f99f9340ea9bd3b8ebb06b0fb06f432a1d1e269f4924eac2117c7c4228de5fe.webp",
+      "bytes": 231700,
       "kind": "texture"
     },
     "tech/rainforest/mirror": {
-      "file": "931e70f0c1f9988b31c7d44182d2afda7a765b4113864b08a91a1d3f321162ca.webp",
-      "bytes": 309604,
+      "file": "7d473cc6c10670cc040c487c5c71baefa7271bcf351190cf6d4cfc7eb119e5e2.webp",
+      "bytes": 342778,
       "kind": "texture"
     },
     "tech/rainforest/sky": {
-      "file": "2bdd4bd1cdf96ac43d21611670218e007aed00695e78988f916c45bd64955a15.webp",
-      "bytes": 175554,
+      "file": "4d2ebd4a3ae12cf9f69971aae9df61b334ed4d5d26af696e45a5fb4c750ef9e1.webp",
+      "bytes": 183280,
       "kind": "texture"
     },
     "tech/rainforest/sun": {
-      "file": "696ad089ac8e685e708f01381c672f62263a30d6936c5ff1d3ae9bbc65a0239c.webp",
-      "bytes": 201934,
+      "file": "6a76c1f42e7b8c8ae9bbf5a2d258d3e0f63ad67cc40fe6989fe1453cb04159cb.webp",
+      "bytes": 221138,
+      "kind": "texture"
+    },
+    "tech/rainforest/weather": {
+      "file": "c98617b38d1b27be41f48da5d1a8410c11b95e248af6e75acbbc290d8a31bc4e.webp",
+      "bytes": 317048,
       "kind": "texture"
     },
     "tech/rainforest/wood": {
-      "file": "75e35d691b32a27e65a94ae9f968f26564935dfd67ad7a91ef08c1c250430ee7.webp",
-      "bytes": 101806,
+      "file": "8f0efb91744064482b07f133c2b8212f9724986db622e05dedae94c07eb2162a.webp",
+      "bytes": 169778,
       "kind": "texture"
     },
     "tech/ripple-pond/above": {

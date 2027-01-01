@@ -16,10 +16,21 @@
       0.04,
       0.06,
       0.07
+    ],
+    "jacket": [
+      0.62,
+      0.2,
+      0.11
     ]
   },
   "water": {
     "reflection": 1,
     "ripple": 1
+  },
+  "weather": {
+    "rain": 1,
+    "rings": 1,
+    "mist": 1,
+    "mistSpeed": 1
   }
 }

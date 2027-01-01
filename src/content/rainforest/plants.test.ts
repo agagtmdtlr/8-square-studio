@@ -31,8 +31,9 @@ describe('우림 배치', () => {
   it('같은 시드면 같은 숲이고, 카드 수가 한도 안이다', () => {
     const a = buildForest();
     expect(a.cardCount).toBeGreaterThan(8000);
-    expect(a.cardCount).toBeLessThan(45000);
+    expect(a.cardCount).toBeLessThan(95000);
     expect(a.cards.every(Number.isFinite)).toBe(true);
     expect(Array.from(buildForest().cards.slice(0, 60))).toEqual(Array.from(a.cards.slice(0, 60)));
-  });
+    // 숲을 두 번 짓는다. 다른 테스트와 함께 돌면 기본 5초를 넘긴다
+  }, 30_000);
 });
