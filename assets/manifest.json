@@ -2,6 +2,11 @@
   "version": 1,
   "baseUrl": "https://pub-07564ce795cf473887f32e5777e9ccee.r2.dev/",
   "assets": {
+    "arms/left": {
+      "draft": true,
+      "kind": "model",
+      "ext": "glb"
+    },
     "character": {
       "file": "deb6ce1740604880923241d801e9013dd471d34eb41129a03ba1e0e3d29a5553.glb",
       "bytes": 43480,

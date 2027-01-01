@@ -74,6 +74,7 @@
 | 대기산란 하늘 | `lib/sky/`, `Atmosphere`(레일리·미·오존, CPU), 하늘 표 `SkyTable`, 읽기 `SKY_TABLE_WGSL`의 `skyRadiance` | [lib/sky.md](lib/sky.md) |
 | 작품 첫 로딩 전후 비교 | `meadow`·`rainforest`·`sponza` 첫 방문 시간, 워커 셈, 파이프라인 미리 만들기, `tools/dev/loadTime.mjs` | [lib/firstLoadComparison.md](lib/firstLoadComparison.md) |
 | 워커에 셈 맡기기 | `lib/worker/`, `runInWorker`, 장면 데이터를 메인 스레드 밖에서 만들기 | [lib/worker.md](lib/worker.md) |
+| 1인칭 팔과 손 | `lib/arms/`, `FirstPersonArms`, `ArmsMotion`, 손가락 쥐기, 팔 IK, 살갗 재질 `skin`, 리소스 `arms/left` | [lib/arms.md](lib/arms.md) |
 
 ## 개발 도구
 
@@ -127,6 +128,7 @@
 | 네모난 바다 씬 | `content/square-sea/`, `?content=square-sea`, 출렁이는 3D 물, 유체 시뮬레이션, MLS-MPM, 수조, 굴절, 코스틱, 고무 오리, 강체와 물 | [content/squareSea.md](content/squareSea.md) |
 | 작은 행성 전후 비교 | 전후 비교 기록, 얇은 흰 실, 매단 달, 가장자리 흐림 | [content/planet/hangingComparison.md](content/planet/hangingComparison.md) |
 | 네모난 바다 전후 비교 | 전후 비교 기록, 고무 오리, 물에 뜬 물체 | [content/squareSea/duckComparison.md](content/squareSea/duckComparison.md) |
+| 두 손 씬 | `content/two-hands/`, `?content=two-hands`, 1인칭 두 팔, 손, 쥐기 | [content/twoHands.md](content/twoHands.md) |
 
 ## 결정 번호
 

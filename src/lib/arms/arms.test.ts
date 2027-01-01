@@ -1,0 +1,102 @@
+import { describe, expect, it } from 'vitest';
+import { add, dot, length, normalize, quatRotateVec3, sub, type Vec3 } from '../math/math';
+import { ARM_SIDES, type ArmRest, ArmsMotion, type ArmSide, FINGERS, type FingerRest, FIST, RELAXED, solveArm, solveTwoBone, twistedFore } from './index';
+
+/** 시험용 팔: 옆으로 뻗고 손바닥이 아래를 본다 */
+function restArm(side: ArmSide): ArmRest {
+  const s = side === 'left' ? -1 : 1;
+  const finger = (z: number, x = 0.64): FingerRest => [[s * x, 0, z], [s * (x + 0.04), 0, z], [s * (x + 0.065), 0, z], [s * (x + 0.085), 0, z]];
+  return {
+    shoulder: [0, 0, 0], elbow: [s * 0.29, 0, 0], wrist: [s * 0.55, 0, 0], palm: [0, -1, 0], hinge: [0, s, 0],
+    fingers: {
+      thumb: [[s * 0.57, -0.01, -0.03], [s * 0.6, -0.015, -0.055], [s * 0.63, -0.015, -0.07], [s * 0.655, -0.015, -0.08]],
+      index: finger(-0.03), middle: finger(-0.01), ring: finger(0.01), pinky: finger(0.03, 0.63),
+    },
+  };
+}
+const near = (a: Vec3, b: Vec3, digits = 5) => a.forEach((v, k) => expect(v).toBeCloseTo(b[k], digits));
+const none = { left: false, right: false };
+const run = (motion: ArmsMotion, seconds: number, pressed = none, turn = 0) => {
+  for (let t = 0; t < seconds; t += 1 / 120) motion.step(1 / 120, turn, 0, pressed);
+};
+
+describe('두 마디 IK', () => {
+  it('닿는 곳이면 손목이 그 자리에 가고 마디 길이가 그대로다', () => {
+    const goal: Vec3 = [0.1, -0.1, -0.4];
+    const { elbow, wrist } = solveTwoBone([0, 0, 0], goal, [0, -1, 0], 0.29, 0.26);
+    near(wrist, goal);
+    expect(length(elbow)).toBeCloseTo(0.29);
+    expect(length(sub(wrist, elbow))).toBeCloseTo(0.26);
+    expect(elbow[1]).toBeLessThan(wrist[1] / 2);
+  });
+  it('너무 멀거나 팔꿈치 쪽이 팔과 나란해도 값이 깨지지 않는다', () => {
+    for (const goal of [[0, 0, -9], [0, 0, 0], [0, -0.4, 0]] as Vec3[]) {
+      const { elbow, wrist } = solveTwoBone([0, 0, 0], goal, [0, -1, 0], 0.29, 0.26);
+      expect([...elbow, ...wrist].every(Number.isFinite)).toBe(true);
+    }
+  });
+});
+
+describe('팔 자세', () => {
+  it.each(ARM_SIDES)('%s: 팔, 손목, 손이 목표를 따르고 관절이 이어진다', (side) => {
+    const rest = restArm(side);
+    const goal = new ArmsMotion().goal(side);
+    const pose = solveArm(rest, goal);
+    near(add(pose.upper.at, quatRotateVec3(pose.upper.turn, sub(rest.elbow, rest.shoulder))), pose.fore.at);
+    near(add(pose.fore.at, quatRotateVec3(pose.fore.turn, sub(rest.wrist, rest.elbow))), pose.hand.at);
+    near(pose.hand.at, goal.wrist);
+    near(quatRotateVec3(pose.hand.turn, normalize(sub(rest.fingers.middle[0], rest.wrist))), goal.forward);
+    expect(dot(quatRotateVec3(pose.hand.turn, rest.palm), goal.palm)).toBeGreaterThan(0.9);
+    // 비틀림을 모두 준 아래팔은 팔 축을 그대로 둔다
+    near(quatRotateVec3(twistedFore(pose, 1), normalize(sub(rest.wrist, rest.elbow))), pose.foreAxis);
+  });
+  it.each(ARM_SIDES)('%s: 쥐면 손가락 끝이 손바닥 쪽으로 온다', (side) => {
+    const rest = restArm(side);
+    const goal = new ArmsMotion().goal(side);
+    const tip = (shape: typeof FIST, name: (typeof FINGERS)[number]) => {
+      const pose = solveArm(rest, { ...goal, shape });
+      const last = pose.fingers[name][2];
+      const end = add(last.at, quatRotateVec3(last.turn, sub(rest.fingers[name][3], rest.fingers[name][2])));
+      return { palm: dot(sub(end, pose.hand.at), quatRotateVec3(pose.hand.turn, rest.palm)), far: length(sub(end, pose.hand.at)) };
+    };
+    for (const name of ['index', 'middle', 'ring', 'pinky'] as const) {
+      expect(tip(FIST, name).palm).toBeGreaterThan(0.01);
+      expect(tip(FIST, name).far).toBeLessThan(tip(RELAXED, name).far);
+    }
+    expect(tip(FIST, 'thumb').palm).toBeGreaterThan(tip(RELAXED, 'thumb').palm);
+  });
+  it('두 팔은 좌우가 거울처럼 맞는다', () => {
+    const poses = ARM_SIDES.map((side) => solveArm(restArm(side), { ...new ArmsMotion().goal(side, { side: 0.17, drop: 0.2, ahead: 0.42, reach: 0.16, breath: 0, lag: 1 }), shape: FIST }));
+    for (const name of FINGERS) near([-poses[0].fingers[name][2].at[0], poses[0].fingers[name][2].at[1], poses[0].fingers[name][2].at[2]], poses[1].fingers[name][2].at);
+  });
+});
+
+describe('기본 움직임', () => {
+  it('누른 팔만 앞으로 뻗고, 편 다음 쥐고, 놓으면 돌아온다', () => {
+    const motion = new ArmsMotion();
+    const start = motion.goal('right');
+    run(motion, 0.18, { left: false, right: true });
+    expect(motion.goal('right').shape.middle[1]).toBeLessThan(RELAXED.middle[1]);
+    run(motion, 1.5, { left: false, right: true });
+    expect(motion.goal('right').wrist[2]).toBeLessThan(start.wrist[2] - 0.12);
+    expect(motion.goal('right').shape.middle[1]).toBeCloseTo(FIST.middle[1], 1);
+    expect(motion.goal('left').wrist[2]).toBeCloseTo(start.wrist[2], 2);
+    run(motion, 2);
+    expect(motion.goal('right').wrist[2]).toBeCloseTo(start.wrist[2], 2);
+  });
+  it('시점을 오른쪽으로 돌리면 팔이 왼쪽으로 뒤처졌다가 멈추면 돌아온다', () => {
+    const motion = new ArmsMotion();
+    const still = new ArmsMotion();
+    run(motion, 0.5, none, 0.02);
+    run(still, 0.5);
+    expect(motion.goal('left').wrist[0]).toBeLessThan(still.goal('left').wrist[0] - 0.01);
+    run(motion, 3);
+    run(still, 3);
+    near(motion.goal('left').wrist, still.goal('left').wrist, 3);
+  });
+  it('프레임이 길게 끊겨도 튀지 않는다', () => {
+    const motion = new ArmsMotion();
+    motion.step(0.5, 3, -3, { left: true, right: true });
+    expect(motion.goal('left').wrist.every((v) => Math.abs(v) < 1)).toBe(true);
+  });
+});

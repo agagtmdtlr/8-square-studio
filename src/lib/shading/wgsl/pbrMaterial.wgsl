@@ -66,6 +66,8 @@ var<private> coatMirror: vec4f = vec4f(0.0);
 var<private> coatBounce: vec4f = vec4f(0.0);
 /// 콘텐츠 막이 적는 하늘 가림의 위 끝 (하늘 가림이 얼룩지는 실내를 프로브로 고르게 누른다)
 var<private> coatSkyLimit: f32 = 1.0;
+/// 콘텐츠 막이 더하는 빛 (노출 전 선형): 살갗에 스며 번지는 빛처럼 공용 식에 없는 몫. 적지 않으면 0이라 그대로다
+var<private> coatLight: vec3f = vec3f(0.0);
 
 //#coat
 
@@ -214,7 +216,7 @@ fn fs(input: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4
   if (coatMirror.a > 0.0) {
     ambient = mix(ambient, pbrAmbientLit(n, v, base, metallic, roughness, hemi, coatMirror.rgb), coatMirror.a);
   }
-  var color = (direct + ambient + material.emissive) * material.exposure;
+  var color = (direct + ambient + material.emissive + coatLight) * material.exposure;
   var outAlpha = 1.0;
   if (material.opacity < 1.0) {
     // 반사만 따로 구한다: 바탕색이 검으면 유전체는 반사(F0 4%)만 남는다. 퍼지는 빛은 알파만큼, 반사는 그대로 더한다 (미리 곱한 알파)

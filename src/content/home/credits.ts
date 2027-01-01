@@ -138,6 +138,14 @@ export const CREDITS: readonly Credit[] = [
     license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' },
     usedAs: 'sound/rain-on-pond',
   },
+  // 1인칭 두 팔 (`lib/arms/`). CC0라 표시 의무는 없지만 출처를 남긴다
+  {
+    title: 'MakeHuman base mesh, MPFB 2 data and system assets (CC0)',
+    url: 'https://static.makehumancommunity.org/',
+    author: 'MakeHuman Community',
+    license: { name: 'CC0 1.0', url: 'https://creativecommons.org/publicdomain/zero/1.0/' },
+    usedAs: 'arms/left',
+  },
 ];
 
 function link(text: string, href: string): HTMLAnchorElement {

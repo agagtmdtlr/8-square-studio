@@ -100,6 +100,7 @@ assetUrl('<이름>') ─ 배포본 ─▶ baseUrl + <해시 이름>   (초안이
 | `handheld/curtain-print` | Python `tools/textures/curtainPrint.py` ([curtain.md](../content/home/curtain.md)) |
 | `clay-set/set` | Node `tools/clay-set/buildSet.mjs`, 저장소의 빚는 코드 ([claySet.md](../content/claySet.md) "세트 파일") |
 | `interview-studio/base`, `set-black`, `set-study`, `set-window`, `set-bare` | Node `tools/interview-studio/buildStudio.mjs`, 저장소의 빚는 코드 ([interviewStudio.md](../content/interviewStudio.md) "스튜디오 파일") |
+| `arms/left` | Blender `tools/blender/firstPersonArms.py`, 원본 `arms-source`를 먼저 `assets:pull -- --source` ([arms.md](../lib/arms.md)) |
 | `sponza/model` | Python `tools/sponza/pack_sponza.py`, 원본 `sponza-source`를 먼저 `assets:pull -- --source` ([sponza.md](../content/sponza.md)) |
 | `sausage/model` | Blender `tools/blender/exportSausage.py`, 원본 `sausage-blend`를 먼저 `assets:pull -- --source` ([sausage.md](../content/sausage.md)) |
 
