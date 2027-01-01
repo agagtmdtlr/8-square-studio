@@ -3,9 +3,9 @@
   "baseUrl": "https://pub-07564ce795cf473887f32e5777e9ccee.r2.dev/",
   "assets": {
     "arms/left": {
-      "draft": true,
-      "kind": "model",
-      "ext": "glb"
+      "file": "4c0054f03c1ea750062e282156dd61b0acc27b27bcb5e2a87bf25082a0005d3c.glb",
+      "bytes": 3170108,
+      "kind": "model"
     },
     "character": {
       "file": "deb6ce1740604880923241d801e9013dd471d34eb41129a03ba1e0e3d29a5553.glb",
