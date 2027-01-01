@@ -1307,6 +1307,41 @@
       "bytes": 37102,
       "kind": "texture"
     },
+    "tech/square-sea/sim-counts": {
+      "file": "fcfd191f58091b71df4f63cc9ad807c6aecf5bf372d6affadf7d9fd193713886.webp",
+      "bytes": 90620,
+      "kind": "texture"
+    },
+    "tech/square-sea/sim-density": {
+      "file": "22b96448f3bf40dfbdfc15ad3422e9219f2910076f856ec4646aba726563d6c7.webp",
+      "bytes": 30896,
+      "kind": "texture"
+    },
+    "tech/square-sea/sim-mass": {
+      "file": "92d7834cd12823c8e66b5d8201a665642cfc93b848018eab3f79991e6e11e58f.webp",
+      "bytes": 283258,
+      "kind": "texture"
+    },
+    "tech/square-sea/sim-particles": {
+      "file": "abda018b7ba93ac086efb02f0a3d70f3318464fb3ca4ae6abb40f9e1aeaab8d8.webp",
+      "bytes": 148612,
+      "kind": "texture"
+    },
+    "tech/square-sea/sim-pressure": {
+      "file": "cece9426809522be74e8f56efef4a1cb39e4ca856fdcedfa9fe6acd6d7d54892.webp",
+      "bytes": 152390,
+      "kind": "texture"
+    },
+    "tech/square-sea/sim-spin": {
+      "file": "0d87d3218c1f4271da6ce171d57f7ad55006a94d5398e81b6d65fe338b4be9d6.webp",
+      "bytes": 150992,
+      "kind": "texture"
+    },
+    "tech/square-sea/sim-velocity": {
+      "file": "eb2fcb880e50239463984bacb730b58a6c36365a65716d0e5f89e2cdb57bdfa1.webp",
+      "bytes": 136162,
+      "kind": "texture"
+    },
     "tech/square-sea/surface": {
       "file": "6c21d878a7e0210bf8ea92f5a8c0ad2c53b1df349462d559f7a55604d1e62189.webp",
       "bytes": 35394,

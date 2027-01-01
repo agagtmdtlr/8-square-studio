@@ -2,8 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { lintWgsl } from '../../lib/render/testing/wgslLint';
 import { dot, type Vec3 } from '../../lib/math/math';
 import { SEA_MATERIAL } from './graphics/gpu/seaMaterial';
-import { CAUSTICS_WGSL, FIELD_WGSL, PARTICLE_BYTES, SIM_WGSL } from './graphics/gpu/waterSim.wgsl';
+import { SIM_VIEWS } from './graphics/gpu/simView';
+import { CAUSTICS_WGSL, FIELD, FIELD_COUNT, FIELD_WGSL, GRID, GRID_COUNT, PARTICLE_BYTES, SIM_WGSL, WORKGROUP } from './graphics/gpu/waterSim.wgsl';
+import { STAGES } from './stages';
 import { REST_DENSITY, startPositions, Tank, TANK_CELLS, TANK_SIZE } from './tank';
+import { squareSeaTech } from './tech';
+import { kernel } from './tech/kernelFigure';
 import { SEA_TUNING, TUNED } from './tuning';
 
 const STILL = { degrees: 0, seconds: 3, gravity: 6 };
@@ -32,6 +36,30 @@ describe('네모난 바다', () => {
     expect(height / TANK_CELLS[1]).toBeGreaterThan(0.33);
     expect(height / TANK_CELLS[1]).toBeLessThan(0.55);
     expect(count * PARTICLE_BYTES).toBeLessThan(128 * 1024 * 1024);
+  });
+
+  it('시뮬레이션 보기마다 단계가 있고, 단계마다 보기가 있다', () => {
+    expect(Object.keys(STAGES.stages).filter((name) => name.startsWith('sim-')).sort()).toEqual(Object.keys(SIM_VIEWS).sort());
+  });
+
+  it('기술 페이지의 버퍼 배치와 Workgroup 수가 지금 시뮬레이션과 같다', () => {
+    const count = startPositions().length / 3;
+    const layouts = new Map(squareSeaTech.stages.flatMap((s) => s.layouts ?? []).map((l) => [l.label, l]));
+    expect(layouts.get('water particles')!.count).toBe(count);
+    expect(layouts.get('water particles')!.fields.reduce((sum, f) => sum + f.bytes, 0)).toBe(PARTICLE_BYTES);
+    expect(layouts.get('water grid')).toMatchObject({ count: GRID_COUNT, index: `x + ${GRID[0]} * (y + ${GRID[1]} * z)` });
+    expect(layouts.get('water field')).toMatchObject({ count: FIELD_COUNT, index: `x + ${FIELD[0]} * (y + ${FIELD[1]} * z)` });
+    const groups = (n: number) => Math.ceil(n / WORKGROUP).toLocaleString('en-US');
+    const [step, density] = squareSeaTech.stages.flatMap((s) => s.tables ?? []).map((t) => t.rows.map((row) => row[1].split(' ').at(-1)));
+    expect(step).toEqual([GRID_COUNT, count, count, GRID_COUNT, count].map(groups));
+    expect(density).toEqual([FIELD_COUNT, count, FIELD_COUNT, FIELD_COUNT, FIELD_COUNT, FIELD_COUNT].map(groups));
+  });
+
+  it('입자가 둘레 칸에 나누는 몫은 더하면 1이고 칸 경계에서 이어진다', () => {
+    for (const x of [3, 3.2, 3.5, 3.999]) expect(kernel(x).reduce((a, b) => a + b)).toBeCloseTo(1);
+    const [before, after] = [kernel(4 - 1e-6), kernel(4)];
+    expect(before[1]).toBeCloseTo(after[0], 4);
+    expect(before[2]).toBeCloseTo(after[1], 4);
   });
 
   it('가만히 둔 수조의 물은 아래로만 끌린다', () => {
