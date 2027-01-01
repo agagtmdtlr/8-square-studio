@@ -6,11 +6,12 @@ import { WALL } from '../../objects/layout';
 
 /** 빗줄기 파티클 수의 위쪽 한계 (슬롯 배치의 한 줄) */
 export const MAX_RAIN = 232;
-/** 한 줄이 몇 칸 시간 조각으로 돌아가는가, 그리고 조각 하나의 길이(초). 둘의 곱이 물결 하나가 남는 시간이다 */
-export const SPLASH_GENERATIONS = 6;
-export const SPLASH_SLOT_SECONDS = 0.3;
+/** 파티클 하나가 남길 수 있는 물결 수. 낮은 데서 다시 난 파티클은 곧바로 또 닿으므로 넉넉히 둔다 */
+export const SPLASHES_EACH = 12;
+/** 물결이 남는 가장 긴 시간(초): `rwSplashes`의 `life`가 크기 1.35일 때 */
+export const SPLASH_SECONDS = 1.2 + 0.9 * 1.35;
 /** 물결 저장 버퍼의 칸 수 (칸마다 `vec4f`: 자리 x, 자리 z, 태어난 시각, 1) */
-export const SPLASH_SLOTS = MAX_RAIN * SPLASH_GENERATIONS;
+export const SPLASH_SLOTS = MAX_RAIN * SPLASHES_EACH;
 
 /** 안뜰을 나눈 1m 칸과 칸마다 적는 물결 수. 픽셀은 제 칸에 닿는 물결만 본다 */
 export const NEARBY_COLUMNS = Math.ceil(WALL.maxX - WALL.minX);
@@ -20,7 +21,6 @@ export const NEARBY_STRIDE = 128;
 const LAYOUT = new UniformLayout('Splash', [
   { name: 'count', type: 'f32' },
   { name: 'clock', type: 'f32' },
-  { name: 'generation', type: 'f32' },
   { name: 'surface', type: 'f32' },
   { name: 'reach', type: 'f32' },
 ]);
@@ -46,8 +46,14 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   let motion = particles[id.x * 2u + 1u];
   // 살아 있는 파티클이 물 높이 아래로 내려왔다: 이번 걸음에 다시 나므로 지금이 닿은 때다 (파티클마다 딱 한 번)
   if (motion.w > 0.0 && head.y <= splashData.surface) {
-    let slot = id.x + u32(splashData.generation) * ${MAX_RAIN}u;
-    splashes[slot] = vec4f(head.x, head.z, splashData.clock, 1.0);
+    // 제 칸들 가운데 다 사라진 물결의 자리에만 쓴다. 모두 퍼지는 중이면 이번 물결을 거른다 (퍼지던 물결이 갑자기 사라지지 않게)
+    for (var g = 0u; g < ${SPLASHES_EACH}u; g++) {
+      let slot = id.x + g * ${MAX_RAIN}u;
+      let old = splashes[slot];
+      if (old.w > 0.5 && splashData.clock - old.z < ${SPLASH_SECONDS}) { continue; }
+      splashes[slot] = vec4f(head.x, head.z, splashData.clock, 1.0);
+      break;
+    }
   }
 }
 `;
@@ -71,7 +77,7 @@ fn sortNearby(@builtin(global_invocation_id) id: vec3u) {
   for (var i = 0u; i < ${SPLASH_SLOTS}u && used < ${NEARBY_STRIDE - 1}u; i++) {
     let s = splashes[i];
     let age = splashData.clock - s.z;
-    if (s.w < 0.5 || age < 0.0 || age > 2.5) { continue; }
+    if (s.w < 0.5 || age < 0.0 || age > ${SPLASH_SECONDS}) { continue; }
     // 가장 빠르고 큰 고리(크기 1.35)의 맨 앞
     let front = min(age * 0.62, 1.5) * splashData.reach;
     let gap = s.xy - clamp(s.xy, low, low + 1.0);
@@ -142,10 +148,8 @@ export class RainSplashes implements RenderFeature {
     this.seconds = 0;
     this.started = true;
     if (steps === 0) return;
-    const generation = Math.floor(this.clock / SPLASH_SLOT_SECONDS) % SPLASH_GENERATIONS;
     this.block.set('count', Math.min(this.particles.count, MAX_RAIN));
     this.block.set('clock', this.clock);
-    this.block.set('generation', generation);
     this.block.set('surface', this.surface);
     this.block.set('reach', this.reach);
     this.block.flush(uniforms);

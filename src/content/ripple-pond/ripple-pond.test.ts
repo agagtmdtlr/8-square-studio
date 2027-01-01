@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { POND_MATERIAL } from './graphics/gpu/pondMaterial';
-import { MAX_RAIN, NEARBY_COLUMNS, NEARBY_ROWS } from './graphics/gpu/rainSplashes';
+import { POND_MATERIAL, RIPPLES } from './graphics/gpu/pondMaterial';
+import { MAX_RAIN, NEARBY_COLUMNS, NEARBY_ROWS, SPLASH_SECONDS, SPLASH_SLOTS, SPLASHES_EACH } from './graphics/gpu/rainSplashes';
 import { courtyardGeometry } from './objects/courtyard';
 import { BED, BEDS, CAMERA_BOX, CURB, insideCourtyard, POOL, TREES, WALL, YARD_SHARE } from './objects/layout';
 import { floorRise, groundGeometry, puddleGeometry } from './objects/pavement';
@@ -132,6 +132,14 @@ describe('빗방울 못', () => {
       for (let i = 0; i < n.length; i += 3) worst = Math.max(worst, Math.abs(Math.hypot(n[i], n[i + 1], n[i + 2]) - 1));
       expect(worst).toBeLessThan(1e-3);
     }
+  });
+
+  it('물결의 칸은 가장 큰 물결이 사라질 때까지 덮이지 않는다', () => {
+    // 셰이더의 수명 식이 바뀌면 칸을 지키는 시간도 같이 바꿔야 한다
+    expect(RIPPLES).toContain('let size = 0.65 + 0.7 * h.x;');
+    expect(RIPPLES).toContain('let life = 1.2 + 0.9 * size;');
+    expect(SPLASH_SECONDS).toBeGreaterThanOrEqual(1.2 + 0.9 * (0.65 + 0.7));
+    expect(SPLASH_SLOTS).toBe(MAX_RAIN * SPLASHES_EACH);
   });
 
   it('물결을 추리는 1m 칸이 안뜰을 모두 덮는다', () => {

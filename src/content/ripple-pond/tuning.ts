@@ -16,7 +16,7 @@ export const POND_TUNING = defineTuning(
       label: '빗줄기와 물결',
       files: ['./graphics/gpu/pondMaterial.ts', './graphics/gpu/pondGpuScene.ts'],
       params: {
-        count: { type: 'int', default: 54, min: 4, max: 96, label: '못 위의 빗줄기 수', help: '안뜰의 나머지에도 같은 촘촘함으로 내린다. 많을수록 물결이 자주 생긴다 (물결이 남는 시간은 약 1.8초)' },
+        count: { type: 'int', default: 54, min: 4, max: 96, label: '못 위의 빗줄기 수', help: '안뜰의 나머지에도 같은 촘촘함으로 내린다. 많을수록 물결이 자주 생긴다 (물결이 남는 시간은 1.8~2.4초)' },
         fallSpeed: { type: 'number', default: 8, min: 2, max: 20, step: 0.1, label: '떨어지는 빠르기(m/s)' },
         streakColor: { type: 'color', default: [0.9, 0.95, 1], space: 'linear', label: '빗줄기 색' },
         streakBrightness: { type: 'number', default: 1.6, min: 0, max: 4, step: 0.05, label: '빗줄기 밝기' },

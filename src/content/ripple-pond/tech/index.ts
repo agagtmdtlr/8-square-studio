@@ -169,13 +169,13 @@ export const ripplePondTech: TechPage = {
           ],
         },
         {
-          title: '왜 닿은 자리를 버퍼의 정해진 칸에 쓰나',
-          formula: [tex`\text{slot} = i + 232 \, g , \quad g = \left\lfloor \frac{t}{0.3} \right\rfloor \, \text{mod} \, 6`],
+          title: '왜 파티클마다 제 칸을 두나',
+          formula: [tex`\text{slot} = i + 232 \, g , \quad 0 \le g < 12`],
           symbols: [
             { tex: 'i', code: 'id.x', means: '파티클 번호 (최대 232)' },
-            { tex: 'g', code: 'splashData.generation', means: '0.3초마다 넘어가는 줄 번호 (여섯 줄)' },
+            { tex: 'g', code: 'g', means: '파티클마다 가진 열두 칸 가운데 하나. 물결이 다 사라진 첫 칸을 고른다' },
           ],
-          text: ['파티클 하나는 0.3초 안에 두 번 떨어지지 못하므로 같은 칸을 두 파티클이 다투지 않습니다. 그래서 Atomic 카운터 없이 병렬로 쓸 수 있고, 한 칸은 1.8초 뒤에야 덮입니다. 가장 큰 방울의 물결은 그보다 조금 오래 남지만 끝에서는 이미 거의 사라진 뒤입니다.'],
+          text: ['칸마다 쓰는 파티클이 정해져 있어 두 파티클이 다투지 않습니다. 그래서 Atomic 카운터 없이 병렬로 쓸 수 있습니다. 물결은 길게는 2.4초 남는데, 낮은 데서 다시 난 빗방울은 곧바로 또 닿습니다. 시각만으로 칸을 돌려쓰면 한창 퍼지는 물결이 덮여 갑자기 사라지므로, 다 사라진 물결의 칸에만 씁니다.'],
         },
         {
           title: '픽셀이 모든 물결을 훑지 않는 까닭',
