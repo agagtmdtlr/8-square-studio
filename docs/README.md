@@ -109,7 +109,7 @@
 | 점토 촬영장 | `content/clay-set/`, `?content=clay-set`, 점토 청년·커피, 끄는 작업등과 그림자, 세트 파일 굽기 `tools/clay-set/`, 스톱모션 | [content/claySet.md](content/claySet.md) |
 | 인터뷰 스튜디오 | `content/interview-studio/`, `?content=interview-studio`, 카메라 9대, 배경 5·조명 7·색 무드 6가지, 직접 옮기기, 추천 조합 6벌, 견본 45개, 180도 선 | [content/interviewStudio.md](content/interviewStudio.md) |
 | 재질 격자의 재질 원리 | `materialTypes.ts` 읽는 법, 프레넬·뒷배경 읽기·이방성 반사·툰 음영을 재질마다 풀어 쓴 설명 | [content/materials/howItWorks.md](content/materials/howItWorks.md) |
-| 빗방울 못 씬 | `content/ripple-pond/`, `?content=ripple-pond`, 물결, 빗방울, 물에 비친 배경, 이끼 타일 바닥 | [content/ripplePond.md](content/ripplePond.md) |
+| 빗방울 못 씬 | `content/ripple-pond/`, `?content=ripple-pond`, 물결, 빗방울, 안뜰, 물에 비친 나무, 잔물결, 빗방울 소리 | [content/ripplePond.md](content/ripplePond.md) |
 | 열대 해변 씬 | `content/tropical-shore/`, `?content=tropical-shore`, 파도, 해변, 야자숲, 걷는 사람, 유화 질감 | [content/tropicalShore.md](content/tropicalShore.md) |
 | 우림 물가 씬 | `content/rainforest/`, `?content=rainforest`, 거대한 우림, 작은 사람, 물에 비친 숲, 야자수, 덩굴 | [content/rainforest.md](content/rainforest.md) |
 | 8 Square Studio 홈 | studio 회사 홈페이지 방 사진 책상 큐브 글자 블록 밭 게임 회사 웹 작품 그리드 글꼴 | [content/home/studio.md](content/home/studio.md) |
@@ -122,6 +122,7 @@
 | 흐르는 빛 전후 비교 | 전후 비교 기록, 주전자·토끼·얼굴, 휠 전환, 조작 안내, 프레임 시간 | [content/flow-field/shapesComparison.md](content/flow-field/shapesComparison.md) |
 | 기술 페이지 | `?tech=<콘텐츠 id>`, `lib/techPage/`, 단계 `&stage=`, `lib/stageView/`, `?hold=`, `CHANNEL_VIEW`, `gpu.json`, `tools/tech/` | [content/tech.md](content/tech.md) |
 | 우림 비 전후 비교 | 전후 비교 기록, 비, 물안개, 잎 우산, 잎 뭉치, 물가의 틈 | [content/rainforest/rainComparison.md](content/rainforest/rainComparison.md) |
+| 빗방울 못 전후 비교 | 전후 비교 기록, 안뜰, 물에 비친 실물, 잔물결, 카메라 범위, 빗방울 소리 | [content/ripplePond/courtyardComparison.md](content/ripplePond/courtyardComparison.md) |
 
 ## 결정 번호
 

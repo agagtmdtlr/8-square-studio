@@ -3,18 +3,25 @@ import type { FrameView } from '../../runtime/frame';
 import { WalkFlyControls } from '../../runtime/controls/walkFlyControls';
 import { PlayScreen, WALK_SCREEN_TEXT, type PlayScreenText } from '../../runtime/ui/playScreen';
 import { FlyCamera } from '../../lib/camera/flyCamera';
+import { SoundSwitch } from '../../lib/sound';
+import { storageKey } from '../../lib/storage/namespace';
 import type { PondGpuScene } from './graphics/gpu/pondGpuScene';
+import { insideCourtyard } from './objects/layout';
+import { PondSound, type PondSoundFrame } from './sound/pondSound';
 import { TUNED } from './tuning';
 
 const SCREEN_TEXT: PlayScreenText = {
   ...WALK_SCREEN_TEXT,
-  ready: ['번지는 빗방울', '비 오는 날 얕은 물 위로 번지는 물결을 내려다봅니다. 움직이면 물에 비친 모습과 밑바닥이 같이 일렁입니다.', '시작하기'],
+  ready: ['번지는 빗방울', '비 오는 날 담으로 둘러싸인 안뜰의 얕은 못입니다. 움직이면 물에 비친 나무와 밑바닥이 같이 일렁입니다. M 키로 소리를 켜고 끕니다.', '시작하기'],
 };
+
+/** 소리가 기본 크기인 빗줄기 수 */
+const RAIN_COUNT = 54;
 
 /** 그림 코드 (`preload`가 받는다) */
 let gpuGraphics: { scene: typeof import('./graphics/gpu/pondGpuScene') } | null = null;
 
-/** 비 오는 날 얕은 못 (docs/content/ripplePond.md): 빗줄기 파티클이 물에 닿은 자리마다 물결이 퍼지고, 셰이더가 그 물결로 밑바닥 타일과 맞은편 풍경을 비춘다 */
+/** 비 오는 날 얕은 못 (docs/content/ripplePond.md): 빗줄기 파티클이 물에 닿은 자리마다 물결이 퍼지고, 셰이더가 그 물결로 밑바닥 타일과 둘레의 안뜰을 비춘다 */
 export const ripplePondContent: ContentDefinition = {
   id: 'ripple-pond',
   stages: () => import('./stages').then((m) => m.STAGES),
@@ -45,10 +52,12 @@ class RipplePondContent implements ContentInstance {
   private readonly controls: WalkFlyControls;
   private readonly camera = startCamera();
   private readonly scene: PondGpuScene;
+  private readonly sound: SoundSwitch<PondSoundFrame, PondSound>;
   readonly debug: Readonly<Record<string, unknown>>;
 
   constructor(private readonly ctx: RuntimeContext) {
     ctx.own(new PlayScreen(ctx.session, SCREEN_TEXT));
+    this.sound = ctx.own(new SoundSwitch<PondSoundFrame, PondSound>(ctx.session, storageKey('gameblog.ripple-pond.sound'), (context) => new PondSound(context)));
     this.controls = ctx.own(new WalkFlyControls(ctx));
     if (!gpuGraphics || !ctx.graphics.renderContext) throw new Error('ripple-pond: gpu 길의 그림 코드를 먼저 받아야 한다 (preload)');
     this.scene = new gpuGraphics.scene.PondGpuScene(ctx.graphics.renderContext);
@@ -65,10 +74,13 @@ class RipplePondContent implements ContentInstance {
   update(seconds: number): void {
     if (this.ctx.session.phase === 'paused') return;
     this.scene.advance(seconds);
+    this.sound.update({ height: this.camera.position[1], rain: TUNED.rain.count / RAIN_COUNT });
   }
 
   fixedStep(dt: number): void {
     this.camera.fixedStep(dt);
+    // 담과 물을 뚫고 나가면 볼 것이 없으므로 못 위에 붙든다
+    this.camera.position = insideCourtyard(this.camera.position);
   }
 
   render(alpha: number): FrameView {

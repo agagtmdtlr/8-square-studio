@@ -4,8 +4,10 @@ import { EFFECTIVE_WATER, IQ_FBM, JARZYNSKI, SCHLICK } from '../../../lib/techPa
 import particles from '../../../lib/particles/particles.wgsl.ts?raw';
 import streak from '../../../lib/particles/streakMaterial.ts?raw';
 import scene from '../graphics/gpu/pondGpuScene.ts?raw';
+import courtyard from '../graphics/gpu/courtyardMaterial.ts?raw';
 import material from '../graphics/gpu/pondMaterial.ts?raw';
 import splashes from '../graphics/gpu/rainSplashes.ts?raw';
+import plants from '../objects/plants.ts?raw';
 import type { STAGES } from '../stages';
 import gpu from './gpu.json';
 
@@ -13,6 +15,8 @@ const shot = techShots<keyof typeof STAGES.stages>('ripple-pond');
 const POND = source('src/content/ripple-pond/graphics/gpu/pondMaterial.ts', material);
 const SPLASHES = source('src/content/ripple-pond/graphics/gpu/rainSplashes.ts', splashes);
 const SCENE = source('src/content/ripple-pond/graphics/gpu/pondGpuScene.ts', scene);
+const COURTYARD = source('src/content/ripple-pond/graphics/gpu/courtyardMaterial.ts', courtyard);
+const PLANTS = source('src/content/ripple-pond/objects/plants.ts', plants);
 const PARTICLES = source('src/lib/particles/particles.wgsl.ts', particles);
 const STREAK = source('src/lib/particles/streakMaterial.ts', streak);
 const tex = String.raw;
@@ -26,15 +30,16 @@ const above = shot('above', 'Reflection');
 const mixed = shot('mixed', 'Fresnel로 섞기');
 const final = shot('final', '완성 화면');
 
-const MATERIAL = { label: 'material pond water', use: 'read', holds: '물 깊이, 타일 크기, 색, 물결의 시계' } as const;
+const MATERIAL = { label: 'material pond water', use: 'read', holds: '물 깊이, 타일 크기, 색, 잔물결 세기, 물결의 시계' } as const;
 const TARGET = { label: 'scene msaa color', use: 'write', holds: '픽셀마다 표본 네 개. 끝나면 평균해 캔버스에 쓴다 (Resolve)' } as const;
+const BACKDROP = { label: 'scene backdrop', use: 'read', holds: '물을 그리기 전까지의 화면과 밉. 물 밑에 뒤집어 그린 안뜰이 들어 있다' } as const;
 const SPLASH_READ = { label: 'rain splashes', use: 'read', holds: '물에 닿은 자리와 시각. 픽셀마다 576칸을 모두 훑는다' } as const;
 
 export const ripplePondTech: TechPage = {
   content: 'ripple-pond',
   title: '번지는 빗방울',
   intro: [
-    '물은 정점 네 개짜리 판 하나입니다. 텍스처도 모델도 없이, 물결과 바닥 타일과 물에 비친 벽을 모두 Fragment Shader의 식으로 만듭니다.',
+    '물은 정점 네 개짜리 판 하나입니다. 물결과 바닥 타일은 텍스처 없이 Fragment Shader의 식으로 만들고, 물에 비친 모습은 둘레의 안뜰을 뒤집어 그린 그림에서 읽습니다.',
     '빗방울만 진짜로 떨어집니다. GPU 파티클이 물에 닿은 자리를 버퍼에 남기면, 물의 셰이더가 그 자리마다 물결을 펼칩니다.',
   ],
   cover: final,
@@ -58,10 +63,18 @@ export const ripplePondTech: TechPage = {
       fills: ['field particles state', 'field particles surface', 'rain splashes'],
     },
     {
+      title: '안뜰을 짓는다',
+      where: 'CPU → GPU',
+      when: '한 번',
+      text: ['담, 화단, 석등은 상자와 원기둥을 이어 붙인 한 덩어리입니다. 나무는 가지 끝마다 잎 카드를 공 모양 속까지 흩뿌리고, 카드마다 머리 겉에서 얼마나 깊은지를 재어 하늘이 보이는 몫으로 적어 둡니다. 그래서 그림자 없이도 속잎이 어둡습니다.'],
+      fills: ['courtyard vertices', 'pond limbs vertices', 'pond leaves vertices'],
+      code: [{ source: PLANTS, from: 'let depth = k;', to: 'const open = Math.min(', note: '머리 안쪽일수록 하늘이 덜 보이게 합니다 (TypeScript).' }],
+    },
+    {
       title: '판과 띠를 올린다',
       where: 'CPU → GPU',
       when: '한 번',
-      text: ['물이 될 400 m 판(정점 4개)과 빗줄기 하나를 그릴 사각형(정점 6개)입니다. 빗줄기마다 정점을 만들지 않고 같은 사각형을 파티클 수만큼 Instancing합니다.'],
+      text: ['물이 될 못 크기의 판(정점 4개)과 빗줄기 하나를 그릴 사각형(정점 6개)입니다. 빗줄기마다 정점을 만들지 않고 같은 사각형을 파티클 수만큼 Instancing합니다.'],
       fills: ['pond plane vertices', 'pond plane indices', 'streak quad vertices'],
     },
     {
@@ -76,7 +89,7 @@ export const ripplePondTech: TechPage = {
     {
       id: 'rain',
       title: 'Compute Particle로 떨어지는 비',
-      text: ['Compute Shader가 빗방울을 한 걸음 옮기고, 정점 셰이더가 그 버퍼를 바로 읽어 카메라를 보는 띠로 그립니다.', '배경만 있는 화면에 빗줄기 스물두 개를 그린 것입니다. 한순간에 보이는 것은 몇 개뿐입니다.'],
+      text: ['Compute Shader가 빗방울을 한 걸음 옮기고, 정점 셰이더가 그 버퍼를 바로 읽어 카메라를 보는 띠로 그립니다.', '배경만 있는 화면에 빗줄기 쉰네 개를 그린 것입니다. 한순간에 보이는 것은 몇 개뿐입니다.'],
       after: rain,
       why: [
         {
@@ -124,18 +137,19 @@ export const ripplePondTech: TechPage = {
       why: [
         {
           title: '고리 하나는 어떤 식인가',
-          formula: [tex`h = a \, S(b) \, e^{-3.2 \, b} \sin(f \, b) , \quad b = \frac{t \, R}{T} - d`],
+          formula: [tex`h = a \, S(b) \, e^{-3.2 \, b} \sin \phi(b) , \quad \phi(b) = f \left( 0.62 \, b + 0.16 \, (1 - e^{-b / 0.16}) \right) , \quad b = \frac{t \, R}{T} - d`],
           symbols: [
             { tex: 'b', code: 'behind', means: '퍼져 나가는 맨 앞에서 안쪽으로 들어온 거리' },
             { tex: 'd', code: 'dist', means: '빗방울이 닿은 자리까지의 거리' },
             { tex: 'R, T', code: 'reach / life', means: '고리가 퍼지는 거리와 남는 시간' },
             { tex: 'S', code: 'sm', means: '맨 앞 1.2cm를 부드럽게 켜는 Smoothstep' },
             { tex: 'f', code: 'freq', means: '물결의 촘촘함. 작은 방울일수록 촘촘하다' },
+            { tex: tex`\phi`, code: 'let phase', means: '맨 앞은 촘촘하고 안쪽은 성긴 위상' },
             { tex: 'a', code: 'let a', means: '높이. 시간이 지나면 (1 − t/T)²으로 잦아든다' },
           ],
           text: [
-            'b가 0인 원이 일정한 빠르기로 커지고, 그 바깥은 아직 물결이 닿지 않아 0입니다. 안쪽으로 갈수록 지수로 약해져, 맨 앞의 몇 줄만 또렷한 고리가 됩니다.',
-            '물의 파동방정식을 푼 것이 아니라 고리의 모양을 흉내 낸 식입니다. 대신 지난 프레임의 물 높이를 저장할 격자가 필요 없고, 400 m 판 어디에서나 픽셀 단위로 또렷합니다. 물결끼리는 그냥 더해지므로 만나는 곳의 무늬는 저절로 생깁니다.',
+            'b가 0인 원이 일정한 빠르기로 커지고, 그 바깥은 아직 물결이 닿지 않아 0입니다. 안쪽으로 갈수록 지수로 약해져, 맨 앞의 몇 줄만 또렷한 고리가 됩니다. 물 위의 아주 짧은 물결은 표면장력 때문에 파장이 짧을수록 빨라서, 고리의 맨 앞이 가장 촘촘합니다.',
+            '물의 파동방정식을 푼 것이 아니라 고리의 모양을 흉내 낸 식입니다. 대신 지난 프레임의 물 높이를 저장할 격자가 필요 없고, 못 어디에서나 픽셀 단위로 또렷합니다. 물결끼리는 그냥 더해지므로 만나는 곳의 무늬는 저절로 생깁니다.',
           ],
         },
         {
@@ -157,6 +171,7 @@ export const ripplePondTech: TechPage = {
       ],
       code: [
         { source: SPLASHES, fn: 'main', note: 'Compute Shader: 물에 닿은 파티클의 자리와 시각을 적습니다.' },
+        { source: POND, fn: 'rwTrain', note: 'Fragment Shader: 고리 하나의 단면입니다.' },
         { source: POND, fn: 'rwSplashes', note: 'Fragment Shader: 닿은 자리마다 고리를 더하고 기울기도 함께 구합니다.' },
       ],
       related: [EFFECTIVE_WATER],
@@ -178,6 +193,16 @@ export const ripplePondTech: TechPage = {
           text: ['높이를 이웃 자리에서 세 번 구해 빼도 기울기가 나오지만, 576칸을 세 번 훑어야 하고 간격에 따라 뭉개집니다. 식을 미분해 두면 한 번에 정확한 값이 나옵니다. b는 바깥으로 갈수록 줄어드니 부호가 음수입니다.'],
         },
         {
+          title: '잔물결은 어디서 나오나',
+          formula: [tex`\nabla h_{\text{chop}} = \left( 0.008 + 0.095 \, (1 - e^{-1.1 \, E}) \right) \sum_{i=0}^{5} w_i \, \mathbf{d}_i \cos(f_i \, \mathbf{d}_i \cdot \mathbf{q} - \omega_i t)`],
+          symbols: [
+            { tex: 'E', code: 'stir', means: '고리가 지나간 자리에 남은 기운. 고리마다 더한다' },
+            { tex: tex`\mathbf{d}_i`, code: 'dir', means: '잔파도 여섯 줄의 방향' },
+            { tex: tex`\mathbf{q}`, code: 'let q', means: 'Noise로 휘게 한 자리. 줄무늬가 반듯해 보이지 않게 한다' },
+          ],
+          text: ['동그란 고리만 더하면 컴퍼스로 그린 듯 보입니다. 실제로는 고리끼리 부딪치고 튀어 오른 물이 다시 떨어지며 물이 잘게 일렁입니다. 그 일을 하나하나 셈하는 대신, 고리가 지나간 기운만큼 방향이 다른 잔파도를 일으킵니다. 둘째 고리와 고리의 찌그러짐도 같은 세기 값을 따릅니다.'],
+        },
+        {
           title: '왜 먼 곳의 물결을 지우나',
           formula: [tex`\text{fade} = 1 - \text{smoothstep} \left( 0.15, \, 0.55, \, \frac{54}{2 \pi} \, |\text{fwidth}(\mathbf{p})| \right)`],
           symbols: [{ tex: tex`|\text{fwidth}(\mathbf{p})|`, code: 'fp', means: '이 픽셀이 덮는 물 위의 거리' }],
@@ -186,7 +211,8 @@ export const ripplePondTech: TechPage = {
       ],
       resources: [SPLASH_READ, MATERIAL, { label: 'frame uniforms', use: 'read', holds: '카메라 위치와 행렬' }, TARGET],
       code: [
-        { source: POND, from: 'let wave = sin(freq * behind);', to: 'out += vec3f(', note: '높이와 기울기를 함께 더합니다.' },
+        { source: POND, from: 'var ring = rwTrain(', to: 'out += vec4f(', note: '높이와 기울기를 함께 더합니다.' },
+        { source: POND, fn: 'rwChop', note: '고리가 지나간 자리의 잔물결입니다.' },
         { source: POND, from: 'let delta = p - s.xy;', to: 'let dist =', note: '닿은 자리에서 이 픽셀까지입니다.' },
         { source: POND, from: 'let fp = length(', to: 'let n = normalize(', note: '먼 물결을 줄이고 Normal을 만듭니다.' },
       ],
@@ -195,7 +221,7 @@ export const ripplePondTech: TechPage = {
     {
       id: 'below',
       title: 'Refraction: 물 밑의 타일',
-      text: ['시선을 물에서 꺾어 35cm 아래 바닥에 닿는 자리를 구하고, 그 자리의 타일을 그립니다.', '물결이 있으면 꺾이는 방향이 픽셀마다 달라 곧은 줄눈이 구불구불해집니다.'],
+      text: ['시선을 물에서 꺾어 35cm 아래 바닥에 닿는 자리를 구하고, 그 자리의 타일을 그립니다.', '물결이 있으면 꺾이는 방향이 픽셀마다 달라 곧은 줄눈이 구불구불해집니다. 바닥보다 못의 옆면에 먼저 닿는 시선은 옆면을 그립니다.'],
       before: still,
       after: below,
       why: [
@@ -205,7 +231,7 @@ export const ripplePondTech: TechPage = {
           symbols: [
             { tex: tex`\mathbf{r}`, code: 'refr', means: '물속으로 꺾인 시선. 0.75는 공기와 물의 굴절률 비 1/1.33이다' },
             { tex: 'D', code: 'material.depth', means: '물 깊이' },
-            { tex: tex`\mathbf{q}`, code: 'floorHit', means: '바닥에 닿는 자리' },
+            { tex: tex`\mathbf{q}`, code: 'hit', means: '바닥에 닿는 자리' },
           ],
           text: ['Snell의 법칙으로 꺾은 시선을 깊이 D만큼 내려가도록 늘입니다. 바닥이 평평해서 교점이 나눗셈 한 번으로 나오고, 화면을 따로 그려 둘 필요가 없습니다. Normal이 조금만 기울어도 닿는 자리가 깊이에 비례해 밀려, 물이 깊을수록 더 일렁입니다.'],
         },
@@ -216,7 +242,8 @@ export const ripplePondTech: TechPage = {
       ],
       resources: [MATERIAL, SPLASH_READ, { label: 'pond plane vertices', use: 'read', holds: '물 판의 네 꼭짓점' }, TARGET],
       code: [
-        { source: POND, from: 'let refr = refract(', to: 'below *= vec3f(', note: '꺾인 시선이 바닥에 닿는 자리를 구합니다.' },
+        { source: POND, from: 'let refr = refract(', to: 'below *= vec3f(', note: '시선을 물속으로 꺾습니다.' },
+        { source: POND, fn: 'rwBelow', note: '꺾인 시선이 바닥이나 옆면에 닿는 자리를 구합니다.' },
         { source: POND, fn: 'rwFloor', note: '타일 바닥입니다.' },
         { source: POND, fn: 'rwHash', note: '타일 번호를 고르지 않은 수 세 개로 바꿉니다.' },
       ],
@@ -224,31 +251,44 @@ export const ripplePondTech: TechPage = {
     },
     {
       id: 'above',
-      title: 'Reflection: 맞은편 벽과 나무',
-      text: ['반사한 시선이 14 m 앞의 벽에 닿는 자리를 구해 흰 타일과 나무를 그립니다. 이 벽은 장면에 없고 물에 비친 모습으로만 있습니다.'],
+      title: 'Reflection: 뒤집어 그린 안뜰',
+      text: ['물에는 실제로 서 있는 담과 나무와 석등이 비칩니다. 안뜰을 위아래로 뒤집어 물 밑에 한 번 더 그려 두고, 물이 그 화면을 물결만큼 밀어 읽습니다.'],
       before: below,
       after: above,
       why: [
         {
-          title: '왜 벽을 모델로 만들지 않았나',
-          formula: [tex`\mathbf{r} = \mathbf{v} - 2 (\mathbf{v} \cdot \mathbf{n}) \, \mathbf{n} , \quad t = \frac{z_{\text{wall}} - p_z}{r_z}`],
+          title: '왜 뒤집어 그리면 거울이 되나',
+          formula: [tex`\mathbf{r} = \mathbf{v} - 2 (\mathbf{v} \cdot \mathbf{n}) \, \mathbf{n} , \quad M(x, y, z) = (x, -y, z)`],
           symbols: [
             { tex: tex`\mathbf{r}`, code: 'let refl', means: '물에서 튕긴 시선' },
-            { tex: 't', code: 'let t', means: '벽까지의 거리' },
+            { tex: 'M', code: 'mirrored', means: '물 높이(y = 0)를 거울로 삼은 뒤집기' },
           ],
-          text: ['비치는 것이 벽 하나라면 광선과 평면의 교점만 구하면 됩니다. 반사용으로 장면을 한 번 더 그리거나 Cube Map을 만들 필요가 없고, 물결마다 다른 방향으로 튕긴 시선도 정확한 자리를 읽습니다. 고개를 들어도 벽은 보이지 않는다는 것이 이 방법의 한계입니다.'],
+          text: ['잔잔한 물에서 튕긴 시선이 만나는 점은, 시선을 꺾지 않고 곧장 물 밑으로 보냈을 때 만나는 뒤집힌 점과 화면의 같은 자리에 있습니다. 그래서 카메라를 따로 두지 않고 같은 화면에 한 번 더 그리면 됩니다. 물 밖으로 삐져나온 뒤집힌 모습은 바닥돌과 테두리가 깊이 검사로 가립니다.'],
+        },
+        {
+          title: '물결은 비친 모습을 얼마나 미나',
+          formula: [tex`\mathbf{q} = \mathbf{p} + L \, M(\mathbf{r}) , \quad \text{uv} = \text{project}(\mathbf{q})`],
+          symbols: [
+            { tex: 'L', code: 'material.distance', means: '비치는 것까지의 거리. 7 m로 둔다' },
+            { tex: tex`\mathbf{q}`, code: 'let q', means: '튕긴 시선이 닿을 뒤집힌 점' },
+          ],
+          text: [
+            '기울어진 물에서 튕긴 시선을 7 m 따라간 점을 화면에 투영하면, 어느 픽셀을 읽을지 나옵니다. 물이 잔잔하면 제자리이고 기울수록 멀리 밀립니다. 실제 거리는 나무마다 다르지만 일렁이는 물에서는 차이가 보이지 않습니다.',
+            '이웃 픽셀끼리 읽는 자리가 많이 벌어지는 먼 곳에서는 흐린 Mip을 읽어 지글거림을 막습니다. 화면 밖에 있는 것은 읽을 수 없어 화면 가장자리의 색으로 메우는 것이 이 방법의 한계입니다.',
+          ],
         },
       ],
-      resources: [MATERIAL, SPLASH_READ, { label: 'frame uniforms', use: 'read', holds: '카메라 위치, 나무를 흔드는 시각' }, TARGET],
+      resources: [MATERIAL, SPLASH_READ, BACKDROP, { label: 'frame uniforms', use: 'read', holds: '카메라 위치와 행렬' }, TARGET],
       code: [
-        { source: POND, fn: 'rwSurroundings', note: '튕긴 시선이 만나는 벽, 나무, 하늘입니다.' },
+        { source: COURTYARD, fn: 'mirrored', note: 'Vertex Shader: 안뜰을 물 밑으로 뒤집습니다.' },
+        { source: POND, fn: 'rwAbove', note: 'Fragment Shader: 튕긴 시선이 닿을 화면 자리를 읽습니다.' },
         { source: POND, from: 'let refl = reflect(', to: 'let above =', note: '물결의 Normal로 시선을 튕깁니다.' },
       ],
     },
     {
       id: 'fresnel',
       title: 'Fresnel',
-      text: ['곧장 내려다보는 앞쪽은 바닥이, 비스듬히 보는 먼 쪽은 비친 벽이 보이도록 두 그림을 섞습니다.'],
+      text: ['곧장 내려다보는 앞쪽은 바닥이, 비스듬히 보는 먼 쪽은 비친 담과 나무가 보이도록 두 그림을 섞습니다.'],
       before: above,
       after: mixed,
       buffers: [shot('fresnel', 'Reflection의 비율 (흴수록 많이 비친다)')],
@@ -260,7 +300,7 @@ export const ripplePondTech: TechPage = {
             { tex: tex`\cos \theta`, code: 'let c', means: 'Normal과 시선이 이루는 각의 Cosine' },
             { tex: 'F', code: 'fresnel', means: '반사의 비율' },
           ],
-          text: ['Schlick 근사식의 꼴이고, 원래 지수는 5입니다. 실제 물에서는 거의 눕혀 볼 때만 반사가 강해집니다. 여기서는 지수를 1.7로 낮춰 45도쯤 내려다보는 시작 시점에서도 벽과 나무가 비치게 했습니다. 실제보다 거울에 가까운, 일부러 고른 값입니다.'],
+          text: ['Schlick 근사식의 꼴이고, 원래 지수는 5입니다. 실제 물에서는 거의 눕혀 볼 때만 반사가 강해집니다. 여기서는 지수를 1.7로 낮춰 45도쯤 내려다보는 시작 시점에서도 담과 나무가 비치게 했습니다. 실제보다 거울에 가까운, 일부러 고른 값입니다.'],
         },
       ],
       resources: [MATERIAL, SPLASH_READ, TARGET],
@@ -276,7 +316,7 @@ export const ripplePondTech: TechPage = {
       why: [
         {
           title: '왜 기울어진 곳에서만 반짝이게 하나',
-          formula: [tex`G = \max(\mathbf{r} \cdot \mathbf{s}, 0)^{24} \, \text{smoothstep}(0.03, \, 0.3, \, |\nabla h|)`],
+          formula: [tex`G = \max(\mathbf{r} \cdot \mathbf{s}, 0)^{24} \, \text{smoothstep}(0.05, \, 0.35, \, |\nabla h|)`],
           symbols: [
             { tex: tex`\mathbf{s}`, code: 'let sun', means: '밝은 하늘이 있는 방향' },
             { tex: tex`|\nabla h|`, code: 'length(slope)', means: '물결의 기울기' },

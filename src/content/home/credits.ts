@@ -130,6 +130,14 @@ export const CREDITS: readonly Credit[] = [
     license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' },
     usedAs: 'handheld/lofi',
   },
+  // 빗방울 못의 빗소리 (`ripple-pond/sound/pondSound.ts`). CC0라 표시 의무는 없지만 출처를 남긴다
+  {
+    title: 'Rain on pond',
+    url: 'https://freesound.org/people/Mjeno/sounds/399281/',
+    author: 'Mjeno',
+    license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' },
+    usedAs: 'sound/rain-on-pond',
+  },
 ];
 
 function link(text: string, href: string): HTMLAnchorElement {
