@@ -40,10 +40,10 @@ const SKY_DIRECTIONS = Array.from({ length: 9 }, (_, i): [number, number, number
 });
 
 /** 스캔 그림의 색조와 노멀의 세기 */
-const TINT: Readonly<Record<SkinName, readonly [number, number, number]>> = { wall: [1, 1, 1], paving: [1.25, 1.6, 2.2], stone: [0.75, 0.82, 0.85], soil: [1, 1, 1], wood: [1.9, 1.75, 1.6], bark: [1, 1, 1] };
-const BUMP: Readonly<Record<SkinName, number>> = { wall: 2.1, paving: 2.2, stone: 1.7, soil: 1.8, wood: 1.9, bark: 1.8 };
+const TINT: Readonly<Record<SkinName, readonly [number, number, number]>> = { wall: [1, 1, 1], paving: [1.25, 1.6, 2.2], stone: [0.75, 0.82, 0.85], soil: [1, 1, 1], wood: [1.9, 1.75, 1.6], bark: [1, 1, 1], cap: [1, 1, 1] };
+const BUMP: Readonly<Record<SkinName, number>> = { wall: 2.1, paving: 2.2, stone: 1.7, soil: 1.8, wood: 1.9, bark: 1.8, cap: 1.3 };
 /** 그림의 높이만큼 실제로 파이는 깊이 (m) */
-const RELIEF: Readonly<Record<SkinName, number>> = { wall: 0.035, paving: 0.016, stone: 0.02, soil: 0.03, wood: 0.02, bark: 0.04 };
+const RELIEF: Readonly<Record<SkinName, number>> = { wall: 0.035, paving: 0.016, stone: 0.02, soil: 0.03, wood: 0.02, bark: 0.04, cap: 0.006 };
 
 /**
  * 못의 장면: 물 판, 둘레의 안뜰(담·화단·나무·하늘), 빗줄기 파티클. 안뜰은 한 번 더 뒤집어 물 밑에 그리고 물 재질이 그 그림을 읽는다.
@@ -104,7 +104,7 @@ export class PondGpuScene {
       const material = new Material(type.name, {}, name).set('mirror', mirror).set('outland', outland);
       if (type === SKY_MATERIAL) material.setBuffer('clouds', this.clouds.map);
       if (skin) {
-        wear(material, skin).set('vary', skin === 'wall' || skin === 'stone' ? 1 : skin === 'wood' ? 0.45 : 0);
+        wear(material, skin).set('vary', skin === 'wall' || skin === 'stone' || skin === 'cap' ? 1 : skin === 'wood' ? 0.45 : 0);
         this.worn.push({ material, skin });
       }
       if (type === LEAF_MATERIAL) this.foliage.push(material.setTexture('map', leaves.color).setTexture('surface', leaves.surface));
@@ -124,7 +124,7 @@ export class PondGpuScene {
     const beyond = outlandGeometry();
     for (const mirror of [0, 1]) {
       const label = mirror ? ' mirror' : '';
-      for (const part of ['wall', 'stone', 'soil', 'wood'] as const) add(`courtyard ${part}${label}`, fixed[part], SOLID_MATERIAL, mirror, part);
+      for (const part of ['wall', 'stone', 'soil', 'wood', 'cap'] as const) add(`courtyard ${part}${label}`, fixed[part], SOLID_MATERIAL, mirror, part);
       add(`limbs${label}`, plants.limbs, SOLID_MATERIAL, mirror, 'bark');
       add(`leaves${label}`, plants.leaves, LEAF_MATERIAL, mirror);
       add(`outland roofs${label}`, beyond.roofs, SOLID_MATERIAL, mirror, 'stone', 1);
@@ -167,7 +167,7 @@ export class PondGpuScene {
       count: rainCount(),
       warmup: 40,
     });
-    this.splashes = new RainSplashes(render.buffers, this.particles, hardTops([fixed.stone, fixed.wood], [fixed.soil]));
+    this.splashes = new RainSplashes(render.buffers, this.particles, hardTops([fixed.stone, fixed.wood, fixed.cap], [fixed.soil]));
     // 물결을 모으는 기능이 파티클 걸음보다 먼저 돈다
     render.enable(this.splashes);
     render.enable(this.particles);

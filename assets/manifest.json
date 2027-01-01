@@ -97,6 +97,11 @@
       "bytes": 783212,
       "kind": "texture"
     },
+    "compare/ripple-pond-gate-eave": {
+      "file": "0d190466cbdfdc0d263cd91a0a5bb78169f1cc34fa378347cd2669dbbef56aee.jpg",
+      "bytes": 836431,
+      "kind": "texture"
+    },
     "compare/ripple-pond-leaf": {
       "file": "6e8b52bd84d559a6e2065f3156793938a49aafc5bec363002d9536cb43cecb02.jpg",
       "bytes": 1393111,
@@ -155,6 +160,16 @@
     "courtyard/bark-surface": {
       "file": "fa9a5d27223093723f885cfcfeb33f446189b19d8854e47262ecb2e946195ef6.jpg",
       "bytes": 649065,
+      "kind": "texture"
+    },
+    "courtyard/cap-color": {
+      "file": "deea892ba6b056de59bb91115ddfcf3816c0418633f60b1748b55634a494e8a6.jpg",
+      "bytes": 155324,
+      "kind": "texture"
+    },
+    "courtyard/cap-surface": {
+      "file": "211194ed2167cd703aeb99460d1f6ccd42e4b05771d809f653896546b9c419bf.jpg",
+      "bytes": 631154,
       "kind": "texture"
     },
     "courtyard/leaves-color": {
@@ -403,8 +418,8 @@
       "kind": "texture"
     },
     "preview/ripple-pond": {
-      "file": "6e4d5255b117376ea91a84d10cb7499d84b7ccb6f3ee4f8f476bc6c0fcf5f6bb.jpg",
-      "bytes": 212661,
+      "file": "3dc73d16bf8c5059193ff6a744064e1eb7e51bb6ac370dbebe232bdf57b94653.jpg",
+      "bytes": 212517,
       "kind": "texture"
     },
     "preview/sausage": {

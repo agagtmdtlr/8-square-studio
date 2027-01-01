@@ -124,6 +124,10 @@ struct Scan {
   lit: f32,
 }
 
+/// 나뭇결이 누운 축 (0 x, 1 y, 2 z)과 그림을 잘게 펴는 몫. 부르기 전에 고친다
+var<private> grainAxis: i32 = 1;
+var<private> finer: f32 = 1.0;
+
 /// 면이 보는 축에서 그림을 바로 펴 붙인다 (비스듬한 면은 세 축을 섞는다)
 /// 그림의 높이만큼 안으로 파인 면을 시선이 뚫고 들어가 만나는 자리를 읽고 (Parallax Occlusion Mapping), 거기서 빛 쪽으로 가려졌는지 본다
 fn scanAt(p: vec3f, n: vec3f, dx: vec3f, dy: vec3f) -> Scan {
@@ -135,14 +139,16 @@ fn scanAt(p: vec3f, n: vec3f, dx: vec3f, dy: vec3f) -> Scan {
   let v = eye / away;
   let key = keyFor(n);
   // 멀거나 물에 비친 것은 파인 티가 나지 않으니 셈하지 않는다
-  let carve = material.relief * (1.0 - smoothstep(6.0, 10.0, away)) * step(material.mirror, 0.5);
-  let s = material.scale;
+  let carve = material.relief / finer * (1.0 - smoothstep(6.0, 10.0, away)) * step(material.mirror, 0.5);
+  let s = material.scale * finer;
   for (var i = 0; i < 3; i++) {
     if (w[i] < 0.02) { continue; }
     var t = vec3f(1.0, 0.0, 0.0);
     var b = vec3f(0.0, 1.0, 0.0);
     if (i == 0) { t = vec3f(0.0, 0.0, 1.0); }
     if (i == 1) { b = vec3f(0.0, 0.0, 1.0); }
+    if (grainAxis == 0 && i != 0) { t = b; b = vec3f(1.0, 0.0, 0.0); }
+    if (grainAxis == 2 && i == 0) { t = vec3f(0.0, 1.0, 0.0); b = vec3f(0.0, 0.0, 1.0); }
     var uv = vec2f(dot(p, t), dot(p, b)) * s;
     let gx = vec2f(dot(dx, t), dot(dx, b)) * s;
     let gy = vec2f(dot(dy, t), dot(dy, b)) * s;
@@ -245,6 +251,9 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   let geo = normalize(input.normal);
   let kind = i32(input.color.w + 0.5);
   if (kind == ${KIND.lamp}) { return vec4f(outputFromLinear(haze(vec3f(1.0, 0.5, 0.16) * select(1.0, 0.55, material.outland > 0.5) * (0.3 + material.lamp * mix(0.45, 1.3, exp(-40.0 * (p.y - LAMP_AT.y) * (p.y - LAMP_AT.y)))), p)), 1.0); }
+  grainAxis = select(select(1, 2, kind == ${KIND.woodZ}), 0, kind == ${KIND.woodX});
+  // 구운 기와는 돌보다 결이 곱다
+  if (kind == ${KIND.tile} && material.scale < 2.0) { finer = 2.6; }
   let scan = scanAt(p, geo, dx, dy);
   var base = scan.color * material.tint * mix(vec3f(1.0), input.color.rgb * 3.0, material.vary);
   var n = scan.normal;
@@ -277,6 +286,9 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
     base = mix(base, base * vec3f(0.5, 0.56, 0.47), run * smoothstep(0.4, 3.6, p.y) * 0.5);
     let green = smoothstep(0.45, 0.95, blotch + 0.7 - p.y * 0.5 + 0.3 * (0.5 - scan.height));
     base = mix(base, vec3f(0.1, 0.16, 0.045) * (0.45 + scan.height), green * 0.75);
+  } else if (kind == ${KIND.tile}) {
+    let moss = smoothstep(0.52, 0.74, blotch * 0.8 + fbm3(p * 9.0) * 0.3 - 0.16 * (1.0 - up) + 0.1 * (0.5 - scan.height));
+    base = mix(base, vec3f(0.08, 0.13, 0.035) * (0.4 + scan.height), moss * 0.6);
   } else if (kind == ${KIND.stone}) {
     let moss = smoothstep(0.5, 0.72, blotch * 0.75 + fbm3(p * 7.0) * 0.3 + 0.12 * (1.0 - up));
     base = mix(base, vec3f(0.08, 0.13, 0.035) * (0.4 + scan.height), moss * 0.75);

@@ -90,7 +90,7 @@ export const ripplePondTech: TechPage = {
       where: 'CPU → GPU',
       when: '한 번',
       text: [
-        '담, 바닥돌, 돌, 흙, 나무, 껍질은 실제 표면을 찍어 만든 Texture입니다. 재질마다 두 장을 씁니다. 하나는 색이고, 하나는 R·G에 Normal의 기울기, B에 높이를 담은 것입니다. 높이는 물이 어디부터 고이는지를 정하는 데 씁니다. 잎은 잎 사진 여러 장을 가지 모양으로 짜 맞춘 것이고, 같은 자리에 잎마다의 기울기와 잎맥, 위에 얹힌 잎의 그늘을 담은 한 장이 더 있습니다. 화단의 식물은 실제 식물을 스캔한 모형 여섯 종이고, 여섯 종의 Texture를 한 장에 모아 한 번의 Draw로 그립니다.',
+        '담, 바닥돌, 돌, 흙, 나무, 껍질은 실제 표면을 찍어 만든 Texture입니다. 재질마다 두 장을 씁니다. 하나는 색이고, 하나는 R·G에 Normal의 기울기, B에 높이를 담은 것입니다. 높이는 물이 어디부터 고이는지를 정하는 데 씁니다. 잎은 잎 사진 여러 장을 가지 모양으로 짜 맞춘 것이고, 같은 자리에 잎마다의 기울기와 잎맥, 위에 얹힌 잎의 그늘을 담은 한 장이 더 있습니다. 기와 끝의 연꽃무늬는 미술관이 공개한 한국 막새의 사진에서 왔습니다. 솟은 곳은 닳아 회색이고 파인 곳은 흙이 끼어 갈색이라, 그 빛깔의 차이로 높이를 뽑았습니다. 화단의 식물은 실제 식물을 스캔한 모형 여섯 종이고, 여섯 종의 Texture를 한 장에 모아 한 번의 Draw로 그립니다.',
         '거칠기 Texture는 쓰지 않습니다. 비에 젖은 표면은 돌의 거칠기보다 그 위의 물막이 윤기를 정하기 때문입니다.',
       ],
       fills: ['courtyard paving color', 'courtyard paving surface', 'courtyard leaves color', 'courtyard leaves surface', 'courtyard plants color', 'courtyard plants surface', 'scanned plants vertices'],
@@ -460,6 +460,7 @@ export const ripplePondTech: TechPage = {
     { title: 'Gravel Embedded Concrete', url: 'https://polyhaven.com/a/gravel_embedded_concrete', author: 'Charlotte Baglioni', license: CC0 },
     { title: 'Brown Mud 02', url: 'https://polyhaven.com/a/brown_mud_02', author: 'Rob Tuytel', license: CC0 },
     { title: 'Weathered Planks', url: 'https://polyhaven.com/a/weathered_planks', author: 'Dimitrios Savva, Dario Barresi', license: CC0 },
+    { title: 'Roof End Tile (Korea, 8th–9th century)', url: 'https://www.metmuseum.org/art/collection/search/42264', author: 'The Metropolitan Museum of Art', license: CC0 },
     { title: 'Bark Willow 02', url: 'https://polyhaven.com/a/bark_willow_02', author: 'Charlotte Baglioni', license: CC0 },
     { title: 'Leaf Set 024', url: 'https://ambientcg.com/a/LeafSet024', author: 'ambientCG', license: CC0 },
     { title: 'Leaf Set 017', url: 'https://ambientcg.com/a/LeafSet017', author: 'ambientCG', license: CC0 },

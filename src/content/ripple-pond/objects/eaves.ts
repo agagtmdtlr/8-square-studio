@@ -1,6 +1,7 @@
 import { Geometry } from '../../../lib/geometry';
+import { DRIP_TIP, EAVE } from './gateEave';
 import { pick } from './heap';
-import { LAMP, WALL } from './layout';
+import { LAMP } from './layout';
 
 /** 처마 끝에서 떨어지는 낙숫물의 자리와 띠 (docs/content/ripplePond.md "낙숫물"). GPU와 DOM에 의존하지 않는다 */
 export interface Spout {
@@ -32,7 +33,7 @@ const spout = (x: number, y: number, z: number, out: readonly [number, number], 
 export const YARD_SPOUTS: readonly Spout[] = [
   ...Array.from({ length: 15 }, (_, i) => {
     const x = -1.54 + i * 0.22;
-    return spout(x, 2.945, WALL.maxZ - 0.87, [0.06 * (pick(i, 1, 2) - 0.5), -0.16 - 0.1 * pick(i, 3, 4)], 0, 0.35 + 0.65 * pick(i, 5, 6));
+    return spout(x, DRIP_TIP, EAVE.front + 0.028, [0.06 * (pick(i, 1, 2) - 0.5), -0.16 - 0.1 * pick(i, 3, 4)], 0, 0.35 + 0.65 * pick(i, 5, 6));
   }),
   ...Array.from({ length: 6 }, (_, i) => {
     const a = ((i + 0.5) * Math.PI) / 3;

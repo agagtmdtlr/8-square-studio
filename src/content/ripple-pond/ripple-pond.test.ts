@@ -6,6 +6,7 @@ import { BED, BEDS, CAMERA_BOX, CURB, insideCourtyard, POOL, TREES, WALL, YARD_S
 import { floorRise, groundGeometry, puddleGeometry } from './objects/pavement';
 import { DRIP_RATE, dripGeometry, landing, YARD_SPOUTS } from './objects/eaves';
 import { outlandGeometry, outside } from './objects/outland';
+import { DRIP_TIP, EAVE } from './objects/gateEave';
 import { hardTops, TOPS, TOPS_COLUMNS, TOPS_MIN } from './objects/hardTops';
 import { pondPlants } from './objects/plants';
 import { plantScans, SPECIES } from './objects/scanPlants';
@@ -246,5 +247,17 @@ describe('빗방울 못', () => {
     // 화단의 흙에서는 튀지 않는다 (자갈이 놓인 칸은 뺀다)
     const bed = Array.from({ length: 60 }, (_, i) => at(-7.8 + (i % 6) * 0.2, -8 + Math.floor(i / 6) * 0.9));
     expect(bed.filter((v) => v === -1).length).toBeGreaterThan(40);
+  });
+
+  it('대문의 막새는 그림 칸의 가운데에 놓이고, 낙숫물은 암막새의 끝에서 떨어진다', () => {
+    const { cap } = courtyardGeometry();
+    const middle = (v: number) => Math.abs((((v / EAVE.pitch) % 1) + 1) % 1);
+    expect(middle(EAVE.capY)).toBeCloseTo(0.5, 5);
+    expect(middle(-1.65)).toBeCloseTo(0.5, 5);
+    const p = cap.attribute('position').array;
+    let low = Infinity;
+    for (let i = 1; i < p.length; i += 3) low = Math.min(low, p[i]);
+    expect(low).toBeCloseTo(DRIP_TIP, 3);
+    for (const s of YARD_SPOUTS.slice(0, 15)) expect(s.at[1]).toBe(DRIP_TIP);
   });
 });

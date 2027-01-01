@@ -1,13 +1,14 @@
 import { boxGeometry, cylinderGeometry, mergeGeometries, type Geometry } from '../../../lib/geometry';
 import { BED, BEDS, CURB, LAMP, POOL, WALL } from './layout';
+import { gateEave } from './gateEave';
+import { KIND } from './kinds';
 import { Heap, lathe, noise } from './heap';
 import { block, course, wallFaces } from './masonry';
 import { soilGeometry } from './soil';
 
-/** 재질 칸: 꼭짓점 색의 w로 넘어가 `pond.solid`가 무늬를 고른다 */
-export const KIND = { wall: 0, stone: 2, soil: 3, wood: 4, bark: 5, lamp: 6, pebble: 7 } as const;
+export { KIND };
 /** 붙박이를 나누는 재질 (그림 한 벌에 메시 하나). 석등의 불은 돌과 함께 그린다 */
-export type CourtyardPart = 'wall' | 'stone' | 'soil' | 'wood';
+export type CourtyardPart = 'wall' | 'stone' | 'soil' | 'wood' | 'cap';
 type Color = readonly [number, number, number];
 
 const STONE: Color = [0.34, 0.36, 0.33];
@@ -26,19 +27,22 @@ function paint(geometry: Geometry, kind: number, color: Color): Geometry {
 
 /** 못 둘레의 붙박이를 재질별 지오메트리로: 담·갓돌, 돌 테두리, 화단, 나무 문, 석등, 긴 의자, 화분 */
 export function courtyardGeometry(): Record<CourtyardPart, Geometry> {
-  const parts: Record<CourtyardPart, Geometry[]> = { wall: [], stone: [], soil: [], wood: [] };
+  const parts: Record<CourtyardPart, Geometry[]> = { wall: [], stone: [], soil: [], wood: [], cap: [] };
   const wall = new Heap();
   const stone = new Heap();
   const wood = new Heap();
   const STONEWORK = { cell: 0.065, round: 0.022, rough: 0.009, chip: 0.035 };
   const rock = (color: Color) => [...color, KIND.stone];
-  const timber = (color: Color, k = 1) => [color[0] * k, color[1] * k, color[2] * k, KIND.wood];
+  const timber = (color: Color, k: number, kind: number) => [color[0] * k, color[1] * k, color[2] * k, kind];
   let plank = 0;
   /** 나무 덩이: 모서리가 닳고 결을 따라 조금 휜다 */
   const beam = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, color: Color) => {
     plank++;
+    // 나뭇결은 긴 쪽으로 눕는다
+    const long = Math.max(x1 - x0, y1 - y0, z1 - z0);
+    const grain = long === x1 - x0 ? KIND.woodX : long === z1 - z0 ? KIND.woodZ : KIND.wood;
     const worn = 0.75 + 0.5 * noise(plank * 3.7, 2);
-    block(wood, [x0, x1], [y0, y1], [z0, z1], { cell: 0.09, round: Math.min(0.012, Math.min(x1 - x0, y1 - y0, z1 - z0) * 0.3), rough: 0.006, chip: 0.012, seed: plank * 5.1 }, timber(color, worn));
+    block(wood, [x0, x1], [y0, y1], [z0, z1], { cell: 0.09, round: Math.min(0.012, Math.min(x1 - x0, y1 - y0, z1 - z0) * 0.3), rough: 0.006, chip: 0.012, seed: plank * 5.1 }, timber(color, worn, grain));
   };
 
   const W = WALL;
@@ -103,36 +107,11 @@ export function courtyardGeometry(): Record<CourtyardPart, Geometry> {
     });
   }
   beam(-1.3, 1.3, 2.55, 2.75, z - 0.22, z, WOOD);
-  for (const x of [-1.35, -0.675, 0, 0.675, 1.35]) beam(x - 0.05, x + 0.05, 2.76, 2.88, z - 0.74, z, WOOD);
-  beam(-1.65, 1.65, 2.88, 2.94, z - 0.8, z, [0.13, 0.08, 0.05]);
-  // 기와: 앞으로 낮아지는 골 사이로 둥근 수키와를 켜켜이 겹친다
-  const SLATE: Color = [0.16, 0.17, 0.18];
-  const slope = (q: number) => 3.24 - 0.3 * q;
-  for (let i = 0; i <= 15; i++) {
-    const x = -1.65 + i * 0.22;
-    for (let j = 0; j < 4; j++) {
-      const shade = 0.7 + 0.7 * noise(i * 3.1, j * 5.3);
-      const c = rock([SLATE[0] * shade, SLATE[1] * shade, SLATE[2] * shade]);
-      for (const cover of [0, 1]) {
-        if (cover === 0 && i === 15) continue;
-        const mid = x + (cover ? 0 : 0.11);
-        stone.net(10, 4, false, (u, v) => {
-          const a = Math.PI * u;
-          const q = (j + v * 1.12) / 4;
-          const r = 0.064 - 0.006 * v;
-          const y = slope(q) + v * 0.016 + (cover ? Math.sin(a) * r + 0.02 : -Math.sin(a) * 0.035 + 0.02);
-          return { p: [mid - Math.cos(a) * (cover ? r : 0.085), y, z - q * 0.84], n: [cover ? -Math.cos(a) * 0.9 : 0, 1, -0.3], c };
-        });
-      }
-    }
-    // 처마 끝을 막는 둥근 막새
-    stone.net(14, 2, true, (u, v) => {
-      const a = u * Math.PI * 2;
-      const r = 0.07 * (1 - v) + 0.001;
-      return { p: [x + Math.cos(a) * r, slope(1.03) + 0.03 + Math.sin(a) * r, z - 0.885 - (v > 0.4 ? 0.01 : 0)], n: [0, 0, -1], c: rock(SLATE) };
-    });
-  }
-  block(stone, [-1.75, 1.75], [3.2, 3.36], [z - 0.14, z + 0.02], { ...STONEWORK, seed: 3, round: 0.05 }, rock(SLATE));
+  const cap = new Heap();
+  const plaster = new Heap();
+  gateEave({ stone, wood, wall: plaster, cap });
+  parts.cap.push(cap.geometry('eave caps'));
+  parts.wall.push(plaster.geometry('eave plaster'));
   course(stone, [-1.25, 1.25], [0, 0.1], [z - 0.75, z], STONEWORK, rock(PALE), 0.8);
 
   // 긴 의자: 문 오른쪽. 널 넷을 가로대에 얹었다

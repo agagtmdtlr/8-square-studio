@@ -4,7 +4,7 @@ import { ImageTexture, createCanvas } from '../../../../lib/texture';
 import type { ScanModel } from '../../objects/scanPlants';
 
 /**
- * 안뜰의 스캔 재질 여섯 (Poly Haven, CC0, docs/content/ripplePond.md "재질"). 재질마다 그림이 둘이다:
+ * 안뜰의 스캔 재질 여섯과 막새 (Poly Haven과 메트로폴리탄 미술관, CC0, docs/content/ripplePond.md "재질"). 재질마다 그림이 둘이다:
  * - `<이름>-color`: 색에 틈의 그늘(AO)을 곱해 둔 것
  * - `<이름>-surface`: R·G 노멀의 x·y, B 높이 (0 = 가장 낮은 틈)
  * 거칠기 그림은 쓰지 않는다: 비에 젖으면 물막이 거칠기를 정한다.
@@ -20,6 +20,8 @@ export const SKINS = {
   soil: { scale: 1 / 0.9, color: [0.062, 0.048, 0.03] },
   /** 비바람에 삭은 널빤지 */
   wood: { scale: 1 / 1.1, color: [0.07, 0.048, 0.036] },
+  /** 막새: 가운데는 수막새의 연꽃, 둘레는 암막새의 넝쿨. 한 칸이 기왓골 하나다 (메트로폴리탄 미술관의 한국 막새 사진, CC0) */
+  cap: { scale: 1 / 0.22, color: [0.171, 0.177, 0.175] },
   /** 버드나무 껍질 */
   bark: { scale: 1 / 0.8, color: [0.154, 0.121, 0.094] },
 } as const;
@@ -48,7 +50,7 @@ async function fill(texture: ImageTexture, id: AssetId): Promise<void> {
 }
 
 /**
- * 여섯 재질과 잎 사진을 만들고 그림을 받기 시작한다. 못 받은 그림은 평균색으로 남는다.
+ * 일곱 재질과 잎 사진을 만들고 그림을 받기 시작한다. 못 받은 그림은 평균색으로 남는다.
  * 잎 사진(ambientCG `LeafSet024`·`LeafSet017`, CC0)은 가지 셋과 담쟁이 잎 하나를 네 칸에 짜 맞춘 한 장이고,
  * `leaves-surface`는 같은 자리의 R·G 노멀(잎마다의 기울기, 접힌 골, 잎맥)과 B 위에 얹힌 잎의 그늘이다.
  */
