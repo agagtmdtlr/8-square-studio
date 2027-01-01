@@ -61,7 +61,7 @@ class Wobble {
     };
     [this.x, this.vx] = go(this.x, this.vx);
     [this.z, this.vz] = go(this.z, this.vz);
-    if (this.size(rate) < STILL) this.scale(0);
+    if (this.size(rate) < STILL) this.x = this.z = this.vx = this.vz = 0;
   }
 
   get still(): boolean {

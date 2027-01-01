@@ -203,8 +203,8 @@ export const PLANET_TUNING = defineTuning(
       files: ['swing.ts', 'index.ts'],
       params: {
         enabled: { type: 'bool', default: true, label: '켜기', help: '줄을 스치거나 누르면 행성과 달이 흔들린다' },
-        reach: { type: 'number', default: 0.12, min: 0, max: 0.4, step: 0.01, label: '행성이 흔들리는 거리', help: '가장 세게 건드렸을 때 (바탕 반지름 1 기준). 행성과 달을 함께 키우면 달이 구름에 부딪힌다' },
-        moonReach: { type: 'number', default: 0.2, min: 0, max: 0.6, step: 0.01, label: '달이 흔들리는 거리' },
+        reach: { type: 'number', default: 0.14, min: 0, max: 0.4, step: 0.01, label: '행성이 흔들리는 거리', help: '가장 세게 건드렸을 때 (바탕 반지름 1 기준). 행성과 달을 함께 키우면 달이 구름에 부딪힌다' },
+        moonReach: { type: 'number', default: 0.18, min: 0, max: 0.6, step: 0.01, label: '달이 흔들리는 거리' },
         tilt: { type: 'number', default: 3, min: 0, max: 12, step: 0.5, label: '갸웃하는 각 (도)', help: '행성이 가장 크게 기우는 각. 달은 더 크게 기운다' },
         period: { type: 'number', default: 3.4, min: 1, max: 8, step: 0.1, label: '한 번 오가는 시간 (초)' },
         calm: { type: 'number', default: 5, min: 0.5, max: 20, step: 0.5, label: '잦아드는 시간 (초)', help: '흔들림이 약 3분의 1로 줄어드는 시간' },

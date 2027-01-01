@@ -42,6 +42,11 @@
       "bytes": 234558,
       "kind": "texture"
     },
+    "compare/planet-swing": {
+      "file": "2551407f8641edafe78ad56531ccefab27dfd3360bec4d71f6c204a15a60bd67.webp",
+      "bytes": 1723710,
+      "kind": "texture"
+    },
     "compare/rainforest-edges": {
       "file": "ba1f1bb246a033b65e4672d9623715ff533956b5bfc2fa749f24b37beb064b1b.jpg",
       "bytes": 806624,

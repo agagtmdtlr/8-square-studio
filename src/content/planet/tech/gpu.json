@@ -2,7 +2,7 @@
   "resources": {
     "black cube": {"kind":"texture","usage":["sampled"],"format":"rgba8unorm","sizes":["1×1×6"],"count":1,"uploaded":24,"frameUpload":0},
     "boat-hull instances": {"kind":"buffer","usage":["vertex"],"bytes":1024,"count":1,"uploaded":1024,"frameUpload":640},
-    "boat-ripples instances": {"kind":"buffer","usage":["vertex"],"bytes":5120,"count":1,"uploaded":5120,"frameUpload":3961},
+    "boat-ripples instances": {"kind":"buffer","usage":["vertex"],"bytes":5120,"count":1,"uploaded":5120,"frameUpload":3989},
     "boat-sails instances": {"kind":"buffer","usage":["vertex"],"bytes":1216,"count":1,"uploaded":1216,"frameUpload":760},
     "bone matrices": {"kind":"buffer","usage":["storage"],"bytes":256,"count":1,"uploaded":0,"frameUpload":0},
     "box vertices": {"kind":"buffer","usage":["vertex"],"bytes":10368,"count":9,"uploaded":10368,"frameUpload":0},
@@ -42,6 +42,8 @@
     "pass uniforms (no shadow)": {"kind":"buffer","usage":["uniform"],"bytes":80,"count":1,"uploaded":80,"frameUpload":0},
     "plane indices": {"kind":"buffer","usage":["index"],"bytes":16,"count":1,"uploaded":12,"frameUpload":0},
     "plane vertices": {"kind":"buffer","usage":["vertex"],"bytes":48,"count":1,"uploaded":48,"frameUpload":0},
+    "planet-cord instances": {"kind":"buffer","usage":["vertex"],"bytes":2048,"count":1,"uploaded":2048,"frameUpload":0},
+    "planet-moon-cord instances": {"kind":"buffer","usage":["vertex"],"bytes":2048,"count":1,"uploaded":2048,"frameUpload":0},
     "post depth": {"kind":"texture","usage":["sampled","target"],"format":"r32float","sizes":["1600×900"],"count":1,"uploaded":0,"frameUpload":0},
     "post.depthResolve params": {"kind":"buffer","usage":["uniform"],"bytes":16,"count":1,"uploaded":16,"frameUpload":0},
     "scene color": {"kind":"texture","usage":["sampled","target"],"format":"rgba16float","sizes":["1600×900"],"count":1,"uploaded":0,"frameUpload":0},

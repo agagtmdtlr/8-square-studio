@@ -70,6 +70,8 @@ const OUTLINE_LIFT = 0.004;
 const CORD_SLACK = 0.025;
 const TAP_PUSH = 0.6;
 const FAST_SWEEP = 8;
+/** 아무리 천천히 스쳐도 이만큼은 민다 */
+const SLOW_PUSH = 0.45;
 
 /** 그림 코드 (`preload`가 받는다) */
 let gpuGraphics: { scene: typeof import('./graphics/gpu/planetGpuScene'); post: typeof import('../../lib/shading/post/gpu') } | null = null;
@@ -310,7 +312,7 @@ class PlanetContent implements ContentInstance {
     this.hoverBefore = now;
     // 커서가 가만히 있으면 흔들리는 줄이 커서를 지나가도 건드린 것이 아니다
     if (!before || !now || seconds <= 0 || Math.abs(now.x - before.x) < 1e-4) return;
-    this.touchCords(before, now, 0.25 + (Math.abs(now.x - before.x) * this.aspect()) / seconds / FAST_SWEEP);
+    this.touchCords(before, now, SLOW_PUSH + (Math.abs(now.x - before.x) * this.aspect()) / seconds / FAST_SWEEP);
   }
 
   /** 커서가 지난 자리에 줄이 있으면 밀고 `true`를 준다. 누르면 (`from`과 `to`가 같다) 누른 쪽의 반대로 조금 뒤로 민다 */

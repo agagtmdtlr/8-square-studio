@@ -5,7 +5,7 @@
 손바닥만 한 구 행성 디오라마다. 끌어서 돌려 보고 바퀴로 다가가며, 땅을 누르면 그 자리에 집이 선다. 매단 줄을 스치면 행성과 달이 흔들린다. 땅 높낮이는 편집기 지형 도구의 붓으로 고치고, 디테일은 단계를 나눠 더해 간다 (2026-12-21 사용자 요청: "천천히 디테일을 살려가자").
 
 - **규칙:** [rules.md](../rules.md)의 "WebGPU", "공용 셰이더"
-- **나눈 문서:** 소품·숲·누르면 서는 집·배는 [planet/objects.md](planet/objects.md), 행성과 달을 매단 실은 [planet/hanging.md](planet/hanging.md), 그 전후 비교 기록은 [planet/hangingComparison.md](planet/hangingComparison.md)
+- **나눈 문서:** 소품·숲·누르면 서는 집·배는 [planet/objects.md](planet/objects.md), 행성과 달을 매단 실은 [planet/hanging.md](planet/hanging.md), 전후 비교 기록은 [planet/hangingComparison.md](planet/hangingComparison.md)(매달기)와 [planet/swingComparison.md](planet/swingComparison.md)(흔들림)
 - **관련:** [lib/heightField.md](../lib/heightField.md)(높이·붓·저장 파일), [tools/editor/sculpt.md](../tools/editor/sculpt.md)(지형 도구), [lib/sceneLights.md](../lib/sceneLights.md)
 - 메인 페이지 목록(`contents.json`)에 있고, 미리 보기는 시작 화면을 찍은 그림이다 (`npm run shot -- planet --play --size 900x600`). `?content=planet`과 편집기 씬 메뉴로도 연다. 지형을 고칠 때는 바로가기 `GameBlog 지형 편집`(또는 `npm run sculpt`)이 지형 도구를 바로 연다. 옛 `?scene=planet`(지운 행성 산책)도 이 씬을 연다.
 
