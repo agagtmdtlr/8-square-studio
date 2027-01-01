@@ -1,8 +1,8 @@
 import { VORONOI_CHUNK } from '../../../../lib/shading/wgsl/voronoi';
-import { cylinderGeometry, icosahedronGeometry, mergeGeometries, sphereGeometry, type Geometry } from '../../../../lib/geometry';
+import { cylinderGeometry, icosahedronGeometry, mergeVertices, sphereGeometry, type Geometry } from '../../../../lib/geometry';
 import { surfaceAxes, surfaceDirection, surfaceLatLon } from '../../../../lib/editable';
 import { HeightData, SphereTerrainMesh, type SphereHeightField } from '../../../../lib/heightField';
-import type { Vec3 } from '../../../../lib/math/math';
+import { normalize, type Vec3 } from '../../../../lib/math/math';
 import { pickIndex, type PropKind } from '../../../../lib/props';
 import { PROP_LINEAR_COLORS, propParts, treeShapes } from '../../../../lib/props/shapes';
 import { ScenePicker } from '../../../../lib/editable/gpu/scenePicker';
@@ -13,14 +13,16 @@ import { BRUSH_MAP_SIZE, drawBrushStrokeMap } from '../../../../lib/shading/brus
 import { installShading, PBR_MATERIAL } from '../../../../lib/shading/wgsl';
 import { DataTexture } from '../../../../lib/texture';
 import { BoatFleet } from '../../boats';
-import { cloudBand, type Cloud } from '../../clouds';
-import { CORD_TOP, underCord } from '../../cord';
+import { cloudBand, cloudSurface, type Cloud } from '../../clouds';
+import { underCord } from '../../cord';
 import { MAX_TREES, scatterForest, type Tree, type TreeKind } from '../../forest';
 import { PLANET_RADIUS } from '../../objects/terrain';
 import { KIND_SPECS, LAYOUT, type SizeShape } from '../../placement';
+import { Swing } from '../../swing';
 import { TUNED } from '../../tuning';
 import { MAX_HOUSES, canStand, houseAt, popScale, type House } from '../../village';
 import { BoatSets } from './boatSets';
+import { CordSet } from './cordSet';
 import { MoonSet } from './moonSet';
 import { PLANET_TYPES } from './planetTypes';
 
@@ -43,6 +45,9 @@ const FOREST_GROW_MS = 300;
 const SUN_JUMP = Math.cos(0.03);
 /** 배가 한 번에 나아가는 가장 긴 시간 (초, 탭을 떠났다 돌아왔을 때) */
 const BOAT_STEP = 0.1;
+
+/** 가만히 매달린 모습 */
+const REST = new Swing();
 
 /** 지은 소품 하나: 노드와 크기 */
 interface GpuProp {
@@ -94,11 +99,17 @@ const accentColor = (kind: PropKind, id: string): Vec3 => {
 };
 const ACCENT_ROUGHNESS: Readonly<Record<PropKind, number>> = { house: 0.8, lighthouse: 0.8, pine: 0.8, roundTree: 0.8, rock: 0.9 };
 
-/** 구름 하나의 도형: 아래를 눌러 합친 뭉게들 */
+/** 구름 하나의 도형: 고르게 나눈 구를 뭉게들을 녹여 이은 매끈한 겉까지 민다 */
 function cloudGeometry(cloud: Cloud): Geometry {
-  return mergeGeometries(
-    cloud.puffs.map((puff) => icosahedronGeometry({ radius: puff.radius, detail: 1 }).scale(1, 0.72, 1).translate(puff.x, puff.y, puff.z).computeVertexNormals()),
-  );
+  const geometry = mergeVertices(icosahedronGeometry({ radius: 1, detail: 18 }).deleteAttribute('normal').deleteAttribute('uv'));
+  const position = geometry.attribute('position');
+  const normals = new Float32Array(position.count * 3);
+  for (let i = 0; i < position.count; i++) {
+    const { point, normal } = cloudSurface(cloud.puffs, normalize([position.get(i, 0), position.get(i, 1), position.get(i, 2)]));
+    position.setXYZ(i, ...point);
+    normals.set(normal, i * 3);
+  }
+  return geometry.setAttribute('normal', normals, 3).markChanged();
 }
 
 /**
@@ -127,7 +138,9 @@ export class PlanetGpuScene {
   private readonly houses: { house: House; born: number; grown: boolean }[] = [];
   /** 행성을 위에서 매단 실. 달의 실과 재질을 나눠 쓴다 */
   private readonly cordMaterial = new Material(PBR_MATERIAL.name, { roughness: 1 }, 'planet cord');
-  private readonly cord = new Mesh(cylinderGeometry({ radiusTop: 1, radiusBottom: 1, height: 1, radialSegments: 8 }).translate(0, 0.5, 0), this.cordMaterial, 'planet-cord');
+  private readonly cord = new CordSet(cylinderGeometry({ radiusTop: 1, radiusBottom: 1, height: 1, radialSegments: 8 }).translate(0, 0.5, 0), this.cordMaterial, 'planet-cord');
+  /** 실과 달을 다시 놓아야 한다 (값이 바뀌었거나 흔들리다 막 멈췄다) */
+  private hangDirty = true;
   /** 행성 옆에 따로 매단 달 */
   private readonly moon = new MoonSet(this.cord.geometry, this.cordMaterial);
   private readonly cloudNode = new Node('clouds');
@@ -178,8 +191,7 @@ export class PlanetGpuScene {
     const villageRoot = new Node('planet-village');
     villageRoot.add(...this.houseSets);
     this.rebuildClouds();
-    this.rebuildCord();
-    this.rebuildMoon();
+    this.hang(new Swing());
     this.scene.add(groundMesh, this.seaMesh, propRoot, forestRoot, villageRoot, this.cloudNode, this.cord, this.moon.node);
     this.growForest();
     render.addScene(this.scene);
@@ -283,24 +295,28 @@ export class PlanetGpuScene {
     this.shadow.invalidate();
   }
 
-  /** 북극의 땅속에서 화면 밖까지 실을 늘인다 */
-  private rebuildCord(): void {
-    const { thickness } = TUNED.cord;
+  /** 북극의 땅속에서 화면 밖까지 실을 늘이고 달을 놓는다 */
+  private hang(swing: Swing): void {
     const foot = PLANET_RADIUS + this.field.heightAt([0, 1, 0]) - 0.02;
-    this.cord.setPosition(0, foot, 0).setScale(thickness, CORD_TOP - foot, thickness);
-    this.cord.castShadow = this.cord.receiveShadow = true;
-    this.shadow.invalidate();
+    this.cord.lay(swing.planet.cord([0, 0, 0], foot).map((point) => swing.toPlanet(point)), TUNED.cord.thickness);
+    this.moon.place(TUNED.moon, TUNED.cord.thickness, swing);
+    this.hangDirty = !swing.still;
+  }
+
+  /** 지금 행성과 달의 실이 지나는 점들 (행성에 붙은 좌표). 보이지 않는 실은 비운다 */
+  get cords(): { readonly planet: readonly Vec3[]; readonly moon: readonly Vec3[] } {
+    const shown = TUNED.cord.enabled;
+    return { planet: shown ? this.cord.points : [], moon: shown && this.moon.node.visible ? this.moon.cord.points : [] };
   }
 
   /** 달의 크기·자리나 실을 바꿨다 */
   rebuildMoon(): void {
-    this.moon.rebuild(TUNED.moon, TUNED.cord.thickness);
+    this.hangDirty = true;
     this.shadow.invalidate();
   }
 
   /** 실 값을 바꿨다: 배가 비켜 갈 자리도 바뀐다 */
   cordChanged(): void {
-    this.rebuildCord();
     this.rebuildMoon();
     this.launchBoats();
   }
@@ -316,12 +332,14 @@ export class PlanetGpuScene {
     this.forestDirty = true;
   }
 
-  /** 튜닝 값을 빛·재질·그림자에 쓰고, 구름을 돌리고 배를 움직인다. 그리기 전에 부른다. `now`는 구름·배·물결의 시각(밀리초)이고, `moonShown`이 거짓이면 달을 감춘다 */
-  sync(sunDirection: Vec3, now = performance.now(), moonShown = true): void {
+  /** 튜닝 값을 빛·재질·그림자에 쓰고, 구름을 돌리고 배를 움직인다. 그리기 전에 부른다. `now`는 구름·배·물결의 시각(밀리초)이고, `moonShown`이 거짓이면 달을 감춘다. `swing`은 줄에 매달려 흔들리는 모습이다 */
+  sync(sunDirection: Vec3, now = performance.now(), moonShown = true, swing = REST): void {
     const l = TUNED.light;
     const shadow = TUNED.shadow;
     // 움직이는 것(해·구름·배)의 그림자는 정한 횟수로만 다시 그린다 (매 프레임 4096²를 그리면 무겁다)
-    const redraw = now - this.movedShadowAt >= 1000 / TUNED.clouds.shadowRate;
+    // 흔들리는 동안은 매 프레임 그린다: 달이 한 프레임이라도 앞선 제 그림자를 밟으면 반쪽이 검게 깜빡인다
+    const swinging = this.hangDirty || !swing.still;
+    const redraw = swinging || now - this.movedShadowAt >= 1000 / TUNED.clouds.shadowRate;
     if (redraw) this.movedShadowAt = now;
     const s = this.shadowSun;
     if (redraw || s[0] * sunDirection[0] + s[1] * sunDirection[1] + s[2] * sunDirection[2] < SUN_JUMP) this.shadowSun = sunDirection;
@@ -334,6 +352,7 @@ export class PlanetGpuScene {
       : null;
     if (JSON.stringify(shadowNow) !== JSON.stringify(want)) this.lights.setShadow(want);
 
+    if (swinging) this.hang(swing);
     this.cord.visible = TUNED.cord.enabled;
     this.cordMaterial.set('baseColor', TUNED.cord.color);
     this.moon.sync(TUNED.moon, TUNED.cord.enabled, moonShown);
@@ -402,7 +421,7 @@ export class PlanetGpuScene {
     this.boatsAt = now;
     this.boatSets.update(this.fleet.boats, PLANET_RADIUS + sea.level, UNIT * boats.size, seconds, sea.foam, boats.wake);
     this.boatSets.node.visible = sea.visible;
-    const moving = (clouds.enabled && this.clouds.length > 0 && clouds.speed > 0) || this.fleet.boats.length > 0;
+    const moving = swinging || (clouds.enabled && this.clouds.length > 0 && clouds.speed > 0) || this.fleet.boats.length > 0;
     if (redraw && moving) this.shadow.invalidate();
   }
 

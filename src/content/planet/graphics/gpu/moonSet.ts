@@ -1,10 +1,11 @@
 import { icosahedronGeometry, mergeVertices, type Geometry } from '../../../../lib/geometry';
-import type { Vec3 } from '../../../../lib/math/math';
+import { add, type Vec3 } from '../../../../lib/math/math';
 import { Material, Mesh, Node } from '../../../../lib/scene';
 import { PBR_MATERIAL } from '../../../../lib/shading/wgsl';
-import { CORD_TOP } from '../../cord';
 import { moonAt, moonSurface } from '../../moon';
+import type { Swing } from '../../swing';
 import type { TUNED } from '../../tuning';
+import { CordSet } from './cordSet';
 
 /** 달 한 덩이 (반지름 1): 고르게 나눈 정이십면체를 분화구대로 민다 */
 function moonGeometry(): Geometry {
@@ -25,21 +26,23 @@ export class MoonSet {
   readonly node = new Node('planet-moon');
   private readonly material = new Material(PBR_MATERIAL.name, { roughness: 0.95 }, 'planet moon');
   private readonly ball = new Mesh(moonGeometry(), this.material, 'planet-moon-ball');
-  private readonly cord: Mesh;
+  readonly cord: CordSet;
 
   /** 실의 도형(반지름·높이 1, 바닥이 원점)과 재질은 행성의 실과 나눠 쓴다 */
   constructor(cord: Geometry, cordMaterial: Material) {
-    this.cord = new Mesh(cord, cordMaterial, 'planet-moon-cord');
-    for (const mesh of [this.ball, this.cord]) mesh.castShadow = mesh.receiveShadow = true;
+    this.cord = new CordSet(cord, cordMaterial, 'planet-moon-cord');
+    this.ball.castShadow = this.ball.receiveShadow = true;
     this.node.add(this.ball, this.cord);
   }
 
-  /** 크기·자리·실 굵기가 바뀌었다 */
-  rebuild(look: (typeof TUNED)['moon'], thickness: number): void {
-    const foot = look.size * 0.95;
-    this.node.setPosition(...moonAt(look));
-    this.ball.setScale(look.size, look.size, look.size);
-    this.cord.setPosition(0, foot, 0).setScale(thickness, CORD_TOP - look.height - foot, thickness);
+  /** 크기·자리·실 굵기가 바뀌었거나 행성이나 달이 흔들린다 */
+  place(look: (typeof TUNED)['moon'], thickness: number, swing: Swing): void {
+    const rest = moonAt(look);
+    this.ball
+      .setPosition(...swing.toPlanet(add(rest, swing.moon.offset)))
+      .setQuaternion(swing.moonRotation)
+      .setScale(look.size, look.size, look.size);
+    this.cord.lay(swing.moon.cord(rest, look.size * 0.95).map((point) => swing.toPlanet(point)), thickness);
   }
 
   sync(look: (typeof TUNED)['moon'], cordShown: boolean, shown: boolean): void {

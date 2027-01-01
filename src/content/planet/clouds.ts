@@ -1,3 +1,4 @@
+import { add, normalize, scale, type Vec3 } from '../../lib/math/math';
 import { createRandom } from '../../lib/math/random';
 
 /**
@@ -48,6 +49,34 @@ export interface CloudRules {
 
 /** 해 그림자 상자 안에 들도록 구름 바깥 끝을 이 반지름 아래로 둔다 (`graphics/gpu/planetGpuScene.ts`의 상자 반폭 `SHADOW_HALF` 1.32) */
 export const CLOUD_LIMIT = 1.3;
+
+/** 뭉게를 위아래로 누른 몫과, 뭉게가 맞닿은 골을 메우는 폭 (뭉게 단위) */
+const FLAT = 0.72;
+const MELT = 0.03;
+
+/** 구름 겉까지의 대략적인 거리 (안이 음수). 뭉게들을 매끄러운 최솟값으로 녹여 잇는다 */
+function cloudDistance(puffs: readonly Puff[], [x, y, z]: Vec3): number {
+  let sum = 0;
+  for (const p of puffs) sum += Math.exp((p.radius - Math.hypot(x - p.x, (y - p.y) / FLAT, z - p.z)) / MELT);
+  return -MELT * Math.log(Math.max(sum, 1e-300));
+}
+
+/** 구름 한 덩이의 매끈한 겉: 가운데에서 `direction`(단위)으로 나가 겉에 닿는 점과 그 법선 (뭉게 단위) */
+export function cloudSurface(puffs: readonly Puff[], direction: Vec3): { point: Vec3; normal: Vec3 } {
+  const middle = scale(puffs.reduce<Vec3>((sum, p) => add(sum, [p.x, p.y, p.z]), [0, 0, 0]), 1 / puffs.length);
+  const at = (t: number): Vec3 => add(middle, scale(direction, t));
+  // 뭉게가 서로 깊이 겹쳐 가운데에서 보면 겉이 한 겹이다
+  let inside = 0;
+  let outside = 2.5;
+  for (let i = 0; i < 24; i++) {
+    const t = (inside + outside) / 2;
+    if (cloudDistance(puffs, at(t)) < 0) inside = t;
+    else outside = t;
+  }
+  const point = at(outside);
+  const slope = (axis: Vec3) => cloudDistance(puffs, add(point, scale(axis, 1e-3))) - cloudDistance(puffs, add(point, scale(axis, -1e-3)));
+  return { point, normal: normalize([slope([1, 0, 0]), slope([0, 1, 0]), slope([0, 0, 1])]) };
+}
 
 /** 구름 띠를 만든다. 같은 규칙·씨앗이면 늘 같다 */
 export function cloudBand(rules: CloudRules): Cloud[] {

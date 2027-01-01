@@ -146,6 +146,14 @@
     "height": 0.9,
     "angle": 138
   },
+  "swing": {
+    "enabled": true,
+    "reach": 0.14,
+    "moonReach": 0.18,
+    "tilt": 3,
+    "period": 3.4,
+    "calm": 5
+  },
   "clouds": {
     "enabled": true,
     "seed": 1,

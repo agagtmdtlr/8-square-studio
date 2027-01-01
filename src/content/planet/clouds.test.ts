@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { RenderContext } from '../../lib/render';
 import { fakeGpu } from '../../lib/render/testing/fakeGpu';
 import { Mesh } from '../../lib/scene';
-import { CLOUD_LIMIT, cloudBand, type CloudRules } from './clouds';
+import { dot, length, normalize, sub, type Vec3 } from '../../lib/math/math';
+import { CLOUD_LIMIT, cloudBand, cloudSurface, type CloudRules } from './clouds';
 import { PlanetGpuScene } from './graphics/gpu/planetGpuScene';
 import { savedTerrain } from './objects/terrain';
 import { TUNED } from './tuning';
@@ -76,5 +77,34 @@ describe('구름 띠', () => {
       }
     }
     expect(max[0] - min[0]).toBeGreaterThan(max[1] - min[1]);
+  });
+});
+
+describe('구름의 매끈한 겉', () => {
+  const around = (count: number): Vec3[] =>
+    Array.from({ length: count }, (_, i) => {
+      const y = 1 - (2 * (i + 0.5)) / count;
+      const s = Math.sqrt(1 - y * y);
+      return [Math.cos(i * 2.39996) * s, y, Math.sin(i * 2.39996) * s];
+    });
+
+  it('가운데에서 보면 겉이 한 겹이고, 가까운 방향끼리 자리와 법선이 튀지 않는다', () => {
+    for (const { puffs } of cloudBand(TUNED.clouds)) {
+      for (const direction of around(300)) {
+        const { point, normal } = cloudSurface(puffs, direction);
+        const beside = cloudSurface(puffs, normalize([direction[0] + 0.01, direction[1] - 0.01, direction[2] + 0.01]));
+        expect(dot(normal, direction)).toBeGreaterThan(0);
+        expect(length(sub(point, beside.point))).toBeLessThan(0.1);
+        expect(dot(normal, beside.normal)).toBeGreaterThan(0.9);
+      }
+    }
+  });
+
+  it('바깥 끝이 그림자 상자 안에 든다', () => {
+    for (const { puffs, orbit, size } of cloudBand(TUNED.clouds))
+      for (const direction of around(300)) {
+        const [x, y, z] = cloudSurface(puffs, direction).point;
+        expect(Math.hypot(x * size, orbit + y * size, z * size)).toBeLessThan(1.32);
+      }
   });
 });
