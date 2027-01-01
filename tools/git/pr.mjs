@@ -56,16 +56,16 @@ export function latestRun(gh, cwd, sha) {
   }
 }
 
-/** PR 제목과 본문: 브랜치의 병합 아닌 커밋들 */
-export function prText(top, base, branch) {
+/** PR 제목과 본문: 브랜치의 병합 아닌 커밋들, 있으면 웹 미리 보기 주소 */
+export function prText(top, base, branch, previewUrl = null) {
   const subjects = git(['log', '--no-merges', '--reverse', '--format=%s', `${base}..HEAD`], top).split('\n').filter(Boolean);
   const title = subjects.length === 1 ? subjects[0] : subjects.length > 1 ? `${subjects[0]} 외 ${subjects.length - 1}개` : branch;
-  const body = [`로컬 세션 \`${branch}\` (npm run task:pr). CI가 main과 합친 꼴로 검사하고, 통과하면 병합·배포한다 (초안 제외).`, '', ...subjects.map((s) => `- ${s}`), '', '🤖 Generated with [Claude Code](https://claude.com/claude-code)'].join('\n');
+  const body = [`로컬 세션 \`${branch}\` (npm run task:pr). CI가 main과 합친 꼴로 검사하고, 통과하면 병합·배포한다 (초안 제외).`, '', ...(previewUrl ? [`웹 미리 보기 (휴대폰·다른 PC에서도 열림): ${previewUrl}`, ''] : []), ...subjects.map((s) => `- ${s}`), '', '🤖 Generated with [Claude Code](https://claude.com/claude-code)'].join('\n');
   return { title, body };
 }
 
 /**
- * npm run task:pr [--draft] [--test] [--no-wait].
+ * npm run task:pr [--draft] [--test] [--no-wait] [--no-share].
  * 돌려주는 것: { branch, status, url, … }. status: landed(병합됨) | opened(초안이거나 기다리지 않음) | check-failed | closed | blocked | waiting(시간 넘음)
  */
 export async function prTask({
@@ -83,12 +83,15 @@ export async function prTask({
   assetsPending = (root, branch) => branchAssetsPending({ root, branch }),
   checkPort = portInUse,
   cleanupMode = 'auto',
+  /** 웹 미리 보기 올리기 (tools/dev/share.mjs의 share). 없으면 올리지 않는다 */
+  share = null,
   now = () => Date.now(),
   log = console.log,
 } = {}) {
   const ctx = context(cwd);
   requireWorktree(ctx);
-  const result = (status, message, extra = {}) => ({ branch: ctx.branch, status, message, ...extra });
+  let preview = null;
+  const result = (status, message, extra = {}) => ({ branch: ctx.branch, status, message, ...(preview ? { preview } : {}), ...extra });
   /** 병합된 뒤: 원래 폴더 main을 맞추고(M31, 안 되면 알리고 넘어간다) 워크트리를 정리한다 */
   const cleanup = async () => {
     await refreshMainFolder(ctx, { checkPort, log });
@@ -113,9 +116,18 @@ export async function prTask({
   }
   log(`push했습니다: ${ctx.branch} ${head.slice(0, 7)}`);
 
+  // 주소는 브랜치마다 하나라 이미 열린 PR이면 같은 주소의 내용만 새로워진다. 올리지 못해도 PR은 그대로 간다
+  if (share) {
+    try {
+      preview = (await share({ cwd: ctx.top, onlyIfSite: true, log }))?.url ?? null;
+    } catch (error) {
+      log(`웹 미리 보기를 올리지 못했습니다 (PR은 계속합니다): ${error.message}`);
+    }
+  }
+
   let pr = findPr(gh, ctx.top, ctx.branch);
   if (!pr) {
-    const { title, body } = prText(ctx.top, checked.main, ctx.branch);
+    const { title, body } = prText(ctx.top, checked.main, ctx.branch, preview);
     const created = gh(['pr', 'create', '--base', 'main', '--head', ctx.branch, '--title', title, '--body', body, ...(draft ? ['--draft'] : [])], ctx.top);
     if (created.status !== 0) throw new TaskError(`PR을 열지 못했습니다: ${created.stderr.trim()}`);
     pr = findPr(gh, ctx.top, ctx.branch);
