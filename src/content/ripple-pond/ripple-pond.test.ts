@@ -4,6 +4,7 @@ import { MAX_RAIN, NEARBY_COLUMNS, NEARBY_ROWS, SPLASH_SECONDS, SPLASH_SLOTS, SP
 import { courtyardGeometry } from './objects/courtyard';
 import { BED, BEDS, CAMERA_BOX, CURB, insideCourtyard, POOL, TREES, WALL, YARD_SHARE } from './objects/layout';
 import { floorRise, groundGeometry, puddleGeometry } from './objects/pavement';
+import { outlandGeometry, outside } from './objects/outland';
 import { pondPlants } from './objects/plants';
 import { soilGeometry, soilHeight } from './objects/soil';
 import { pondMix, rainLoop } from './sound/pondSound';
@@ -132,6 +133,29 @@ describe('빗방울 못', () => {
       for (let i = 0; i < n.length; i += 3) worst = Math.max(worst, Math.abs(Math.hypot(n[i], n[i + 1], n[i + 2]) - 1));
       expect(worst).toBeLessThan(1e-3);
     }
+  });
+
+  it('담 너머의 풍경은 담 밖에만 있고, 담 위로 보이는 잎만 짓는다', () => {
+    const { roofs, limbs, leaves, woods } = outlandGeometry();
+    for (const g of [roofs, limbs, leaves, woods]) {
+      const at = g.attribute('position').array;
+      let nearest = Infinity;
+      let highest = 0;
+      for (let i = 0; i < at.length; i += 3) {
+        nearest = Math.min(nearest, outside(at[i], at[i + 2]));
+        highest = Math.max(highest, at[i + 1]);
+      }
+      // 담의 두께(0.3)와 갓돌보다 바깥
+      expect(nearest).toBeGreaterThan(0.3);
+      expect(highest).toBeGreaterThan(WALL.height + 2);
+    }
+    const y = leaves.attribute('position').array;
+    let low = Infinity;
+    for (let i = 1; i < y.length; i += 3) low = Math.min(low, y[i]);
+    expect(low).toBeGreaterThan(WALL.height - 2.5);
+    expect(leaves.vertexCount).toBeLessThan(250_000);
+    expect(woods.vertexCount).toBeLessThan(300_000);
+    expect(roofs.vertexCount + limbs.vertexCount).toBeLessThan(200_000);
   });
 
   it('물결의 칸은 가장 큰 물결이 사라질 때까지 덮이지 않는다', () => {

@@ -52,6 +52,16 @@ export const POND_TUNING = defineTuning(
         lamp: { type: 'number', default: 1, min: 0, max: 3, step: 0.05, label: '석등 밝기' },
       },
     },
+    weather: {
+      label: '비구름과 담 너머',
+      files: ['./graphics/gpu/rainClouds.ts', './graphics/gpu/courtyardMaterial.ts', './objects/outland.ts'],
+      params: {
+        cover: { type: 'number', default: 0.6, min: 0, max: 1, step: 0.01, label: '구름의 양', help: '클수록 하늘이 빈틈없이 덮인다' },
+        dark: { type: 'number', default: 1, min: 0.2, max: 2.5, step: 0.01, label: '구름의 짙기', help: '클수록 두껍고 어두운 먹구름' },
+        drift: { type: 'number', default: 1, min: 0, max: 8, step: 0.05, label: '구름이 흐르는 빠르기' },
+        haze: { type: 'number', default: 1, min: 0, max: 3, step: 0.01, label: '담 너머의 안개', help: '클수록 숲과 지붕이 가까이서부터 묻힌다' },
+      },
+    },
     sound: {
       label: '소리',
       files: ['./sound/pondSound.ts'],

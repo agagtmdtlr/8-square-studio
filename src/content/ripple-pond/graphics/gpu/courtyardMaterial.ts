@@ -1,5 +1,6 @@
 import type { MaterialType } from '../../../../lib/render';
 import { KIND } from '../../objects/courtyard';
+import { CLOUD_LOOKUP } from './rainClouds';
 import { KEY, LAMP, TREES, WALL } from '../../objects/layout';
 
 /**
@@ -25,6 +26,18 @@ fn overcast(n: vec3f) -> vec3f {
   return mix(vec3f(0.2, 0.25, 0.2), vec3f(0.95, 1.0, 1.0), 0.5 + 0.5 * n.y) * material.sky;
 }
 
+/// 담 너머에 고인 안개의 빛깔 (지평선의 하늘과 같다)
+const MIST = vec3f(0.55, 0.62, 0.61);
+/// 담 너머의 것은 멀수록 안개에 묻힌다. 안개는 자리마다 짙기가 다르고 천천히 흐른다
+fn haze(color: vec3f, p: vec3f) -> vec3f {
+  if (material.outland < 0.5) { return color; }
+  let away = length(p.xz - frame.cameraPosition.xz);
+  let q = vec3f(p.x * 0.05 + material.clock * 0.03, p.y * 0.11, p.z * 0.05);
+  let bank = 0.65 * valueNoise3(q) + 0.35 * valueNoise3(q * 2.7);
+  let thick = max(away - 14.0, 0.0) * 0.016 * material.haze * (0.45 + 1.1 * bank) * mix(1.35, 0.75, smoothstep(3.0, 14.0, p.y));
+  return mix(MIST * material.sky, color, exp(-thick));
+}
+
 /// 구름 뒤의 해가 있는 쪽. 하늘이 고르게 희기만 하면 요철에 그늘이 지지 않아, 이쪽이 조금 더 밝다
 const KEY = vec3f(${KEY.map(f).join(', ')});
 /// 면이 받는 밝은 쪽: 해를 등진 담은 마주 본 담이 되비춘 빛을 비스듬히 받는다
@@ -36,6 +49,8 @@ fn keyFor(geo: vec3f) -> vec3f {
 /// 구름 사이로 드는 빛이 나무·담·잎에 가려지지 않은 몫. 해가 구름에 번져 있어 그림자의 가장자리가 무르다.
 /// 해를 등진 면은 마주 본 담이 되비춘 빛을 조금 받는다 (keyFor)
 fn sunAt(p: vec3f, geo: vec3f, most: i32, wide: f32) -> f32 {
+  // 담 너머는 그림자 지도에 들지 않는다
+  if (material.outland > 0.5) { return 0.75 * smoothstep(-0.2, 0.6, dot(KEY, geo)); }
   let params = passData.shadowParams;
   // 물에 비친 것은 물결에 흔들려 번지므로 세 점이면 된다
   let taps = select(most, 3, material.mirror > 0.5);
@@ -135,7 +150,8 @@ fn scanAt(p: vec3f, n: vec3f, dx: vec3f, dy: vec3f) -> Scan {
 
 /// 하늘이 보이는 몫: 담·나무·덤불·처마에 실제로 가려진 만큼 (하늘 아홉 쪽의 깊이 그림, SkyOcclusionFeature)
 fn openness(p: vec3f, geo: vec3f) -> f32 {
-  // 물에 비친 것은 흔들려 번지므로 높이로 어림한다
+  // 물에 비친 것은 흔들려 번지므로 높이로 어림한다. 담 너머는 탁 트였다
+  if (material.outland > 0.5) { return mix(0.5, 1.0, smoothstep(-0.6, 0.7, geo.y)); }
   if (material.mirror > 0.5) { return mix(0.45, 0.85, smoothstep(0.1, 3.2, p.y)) * mix(0.75, 1.0, smoothstep(-0.2, 0.8, geo.y)); }
   return mix(0.22, 1.0, skyVisibility(p, geo));
 }
@@ -223,7 +239,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   let dy = dpdy(p);
   let geo = normalize(input.normal);
   let kind = i32(input.color.w + 0.5);
-  if (kind == ${KIND.lamp}) { return vec4f(outputFromLinear(vec3f(1.0, 0.5, 0.16) * (0.3 + material.lamp * mix(0.45, 1.3, exp(-40.0 * (p.y - LAMP_AT.y) * (p.y - LAMP_AT.y))))), 1.0); }
+  if (kind == ${KIND.lamp}) { return vec4f(outputFromLinear(haze(vec3f(1.0, 0.5, 0.16) * select(1.0, 0.55, material.outland > 0.5) * (0.3 + material.lamp * mix(0.45, 1.3, exp(-40.0 * (p.y - LAMP_AT.y) * (p.y - LAMP_AT.y)))), p)), 1.0); }
   let scan = scanAt(p, geo, dx, dy);
   var base = scan.color * material.tint * mix(vec3f(1.0), input.color.rgb * 3.0, material.vary);
   var n = scan.normal;
@@ -272,7 +288,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   let v = normalize(p - eyeAt());
   let rough = mix(0.5, 0.06, film);
   let reflected = surroundings(p, reflect(v, n), rough) * mix(0.7, 1.0, open);
-  return vec4f(outputFromLinear(wetLight(p, base, n, bumpy, keyFor(geo), scan.lit * sunAt(p, geo, 8, 4.5), wet, film, open * (0.5 + 0.6 * scan.height), reflected)), 1.0);
+  return vec4f(outputFromLinear(haze(wetLight(p, base, n, bumpy, keyFor(geo), scan.lit * sunAt(p, geo, 8, 4.5), wet, film, open * (0.5 + 0.6 * scan.height), reflected), p)), 1.0);
 }
 `;
 
@@ -375,7 +391,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   let shine = (0.05 + 0.55 * pow(1.0 - abs(dot(n, v)), 4.0)) * mix(0.3, 1.0, material.wet);
   color += vec3f(0.7, 0.78, 0.76) * material.sky * smoothstep(-0.1, 0.7, r.y) * open * open * shine;
   color += sun * pow(max(dot(r, KEY), 0.0), 26.0) * 0.55 * material.wet;
-  return vec4f(outputFromLinear(color), 1.0);
+  return vec4f(outputFromLinear(haze(color, input.world)), 1.0);
 }
 `;
 
@@ -396,7 +412,7 @@ fn fsDepth(input: VertexOut) {
 }
 `;
 
-const SKY = /* wgsl */ `${COMMON}
+const SKY = /* wgsl */ `${COMMON}${CLOUD_LOOKUP}
 struct VertexOut {
   @builtin(position) clip: vec4f,
   @location(0) dir: vec3f,
@@ -406,7 +422,7 @@ struct VertexOut {
 fn vs(v: VertexIn) -> VertexOut {
   var out: VertexOut;
   out.dir = v.position;
-  out.clip = frame.viewProjection * vec4f(frame.cameraPosition + v.position * 90.0, 1.0);
+  out.clip = frame.viewProjection * vec4f(frame.cameraPosition + v.position * 185.0, 1.0);
   return out;
 }
 
@@ -414,18 +430,19 @@ fn vs(v: VertexIn) -> VertexOut {
 fn fs(input: VertexOut) -> @location(0) vec4f {
   // 수평선 아래는 위를 뒤집은 것이라, 물에 비칠 하늘을 따로 그리지 않는다
   let d = normalize(vec3f(input.dir.x, abs(input.dir.y), input.dir.z));
-  let drift = vec2f(material.clock * 0.006, 0.0);
-  let c = d.xz / (d.y + 0.35);
-  let cloud = fbm3(vec3f(c * 1.5 + drift, 0.0)) * 0.65 + fbm3(vec3f(c * 4.0 + drift * 2.0, 4.0)) * 0.35;
-  var color = mix(vec3f(0.8, 0.86, 0.85), vec3f(0.5, 0.58, 0.61), smoothstep(0.0, 0.9, d.y));
-  color *= 0.72 + 0.62 * cloud;
-  // 담 너머 안개에 잠긴 숲
+  let cloud = cloudAt(d);
+  var color = cloud.rgb + vec3f(0.72, 0.78, 0.8) * cloud.a;
+  color = mix(color, MIST, exp(-d.y * 9.0));
+  // 먼 산 세 겹: 골짜기에 안개가 고여 밑동이 묻히고, 가까운 산일수록 짙다
   let flat = normalize(d.xz);
-  for (var i = 0; i < 2; i++) {
+  for (var i = 0; i < 3 && d.y < 0.36; i++) {
     let k = f32(i);
-    let ridge = 0.2 - 0.05 * k + 0.16 * fbm3(vec3f(flat * (2.6 + 1.5 * k), k * 5.0)) + 0.05 * fbm3(vec3f(flat * 22.0, d.y * 9.0 + k));
-    let mist = mix(vec3f(0.5, 0.6, 0.55), vec3f(0.3, 0.41, 0.33), k) * (0.85 + 0.3 * fbm3(vec3f(flat * 14.0, d.y * 14.0)));
-    color = mix(color, mist, (1.0 - smoothstep(ridge - 0.012, ridge + 0.012, d.y)) * 0.85);
+    let ridge = 0.235 - 0.055 * k + 0.2 * (fbm3(vec3f(flat * (2.3 + 1.3 * k), k * 5.0)) - 0.5) + 0.012 * fbm3(vec3f(flat * 46.0, k * 3.0));
+    let bank = fbm3(vec3f(flat * 5.0 + vec2f(material.clock * 0.012, 0.0), d.y * 11.0 - material.clock * 0.006 + k * 4.0));
+    let depth = ridge - d.y;
+    let slope = mix(vec3f(0.5, 0.59, 0.59), vec3f(0.25, 0.34, 0.31), k * 0.5) * (0.86 + 0.28 * fbm3(vec3f(flat * 30.0, d.y * 42.0)));
+    let buried = clamp(smoothstep(0.0, 0.2, depth) * 0.75 + 1.5 * (bank - 0.5), 0.0, 0.92);
+    color = mix(color, mix(slope, MIST, buried), smoothstep(-0.003, 0.004, depth));
   }
   return vec4f(outputFromLinear(color * material.sky), 1.0);
 }
@@ -448,6 +465,9 @@ export const PARAMS: MaterialType['params'] = [
   { name: 'leaf', type: 'vec3f', default: [0.05, 0.16, 0.035] },
   /** 비에 젖은 정도 (0이면 마른 안뜰) */
   { name: 'wet', type: 'f32', default: 1 },
+  /** 1이면 담 너머의 것: 그림자 대신 어림한 빛을 받고 안개에 묻힌다 */
+  { name: 'outland', type: 'f32', default: 0 },
+  { name: 'haze', type: 'f32', default: 1 },
 ];
 /** 스캔 그림을 붙이는 값: 1m에 그림 몇 장, 노멀의 세기, 색조, 꼭짓점 색을 얼마나 섞는가 */
 export const SKIN_PARAMS: MaterialType['params'] = [
@@ -463,5 +483,5 @@ export const SKIN_TEXTURES: MaterialType['textures'] = ['map', 'surface'].map((n
 
 export const SOLID_MATERIAL: MaterialType = { name: 'pond.solid', params: [...PARAMS, ...SKIN_PARAMS], textures: SKIN_TEXTURES, vertex: ['position', 'normal', 'color'], shader: SOLID, state: { cull: 'none' } };
 export const LEAF_MATERIAL: MaterialType = { name: 'pond.leaf', params: [...PARAMS, { name: 'leafBump', type: 'f32', default: 1 }], textures: LEAF_TEXTURES, vertex: ['position', 'normal', 'uv', 'color'], shader: LEAF + LEAF_DEPTH, defines: ['CUTOUT'], depthFragment: { entry: 'fsDepth', when: 'CUTOUT' }, state: { bucket: 'cutout', cull: 'none' } };
-export const SKY_MATERIAL: MaterialType = { name: 'pond.sky', params: PARAMS, vertex: ['position'], shader: SKY, state: { cull: 'none', castShadow: false } };
+export const SKY_MATERIAL: MaterialType = { name: 'pond.sky', params: PARAMS, buffers: ['clouds'], vertex: ['position'], shader: SKY, state: { cull: 'none', castShadow: false } };
 export const COURTYARD_MATERIALS: readonly MaterialType[] = [SOLID_MATERIAL, LEAF_MATERIAL, SKY_MATERIAL];

@@ -82,9 +82,14 @@
       "bytes": 952710,
       "kind": "texture"
     },
+    "compare/ripple-pond-sky": {
+      "file": "088ad5120880bffbd60402c137fee0ae7f69fb052119bccd6a1166f859508659.jpg",
+      "bytes": 1098584,
+      "kind": "texture"
+    },
     "compare/ripple-pond-wet": {
-      "file": "f11babcd09d5296488ac1e6510ac5854b48728d193633480f9d7d8564ddd2ac1.jpg",
-      "bytes": 1582982,
+      "file": "5f94bb17c20ce73ab9720909793c2276c42a92689dabee9907fcc8d2f8ab5c8a.jpg",
+      "bytes": 1605728,
       "kind": "texture"
     },
     "compare/spheres-burst": {
@@ -353,8 +358,8 @@
       "kind": "texture"
     },
     "preview/ripple-pond": {
-      "file": "90f02a99423141b298ed05ec9bc779ffdda732d6f45b86a39990c8f0cb10b43d.jpg",
-      "bytes": 176105,
+      "file": "5454f80dd004c149ff4f6f9e0f54e841977128c39b8eadc5eebfbc08ed330070.jpg",
+      "bytes": 186587,
       "kind": "texture"
     },
     "preview/sausage": {
@@ -1058,48 +1063,48 @@
       "kind": "texture"
     },
     "tech/ripple-pond/above": {
-      "file": "b702d3980f37d769f2f4137acaddbad18861a10700b643b56fb11df7c3ef4c1c.webp",
-      "bytes": 384486,
+      "file": "ca97a8353936b6c2b1468c2a4af7534da0a0038f1b446d3a7aa68128cf392f94.webp",
+      "bytes": 431834,
       "kind": "texture"
     },
     "tech/ripple-pond/below": {
-      "file": "aa7b25787170d062d5e3ec9f76b13ed96d1bec4cf7f404fc938b2408d60df1f1.webp",
-      "bytes": 255688,
+      "file": "fd7aafe4b00431768cb27568c1e3594e9e2a08389c0145ae1e280151c7a19611.webp",
+      "bytes": 253820,
       "kind": "texture"
     },
     "tech/ripple-pond/final": {
-      "file": "8c774022d123d0a52dd32f79ab5849ed728ab1237942c98dcccfd39b15541a39.webp",
-      "bytes": 362930,
+      "file": "a34704ad678cc1be2b66ae46d767c3961d5ea707221a7fc90eecfec24ba06cff.webp",
+      "bytes": 378370,
       "kind": "texture"
     },
     "tech/ripple-pond/fresnel": {
-      "file": "e9e8bdc51bbf27b076487cbe6177cc8a7e2912f730fa7c902178bbc59df40408.webp",
-      "bytes": 70458,
+      "file": "c5dcc76740b92a2a47563eeb00b4a37a7265116b60a7110b6444ed46d89b52b3.webp",
+      "bytes": 111898,
       "kind": "texture"
     },
     "tech/ripple-pond/height": {
-      "file": "87bf46086f7b7bc93ecdc70e333f8c90c678e97d05f623591b97b5057bcf5ba2.webp",
-      "bytes": 72230,
+      "file": "a450c054852856667a02b94d6d1915a0eaa4f473ed47a354be45a886664fc213.webp",
+      "bytes": 57894,
       "kind": "texture"
     },
     "tech/ripple-pond/mixed": {
-      "file": "1b286da2e2c654ca8f9f363a67a7a63445eae13cc3addbbd1ab0d7830e967cb9.webp",
-      "bytes": 328104,
+      "file": "49e9f8d92add01b64d8138bfb76ec71b23f2258fef8bfe5b3ed0ba1f9b68fdc9.webp",
+      "bytes": 323192,
       "kind": "texture"
     },
     "tech/ripple-pond/normal": {
-      "file": "a707b112bc63a3e8ed12ad705be95ca533950cc25da87e97e3885ae7c60d18c7.webp",
-      "bytes": 127612,
+      "file": "4bb66c69c0f24fde9ffd9705611fc6196896806395058c612f18d3d43c060400.webp",
+      "bytes": 141290,
       "kind": "texture"
     },
     "tech/ripple-pond/rain": {
-      "file": "acad51a5255ecce0a25031b9dd49ba90f908c0adf96467ced26d98c846a0a0de.webp",
-      "bytes": 3470,
+      "file": "9cf80fa1ff218c397bebcbc79f61ad97174e89130f48d72710e232a95b87dd96.webp",
+      "bytes": 4554,
       "kind": "texture"
     },
     "tech/ripple-pond/still": {
-      "file": "46b39397dae9879e3356d57dd7b3c3228c446639b62cc24d04de561948f146eb.webp",
-      "bytes": 202612,
+      "file": "15857c17f3d748af8bbc07c95cd26743023d9bb5f0de2d12fc2f9bd4b800415e.webp",
+      "bytes": 205266,
       "kind": "texture"
     },
     "tech/sausage/bind": {

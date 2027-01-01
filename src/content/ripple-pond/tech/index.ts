@@ -9,6 +9,7 @@ import ground from '../graphics/gpu/groundMaterial.ts?raw';
 import material from '../graphics/gpu/pondMaterial.ts?raw';
 import skins from '../graphics/gpu/skins.ts?raw';
 import splashes from '../graphics/gpu/rainSplashes.ts?raw';
+import clouds from '../graphics/gpu/rainClouds.ts?raw';
 import plants from '../objects/plants.ts?raw';
 import type { STAGES } from '../stages';
 import gpu from './gpu.json';
@@ -18,6 +19,7 @@ const POND = source('src/content/ripple-pond/graphics/gpu/pondMaterial.ts', mate
 const SPLASHES = source('src/content/ripple-pond/graphics/gpu/rainSplashes.ts', splashes);
 const SCENE = source('src/content/ripple-pond/graphics/gpu/pondGpuScene.ts', scene);
 const COURTYARD = source('src/content/ripple-pond/graphics/gpu/courtyardMaterial.ts', courtyard);
+const CLOUDS = source('src/content/ripple-pond/graphics/gpu/rainClouds.ts', clouds);
 const GROUND = source('src/content/ripple-pond/graphics/gpu/groundMaterial.ts', ground);
 const SKIN = source('src/content/ripple-pond/graphics/gpu/skins.ts', skins);
 const PLANTS = source('src/content/ripple-pond/objects/plants.ts', plants);
@@ -72,7 +74,7 @@ export const ripplePondTech: TechPage = {
       where: 'CPU → GPU',
       when: '한 번',
       text: ['담은 4.5cm 간격의 그물을 밀어 회벽의 굴곡과 그 밑에 드러난 속돌을 만들고, 돌 테두리는 이가 빠진 덩이를 하나씩 놓은 것입니다. 나무는 가지 끝마다 잎 카드를 공 모양 속까지 흩뿌리고, 카드마다 머리 겉에서 얼마나 깊은지를 재어 하늘이 보이는 몫으로 적어 둡니다. 카드는 가운데가 골이 되게 접히고 끝이 뒤로 휩니다.', '그다음 안뜰을 16cm 칸으로 나눠 칸마다 잎의 빽빽함을 쌓고, 카드마다 해 쪽과 하늘 여러 쪽으로 걸으며 막힌 만큼 빛을 줄입니다. 그래서 Shadow Map 없이도 잎이 잎에 그늘을 드리웁니다.'],
-      fills: ['courtyard wall vertices', 'courtyard stone vertices', 'courtyard ground vertices', 'courtyard puddle vertices', 'pond limbs vertices', 'pond leaves vertices'],
+      fills: ['courtyard wall vertices', 'courtyard stone vertices', 'courtyard ground vertices', 'courtyard puddle vertices', 'outland roofs vertices', 'outland leaves vertices', 'pond limbs vertices', 'pond leaves vertices'],
       code: [{ source: PLANTS, from: 'let depth = k;', to: 'const open = Math.min(', note: '머리 안쪽일수록 하늘이 덜 보이게 합니다 (TypeScript).' }, { source: PLANTS, from: 'const through = (at: V3, d: V3): number => {', to: 'return Math.exp(', note: '빛 쪽으로 걸으며 잎의 빽빽함을 더합니다 (TypeScript).' }],
     },
     {
@@ -288,6 +290,20 @@ export const ripplePondTech: TechPage = {
           text: ['잔잔한 물에서 튕긴 시선이 만나는 점은, 시선을 꺾지 않고 곧장 물 밑으로 보냈을 때 만나는 뒤집힌 점과 화면의 같은 자리에 있습니다. 그래서 카메라를 따로 두지 않고 같은 화면에 한 번 더 그리면 됩니다. 물 밖으로 삐져나온 뒤집힌 모습은 바닥돌과 테두리가 덮어 가립니다.'],
         },
         {
+          title: '비구름은 어떻게 두께를 가지나',
+          formula: [tex`L = \sum_i T_i \left( 1 - e^{-\sigma \rho_i \Delta t} \right) S_i , \quad T_{i+1} = T_i \, e^{-\sigma \rho_i \Delta t}`],
+          symbols: [
+            { tex: tex`\rho`, code: 'dense', means: '그 자리의 물방울의 짙기. 3D Noise를 겹쳐 정한다' },
+            { tex: 'T', code: 'through', means: '여기까지 오며 가려지지 않고 남은 빛' },
+            { tex: 'S', code: 'light', means: '그 자리에서 눈 쪽으로 흩어지는 빛' },
+            { tex: tex`\Delta t`, code: 'stride', means: '한 걸음의 길이' },
+          ],
+          text: [
+            'Volumetric Ray Marching입니다. 시선을 320 m에서 1050 m 높이의 구름 층에 쏘아 서른네 걸음으로 나누고, 걸음마다 해 쪽으로 다시 네 걸음을 나가 빛이 지나온 구름의 두께를 잽니다. 그래서 얇은 가장자리는 희게 빛나고 두꺼운 배는 어둡습니다.',
+            '구름은 아주 멀어 안뜰을 걸어도 모습이 바뀌지 않습니다. 그래서 화면의 픽셀마다 쏘지 않고, 하늘 반구를 담은 640 × 640 그림에 프레임마다 16분의 1씩 나눠 그립니다. 화면이 커져도 비용이 같고, 하늘과 물에 비친 하늘이 같은 그림을 읽습니다.',
+          ],
+        },
+        {
           title: '담과 돌은 어떻게 평평한 면에서 튀어나와 보이나',
           formula: [tex`\mathbf{u}(d) = \mathbf{u}_0 - \frac{\mathbf{v}_{uv}}{\mathbf{v} \cdot \mathbf{n}} \, R \, d , \quad d = 1 - H(\mathbf{u}(d))`],
           symbols: [
@@ -330,11 +346,12 @@ export const ripplePondTech: TechPage = {
           ],
         },
       ],
-      resources: [MATERIAL, SPLASH_READ, BACKDROP, { label: 'frame uniforms', use: 'read', holds: '카메라 위치와 행렬' }, TARGET],
+      resources: [{ label: 'rain cloud map', use: 'both', holds: '하늘 반구의 구름: 빛깔 rgb와 뒤가 비쳐 보이는 몫. Compute가 쓰고 하늘의 Fragment Shader가 읽는다' }, MATERIAL, SPLASH_READ, BACKDROP, { label: 'frame uniforms', use: 'read', holds: '카메라 위치와 행렬' }, TARGET],
       code: [
         { source: COURTYARD, fn: 'mirrored', note: 'Vertex Shader: 안뜰을 물 밑으로 뒤집습니다.' },
         { source: POND, fn: 'rwAbove', note: 'Fragment Shader: 튕긴 시선이 닿을 화면 자리를 읽습니다.' },
         { source: POND, from: 'let refl = reflect(', to: 'let above =', note: '물결의 Normal로 시선을 튕깁니다.' },
+        { source: CLOUDS, from: 'let dense = density(p, true);', to: 'through *= pass_;', note: 'Compute Shader: 구름 속을 한 걸음씩 나가며 빛을 쌓습니다.' },
         { source: COURTYARD, from: 'let slide = -vec2f(', to: 'uv += slide * depth;', note: 'Fragment Shader: 시선이 스캔한 높이와 만나는 자리를 찾습니다.' },
         { source: GROUND, from: 'let down = refract(', to: 'let bed = vec3f(', note: 'Fragment Shader: 수면에서 꺾인 시선이 물속 바닥돌에 닿는 자리를 찾습니다.' },
       ],

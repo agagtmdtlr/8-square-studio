@@ -7,12 +7,14 @@ import { VectorField } from '../../../../lib/vectorField';
 import { courtyardGeometry } from '../../objects/courtyard';
 import { KEY, POOL, WALL, YARD_SHARE } from '../../objects/layout';
 import { groundGeometry, puddleGeometry } from '../../objects/pavement';
+import { outlandGeometry } from '../../objects/outland';
 import { pondPlants } from '../../objects/plants';
 import { TUNED } from '../../tuning';
 import { COURTYARD_MATERIALS, LEAF_MATERIAL, SKY_MATERIAL, SOLID_MATERIAL } from './courtyardMaterial';
 import { GROUND_MATERIAL, PUDDLE_MATERIAL } from './groundMaterial';
 import { POND_MATERIAL } from './pondMaterial';
 import { MAX_RAIN, RainSplashes } from './rainSplashes';
+import { RainClouds } from './rainClouds';
 import { loadSkins, SKINS, type SkinName } from './skins';
 
 /** 빗줄기가 내리는 상자: 안뜰 전체. 바닥(y = 0)이 물과 바닥돌의 높이다 */
@@ -47,6 +49,7 @@ export class PondGpuScene {
   readonly splashes: RainSplashes;
   /** 스캔 재질의 그림을 다 받았다 */
   readonly loaded: Promise<void>;
+  private readonly clouds: RainClouds;
   private readonly water: Material;
   private readonly ground: Material;
   private readonly puddle: Material;
@@ -58,6 +61,8 @@ export class PondGpuScene {
   private readonly shadow = new ShadowFeature({ size: 2048, redraw: 'changed', cull: 'none' });
   private readonly occlusion = new SkyOcclusionFeature({ size: 384, directions: SKY_DIRECTIONS });
   private clock = 0;
+  /** 구름이 흘러온 시간. 튜닝의 빠르기가 바뀌어도 구름이 건너뛰지 않게 따로 쌓는다 */
+  private drift = 0;
 
   constructor(render: RenderContext) {
     installShading(render);
@@ -74,6 +79,8 @@ export class PondGpuScene {
     pond.renderOrder = -1;
     this.scene.add(pond);
 
+    this.clouds = new RainClouds(render.buffers);
+    render.enable(this.clouds);
     for (const type of COURTYARD_MATERIALS) render.materials.register(type);
     render.materials.register(GROUND_MATERIAL);
     render.materials.register(PUDDLE_MATERIAL);
@@ -85,8 +92,9 @@ export class PondGpuScene {
     });
     this.water.setTexture('map', skins.stone.color);
     const wear = (material: Material, skin: SkinName) => material.setTexture('map', skins[skin].color).setTexture('surface', skins[skin].surface).set('scale', SKINS[skin].scale);
-    const add = (name: string, geometry: Geometry, type: { name: string }, mirror: number, skin?: SkinName) => {
-      const material = new Material(type.name, {}, name).set('mirror', mirror);
+    const add = (name: string, geometry: Geometry, type: { name: string }, mirror: number, skin?: SkinName, outland = 0) => {
+      const material = new Material(type.name, {}, name).set('mirror', mirror).set('outland', outland);
+      if (type === SKY_MATERIAL) material.setBuffer('clouds', this.clouds.map);
       if (skin) {
         wear(material, skin).set('vary', skin === 'wall' || skin === 'stone' ? 1 : skin === 'wood' ? 0.45 : 0);
         this.worn.push({ material, skin });
@@ -95,18 +103,25 @@ export class PondGpuScene {
       const mesh = new Mesh(geometry, material, name);
       mesh.frustumCulled = false;
       mesh.receiveShadow = true;
-      mesh.castShadow = mirror === 0 && type !== SKY_MATERIAL;
+      mesh.castShadow = mirror === 0 && !outland && type !== SKY_MATERIAL;
       if (type === LEAF_MATERIAL) material.define('CUTOUT', true);
+      // 안뜰에 가려지는 담 너머와 하늘은 나중에 그려 헛되이 칠하지 않는다
+      mesh.renderOrder = type === SKY_MATERIAL ? 9 : outland;
       this.courtyard.push(material);
       this.scene.add(mesh);
     };
     const plants = pondPlants();
     const fixed = courtyardGeometry();
+    const beyond = outlandGeometry();
     for (const mirror of [0, 1]) {
       const label = mirror ? ' mirror' : '';
       for (const part of ['wall', 'stone', 'soil', 'wood'] as const) add(`courtyard ${part}${label}`, fixed[part], SOLID_MATERIAL, mirror, part);
       add(`limbs${label}`, plants.limbs, SOLID_MATERIAL, mirror, 'bark');
       add(`leaves${label}`, plants.leaves, LEAF_MATERIAL, mirror);
+      add(`outland roofs${label}`, beyond.roofs, SOLID_MATERIAL, mirror, 'stone', 1);
+      add(`outland limbs${label}`, beyond.limbs, SOLID_MATERIAL, mirror, 'bark', 1);
+      add(`outland leaves${label}`, beyond.leaves, LEAF_MATERIAL, mirror, undefined, 1);
+      if (!mirror) add('outland woods', beyond.woods, LEAF_MATERIAL, 0, undefined, 1);
     }
     add('sky', sphereGeometry({ radius: 1, widthSegments: 32, heightSegments: 16 }), SKY_MATERIAL, 0);
 
@@ -145,6 +160,8 @@ export class PondGpuScene {
   /** 시계와 파티클을 `seconds`만큼 진행한다 */
   advance(seconds: number): void {
     this.clock += seconds;
+    this.drift += seconds * TUNED.weather.drift;
+    this.clouds.clock = this.drift;
     this.splashes.clock = this.clock;
     this.particles.advance(seconds);
     this.splashes.advance(seconds);
@@ -152,7 +169,9 @@ export class PondGpuScene {
 
   /** 튜닝 값을 재질과 파티클에 쓴다 */
   sync(): void {
-    const { rain, water, scenery } = TUNED;
+    const { rain, water, scenery, weather } = TUNED;
+    this.clouds.cover = weather.cover;
+    this.clouds.dark = weather.dark;
     const count = rainCount();
     this.splashes.reach = rain.reach;
     this.particles.count = this.streaks.instanceCount = count;
@@ -175,7 +194,7 @@ export class PondGpuScene {
       .set('reflection', water.reflection)
       .set('moss', water.moss);
     for (const material of this.courtyard) {
-      material.set('clock', this.clock).set('sky', scenery.sky).set('wind', scenery.wind).set('sun', scenery.sun).set('lamp', scenery.lamp).set('wall', scenery.wall).set('leaf', scenery.leaf).set('wet', scenery.wet);
+      material.set('clock', this.clock).set('sky', scenery.sky).set('wind', scenery.wind).set('sun', scenery.sun).set('lamp', scenery.lamp).set('wall', scenery.wall).set('leaf', scenery.leaf).set('wet', scenery.wet).set('haze', weather.haze);
     }
     for (const { material, skin } of this.worn) material.set('tint', skin === 'wall' ? scenery.wall : TINT[skin]).set('bump', BUMP[skin] * scenery.bump).set('relief', RELIEF[skin] * scenery.bump);
     for (const material of this.foliage) material.set('leafBump', scenery.leafBump);

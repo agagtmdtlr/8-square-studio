@@ -46,6 +46,12 @@
     "wet": 1,
     "puddles": 0.5
   },
+  "weather": {
+    "cover": 0.6,
+    "dark": 1,
+    "drift": 1,
+    "haze": 1
+  },
   "sound": {
     "master": 0.5
   }
