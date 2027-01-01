@@ -76,7 +76,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   let v = normalize(p - frame.cameraPosition);
   let r = reflect(v, n);
   // 잔 요철마다 하늘을 조금씩 되비추는 젖은 돌의 윤기
-  let sheen = vec3f(0.6, 0.68, 0.68) * material.sky * smoothstep(0.35, 0.95, r.y) * 0.5;
+  let sheen = vec3f(0.5, 0.6, 0.63) * material.sky * smoothstep(0.35, 0.95, r.y) * 0.5;
   let reflected = mirrorAt(p, r, mix(0.6, 0.25, film)) * 1.15 + sheen;
   let base = floorBase(p, scan, blotch) * mix(1.3, 0.72, shore * wet);
   return vec4f(outputFromLinear(wetLight(p, base, n, bumpy, keyFor(up), scan.lit * sunAt(p, up, 8, 4.5), wet, film, open, reflected)), 1.0);

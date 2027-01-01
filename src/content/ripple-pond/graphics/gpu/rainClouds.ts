@@ -101,11 +101,11 @@ fn clouds(@builtin(global_invocation_id) id: vec3u) {
     // 여러 번 튕긴 빛은 덜 줄어든다
     let sun = exp(-thick * 0.01) * 0.85 + exp(-thick * 0.0024) * 0.36;
     let high = (p.y - BOTTOM) / (TOP - BOTTOM);
-    let light = vec3f(1.0, 0.97, 0.91) * sun * 1.0 + mix(vec3f(0.07, 0.085, 0.1), vec3f(0.4, 0.46, 0.5), high) * mix(1.5, 0.7, cloudData.dark * 0.5);
+    let light = vec3f(0.9, 0.98, 1.0) * sun * sun * 0.72 + mix(vec3f(0.07, 0.085, 0.1), vec3f(0.25, 0.3, 0.325), high) * mix(1.5, 0.7, cloudData.dark * 0.5);
     let pass_ = exp(-dense * stride * 0.0085 * cloudData.dark);
     // 먼 구름은 빗속에 흐려진다
     let veil = 1.0 - exp(-t / 7000.0);
-    seen += through * (1.0 - pass_) * mix(light, vec3f(0.5, 0.57, 0.58), veil);
+    seen += through * (1.0 - pass_) * mix(light, vec3f(0.36, 0.42, 0.44), veil);
     through *= pass_;
   }
   let at = cell.y * ${CLOUD_MAP}u + cell.x;

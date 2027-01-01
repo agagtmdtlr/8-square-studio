@@ -221,7 +221,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   // 물결 마루에 비치는 밝은 하늘빛 (물결이 있는 곳에만)
   let sun = normalize(vec3f(0.15, 0.8, -0.55));
   let glint = pow(max(dot(refl, sun), 0.0), 24.0) * smoothstep(0.05, 0.35, length(slope));
-  color += vec3f(0.95, 1.0, 0.95) * glint * 1.6 * material.reflection;
+  color += vec3f(0.9, 1.0, 1.0) * glint * 1.6 * material.reflection;
   return vec4f(outputFromLinear(color), 1.0);
 }
 `;

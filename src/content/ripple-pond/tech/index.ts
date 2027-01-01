@@ -15,6 +15,7 @@ import drip from '../graphics/gpu/dripMaterial.ts?raw';
 import fineRain from '../graphics/gpu/fineRainMaterial.ts?raw';
 import burst from '../graphics/gpu/splashMaterial.ts?raw';
 import driftLeaves from '../graphics/gpu/driftLeaves.ts?raw';
+import rainMood from '../graphics/gpu/rainMood.ts?raw';
 import plants from '../objects/plants.ts?raw';
 import type { STAGES } from '../stages';
 import gpu from './gpu.json';
@@ -32,6 +33,7 @@ const FINE_RAIN = source('src/content/ripple-pond/graphics/gpu/fineRainMaterial.
 const GROUND = source('src/content/ripple-pond/graphics/gpu/groundMaterial.ts', ground);
 const SKIN = source('src/content/ripple-pond/graphics/gpu/skins.ts', skins);
 const DRIFT = source('src/content/ripple-pond/graphics/gpu/driftLeaves.ts', driftLeaves);
+const MOOD = source('src/content/ripple-pond/graphics/gpu/rainMood.ts', rainMood);
 const PLANTS = source('src/content/ripple-pond/objects/plants.ts', plants);
 const PARTICLES = source('src/lib/particles/particles.wgsl.ts', particles);
 const STREAK = source('src/lib/particles/streakMaterial.ts', streak);
@@ -45,10 +47,11 @@ const still = shot('still', '잔잔한 물');
 const below = shot('below', 'Refraction');
 const above = shot('above', 'Reflection');
 const mixed = shot('mixed', 'Fresnel로 섞기');
+const plain = shot('plain', '색을 입히기 전');
 const final = shot('final', '완성 화면');
 
 const MATERIAL = { label: 'material pond water', use: 'read', holds: '물 깊이, 타일 크기, 색, 잔물결 세기, 물결의 시계' } as const;
-const TARGET = { label: 'scene msaa color', use: 'write', holds: '픽셀마다 표본 네 개. 끝나면 평균해 캔버스에 쓴다 (Resolve)' } as const;
+const TARGET = { label: 'scene msaa color', use: 'write', holds: '픽셀마다 표본 네 개. 끝나면 평균해 scene color에 쓴다 (Resolve)' } as const;
 const BACKDROP = { label: 'scene backdrop', use: 'read', holds: '물을 그리기 전까지의 화면과 밉. 물 밑에 뒤집어 그린 안뜰이 들어 있다' } as const;
 const SPLASH_READ = { label: 'rain splashes nearby', use: 'read', holds: '1m 칸마다 추린, 그 칸에 닿은 물결의 자리와 시각. 픽셀은 제 칸만 읽는다' } as const;
 
@@ -110,7 +113,7 @@ export const ripplePondTech: TechPage = {
       where: 'CPU → GPU',
       when: '매 프레임',
       text: ['CPU가 프레임마다 보내는 것은 흐른 시간과 물결의 시계, 카메라뿐입니다. 빗방울의 자리는 GPU에서 GPU로만 흐르고 CPU로 돌아오지 않습니다.'],
-      fills: ['field particles step', 'rain splashes uniforms', 'drift leaves uniforms', 'material drift leaves', 'material pond water', 'frame uniforms'],
+      fills: ['field particles step', 'rain splashes uniforms', 'drift leaves uniforms', 'material drift leaves', 'material pond water', 'rainMood params', 'post.depthResolve params', 'frame uniforms'],
     },
   ],
   stages: [
@@ -464,6 +467,30 @@ export const ripplePondTech: TechPage = {
         TARGET,
       ],
       code: [{ source: POND, from: 'let sun = normalize(', to: 'color += vec3f(', note: '물결 마루의 반짝임입니다.' }],
+    },
+    {
+      id: 'mood',
+      title: '비 오는 날의 빛',
+      text: ['마지막으로 화면 전체에 어둑한 푸른 회색을 입힙니다. 그늘은 더 짙게 눌리고, 석등의 불빛만 따뜻하게 남습니다.'],
+      before: plain,
+      after: final,
+      why: [
+        {
+          title: '왜 재질이 아니라 마지막 화면에서 하나',
+          formula: [tex`L' = 0.18 \left( \frac{L}{0.18} \right)^{\gamma}`],
+          symbols: [
+            { tex: tex`L`, code: 'let light', means: '노출을 곱한 픽셀의 밝기 (Luminance)' },
+            { tex: tex`\gamma`, code: 'params.contrast', means: '대비. 1보다 크면 가운데 회색 0.18보다 어두운 곳이 더 눌린다' },
+          ],
+          text: ['물은 뒤집어 그린 안뜰을 화면에서 다시 읽습니다. 재질에서 색을 누르면 물에 비친 담은 두 번 눌립니다. 그래서 재질은 빛의 색만 맡고, 대비와 색조는 모두 그린 뒤 한 번 합니다. 값은 비 오는 풍경 그림의 밝기와 색을 재어 맞춘 것이고, 물리에서 나온 식은 아닙니다.'],
+        },
+      ],
+      resources: [
+        { label: 'scene color', use: 'read', holds: '다 그린 장면. Half-float 선형이라 밝은 하늘도 잘리지 않았다' },
+        { label: 'post depth', use: 'read', holds: '픽셀까지의 깊이. 멀수록 빗발에 흐려진다' },
+        { label: 'rainMood params', use: 'read', holds: '노출, 대비, 색조, 카메라의 가까운 끝과 먼 끝' },
+      ],
+      code: [{ source: MOOD, from: 'let light = max(dot(c, weigh)', to: 'toned = select(', note: '가운데 회색을 두고 그늘을 누릅니다 (WGSL).' }],
     },
   ],
   credits: [

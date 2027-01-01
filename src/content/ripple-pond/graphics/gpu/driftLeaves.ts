@@ -253,7 +253,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   let soaked = 1.0 - smoothstep(0.001, 0.012, input.lift);
   var base = photo.rgb * mix(vec3f(0.66, 0.58, 0.5), vec3f(0.42, 0.34, 0.28), soaked * material.wet) * (0.75 + 0.4 * input.own.y);
   let open = openness(p + vec3f(0.0, 0.05, 0.0), vec3f(0.0, 1.0, 0.0));
-  let sun = vec3f(1.0, 0.93, 0.78) * material.sky * material.sun * sunAt(p, up, 5, 3.0);
+  let sun = GLOW * material.sky * material.sun * sunAt(p, up, 5, 3.0);
   var color = base * (overcast(n) * open + sun * max(dot(n, KEY), 0.0) * 1.9 + lantern(p, n));
   // 들린 데는 얇은 잎을 지나온 빛이 조금 돈다
   color += base * leafThrough(0.9) * sun * 0.35 * (1.0 - soaked);

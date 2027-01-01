@@ -63,7 +63,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   var base = photo.rgb * vec3f(0.95, 1.35, 0.8) * input.color.r * 1.9;
   base = mix(base, base * (0.62 + 1.4 * base), material.wet);
   let facing = dot(n, KEY);
-  let sun = vec3f(1.0, 0.93, 0.78) * material.sky * material.sun * sunAt(p, select(-n, n, facing > 0.0), 5, 3.0) * mix(0.5, 1.0, input.color.a) * relief.z;
+  let sun = GLOW * material.sky * material.sun * sunAt(p, select(-n, n, facing > 0.0), 5, 3.0) * mix(0.5, 1.0, input.color.a) * relief.z;
   let thick = 0.55 + 0.9 * (1.0 - relief.z) + 0.5 * length(slope);
   let toward = pow(clamp(dot(v, normalize(KEY + n * 0.25)), 0.0, 1.0), 3.0);
   let passed = sun * (max(-facing, 0.0) * 1.1 + 0.12 + toward) + overcast(-n) * 0.3 * open;

@@ -19,14 +19,16 @@ const SCREEN_TEXT: PlayScreenText = {
 const RAIN_COUNT = 76;
 
 /** 그림 코드 (`preload`가 받는다) */
-let gpuGraphics: { scene: typeof import('./graphics/gpu/pondGpuScene') } | null = null;
+let gpuGraphics: { scene: typeof import('./graphics/gpu/pondGpuScene'); mood: typeof import('./graphics/gpu/rainMood') } | null = null;
 
 /** 비 오는 날 얕은 못 (docs/content/ripplePond.md): 빗줄기 파티클이 물에 닿은 자리마다 물결이 퍼지고, 셰이더가 그 물결로 밑바닥 타일과 둘레의 안뜰을 비춘다 */
 export const ripplePondContent: ContentDefinition = {
   id: 'ripple-pond',
   stages: () => import('./stages').then((m) => m.STAGES),
   async preload() {
-    if (!gpuGraphics) gpuGraphics = { scene: await import('./graphics/gpu/pondGpuScene') };
+    if (gpuGraphics) return;
+    const [scene, mood] = await Promise.all([import('./graphics/gpu/pondGpuScene'), import('./graphics/gpu/rainMood')]);
+    gpuGraphics = { scene, mood };
   },
   create(ctx) {
     return new RipplePondContent(ctx);
@@ -61,6 +63,7 @@ class RipplePondContent implements ContentInstance {
     this.controls = ctx.own(new WalkFlyControls(ctx));
     if (!gpuGraphics || !ctx.graphics.renderContext) throw new Error('ripple-pond: gpu 길의 그림 코드를 먼저 받아야 한다 (preload)');
     this.scene = new gpuGraphics.scene.PondGpuScene(ctx.graphics.renderContext);
+    ctx.graphics.setScreenPasses([gpuGraphics.mood.createRainMood(TUNED.mood)]);
     this.debug = { camera: this.camera, scene: this.scene };
   }
 

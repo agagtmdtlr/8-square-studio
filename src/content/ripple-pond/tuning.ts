@@ -22,7 +22,7 @@ export const POND_TUNING = defineTuning(
         eaves: { type: 'number', default: 1, min: 0, max: 2, step: 0.01, label: '처마의 낙숫물', help: '대문과 석등의 처마 끝에서 떨어지는 물의 양. 크면 물줄기가 길게 이어진다' },
         bounce: { type: 'number', default: 1, min: 0, max: 2, step: 0.01, label: '튀는 빗물', help: '돌, 나무, 기와에 부서져 튀는 물방울의 밝기와 수. 1보다 크면 밝기만 는다' },
         streakColor: { type: 'color', default: [0.9, 0.95, 1], space: 'linear', label: '빗줄기 색' },
-        streakBrightness: { type: 'number', default: 1.6, min: 0, max: 4, step: 0.05, label: '빗줄기 밝기' },
+        streakBrightness: { type: 'number', default: 1.25, min: 0, max: 4, step: 0.05, label: '빗줄기 밝기' },
         reach: { type: 'number', default: 1.0, min: 0.3, max: 3, step: 0.05, label: '물결이 퍼지는 거리', help: '가장 큰 물방울이 퍼지는 거리(m)' },
         chop: { type: 'number', default: 1, min: 0, max: 3, step: 0.05, label: '잔물결', help: '고리가 지나간 자리에 이는 잔파도와 둘째 고리. 0이면 동그란 고리만 퍼진다' },
         strength: { type: 'number', default: 1, min: 0, max: 4, step: 0.05, label: '물결의 기울기', help: '크면 비침과 밑바닥이 더 많이 일그러진다' },
@@ -46,7 +46,7 @@ export const POND_TUNING = defineTuning(
       files: ['./graphics/gpu/courtyardMaterial.ts', './graphics/gpu/groundMaterial.ts', './objects/layout.ts'],
       params: {
         sky: { type: 'number', default: 1, min: 0.2, max: 2, step: 0.01, label: '하늘 밝기', help: '흐린 하늘과 그 빛을 받는 담·잎의 밝기' },
-        sun: { type: 'number', default: 1, min: 0, max: 3, step: 0.01, label: '구름 사이 햇빛', help: '나무와 담이 그림자를 드리우는 빛. 0이면 고르게 흐린 날' },
+        sun: { type: 'number', default: 0.35, min: 0, max: 3, step: 0.01, label: '구름 사이 햇빛', help: '나무와 담이 그림자를 드리우는 빛. 0이면 고르게 흐린 날' },
         wall: { type: 'color', default: [1.12, 1.12, 1.1], space: 'linear', label: '담의 색조', help: '스캔한 회벽 그림에 곱한다' },
         wet: { type: 'number', default: 1, min: 0, max: 1, step: 0.01, label: '젖은 정도', help: '0이면 마른 안뜰, 1이면 비를 흠뻑 맞은 안뜰' },
         puddles: { type: 'number', default: 0.5, min: 0, max: 1, step: 0.01, label: '바닥에 고인 물', help: '클수록 웅덩이가 넓고 깊다' },
@@ -57,6 +57,18 @@ export const POND_TUNING = defineTuning(
         leaf: { type: 'color', default: [0.05, 0.16, 0.035], space: 'linear', label: '나뭇잎 색' },
         wind: { type: 'number', default: 1, min: 0, max: 4, step: 0.05, label: '잎이 흔들리는 정도' },
         lamp: { type: 'number', default: 1, min: 0, max: 3, step: 0.05, label: '석등 밝기' },
+      },
+    },
+    mood: {
+      label: '비 오는 날의 빛',
+      files: ['./graphics/gpu/rainMood.ts'],
+      params: {
+        strength: { type: 'number', default: 1, min: 0, max: 1, step: 0.01, label: '세기', help: '0이면 색과 밝기를 만지지 않은 화면' },
+        exposure: { type: 'number', default: 0.62, min: 0.1, max: 2, step: 0.01, label: '노출', help: '작을수록 어둑하다' },
+        contrast: { type: 'number', default: 1.28, min: 0.6, max: 2, step: 0.01, label: '대비', help: '클수록 땅과 그늘이 하늘보다 더 짙게 눌린다' },
+        color: { type: 'number', default: 0.88, min: 0, max: 1.5, step: 0.01, label: '색의 진하기', help: '어두운 곳일수록 더 빠진다. 석등의 불빛은 남는다' },
+        tint: { type: 'color', default: [0.52, 0.86, 1], space: 'linear', label: '색조', help: '흐린 하늘이 온 화면에 입히는 푸른 회색' },
+        mist: { type: 'number', default: 0.5, min: 0, max: 4, step: 0.05, label: '빗발의 장막', help: '안뜰의 먼 곳이 빗발에 흐려지는 정도' },
       },
     },
     weather: {

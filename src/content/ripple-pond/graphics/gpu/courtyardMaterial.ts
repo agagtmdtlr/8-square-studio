@@ -23,12 +23,15 @@ fn eyeAt() -> vec3f {
   return frame.cameraPosition * vec3f(1.0, select(1.0, -1.0, material.mirror > 0.5), 1.0);
 }
 
+/// 비구름을 지나온 해의 빛. 해가 두꺼운 구름에 가려 따뜻한 기운이 없고, 구름과 거의 같은 빛깔이다
+const GLOW = vec3f(0.84, 0.95, 1.0);
+
 fn overcast(n: vec3f) -> vec3f {
-  return mix(vec3f(0.2, 0.25, 0.2), vec3f(0.95, 1.0, 1.0), 0.5 + 0.5 * n.y) * material.sky;
+  return mix(vec3f(0.19, 0.24, 0.24), vec3f(0.96, 1.12, 1.2), 0.5 + 0.5 * n.y) * material.sky;
 }
 
 /// 담 너머에 고인 안개의 빛깔 (지평선의 하늘과 같다)
-const MIST = vec3f(0.55, 0.62, 0.61);
+const MIST = vec3f(0.43, 0.52, 0.55);
 /// 담 너머의 것은 멀수록 안개에 묻힌다. 안개는 자리마다 짙기가 다르고 천천히 흐른다
 fn haze(color: vec3f, p: vec3f) -> vec3f {
   if (material.outland < 0.5) { return color; }
@@ -98,8 +101,8 @@ fn surroundings(p: vec3f, d: vec3f, rough: f32) -> vec3f {
   let t = max(min(far.x, far.y), 0.0);
   let y = p.y + d.y * t;
   let soft = 0.15 + rough * (1.0 + t * 0.35);
-  let sky = mix(vec3f(0.72, 0.79, 0.79), vec3f(0.5, 0.58, 0.61), clamp(d.y, 0.0, 1.0)) * material.sky;
-  var out = mix(vec3f(0.11, 0.13, 0.1) * material.sky, sky, smoothstep(${f(WALL.height)} - soft, ${f(WALL.height)} + soft, y));
+  let sky = mix(vec3f(0.5, 0.59, 0.62), vec3f(0.4, 0.48, 0.52), clamp(d.y, 0.0, 1.0)) * material.sky;
+  var out = mix(vec3f(0.09, 0.115, 0.11) * material.sky, sky, smoothstep(${f(WALL.height)} - soft, ${f(WALL.height)} + soft, y));
   for (var i = 0; i < ${TREES.length}; i++) {
     let to = CROWNS[i].xyz - p;
     let along = dot(to, d);
@@ -210,9 +213,9 @@ fn drizzle(p: vec2f, size: f32) -> vec2f {
 /// rough는 물막 아래 바탕의 요철 법선, lit은 요철에 가려지지 않은 몫
 fn wetLight(p: vec3f, base: vec3f, n: vec3f, rough: vec3f, key: vec3f, lit: f32, wet: f32, film: f32, open: f32, reflected: vec3f) -> vec3f {
   let dark = mix(base, base * (0.26 + 0.6 * base), wet);
-  let sun = vec3f(1.0, 0.93, 0.78) * material.sky * material.sun * max(dot(rough, key), 0.0) * lit * 2.5;
+  let sun = GLOW * material.sky * material.sun * max(dot(rough, key), 0.0) * lit * 2.5;
   // 잎과 흙에 튕겨 그늘로 드는 푸르스름한 빛
-  let bounce = vec3f(0.2, 0.235, 0.145) * material.sky * (0.75 - 0.25 * rough.y);
+  let bounce = vec3f(0.16, 0.2, 0.18) * material.sky * (0.75 - 0.25 * rough.y);
   let body = dark * (overcast(rough) * open * 0.95 + bounce + sun + lantern(p, rough));
   let v = normalize(p - eyeAt());
   let gloss = mix(0.45, 1.0, film) * wet;
@@ -387,14 +390,14 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   base *= mix(1.0, 0.8, material.wet);
   // 밝은 쪽 빛. 등진 잎도 빛은 반대쪽 면에 닿으므로 그림자는 빛을 보는 면에서 읽는다
   let facing = dot(n, KEY);
-  let sun = vec3f(1.0, 0.93, 0.78) * material.sky * material.sun * sunAt(input.world, select(-n, n, facing > 0.0), 5, 3.0) * mix(0.4, 1.0, input.key) * relief.z;
+  let sun = GLOW * material.sky * material.sun * sunAt(input.world, select(-n, n, facing > 0.0), 5, 3.0) * mix(0.4, 1.0, input.key) * relief.z;
   let front = max(facing, 0.0);
   // 잎을 지나온 빛: 반대쪽 면이 받은 햇빛과 하늘빛. 빛을 마주 보면 앞으로 흩어진 몫이 더해져 환해진다
   let body = select(select(0.5, 0.75, shape > 1.5), 0.4, shape > 0.5 && shape < 1.5);
   let thick = body + 0.9 * (1.0 - relief.z) + 0.6 * length(slope);
   let toward = pow(clamp(dot(v, normalize(KEY + n * 0.25)), 0.0, 1.0), 3.0);
   // 그림자 진 잎에도 겹친 잎을 여러 장 지나온 빛이 조금 스민다
-  let seep = vec3f(1.0, 0.93, 0.78) * material.sky * material.sun * (0.05 + 0.2 * input.key) * (0.3 + 0.7 * open) * relief.z;
+  let seep = GLOW * material.sky * material.sun * (0.05 + 0.2 * input.key) * (0.3 + 0.7 * open) * relief.z;
   let passed = max(sun, seep) * (max(-facing, 0.0) * 1.1 + 0.15 + toward * 1.25) + overcast(-n) * (0.1 + 0.25 * open + 0.25 * open * open);
   // 땅에 떨어져 마른 잎은 빛을 비치지 않는다
   let dry = step(input.color.g, input.color.r);
@@ -441,7 +444,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   // 수평선 아래는 위를 뒤집은 것이라, 물에 비칠 하늘을 따로 그리지 않는다
   let d = normalize(vec3f(input.dir.x, abs(input.dir.y), input.dir.z));
   let cloud = cloudAt(d);
-  var color = cloud.rgb + vec3f(0.72, 0.78, 0.8) * cloud.a;
+  var color = cloud.rgb + vec3f(0.66, 0.75, 0.79) * cloud.a;
   color = mix(color, MIST, exp(-d.y * 9.0));
   // 먼 산 세 겹: 골짜기에 안개가 고여 밑동이 묻히고, 가까운 산일수록 짙다
   let flat = normalize(d.xz);

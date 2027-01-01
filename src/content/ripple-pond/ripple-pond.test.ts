@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { POND_MATERIAL, RIPPLES } from './graphics/gpu/pondMaterial';
+import { createRainMood } from './graphics/gpu/rainMood';
 import { DRIPS_ALIVE, MAX_RAIN, NEARBY_COLUMNS, NEARBY_ROWS, NEARBY_STRIDE, SPLASH_SECONDS, SPLASH_SLOTS, SPLASHES_EACH } from './graphics/gpu/rainSplashes';
 import { courtyardGeometry } from './objects/courtyard';
 import { BED, BEDS, CAMERA_BOX, CURB, insideCourtyard, POOL, TREES, WALL, YARD_SHARE } from './objects/layout';
@@ -277,5 +278,13 @@ describe('빗방울 못', () => {
     expect(cells.size).toBe(DRIFT_SIZES.length);
     expect(POOL.minX + DRIFT_COLUMNS).toBeGreaterThanOrEqual(POOL.maxX);
     expect(POOL.minZ + DRIFT_ROWS).toBeGreaterThanOrEqual(POOL.maxZ);
+  });
+
+  it('비 오는 날의 빛은 세기가 0이면 후처리를 끈다', () => {
+    const values = { ...TUNED.mood, strength: 1 };
+    const mood = createRainMood(values);
+    expect(mood.enabled).toBe(true);
+    values.strength = 0;
+    expect(mood.enabled).toBe(false);
   });
 });

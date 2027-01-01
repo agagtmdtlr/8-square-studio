@@ -61,7 +61,7 @@ fn wetLeaf(color: vec3f, base: vec3f, p: vec3f, v: vec3f, n: vec3f, soft: vec3f,
   }
   let facing = clamp(dot(skin, -v), 0.0, 1.0);
   let r = reflect(v, skin);
-  var sky = mix(vec3f(0.09, 0.12, 0.07), vec3f(0.62, 0.7, 0.7), smoothstep(-0.05, 0.6, r.y)) * material.sky;
+  var sky = mix(vec3f(0.09, 0.12, 0.07), vec3f(0.48, 0.57, 0.6), smoothstep(-0.05, 0.6, r.y)) * material.sky;
   if (away < 4.5 && material.mirror < 0.5 && material.outland < 0.5) { sky = surroundings(p, r, mix(0.35, 0.05, film)); }
   // 물의 반사율은 정면 2%지만, 밑의 매끈한 살갗도 비추고 사진으로 찍으면 하늘이 훨씬 밝으므로 더 준다
   let fresnel = 0.1 + 0.9 * pow(1.0 - facing, 4.0);

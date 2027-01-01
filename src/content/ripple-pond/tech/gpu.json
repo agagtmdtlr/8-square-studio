@@ -99,6 +99,8 @@
     "pond limbs vertices": {"kind":"buffer","usage":["vertex"],"bytes":1326080,"count":1,"uploaded":1326080,"frameUpload":0},
     "pond plane indices": {"kind":"buffer","usage":["index"],"bytes":16,"count":1,"uploaded":12,"frameUpload":0},
     "pond plane vertices": {"kind":"buffer","usage":["vertex"],"bytes":48,"count":1,"uploaded":48,"frameUpload":0},
+    "post depth": {"kind":"texture","usage":["sampled","target"],"format":"r32float","sizes":["1600×900"],"count":1,"uploaded":0,"frameUpload":0},
+    "post.depthResolve params": {"kind":"buffer","usage":["uniform"],"bytes":16,"count":1,"uploaded":16,"frameUpload":0},
     "post.mip params": {"kind":"buffer","usage":["uniform"],"bytes":160,"count":10,"uploaded":160,"frameUpload":0},
     "rain bursts vertices": {"kind":"buffer","usage":["vertex"],"bytes":2016,"count":1,"uploaded":2016,"frameUpload":0},
     "rain cloud map": {"kind":"buffer","usage":["storage"],"bytes":6553600,"count":1,"uploaded":0,"frameUpload":0},
@@ -107,11 +109,13 @@
     "rain splashes": {"kind":"buffer","usage":["storage"],"bytes":65280,"count":1,"uploaded":0,"frameUpload":0},
     "rain splashes nearby": {"kind":"buffer","usage":["storage"],"bytes":622592,"count":1,"uploaded":0,"frameUpload":0},
     "rain splashes uniforms": {"kind":"buffer","usage":["uniform"],"bytes":32,"count":1,"uploaded":32,"frameUpload":15},
+    "rainMood params": {"kind":"buffer","usage":["uniform"],"bytes":64,"count":1,"uploaded":64,"frameUpload":0},
     "scanned plants indices": {"kind":"buffer","usage":["index"],"bytes":15632368,"count":1,"uploaded":15632364,"frameUpload":0},
     "scanned plants vertices": {"kind":"buffer","usage":["vertex"],"bytes":57310032,"count":1,"uploaded":57310032,"frameUpload":0},
-    "scene backdrop": {"kind":"texture","usage":["sampled","target"],"format":"bgra8unorm-srgb","sizes":["1600×900"],"mips":11,"count":1,"uploaded":0,"frameUpload":0},
-    "scene depth": {"kind":"texture","usage":["target"],"format":"depth24plus","sizes":["1600×900"],"samples":4,"count":1,"uploaded":0,"frameUpload":0},
-    "scene msaa color": {"kind":"texture","usage":["target"],"format":"bgra8unorm-srgb","sizes":["1600×900"],"samples":4,"count":1,"uploaded":0,"frameUpload":0},
+    "scene backdrop": {"kind":"texture","usage":["sampled","target"],"format":"rgba16float","sizes":["1600×900"],"mips":11,"count":1,"uploaded":0,"frameUpload":0},
+    "scene color": {"kind":"texture","usage":["sampled","target"],"format":"rgba16float","sizes":["1600×900"],"count":1,"uploaded":0,"frameUpload":0},
+    "scene depth": {"kind":"texture","usage":["sampled","target"],"format":"depth24plus","sizes":["1600×900"],"samples":4,"count":1,"uploaded":0,"frameUpload":0},
+    "scene msaa color": {"kind":"texture","usage":["target"],"format":"rgba16float","sizes":["1600×900"],"samples":4,"count":1,"uploaded":0,"frameUpload":0},
     "sky occlusion maps": {"kind":"texture","usage":["sampled","target"],"format":"depth32float","sizes":["384×384×9"],"count":1,"uploaded":0,"frameUpload":0},
     "sky occlusion uniforms": {"kind":"buffer","usage":["uniform"],"bytes":1296,"count":1,"uploaded":1296,"frameUpload":0},
     "sky occlusion uniforms (none)": {"kind":"buffer","usage":["uniform"],"bytes":1296,"count":1,"uploaded":1296,"frameUpload":0},
@@ -123,14 +127,16 @@
     "vector field": {"kind":"buffer","usage":["storage"],"bytes":128,"count":1,"uploaded":128,"frameUpload":0}
   },
   "passes": [
-    {"label":"shadow","kind":"render","when":"changed","passes":1,"calls":8,"writes":["sun shadow map"]},
-    {"label":"sky occlusion","kind":"render","when":"changed","passes":9,"calls":72,"writes":["sky occlusion maps"]},
+    {"label":"shadow","kind":"render","when":"once","passes":1,"calls":8,"writes":["sun shadow map"]},
+    {"label":"sky occlusion","kind":"render","when":"once","passes":9,"calls":72,"writes":["sky occlusion maps"]},
     {"label":"rain clouds","kind":"compute","when":"frame","passes":1,"calls":1,"writes":["rain cloud map"]},
     {"label":"rain splashes","kind":"compute","when":"frame","passes":1,"calls":3,"writes":["rain splashes","rain hits","rain splashes nearby"]},
     {"label":"particles","kind":"compute","when":"frame","passes":1,"calls":1,"writes":["field particles state","field particles surface"]},
     {"label":"drift leaves","kind":"compute","when":"frame","passes":1,"calls":2,"writes":["drift leaves"]},
     {"label":"scene (before backdrop)","kind":"render","when":"frame","passes":1,"calls":24,"writes":["scene msaa color","scene backdrop","scene depth"]},
     {"label":"post.mip *","kind":"render","when":"frame","passes":10,"calls":10,"writes":["scene backdrop"]},
-    {"label":"scene","kind":"render","when":"frame","passes":1,"calls":8,"writes":["scene msaa color","(캔버스)","scene depth"]}
+    {"label":"scene","kind":"render","when":"frame","passes":1,"calls":8,"writes":["scene msaa color","scene color","scene depth"]},
+    {"label":"post.depthResolve","kind":"render","when":"frame","passes":1,"calls":1,"writes":["post depth"]},
+    {"label":"rainMood","kind":"render","when":"frame","passes":1,"calls":1,"writes":["(캔버스)"]}
   ]
 }
