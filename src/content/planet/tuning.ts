@@ -192,9 +192,9 @@ export const PLANET_TUNING = defineTuning(
         enabled: { type: 'bool', default: true, label: '보이기' },
         color: { type: 'color', default: [0.56, 0.49, 0.36], space: 'linear', label: '색' },
         size: { type: 'number', default: 0.18, min: 0.08, max: 0.4, step: 0.01, label: '크기', help: '달의 반지름 (바탕 반지름 1 기준)' },
-        distance: { type: 'number', default: 1.05, min: 0, max: 2.5, step: 0.05, label: '옆으로 떨어진 거리', group: '자리' },
-        height: { type: 'number', default: 1.05, min: -1, max: 2.5, step: 0.05, label: '높이', help: '행성 가운데에서 잰 높이. 구름과 부딪치지 않게 행성 가운데에서 1.3보다 멀리 둔다', group: '자리' },
-        angle: { type: 'number', default: 95, min: -180, max: 180, step: 1, label: '방향 (도)', help: '행성 축 둘레의 방향', group: '자리' },
+        distance: { type: 'number', default: 1.5, min: 0, max: 2.5, step: 0.05, label: '옆으로 떨어진 거리', group: '자리' },
+        height: { type: 'number', default: 0.9, min: -1, max: 2.5, step: 0.05, label: '높이', help: '행성 가운데에서 잰 높이. 구름과 부딪치지 않게 행성 가운데에서 1.3보다 멀리 둔다', group: '자리' },
+        angle: { type: 'number', default: 138, min: -180, max: 180, step: 1, label: '방향 (도)', help: '행성 축 둘레의 방향', group: '자리' },
       },
     },
     // 행성 둘레를 도는 구름 띠 (clouds.ts)
