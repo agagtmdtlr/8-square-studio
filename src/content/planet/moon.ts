@@ -2,7 +2,7 @@ import { normalize, type Vec3 } from '../../lib/math/math';
 import { createRandom } from '../../lib/math/random';
 
 /**
- * 행성 옆에 따로 매단 작은 달 (docs/content/planet/cord.md "달"). 달의 높낮이와 자리만 셈한다. GPU와 DOM에 의존하지 않는다.
+ * 행성 옆에 따로 매단 작은 달 (docs/content/planet/hanging.md "달"). 달의 높낮이와 자리만 셈한다. GPU와 DOM에 의존하지 않는다.
  */
 
 /** 달 규칙 (튜닝 `moon` 페이지). 길이는 행성 바탕 반지름 1 기준 */
@@ -15,9 +15,6 @@ export interface MoonRules {
   /** 행성 축 둘레의 방향 (도). 0이 +Z, 90이 +X */
   readonly angle: number;
 }
-
-/** 달을 매단 실의 반지름 (달 반지름의 몫) */
-export const MOON_CORD = 0.1;
 
 export function moonAt({ distance, height, angle }: MoonRules): Vec3 {
   const a = (angle * Math.PI) / 180;

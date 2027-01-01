@@ -39,7 +39,7 @@ import { SPACES } from './placement';
 import { sunAround } from './sun';
 import { landUnder } from './village';
 import { moonInFace, moonInFront } from './moon';
-import { fitFov } from './view';
+import { edgeShare, fitFov } from './view';
 import { ClearHousesButton } from './clearButton';
 import { openVillageBook, type VillageBook } from './records';
 import { editableObjects, followTuning, type Kinds, type SpawnedObject } from '../../lib/sceneObjects';
@@ -83,6 +83,7 @@ interface PlanetEditView {
 interface PlanetPass extends ScreenPass {
   setFocus?(near: number, far: number): void;
   setApertureScale?(scale: number): void;
+  setEdgeScale?(scale: number): void;
 }
 
 /**
@@ -106,9 +107,9 @@ export const planetContent: ContentDefinition = {
 class PlanetContent implements ContentInstance {
   private readonly pointer: PointerControls;
   private readonly canvas: HTMLCanvasElement;
-  // 위아래로 거의 다 돌아간다. 위쪽은 매단 실 속으로 들어가지 않게 조금 일찍 멈춘다
+  // 위아래로 거의 다 돌아간다 (행성은 어느 쪽에서 보아도 된다)
   private readonly camera = new OrbitCamera({
-    target: [0, 0, 0], distance: 5.2, minDistance: 1.8, maxDistance: 10, yaw: 0.5, pitch: 0.45, minPitch: -1.45, maxPitch: 1.25,
+    target: [0, 0, 0], distance: 5.2, minDistance: 1.8, maxDistance: 10, yaw: 0.5, pitch: 0.45, minPitch: -1.45, maxPitch: 1.45,
   });
   private readonly scene: PlanetGpuScene;
   private readonly field: SphereHeightField;
@@ -143,7 +144,7 @@ class PlanetContent implements ContentInstance {
     this.passes = new ScreenPassList<PlanetPass>({ ...post.standaloneGpuPassFactories(TUNED), depthOfField: () => post.createDepthOfFieldGpu(TUNED.depthOfField, { soft: true }) }, false);
     ctx.own(PLANET_TUNING.onChange(() => scene.markForest(), 'forest'));
     ctx.own(PLANET_TUNING.onChange(() => scene.markForest(), 'sea', 'level'));
-    ctx.own(PLANET_TUNING.onChange(({ key }) => key !== 'color' && key !== 'fiber' && scene.cordChanged(), 'cord'));
+    ctx.own(PLANET_TUNING.onChange(({ key }) => key !== 'color' && scene.cordChanged(), 'cord'));
     ctx.own(PLANET_TUNING.onChange(({ key }) => key !== 'color' && scene.rebuildMoon(), 'moon'));
     ctx.own(PLANET_TUNING.onChange(({ key }) => key !== 'speed' && key !== 'wake' && scene.launchBoats(), 'boats'));
     ctx.own(PLANET_TUNING.onChange(() => scene.launchBoats(), 'sea', 'level'));
@@ -358,6 +359,7 @@ class PlanetContent implements ContentInstance {
     const pass = this.passes.get('depthOfField');
     pass?.setFocus?.(Math.max(NEAR, near), far);
     pass?.setApertureScale?.(aperture);
+    pass?.setEdgeScale?.(edgeShare(this.camera.distance));
   }
 
   render(): FrameView {

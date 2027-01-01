@@ -174,16 +174,14 @@ export const PLANET_TUNING = defineTuning(
         popSeconds: { type: 'number', default: 0.45, min: 0, max: 2, step: 0.05, label: '솟아오르는 시간 (초)', help: '0이면 바로 선다', group: '모양' },
       },
     },
-    // 행성을 위에서 매단 꼰 실 (cord.ts)
+    // 행성과 달을 위에서 매단 실 (cord.ts)
     cord: {
       label: '매단 실',
-      files: ['cord.ts', 'graphics/gpu/cordSet.ts'],
+      files: ['cord.ts', 'graphics/gpu/planetGpuScene.ts'],
       params: {
         enabled: { type: 'bool', default: true, label: '보이기' },
-        color: { type: 'color', default: [0.56, 0.36, 0.17], space: 'linear', label: '실 색' },
-        thickness: { type: 'number', default: 0.045, min: 0.02, max: 0.1, step: 0.005, label: '굵기', help: '꼰 실의 반지름 (바탕 반지름 1 기준)' },
-        fiber: { type: 'number', default: 1, min: 0, max: 2, step: 0.05, label: '섬유 결의 깊이', help: '0이면 매끈하다' },
-        fuzz: { type: 'number', default: 1, min: 0, max: 3, step: 0.1, label: '보풀의 양' },
+        color: { type: 'color', default: [0.95, 0.94, 0.92], space: 'linear', label: '색' },
+        thickness: { type: 'number', default: 0.004, min: 0.002, max: 0.03, step: 0.001, label: '굵기', help: '실의 반지름 (바탕 반지름 1 기준). 행성과 달의 실이 함께 쓴다' },
       },
     },
     // 행성 옆에 따로 매단 달 (moon.ts)
@@ -193,7 +191,7 @@ export const PLANET_TUNING = defineTuning(
       params: {
         enabled: { type: 'bool', default: true, label: '보이기' },
         color: { type: 'color', default: [0.56, 0.49, 0.36], space: 'linear', label: '색' },
-        size: { type: 'number', default: 0.18, min: 0.08, max: 0.4, step: 0.01, label: '크기', help: '달의 반지름 (바탕 반지름 1 기준). 실의 굵기도 따라간다' },
+        size: { type: 'number', default: 0.18, min: 0.08, max: 0.4, step: 0.01, label: '크기', help: '달의 반지름 (바탕 반지름 1 기준)' },
         distance: { type: 'number', default: 1.05, min: 0, max: 2.5, step: 0.05, label: '옆으로 떨어진 거리', group: '자리' },
         height: { type: 'number', default: 1.05, min: -1, max: 2.5, step: 0.05, label: '높이', help: '행성 가운데에서 잰 높이. 구름과 부딪치지 않게 행성 가운데에서 1.3보다 멀리 둔다', group: '자리' },
         angle: { type: 'number', default: 95, min: -180, max: 180, step: 1, label: '방향 (도)', help: '행성 축 둘레의 방향', group: '자리' },

@@ -3,3 +3,12 @@ export function fitFov(fovDegrees: number, aspect: number): number {
   if (!(aspect > 0) || aspect >= 1) return fovDegrees;
   return (Math.atan(Math.tan((fovDegrees * Math.PI) / 360) / aspect) * 360) / Math.PI;
 }
+
+/**
+ * 화면 가장자리 흐림을 쓰는 몫: 땅이 화면을 채우게 다가가면 1, 처음 구도(5.2)부터 멀리서는 0.
+ * 멀리서는 가장자리에 땅 대신 얇은 실과 달이 있어, 흐리면 실이 굵은 회색 띠로 번진다
+ */
+export function edgeShare(distance: number): number {
+  const t = Math.min(1, Math.max(0, (5 - distance) / 1.8));
+  return t * t * (3 - 2 * t);
+}

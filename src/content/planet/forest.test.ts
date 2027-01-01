@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { surfaceDirection } from '../../lib/editable';
 import { SphereHeightField, surfaceNormal } from '../../lib/heightField';
-import { underCord } from './cord';
 import { MAX_TREES, scatterForest, type ForestRules } from './forest';
 import { savedTerrain } from './objects/terrain';
 import { LAYOUT } from './placement';
@@ -81,7 +80,7 @@ describe('저절로 자라는 숲', () => {
       expect(sets.size).toBe(4);
       // 장면은 놓인 소품 둘레를 비우고 뿌린다
       const keepOut = scene.props.map((p) => surfaceDirection(p.spot[0], p.spot[1]));
-      const trees = scatterForest(field, rules(), sea, keepOut, PLANET_RADIUS).filter(({ direction }) => !underCord(direction));
+      const trees = scatterForest(field, rules(), sea, keepOut, PLANET_RADIUS);
       expect(trees.length).toBeGreaterThan(0);
       expect([...sets.values()].reduce((n, set) => n + set.count, 0)).toBe(trees.length * 2);
       const trunk = sets.get('forest-pine-trunk')!;

@@ -67,7 +67,7 @@
     "maxRadius": 0.012,
     "samples": 73,
     "edgeBlur": 0.04,
-    "edgeStart": 1,
+    "edgeStart": 0.85,
     "edgeWidth": 0.52,
     "focusFront": 0.86,
     "focusDepth": 1.49,
@@ -135,10 +135,8 @@
   },
   "cord": {
     "enabled": true,
-    "color": [0.56, 0.36, 0.17],
-    "thickness": 0.045,
-    "fiber": 1,
-    "fuzz": 1
+    "color": [0.95, 0.94, 0.92],
+    "thickness": 0.004
   },
   "moon": {
     "enabled": true,

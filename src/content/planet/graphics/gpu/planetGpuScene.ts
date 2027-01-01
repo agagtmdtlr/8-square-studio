@@ -1,5 +1,5 @@
 import { VORONOI_CHUNK } from '../../../../lib/shading/wgsl/voronoi';
-import { icosahedronGeometry, mergeGeometries, sphereGeometry, type Geometry } from '../../../../lib/geometry';
+import { cylinderGeometry, icosahedronGeometry, mergeGeometries, sphereGeometry, type Geometry } from '../../../../lib/geometry';
 import { surfaceAxes, surfaceDirection, surfaceLatLon } from '../../../../lib/editable';
 import { HeightData, SphereTerrainMesh, type SphereHeightField } from '../../../../lib/heightField';
 import type { Vec3 } from '../../../../lib/math/math';
@@ -14,14 +14,13 @@ import { installShading, PBR_MATERIAL } from '../../../../lib/shading/wgsl';
 import { DataTexture } from '../../../../lib/texture';
 import { BoatFleet } from '../../boats';
 import { cloudBand, type Cloud } from '../../clouds';
-import { underCord } from '../../cord';
+import { CORD_TOP, underCord } from '../../cord';
 import { MAX_TREES, scatterForest, type Tree, type TreeKind } from '../../forest';
 import { PLANET_RADIUS } from '../../objects/terrain';
 import { KIND_SPECS, LAYOUT, type SizeShape } from '../../placement';
 import { TUNED } from '../../tuning';
 import { MAX_HOUSES, canStand, houseAt, popScale, type House } from '../../village';
 import { BoatSets } from './boatSets';
-import { CORD_MATERIAL, CordSet } from './cordSet';
 import { MoonSet } from './moonSet';
 import { PLANET_TYPES } from './planetTypes';
 
@@ -126,10 +125,11 @@ export class PlanetGpuScene {
   /** 누르면 선 집: 집 모양 조각마다 인스턴스 묶음 하나, 세운 차례대로 */
   private readonly houseSets: readonly InstanceSet[];
   private readonly houses: { house: House; born: number; grown: boolean }[] = [];
-  /** 행성을 위에서 매단 꼰 실 */
-  private readonly cord = new CordSet();
+  /** 행성을 위에서 매단 실. 달의 실과 재질을 나눠 쓴다 */
+  private readonly cordMaterial = new Material(PBR_MATERIAL.name, { roughness: 1 }, 'planet cord');
+  private readonly cord = new Mesh(cylinderGeometry({ radiusTop: 1, radiusBottom: 1, height: 1, radialSegments: 8 }).translate(0, 0.5, 0), this.cordMaterial, 'planet-cord');
   /** 행성 옆에 따로 매단 달 */
-  private readonly moon = new MoonSet();
+  private readonly moon = new MoonSet(this.cord.geometry, this.cordMaterial);
   private readonly cloudNode = new Node('clouds');
   private clouds: { node: Mesh; cloud: Cloud; base: number[] }[] = [];
   private readonly fleet: BoatFleet;
@@ -151,7 +151,7 @@ export class PlanetGpuScene {
   ) {
     installShading(render);
     render.shaders.register(VORONOI_CHUNK);
-    for (const type of [...PLANET_TYPES, CORD_MATERIAL]) render.materials.register(type);
+    for (const type of PLANET_TYPES) render.materials.register(type);
     render.lights = this.lights;
     render.enable(this.shadow);
     this.terrain = new SphereTerrainMesh(field, PLANET_RADIUS);
@@ -180,7 +180,7 @@ export class PlanetGpuScene {
     this.rebuildClouds();
     this.rebuildCord();
     this.rebuildMoon();
-    this.scene.add(groundMesh, this.seaMesh, propRoot, forestRoot, villageRoot, this.cloudNode, this.cord.node, this.moon.node);
+    this.scene.add(groundMesh, this.seaMesh, propRoot, forestRoot, villageRoot, this.cloudNode, this.cord, this.moon.node);
     this.growForest();
     render.addScene(this.scene);
   }
@@ -283,24 +283,26 @@ export class PlanetGpuScene {
     this.shadow.invalidate();
   }
 
-  /** 실을 다시 짓는다: 풀린 가닥이 꼭대기의 땅이나 수면에 눌어붙는다 */
+  /** 북극의 땅속에서 화면 밖까지 실을 늘인다 */
   private rebuildCord(): void {
-    this.cord.rebuild(TUNED.cord, (direction) => PLANET_RADIUS + Math.max(TUNED.sea.level, this.field.heightAt(direction)));
+    const { thickness } = TUNED.cord;
+    const foot = PLANET_RADIUS + this.field.heightAt([0, 1, 0]) - 0.02;
+    this.cord.setPosition(0, foot, 0).setScale(thickness, CORD_TOP - foot, thickness);
+    this.cord.castShadow = this.cord.receiveShadow = true;
     this.shadow.invalidate();
   }
 
   /** 달의 크기·자리나 실을 바꿨다 */
   rebuildMoon(): void {
-    this.moon.rebuild(TUNED.moon, TUNED.cord);
+    this.moon.rebuild(TUNED.moon, TUNED.cord.thickness);
     this.shadow.invalidate();
   }
 
-  /** 실 값을 바꿨다: 다시 짓고, 배·숲이 비켜 갈 자리도 바꾼다 */
+  /** 실 값을 바꿨다: 배가 비켜 갈 자리도 바뀐다 */
   cordChanged(): void {
     this.rebuildCord();
     this.rebuildMoon();
     this.launchBoats();
-    this.markForest();
   }
 
   /** 배 규칙·해수면이 바뀌었다: 처음부터 다시 띄운다 */
@@ -332,8 +334,9 @@ export class PlanetGpuScene {
       : null;
     if (JSON.stringify(shadowNow) !== JSON.stringify(want)) this.lights.setShadow(want);
 
-    this.cord.sync(TUNED.cord);
-    this.moon.sync(TUNED.moon, TUNED.cord, moonShown);
+    this.cord.visible = TUNED.cord.enabled;
+    this.cordMaterial.set('baseColor', TUNED.cord.color);
+    this.moon.sync(TUNED.moon, TUNED.cord.enabled, moonShown);
     const t = TUNED.terrain;
     this.ground
       .set('radius', PLANET_RADIUS)
@@ -407,8 +410,7 @@ export class PlanetGpuScene {
   private growForest(): void {
     const keepOut = this.props.map((p) => surfaceDirection(p.spot[0], p.spot[1]));
     const rules = TUNED.forest;
-    const trees = scatterForest(this.field, rules, TUNED.sea.level, keepOut, PLANET_RADIUS);
-    this.trees = TUNED.cord.enabled ? trees.filter(({ direction }) => !underCord(direction)) : trees;
+    this.trees = scatterForest(this.field, rules, TUNED.sea.level, keepOut, PLANET_RADIUS);
     this.clearTrees();
     this.refitForest();
     this.paintForest();

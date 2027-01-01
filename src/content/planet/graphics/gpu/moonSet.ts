@@ -2,9 +2,9 @@ import { icosahedronGeometry, mergeVertices, type Geometry } from '../../../../l
 import type { Vec3 } from '../../../../lib/math/math';
 import { Material, Mesh, Node } from '../../../../lib/scene';
 import { PBR_MATERIAL } from '../../../../lib/shading/wgsl';
-import { MOON_CORD, moonAt, moonSurface } from '../../moon';
+import { CORD_TOP } from '../../cord';
+import { moonAt, moonSurface } from '../../moon';
 import type { TUNED } from '../../tuning';
-import { CordSet } from './cordSet';
 
 /** 달 한 덩이 (반지름 1): 고르게 나눈 정이십면체를 분화구대로 민다 */
 function moonGeometry(): Geometry {
@@ -20,28 +20,31 @@ function moonGeometry(): Geometry {
   return geometry.setAttribute('color', color, 3).markChanged().computeVertexNormals();
 }
 
-/** 가는 꼰 실에 매단 달 (docs/content/planet/cord.md "달") */
+/** 얇은 실에 매단 달 (docs/content/planet/hanging.md "달") */
 export class MoonSet {
   readonly node = new Node('planet-moon');
   private readonly material = new Material(PBR_MATERIAL.name, { roughness: 0.95 }, 'planet moon');
   private readonly ball = new Mesh(moonGeometry(), this.material, 'planet-moon-ball');
-  private readonly cord = new CordSet();
+  private readonly cord: Mesh;
 
-  constructor() {
-    this.ball.castShadow = this.ball.receiveShadow = true;
-    this.node.add(this.ball, this.cord.node);
+  /** 실의 도형(반지름·높이 1, 바닥이 원점)과 재질은 행성의 실과 나눠 쓴다 */
+  constructor(cord: Geometry, cordMaterial: Material) {
+    this.cord = new Mesh(cord, cordMaterial, 'planet-moon-cord');
+    for (const mesh of [this.ball, this.cord]) mesh.castShadow = mesh.receiveShadow = true;
+    this.node.add(this.ball, this.cord);
   }
 
-  /** 크기·자리·실이 바뀌었다 */
-  rebuild(look: (typeof TUNED)['moon'], cord: (typeof TUNED)['cord']): void {
+  /** 크기·자리·실 굵기가 바뀌었다 */
+  rebuild(look: (typeof TUNED)['moon'], thickness: number): void {
+    const foot = look.size * 0.95;
     this.node.setPosition(...moonAt(look));
     this.ball.setScale(look.size, look.size, look.size);
-    this.cord.rebuild({ thickness: look.size * MOON_CORD, fuzz: cord.fuzz }, (direction) => moonSurface(direction).radius * look.size);
+    this.cord.setPosition(0, foot, 0).setScale(thickness, CORD_TOP - look.height - foot, thickness);
   }
 
-  sync(look: (typeof TUNED)['moon'], cord: (typeof TUNED)['cord'], shown: boolean): void {
+  sync(look: (typeof TUNED)['moon'], cordShown: boolean, shown: boolean): void {
     this.node.visible = look.enabled && shown;
+    this.cord.visible = cordShown;
     this.material.set('baseColor', look.color);
-    this.cord.sync({ ...cord, thickness: look.size * MOON_CORD });
   }
 }
