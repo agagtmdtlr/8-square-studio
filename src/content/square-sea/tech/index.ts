@@ -3,13 +3,16 @@ import { source, techShots } from '../../../lib/techPage/kit';
 import { RAY_MARCHING, SCHLICK } from '../../../lib/techPage/references';
 import material from '../graphics/gpu/seaMaterial.ts?raw';
 import runner from '../graphics/gpu/waterSim.ts?raw';
+import view from '../graphics/gpu/simView.wgsl.ts?raw';
 import water from '../graphics/gpu/waterSim.wgsl.ts?raw';
 import type { STAGES } from '../stages';
 import tank from '../tank.ts?raw';
 import gpu from './gpu.json';
+import { kernelFigure } from './kernelFigure';
 
 const shot = techShots<keyof typeof STAGES.stages>('square-sea');
 const WATER = source('src/content/square-sea/graphics/gpu/waterSim.wgsl.ts', water);
+const VIEW = source('src/content/square-sea/graphics/gpu/simView.wgsl.ts', view);
 const RUNNER = source('src/content/square-sea/graphics/gpu/waterSim.ts', runner);
 const SEA = source('src/content/square-sea/graphics/gpu/seaMaterial.ts', material);
 const TANK = source('src/content/square-sea/tank.ts', tank);
@@ -58,6 +61,26 @@ const SNELL: TechReference = {
   about: 'Refraction의 각과 Total Internal Reflection의 조건',
 };
 
+const WGSL_LAYOUT: TechReference = {
+  title: 'WebGPU Shading Language: Alignment and Size',
+  by: 'W3C',
+  url: 'https://www.w3.org/TR/WGSL/#alignment-and-size',
+  about: 'vec3f와 mat3x3f가 버퍼에서 16 B마다 놓이는 규칙',
+};
+const WEBGPU_SYNC: TechReference = {
+  title: 'WebGPU: Synchronization',
+  by: 'W3C',
+  url: 'https://www.w3.org/TR/webgpu/#programming-model-synchronization',
+  about: 'Dispatch마다 Usage Scope가 나뉘어 앞의 쓰기를 뒤에서 읽을 수 있는 까닭',
+};
+
+const simParticles = shot('sim-particles', '입자');
+const simMass = shot('sim-mass', '격자의 질량');
+const simPressure = shot('sim-pressure', '압력');
+const simVelocity = shot('sim-velocity', '격자의 속도');
+const simSpin = shot('sim-spin', '회전');
+const simCounts = shot('sim-counts', '센 그대로');
+const simDensity = shot('sim-density', '번진 뒤');
 const particles = shot('particles', '번지기 전');
 const surface = shot('surface', '매끈한 수면');
 const refraction = shot('refraction', 'Refraction');
@@ -66,6 +89,7 @@ const caustics = shot('caustics', 'Caustics');
 const final = shot('final', '완성 화면');
 
 const UNIFORMS = { label: 'water uniforms', use: 'read', holds: '물이 느끼는 힘, 젓는 막대, 단단함과 끈끈함, 해의 방향 (Compute)' } as const;
+const GRID = { label: 'water grid', use: 'both', holds: '76×50×44칸. 걸음마다 비우고 다시 쓴다' } as const;
 const MATERIAL = { label: 'material square sea', use: 'read', holds: '수조의 축과 자리, 해, 배경색, 물빛, 타일 색' } as const;
 const FIELD = { label: 'water field', use: 'read', holds: '밀도 칸 144×92×80. 칸마다 x·y로 이웃한 네 값을 묶어 둔다 (vec4f)' } as const;
 const TARGET = { label: 'scene msaa color', use: 'write', holds: '픽셀마다 표본 네 개. 끝나면 평균해 캔버스에 쓴다 (Resolve)' } as const;
@@ -84,7 +108,7 @@ export const squareSeaTech: TechPage = {
       title: '물기둥을 세운다',
       where: 'CPU → GPU',
       when: '한 번',
-      text: ['수조 왼쪽에 입자를 고른 간격으로 쌓고 조금씩 흩뜨려 올립니다. 시작하자마자 기둥이 무너지며 첫 물결을 만듭니다. 입자 하나는 자리, 속도, 둘레 속도의 기울기로 80 B이고, 그 뒤로 입자는 GPU 안에서만 움직입니다.'],
+      text: ['수조 왼쪽에 입자를 고른 간격으로 쌓고 조금씩 흩뜨려 올립니다. 시작하자마자 기둥이 무너지며 첫 물결을 만듭니다. 입자 하나는 80 B이고, 그 뒤로 입자는 GPU 안에서만 움직입니다.'],
       fills: ['water particles'],
       code: [{ source: TANK, from: 'const spacing = Math.cbrt(', to: 'return out;', note: '입자의 첫 자리입니다 (TypeScript).' }],
     },
@@ -109,38 +133,155 @@ export const squareSeaTech: TechPage = {
   ],
   stages: [
     {
-      id: 'particles',
-      title: 'MLS-MPM으로 움직이는 입자',
+      id: 'sim-particles',
+      title: '입자: 물의 상태를 담은 배열',
       text: [
-        '입자가 물을 나르고 격자가 힘을 풉니다. 입자의 질량과 운동량을 격자에 뿌리고, 격자에서 압력과 중력과 벽을 처리한 다음, 바뀐 속도를 입자로 되읽습니다. 60FPS에서 프레임마다 이 일을 두세 번 되풀이합니다.',
-        '그림은 입자를 거의 번지지 않은 채 수면으로 삼은 것이고, 색은 Normal의 방향입니다. 알갱이가 그대로 울퉁불퉁하게 드러납니다.',
+        '물의 상태는 모두 입자 158,760개에 들어 있습니다. 입자 하나가 자리와 속도, 둘레 속도의 기울기, 눌린 정도를 들고 다닙니다.',
+        '한 걸음은 Compute Shader 다섯 개입니다. 입자의 질량과 운동량을 격자에 뿌리고(P2G), 격자에서 힘을 처리하고, 바뀐 속도를 입자로 되읽습니다(G2P). 한 걸음은 1/150초이고, 60FPS에서는 프레임마다 두세 걸음을 돕니다.',
+        '그림은 입자 버퍼를 그대로 그린 디버그 뷰입니다. 밝을수록 빠릅니다. "직접 둘러보기"에서 시뮬레이션을 멈추고 한 걸음씩 넘길 수 있습니다.',
       ],
-      after: particles,
+      after: simParticles,
+      layouts: [
+        {
+          label: 'water particles',
+          element: '입자 하나',
+          count: 158760,
+          index: 'particles[id.x]',
+          fields: [
+            { name: 'position.xyz', type: 'vec3f', bytes: 12, holds: '자리. 단위는 격자 칸이고 벽 밖 여유 두 칸을 더한 값이다' },
+            { name: 'J', type: 'f32', bytes: 4, holds: '눌린 정도 (position.w). 1이면 쉬는 물' },
+            { name: 'velocity.xyz', type: 'vec3f', bytes: 12, holds: '속도 (칸/시간 단위)' },
+            { name: '빈 자리', type: 'f32', bytes: 4, holds: '쓰지 않는다 (velocity.w)', pad: true },
+            ...['x', 'y', 'z'].flatMap((axis, i) => [
+              { name: `C[${i}]`, type: 'vec3f', bytes: 12, holds: `속도가 ${axis} 방향으로 변하는 기울기 (affine의 ${i + 1}번째 열)` },
+              { name: '빈 자리', type: 'f32', bytes: 4, holds: 'mat3x3f의 열은 16 B마다 놓인다', pad: true },
+            ]),
+          ],
+          text: [
+            '입자마다 값을 한데 묶은 Array of Structures입니다. 뿌릴 때와 되읽을 때 한 입자의 값을 거의 다 함께 쓰므로 메모리의 한곳에 모아 두는 편이 맞습니다.',
+            'WGSL에서 vec3f는 12 B지만 16 B 경계에 놓입니다. 그래서 80 B 가운데 16 B는 비어 있고, 자리의 남는 칸 하나에는 J를 넣었습니다.',
+          ],
+        },
+      ],
+      tables: [
+        {
+          title: '한 걸음을 이루는 Dispatch 다섯 개',
+          heads: ['Dispatch', 'Workgroup 수', '읽기', '쓰기', '여러 스레드가 같은 곳에 쓰나'],
+          rows: [
+            ['clearGrid', '칸 64개씩 2,613', '', '격자를 0으로', '아니요'],
+            ['scatterMass (P2G 1)', '입자 64개씩 2,481', '입자', '격자의 운동량과 질량', '예. Atomic 더하기'],
+            ['scatterStress (P2G 2)', '입자 64개씩 2,481', '입자, 격자의 질량', '격자의 운동량, 입자의 J', '예. Atomic 더하기'],
+            ['moveGrid', '칸 64개씩 2,613', '격자', '격자의 운동량을 속도로', '아니요'],
+            ['gather (G2P)', '입자 64개씩 2,481', '격자의 속도', '입자', '아니요'],
+          ],
+          text: ['다섯 개가 Compute Pass 하나에서 차례로 돕니다. WebGPU는 Dispatch마다 앞 Dispatch가 쓴 Storage Buffer를 다 볼 수 있게 보장하므로 Barrier를 따로 적지 않습니다. CPU는 걸음 수만 정하고, 시뮬레이션 값을 읽어 오지 않습니다.'],
+        },
+      ],
       why: [
         {
           title: '왜 입자와 격자를 함께 쓰나',
-          formula: [tex`m_i = \sum_p w_{ip} , \quad m_i \mathbf{v}_i = \sum_p w_{ip} \left( \mathbf{v}_p + C_p (\mathbf{x}_i - \mathbf{x}_p) \right)`],
+          text: [
+            '입자끼리 직접 밀게 하면(SPH) 입자마다 이웃을 찾아야 하고, 그러려면 매번 입자를 칸별로 정렬하거나 이웃 목록을 만들어야 합니다. 격자를 거치면 이웃 찾기가 없어집니다. 입자는 제 자리에서 칸 번호를 바로 계산하고 정해진 27칸만 만집니다.',
+            '격자만으로 풀면 물의 경계가 칸 크기로 뭉개집니다. 물의 양과 섞이는 모습은 입자가 간직하고, 격자는 한 걸음 안에서만 쓰고 지우는 계산판입니다.',
+          ],
+        },
+      ],
+      resources: [UNIFORMS, { label: 'water particles', use: 'both', holds: '입자의 상태. 걸음마다 제자리에서 고쳐 쓴다' }, GRID],
+      code: [
+        { source: RUNNER, from: 'for (let i = 0; i < steps; i++)', to: "run('gather'", note: '한 걸음의 차례입니다 (TypeScript).' },
+        { source: WATER, from: 'struct Particle {', to: '}', note: '입자의 구조체입니다 (WGSL).' },
+        { source: VIEW, from: 'let first = v.instanceIndex * 5u;', to: 'if (VIEW_SPIN)', note: '디버그 뷰의 Vertex Shader: 입자 버퍼를 바로 읽어 색을 정합니다.' },
+      ],
+      used: [MLS_MPM, WEBGPU_FLUID],
+      related: [WGSL_LAYOUT, WEBGPU_SYNC],
+    },
+    {
+      id: 'sim-mass',
+      title: 'P2G: 입자를 격자에 뿌린다',
+      text: [
+        '입자마다 질량 1과 운동량을 둘레 27칸에 나눠 더합니다. 가까운 칸일수록 많이 받습니다.',
+        '그림은 수조 가운데의 한 층을 자른 것입니다. 칸의 색은 그 칸에 쌓인 질량, 점은 그 층에 든 입자입니다. 입자가 없는 이웃 칸에도 푸른 질량이 번져 있고, 붉은 테두리는 벽 밖의 여유 칸입니다. 점은 이 격자를 읽고 한 걸음 옮긴 뒤의 자리입니다.',
+      ],
+      after: simMass,
+      layouts: [
+        {
+          label: 'water grid',
+          element: '격자 칸 하나',
+          count: 167200,
+          index: 'x + 76 * (y + 50 * z)',
+          fields: [
+            { name: '운동량 x', type: 'atomic<i32>', bytes: 4, holds: 'moveGrid 뒤에는 속도 x' },
+            { name: '운동량 y', type: 'atomic<i32>', bytes: 4, holds: 'moveGrid 뒤에는 속도 y' },
+            { name: '운동량 z', type: 'atomic<i32>', bytes: 4, holds: 'moveGrid 뒤에는 속도 z' },
+            { name: '질량', type: 'atomic<i32>', bytes: 4, holds: '둘레 입자에게서 받은 몫의 합' },
+          ],
+          text: [
+            '수조 안쪽은 72×46×40칸이고, 벽 곁의 입자도 27칸에 쓸 수 있게 사방에 두 칸을 더해 76×50×44칸입니다. 모든 칸을 한 줄로 편 Dense Grid입니다.',
+            '물이 든 칸은 열에 넷쯤이라 나머지는 헛되이 지웁니다. 그래도 2.6 MB뿐이고, 칸을 찾을 때 Hash Table이나 정렬 없이 곱셈과 덧셈이면 됩니다.',
+          ],
+        },
+      ],
+      figure: kernelFigure,
+      why: [
+        {
+          title: '무엇을 얼마나 나누나',
+          formula: [tex`m_i = \sum_p w_{ip} , \quad m_i \mathbf{v}_i = \sum_p w_{ip} \left( \mathbf{v}_p + C_p (\mathbf{x}_i - \mathbf{x}_p) \right)`, tex`w(d) = \frac{1}{2} \left( \frac{1}{2} - d \right)^2 , \quad \frac{3}{4} - d^2 , \quad \frac{1}{2} \left( \frac{1}{2} + d \right)^2`],
           symbols: [
-            { tex: tex`w_{ip}`, code: 'let weight', means: '입자가 칸에 나눠 주는 몫. 둘레 27칸의 합이 1이다 (Quadratic B-Spline)' },
+            { tex: tex`w_{ip}`, code: 'let weight', means: '입자가 칸에 나눠 주는 몫. 세 축의 몫을 곱한 것이고 27칸의 합이 1이다 (Quadratic B-Spline)' },
+            { tex: 'd', code: 'let d = x - floor(x) - 0.5', means: '입자가 든 칸의 한가운데에서 벗어난 거리 (-0.5~0.5)' },
             { tex: 'C_p', code: 'p.affine', means: '입자 둘레에서 속도가 변하는 기울기' },
             { tex: tex`\mathbf{x}_i - \mathbf{x}_p`, code: 'let away', means: '입자에서 칸 한가운데까지' },
           ],
+          text: ['가장 가까운 칸 하나에만 주면 입자가 칸 경계를 넘을 때마다 힘이 튑니다. Quadratic B-Spline은 몫과 그 기울기가 모두 이어져 힘이 매끈합니다. 몫의 합이 1이라 질량도 그대로입니다. 시작하고 3.6초 뒤에 격자의 질량을 모두 더해 보니 158,759.99로, 입자 수 158,760과 같았습니다.'],
+        },
+        {
+          title: '왜 격자가 정수인가',
+          formula: [tex`q = \text{round}(2^{20} \, x)`],
+          symbols: [{ tex: '2^{20}', code: 'FIXED', means: '소수를 정수로 옮기는 배율 1,048,576' }],
           text: [
-            '입자끼리 직접 밀게 하면 입자마다 이웃을 찾아야 합니다. 격자를 거치면 이웃 찾기가 없어지고, 입자마다 정해진 27칸만 만집니다. 대신 물이 섞이고 부서지는 모습은 입자가 그대로 간직합니다.',
-            '속도만 옮기면 칸 안의 소용돌이가 평균에 묻혀 물이 꿀처럼 둔해집니다. 기울기 C까지 함께 옮기는 것이 APIC이고, 그래서 저은 물이 한동안 돕니다.',
+            '입자 158,760개가 27칸씩 쓰니 한 번 뿌릴 때 칸에 쓰는 일이 429만 번이고, 많은 스레드가 같은 칸에 한꺼번에 씁니다. 그냥 더하면 서로의 값을 덮어쓰므로 Atomic 더하기가 필요한데, WGSL의 Atomic은 정수뿐입니다. 그래서 2의 20제곱을 곱한 정수로 더하고 읽을 때 나눕니다.',
+            '32비트 정수에 담기는 값은 ±2,048까지이고 가장 작은 눈금은 백만분의 1입니다. 재어 보니 칸의 질량은 6, 입자의 속도는 4.1을 넘지 않아, 둘을 곱한 운동량도 24쯤이라 넘칠 걱정이 없습니다. 정수는 더하는 순서가 바뀌어도 합이 같아, 스레드가 도는 차례가 결과를 바꾸지 않는다는 덤도 있습니다.',
           ],
+        },
+      ],
+      resources: [UNIFORMS, { label: 'water particles', use: 'read', holds: '입자의 자리, 속도, 기울기' }, { label: 'water grid', use: 'write', holds: '칸마다 더한 운동량과 질량' }],
+      code: [
+        { source: WATER, fn: 'weights', note: '한 축의 세 칸에 나누는 몫입니다.' },
+        { source: WATER, fn: 'cellIndex', note: '칸의 자리를 배열 번호로 바꿉니다.' },
+        { source: WATER, fn: 'scatterMass', note: 'Compute Shader: 질량과 운동량을 둘레 27칸에 뿌립니다.' },
+        { source: WATER, fn: 'addMomentum', note: '운동량을 고정 소수점으로 더합니다.' },
+        { source: WATER, from: 'const FIXED = 1048576.0;', to: 'const FIXED = 1048576.0;', note: '고정 소수점의 배율입니다.' },
+      ],
+      used: [APIC, MLS_MPM, WEBGPU_FLUID],
+    },
+    {
+      id: 'sim-pressure',
+      title: '압력과 점성을 운동량에 더한다',
+      text: [
+        '격자의 질량을 되읽어 입자마다 둘레가 얼마나 붐비는지 잽니다. 붐비는 만큼 압력을 만들고, 그 힘을 다시 둘레 27칸의 운동량에 더합니다.',
+        '그림의 색이 압력입니다. 수면은 어둡고 바닥으로 갈수록 밝아, 위에 쌓인 물의 무게가 그대로 보입니다. 입자마다 자글거리는 것은 잰 밀도의 얼룩이고, 격자에 뿌리면서 이웃끼리 평균되어 대부분 사라집니다.',
+      ],
+      before: simParticles,
+      after: simPressure,
+      why: [
+        {
+          title: '왜 두 번에 나눠 뿌리나',
+          text: ['압력을 알려면 밀도가, 밀도를 알려면 모든 입자가 질량을 다 뿌린 격자가 필요합니다. 그래서 질량을 뿌리는 Dispatch와 압력을 뿌리는 Dispatch를 나눕니다. 뒤 Dispatch는 질량 칸은 읽기만 하고 운동량 칸에만 더하므로 둘이 섞이지 않습니다.'],
         },
         {
           title: '물은 왜 바닥에서 납작해지지 않나',
           formula: [tex`p = \max \left( -0.1, \, k (J^5 - 1) \right) , \quad J = \frac{\rho}{\rho_0}`, tex`\Delta (m \mathbf{v})_i = -\frac{4 \Delta t}{\rho} \left( \mu (C + C^T) - p \, \mathbf{I} \right) w_{ip} (\mathbf{x}_i - \mathbf{x}_p)`],
           symbols: [
             { tex: 'J', code: 'squeeze', means: '쉬는 물보다 얼마나 눌렸나. 1이면 쉬는 물' },
+            { tex: tex`\rho_0`, code: 'REST', means: '쉬는 물의 밀도. 칸마다 입자 2.6개' },
             { tex: 'k', code: 'sim.stiffness', means: '단단함' },
             { tex: tex`\mu`, code: 'sim.viscosity', means: '끈끈함' },
             { tex: 'p', code: 'let pressure', means: '눌린 곳에서 바깥으로 미는 압력' },
+            { tex: tex`4 \Delta t / \rho`, code: '-4.0 * DT / max(density, 1e-3)', means: '4는 Quadratic B-Spline에서 나오는 상수, 1/ρ는 입자가 차지한 부피' },
           ],
           text: [
-            '물이 눌리면 압력이 다섯제곱으로 커져 밀어냅니다. 압력의 방정식을 풀지 않고 밀도에서 바로 얻으니 한 걸음이 짧게 끝나지만, 물이 아주 조금은 눌립니다. 단단하게 할수록 덜 눌리는 대신 걸음을 더 잘게 나눠야 합니다.',
+            '물이 눌리면 압력이 J의 다섯제곱으로 커져 밀어냅니다. 압력의 연립방정식을 풀지 않고 밀도에서 바로 얻으니 한 걸음이 Dispatch 하나로 끝납니다. 그 대가로 물이 눌립니다. 3.6초 때 재어 보면 J는 평균 1.09, 바닥 세 칸에서는 1.15쯤입니다. 진짜 물이라면 1에서 거의 벗어나지 않습니다.',
+            '단단함 k를 키우면 덜 눌리지만 물속의 압력파가 그만큼 빨라집니다. 압력파가 한 걸음에 한 칸을 넘으면 계산이 터지므로 걸음을 더 잘게 나눠야 합니다.',
             '늘어난 물이 당기는 힘은 −0.1에서 자릅니다. 그대로 두면 흩어진 물방울이 실처럼 서로 들러붙습니다.',
           ],
         },
@@ -148,39 +289,127 @@ export const squareSeaTech: TechPage = {
           title: '왜 잰 밀도를 10%만 섞나',
           formula: [tex`J \leftarrow J \, (1 - \Delta t \, \nabla \cdot \mathbf{v}) , \quad J \leftarrow 0.9 \, J + 0.1 \, \frac{\rho_{\text{grid}}}{\rho_0}`],
           symbols: [
-            { tex: tex`\nabla \cdot \mathbf{v}`, code: 'affine[0][0] + affine[1][1] + affine[2][2]', means: '속도가 퍼지는 정도. 물이 모여들면 음수다' },
+            { tex: tex`\nabla \cdot \mathbf{v}`, code: 'affine[0][0] + affine[1][1] + affine[2][2]', means: '속도가 퍼지는 정도. 물이 모여들면 음수다 (gather에서 계산한다)' },
             { tex: '0.1', code: 'RELAX', means: '격자에서 잰 밀도를 섞는 몫' },
           ],
           text: ['격자에서 잰 밀도에는 입자가 놓인 무늬가 얼룩으로 남습니다. 그것을 그대로 압력으로 쓰면 가만히 둔 물이 스스로 끓습니다. 속도에서 이어 온 값은 매끈하지만 오차가 쌓입니다. 이어 온 값을 쓰면서 잰 값으로 조금씩 바로잡아 둘의 흠을 피합니다.'],
         },
-        {
-          title: '왜 격자가 정수인가',
-          formula: [tex`q = \text{round}(2^{20} \, x)`],
-          symbols: [{ tex: '2^{20}', code: 'FIXED', means: '소수를 정수로 옮기는 배율 1,048,576' }],
-          text: ['여러 입자가 같은 칸에 한꺼번에 더하므로 Atomic 더하기가 필요한데, WebGPU의 Atomic은 정수뿐입니다. 2의 20제곱을 곱해 정수로 더하고 읽을 때 나눕니다. 정수 더하기는 순서가 바뀌어도 결과가 같다는 덤도 있습니다.'],
-        },
       ],
-      resources: [
-        UNIFORMS,
-        { label: 'water particles', use: 'both', holds: '입자마다 자리와 눌린 정도, 속도, 속도의 기울기 (80 B)' },
-        { label: 'water grid', use: 'both', holds: '76×50×44칸. 칸마다 운동량 x·y·z와 질량 (정수 넷, 16 B)' },
-      ],
+      resources: [UNIFORMS, { label: 'water particles', use: 'both', holds: '자리와 기울기를 읽고 J를 고쳐 쓴다' }, { label: 'water grid', use: 'both', holds: '질량을 읽고 운동량에 더한다' }],
       code: [
-        { source: RUNNER, from: 'for (let i = 0; i < steps; i++)', to: "run('gather'", note: '한 걸음의 차례입니다 (TypeScript).' },
-        { source: WATER, fn: 'scatterMass', note: 'Compute Shader: 질량과 운동량을 둘레 27칸에 뿌립니다.' },
-        { source: WATER, fn: 'addMomentum', note: '운동량을 고정 소수점으로 더합니다.' },
         { source: WATER, fn: 'scatterStress', note: 'Compute Shader: 밀도를 재고 압력과 끈끈함을 뿌립니다.' },
-        { source: WATER, fn: 'moveGrid', note: 'Compute Shader: 힘과 막대와 벽입니다. 벽에서는 밖으로 나가는 속도만 없앱니다.' },
-        { source: WATER, fn: 'gather', note: 'Compute Shader: 속도와 기울기를 되읽고 입자를 옮깁니다.' },
+        { source: WATER, from: 'particles[id.x].position = vec4f(next', to: 'particles[id.x].position = vec4f(next', note: 'Compute Shader (gather): 속도의 퍼짐으로 J를 이어 갑니다.' },
       ],
-      used: [MLS_MPM, APIC, MPM_GUIDE, WEBGPU_FLUID],
+      used: [MLS_MPM, MPM_GUIDE],
     },
     {
-      id: 'surface',
-      title: '입자에서 매끈한 수면으로',
-      text: ['입자를 두 배 고운 칸에 담고 Gaussian Blur로 번지게 한 뒤, 쉬는 물의 절반이 되는 밀도를 수면으로 봅니다.', '알갱이는 사라지고 물결의 모양만 남습니다. 색이 칠해진 곳이 시선이 공기에서 만난 수면이고, 물이 유리에 바로 닿은 옆면은 수면을 거치지 않아 물속이 그대로 보입니다.'],
-      before: particles,
-      after: surface,
+      id: 'sim-velocity',
+      title: '격자에서 힘과 벽을 처리한다',
+      text: [
+        '칸마다 운동량을 질량으로 나눠 속도를 얻고, 중력과 수조의 기울기와 젓는 막대를 더한 뒤 벽으로 나가는 속도를 없앱니다.',
+        '그림은 가운데 한 층의 칸마다 속도를 화살표로 놓은 것입니다. 아래쪽의 물이 비스듬히 밀려 올라가고, 벽에 닿은 물은 벽을 따라 미끄러집니다.',
+      ],
+      after: simVelocity,
+      why: [
+        {
+          title: '힘을 왜 격자에서 더하나',
+          formula: [tex`\mathbf{v}_i = \frac{(m \mathbf{v})_i}{m_i} + \Delta t \, \mathbf{g}`],
+          symbols: [
+            { tex: tex`(m \mathbf{v})_i`, code: 'let momentum', means: '두 번의 P2G가 쌓은 운동량' },
+            { tex: 'm_i', code: 'let mass', means: '칸의 질량. 0이면 건너뛴다' },
+            { tex: tex`\mathbf{g}`, code: 'sim.force', means: '중력과 수조의 가속도를 합친 것' },
+          ],
+          text: ['격자의 벽은 칸 번호만 보면 압니다. 입자마다 벽과 부딪혔는지 따지는 대신, 벽 곁의 칸에서 밖을 향하는 성분만 0으로 만들면 그 칸을 읽는 입자가 모두 벽을 압니다. 안쪽을 향하는 속도는 남겨 물이 벽에서 떨어질 수 있습니다.'],
+        },
+        {
+          title: '같은 칸을 두 번 쓴다',
+          text: [
+            '계산한 속도는 운동량이 있던 자리에 덮어씁니다. 이 단계가 지나면 운동량은 쓸 일이 없으므로 버퍼 하나로 충분합니다. 스레드 하나가 칸 하나만 만지니 여기서는 Atomic 더하기가 필요 없고, 형이 atomic이라 읽고 쓰는 함수만 그대로 씁니다.',
+            '속도는 한 걸음에 0.9칸을 넘지 않게 자릅니다. 시간 단위로 4.5칸, 실제 크기로는 초속 4.7 m입니다. 입자가 한 걸음에 둘레 칸을 건너뛰면 그 사이의 힘을 놓칩니다.',
+          ],
+        },
+      ],
+      resources: [UNIFORMS, { label: 'water grid', use: 'both', holds: '운동량과 질량을 읽고, 운동량 자리에 속도를 쓴다' }],
+      code: [
+        { source: WATER, fn: 'moveGrid', note: 'Compute Shader: 힘과 막대와 벽입니다.' },
+        { source: VIEW, from: 'let cell = gridAt(c);', to: 'out.color = heat(', note: '디버그 뷰의 Vertex Shader: 격자 칸마다 화살표를 놓습니다.' },
+      ],
+      used: [MPM_GUIDE],
+    },
+    {
+      id: 'sim-spin',
+      title: 'G2P: 격자를 입자로 되읽는다',
+      text: [
+        '입자는 뿌릴 때와 같은 27칸에서 속도를 되읽고, 그 속도로 자리를 옮깁니다. 속도의 평균만이 아니라 둘레에서 속도가 어떻게 달라지는지, 곧 기울기 C도 함께 챙깁니다.',
+        '그림은 C에서 회전만 뽑아 본 것입니다. 물결이 말리는 곳과 벽 곁에서 입자가 저마다 도는 정도를 들고 있습니다.',
+      ],
+      before: simParticles,
+      after: simSpin,
+      why: [
+        {
+          title: '왜 기울기까지 들고 다니나',
+          formula: [tex`\mathbf{v}_p = \sum_i w_{ip} \mathbf{v}_i , \quad C_p = 4 \sum_i w_{ip} \mathbf{v}_i (\mathbf{x}_i - \mathbf{x}_p)^T , \quad \mathbf{x}_p \leftarrow \mathbf{x}_p + \Delta t \, \mathbf{v}_p`],
+          symbols: [
+            { tex: tex`\mathbf{v}_p`, code: 'velocity += v', means: '둘레 칸 속도의 무게 평균' },
+            { tex: 'C_p', code: 'affine * 4.0', means: '속도의 기울기. 3×3 행렬이라 늘어남, 밀림, 회전이 모두 들어 있다' },
+            { tex: tex`\Delta t`, code: 'velocity * DT', means: '한 걸음의 시간 0.2단위 (1/150초)' },
+          ],
+          text: [
+            '평균 속도만 되읽으면(PIC) 칸보다 작은 소용돌이가 걸음마다 평균에 묻혀 물이 꿀처럼 둔해집니다. 기울기까지 옮기는 것이 APIC이고, 다음 P2G에서 그 기울기대로 칸마다 다른 속도를 뿌려 회전을 되살립니다. 저은 물이 한동안 도는 까닭입니다.',
+            'MLS-MPM은 압력에 쓸 속도의 기울기로 이 C를 그대로 씁니다. B-Spline을 미분한 몫을 따로 계산하지 않으니 읽고 쓰는 일이 줄어듭니다.',
+          ],
+        },
+        {
+          title: '뿌리기보다 읽기가 쉬운 까닭',
+          text: ['P2G는 많은 입자가 한 칸에 쓰는 일(Scatter)이라 Atomic이 필요합니다. G2P는 입자 하나가 여러 칸을 읽어 제 칸에만 쓰는 일(Gather)이라 부딪힐 일이 없습니다. 그래서 입자 버퍼는 사본 없이 제자리에서 고쳐 씁니다.'],
+        },
+      ],
+      resources: [UNIFORMS, { label: 'water grid', use: 'read', holds: '칸마다 속도' }, { label: 'water particles', use: 'both', holds: '자리, 속도, 기울기, J를 새로 쓴다' }],
+      code: [
+        { source: WATER, fn: 'gather', note: 'Compute Shader: 속도와 기울기를 되읽고 입자를 옮깁니다.' },
+        { source: VIEW, from: 'if (VIEW_SPIN)', to: 'if (VIEW_SPIN)', note: '디버그 뷰: C의 비대칭 부분이 회전(Curl)입니다.' },
+      ],
+      used: [APIC, MLS_MPM],
+    },
+    {
+      id: 'sim-density',
+      title: '입자를 그리기용 밀도 칸으로',
+      text: [
+        '시뮬레이션 격자는 그리기에 너무 거칩니다. 걸음이 끝나면 입자를 한 변이 절반인 칸 144×92×80에 다시 뿌리고, Gaussian Blur로 번지게 합니다. 이 버퍼는 계산에 쓰지 않고 그릴 때만 씁니다.',
+        '왼쪽은 입자를 센 그대로, 오른쪽은 번진 뒤입니다. 흰 줄이 쉬는 물의 절반이 되는 곳, 곧 수면입니다.',
+      ],
+      before: simCounts,
+      after: simDensity,
+      layouts: [
+        {
+          label: 'water field',
+          element: '밀도 칸 하나',
+          count: 1059840,
+          index: 'x + 144 * (y + 92 * z)',
+          fields: [
+            { name: '(x, y)', type: 'f32', bytes: 4, holds: '이 칸의 밀도. 쉬는 물이 1이다' },
+            { name: '(x+1, y)', type: 'f32', bytes: 4, holds: '오른쪽 칸의 밀도' },
+            { name: '(x, y+1)', type: 'f32', bytes: 4, holds: '위 칸의 밀도' },
+            { name: '(x+1, y+1)', type: 'f32', bytes: 4, holds: '오른쪽 위 칸의 밀도' },
+          ],
+          text: ['같은 값을 네 번 겹쳐 담아 4 MB면 될 것이 16 MB가 됩니다. 대신 칸 사이를 고르게 이을 때(Trilinear Interpolation) 여덟 번 읽을 것을 두 번으로 줄입니다. 시선 하나가 밀도를 수십 번 읽으므로 메모리로 읽기를 산 셈입니다.'],
+        },
+      ],
+      tables: [
+        {
+          title: '밀도 칸을 만드는 Dispatch 여섯 개',
+          heads: ['Dispatch', 'Workgroup 수', '읽기', '쓰기'],
+          rows: [
+            ['clearCounts', '16,560', '', 'water counts'],
+            ['splat', '2,481', 'water particles', 'water counts (Atomic 더하기)'],
+            ['blurX', '16,560', 'water counts', 'water blur 1'],
+            ['blurY', '16,560', 'water blur 1', 'water blur 2'],
+            ['blurZ', '16,560', 'water blur 2', 'water blur 1'],
+            ['pack', '16,560', 'water blur 1', 'water field'],
+          ],
+          text: ['번질 때는 이웃의 번지기 전 값이 필요해 제자리에서 고칠 수 없습니다. 버퍼 둘을 번갈아 읽고 쓰는 Ping-Pong입니다. 이 Pass는 걸음 수와 상관없이 프레임마다 한 번 돕니다.'],
+        },
+      ],
       why: [
         {
           title: '왜 세 축으로 나눠 번지나',
@@ -191,6 +420,32 @@ export const squareSeaTech: TechPage = {
           ],
           text: ['Gaussian은 축마다 따로 곱한 것과 같습니다. 한 번에 번지면 칸마다 7×7×7 = 343칸을 읽어야 하지만 세 번으로 나누면 21칸입니다. 벽 밖은 거울처럼 되접어 읽어, 물이 유리에서 움푹 들어가지 않고 붙어 있습니다.'],
         },
+      ],
+      resources: [
+        UNIFORMS,
+        { label: 'water particles', use: 'read', holds: '입자의 자리' },
+        { label: 'water counts', use: 'both', holds: '칸마다 담긴 입자의 몫 (atomic<u32>, 배율 4,096)' },
+        { label: 'water blur *', use: 'both', holds: '한 축씩 번질 때 번갈아 쓰는 버퍼 둘' },
+        { label: 'water field', use: 'write', holds: '다 번진 밀도' },
+      ],
+      code: [
+        { source: WATER, fn: 'splat', note: 'Compute Shader: 입자를 고운 칸에 나눠 담습니다.' },
+        { source: WATER, fn: 'spread', note: 'Compute Shader: 한 축으로 나누는 몫입니다.' },
+        { source: WATER, fn: 'blurZ', note: 'Compute Shader: 마지막 축입니다. x와 y도 같은 꼴입니다.' },
+        { source: WATER, fn: 'fold', note: '벽 밖의 칸을 안으로 되접습니다.' },
+        { source: WATER, fn: 'pack', note: 'Compute Shader: 이웃한 네 값을 한 칸에 묶습니다.' },
+      ],
+    },
+    {
+      id: 'surface',
+      title: '밀도에서 수면을 찾는다',
+      text: [
+        '픽셀마다 시선을 따라 밀도 칸을 읽다가, 쉬는 물의 절반이 되는 곳을 수면으로 봅니다. 색은 Normal의 방향입니다.',
+        '왼쪽은 거의 번지지 않은 밀도로 찾은 수면이라 알갱이가 드러나고, 오른쪽은 다 번진 밀도라 물결의 모양만 남습니다. 색이 칠해진 곳이 시선이 공기에서 만난 수면이고, 물이 유리에 바로 닿은 옆면은 수면을 거치지 않아 물속이 그대로 보입니다.',
+      ],
+      before: particles,
+      after: surface,
+      why: [
         {
           title: '수면은 어떻게 찾나',
           formula: [tex`\rho(\mathbf{p} + t \, \mathbf{d}) = 0.5 , \quad \mathbf{n} = -\frac{\nabla \rho}{|\nabla \rho|}`],
@@ -203,18 +458,9 @@ export const squareSeaTech: TechPage = {
           text: ['시선을 한 칸 남짓씩 따라가다(Ray Marching) 밀도가 0.5를 넘나들면 그 사이를 다섯 번 반으로 나눠 자리를 좁힙니다. 삼각형 메시를 만들지 않으니 물방울이 갈라지고 합쳐져도 따로 할 일이 없고, 뒤에서 시선을 꺾을 때도 같은 함수를 그대로 씁니다.'],
         },
       ],
-      resources: [
-        UNIFORMS,
-        { label: 'water particles', use: 'read', holds: '입자의 자리 (Compute)' },
-        { label: 'water counts', use: 'both', holds: '칸마다 담긴 입자의 몫 (정수, Compute)' },
-        { label: 'water blur *', use: 'both', holds: '한 축씩 번질 때 번갈아 쓰는 버퍼 둘 (Compute)' },
-        { label: 'water field', use: 'both', holds: '다 번진 밀도. Compute가 쓰고 Fragment Shader가 읽는다' },
-        TARGET,
-      ],
+      resources: [FIELD, MATERIAL, TARGET],
       code: [
-        { source: WATER, fn: 'spread', note: 'Compute Shader: 한 축으로 나누는 몫입니다.' },
-        { source: WATER, fn: 'blurZ', note: 'Compute Shader: 마지막 축입니다. x와 y도 같은 꼴입니다.' },
-        { source: WATER, fn: 'fold', note: '벽 밖의 칸을 안으로 되접습니다.' },
+        { source: WATER, fn: 'densityAt', note: '밀도 읽기: 두 번 읽어 여덟 칸 사이를 잇습니다.' },
         { source: WATER, fn: 'toSurface', note: 'Fragment Shader: 시선을 따라 수면을 찾습니다.' },
         { source: WATER, fn: 'surfaceNormal', note: 'Fragment Shader: 밀도의 기울기로 Normal을 구합니다.' },
       ],
