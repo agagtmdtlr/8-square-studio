@@ -234,6 +234,8 @@ describe('빗방울 못', () => {
     const tops = hardTops([stone, wood], [soil]);
     const at = (x: number, z: number) => tops[Math.floor((x - TOPS_MIN[0]) / TOPS.cell) + Math.floor((z - TOPS_MIN[1]) / TOPS.cell) * TOPS_COLUMNS];
     expect(at(0, 0)).toBe(0);
+    // 재질은 이 지도를 vec4f로 읽는다
+    expect(tops.length % 4).toBe(0);
     // 못의 테두리, 긴 의자, 문의 기와, 석등의 꼭대기, 갓돌
     expect(at(5.2, 0)).toBeGreaterThan(0.08);
     expect(at(5.2, 0)).toBeLessThan(0.16);

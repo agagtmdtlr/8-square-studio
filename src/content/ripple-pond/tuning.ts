@@ -14,9 +14,10 @@ export const POND_TUNING = defineTuning(
     },
     rain: {
       label: '빗줄기와 물결',
-      files: ['./graphics/gpu/pondMaterial.ts', './graphics/gpu/pondGpuScene.ts', './graphics/gpu/dripMaterial.ts'],
+      files: ['./graphics/gpu/pondMaterial.ts', './graphics/gpu/pondGpuScene.ts', './graphics/gpu/dripMaterial.ts', './graphics/gpu/fineRainMaterial.ts', './graphics/gpu/splashMaterial.ts'],
       params: {
         count: { type: 'int', default: 76, min: 4, max: 140, label: '못 위의 빗줄기 수', help: '안뜰의 나머지에도 같은 촘촘함으로 내린다. 많을수록 물결이 자주 생긴다 (물결이 남는 시간은 1.8~2.4초)' },
+        fine: { type: 'number', default: 1, min: 0, max: 3, step: 0.05, label: '채우는 빗줄기', help: '빗줄기 사이를 채우는 가늘고 옅은 비의 양. 물결은 일으키지 않는다' },
         fallSpeed: { type: 'number', default: 8, min: 2, max: 20, step: 0.1, label: '떨어지는 빠르기(m/s)' },
         eaves: { type: 'number', default: 1, min: 0, max: 2, step: 0.01, label: '처마의 낙숫물', help: '대문과 석등의 처마 끝에서 떨어지는 물의 양. 크면 물줄기가 길게 이어진다' },
         bounce: { type: 'number', default: 1, min: 0, max: 2, step: 0.01, label: '튀는 빗물', help: '돌, 나무, 기와에 부서져 튀는 물방울의 밝기와 수. 1보다 크면 밝기만 는다' },

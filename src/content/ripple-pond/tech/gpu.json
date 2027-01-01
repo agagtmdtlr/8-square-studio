@@ -34,6 +34,7 @@
     "field particles state": {"kind":"buffer","usage":["storage"],"bytes":5696,"count":1,"uploaded":0,"frameUpload":0},
     "field particles step": {"kind":"buffer","usage":["uniform"],"bytes":208,"count":1,"uploaded":208,"frameUpload":3},
     "field particles surface": {"kind":"buffer","usage":["storage"],"bytes":2848,"count":1,"uploaded":0,"frameUpload":0},
+    "fine rain quad vertices": {"kind":"buffer","usage":["vertex"],"bytes":80,"count":1,"uploaded":72,"frameUpload":0},
     "frame uniforms": {"kind":"buffer","usage":["uniform"],"bytes":544,"count":1,"uploaded":544,"frameUpload":4},
     "hard tops": {"kind":"buffer","usage":["storage"],"bytes":526384,"count":1,"uploaded":526384,"frameUpload":0},
     "material courtyard ground": {"kind":"buffer","usage":["uniform"],"bytes":128,"count":1,"uploaded":128,"frameUpload":4},
@@ -47,6 +48,7 @@
     "material courtyard wood": {"kind":"buffer","usage":["uniform"],"bytes":112,"count":1,"uploaded":112,"frameUpload":4},
     "material courtyard wood mirror": {"kind":"buffer","usage":["uniform"],"bytes":112,"count":1,"uploaded":112,"frameUpload":4},
     "material eave drips": {"kind":"buffer","usage":["uniform"],"bytes":32,"count":1,"uploaded":32,"frameUpload":4},
+    "material fine rain": {"kind":"buffer","usage":["uniform"],"bytes":32,"count":1,"uploaded":32,"frameUpload":4},
     "material leaves": {"kind":"buffer","usage":["uniform"],"bytes":96,"count":1,"uploaded":96,"frameUpload":4},
     "material leaves mirror": {"kind":"buffer","usage":["uniform"],"bytes":96,"count":1,"uploaded":96,"frameUpload":4},
     "material limbs": {"kind":"buffer","usage":["uniform"],"bytes":112,"count":1,"uploaded":112,"frameUpload":4},
@@ -67,7 +69,7 @@
     "no backdrop": {"kind":"texture","usage":["sampled"],"format":"rgba8unorm","sizes":["1×1"],"count":1,"uploaded":4,"frameUpload":0},
     "no shadow": {"kind":"texture","usage":["sampled","target"],"format":"depth32float","sizes":["1×1"],"count":1,"uploaded":0,"frameUpload":0},
     "no sky occlusion": {"kind":"texture","usage":["sampled","target"],"format":"depth32float","sizes":["1×1"],"count":1,"uploaded":0,"frameUpload":0},
-    "object uniforms": {"kind":"buffer","usage":["uniform"],"bytes":16384,"count":1,"uploaded":16384,"frameUpload":7168},
+    "object uniforms": {"kind":"buffer","usage":["uniform"],"bytes":16384,"count":1,"uploaded":16384,"frameUpload":7424},
     "outland leaves indices": {"kind":"buffer","usage":["index"],"bytes":982704,"count":1,"uploaded":982704,"frameUpload":0},
     "outland leaves vertices": {"kind":"buffer","usage":["vertex"],"bytes":5896224,"count":1,"uploaded":5896224,"frameUpload":0},
     "outland limbs indices": {"kind":"buffer","usage":["index"],"bytes":1429872,"count":1,"uploaded":1429872,"frameUpload":0},
@@ -91,7 +93,7 @@
     "rain hits": {"kind":"buffer","usage":["storage"],"bytes":39552,"count":1,"uploaded":0,"frameUpload":0},
     "rain splashes": {"kind":"buffer","usage":["storage"],"bytes":65280,"count":1,"uploaded":0,"frameUpload":0},
     "rain splashes nearby": {"kind":"buffer","usage":["storage"],"bytes":622592,"count":1,"uploaded":0,"frameUpload":0},
-    "rain splashes uniforms": {"kind":"buffer","usage":["uniform"],"bytes":32,"count":1,"uploaded":32,"frameUpload":14},
+    "rain splashes uniforms": {"kind":"buffer","usage":["uniform"],"bytes":32,"count":1,"uploaded":32,"frameUpload":15},
     "scanned plants indices": {"kind":"buffer","usage":["index"],"bytes":15632368,"count":1,"uploaded":15632364,"frameUpload":0},
     "scanned plants vertices": {"kind":"buffer","usage":["vertex"],"bytes":57310032,"count":1,"uploaded":57310032,"frameUpload":0},
     "scene backdrop": {"kind":"texture","usage":["sampled","target"],"format":"bgra8unorm-srgb","sizes":["1600×900"],"mips":11,"count":1,"uploaded":0,"frameUpload":0},
@@ -115,6 +117,6 @@
     {"label":"particles","kind":"compute","when":"frame","passes":1,"calls":1,"writes":["field particles state","field particles surface"]},
     {"label":"scene (before backdrop)","kind":"render","when":"frame","passes":1,"calls":22,"writes":["scene msaa color","scene backdrop","scene depth"]},
     {"label":"post.mip *","kind":"render","when":"frame","passes":10,"calls":10,"writes":["scene backdrop"]},
-    {"label":"scene","kind":"render","when":"frame","passes":1,"calls":6,"writes":["scene msaa color","(캔버스)","scene depth"]}
+    {"label":"scene","kind":"render","when":"frame","passes":1,"calls":7,"writes":["scene msaa color","(캔버스)","scene depth"]}
   ]
 }

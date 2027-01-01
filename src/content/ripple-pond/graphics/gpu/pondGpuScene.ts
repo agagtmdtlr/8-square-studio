@@ -15,6 +15,7 @@ import { plantScans } from '../../objects/scanPlants';
 import { TUNED } from '../../tuning';
 import { COURTYARD_MATERIALS, LEAF_MATERIAL, SKY_MATERIAL, SOLID_MATERIAL } from './courtyardMaterial';
 import { DRIP_MATERIAL } from './dripMaterial';
+import { FINE_RAIN, FINE_RAIN_MATERIAL, fineRainGeometry } from './fineRainMaterial';
 import { GROUND_MATERIAL, PUDDLE_MATERIAL } from './groundMaterial';
 import { PLANT_MATERIAL } from './plantMaterial';
 import { POND_MATERIAL } from './pondMaterial';
@@ -63,6 +64,7 @@ export class PondGpuScene {
   private readonly foliage: Material[] = [];
   private readonly worn: { material: Material; skin: SkinName }[] = [];
   private readonly streaks: Mesh;
+  private readonly fineRain: Mesh;
   private readonly drips: Material;
   private readonly bursts: Material;
   /** 안뜰은 움직이지 않으니 그림자와 하늘 가림의 깊이 그림은 처음 한 번만 그린다 */
@@ -172,6 +174,10 @@ export class PondGpuScene {
     for (const material of [this.water, this.puddle]) material.setBuffer('splashes', this.splashes.nearby);
     this.streaks = streakMesh(this.particles, 'rain streaks');
     this.scene.add(this.streaks);
+    render.materials.register(FINE_RAIN_MATERIAL);
+    this.fineRain = new Mesh(fineRainGeometry(), new Material(FINE_RAIN_MATERIAL.name, {}, 'fine rain').setBuffer('tops', this.splashes.groundMap), 'fine rain');
+    this.fineRain.frustumCulled = false;
+    this.scene.add(this.fineRain);
     render.materials.register(DRIP_MATERIAL);
     this.drips = new Material(DRIP_MATERIAL.name, {}, 'eave drips');
     const drips = new Mesh(dripGeometry(), this.drips, 'eave drips');
@@ -205,6 +211,8 @@ export class PondGpuScene {
     this.splashes.reach = rain.reach;
     this.splashes.drips = rain.eaves;
     this.drips.set('clock', this.clock).set('amount', rain.eaves).set('brightness', rain.streakBrightness).set('tint', rain.streakColor);
+    this.fineRain.instanceCount = Math.max(1, Math.round(FINE_RAIN * rain.fine));
+    this.fineRain.material.set('clock', this.clock).set('speed', rain.fallSpeed).set('brightness', rain.fine > 0 ? rain.streakBrightness : 0).set('tint', rain.streakColor);
     this.splashes.fine = rain.bounce;
     this.bursts.set('clock', this.clock).set('amount', rain.bounce).set('brightness', rain.streakBrightness).set('tint', rain.streakColor);
     this.particles.count = this.streaks.instanceCount = count;

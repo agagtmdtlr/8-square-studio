@@ -12,6 +12,7 @@ import skins from '../graphics/gpu/skins.ts?raw';
 import splashes from '../graphics/gpu/rainSplashes.ts?raw';
 import clouds from '../graphics/gpu/rainClouds.ts?raw';
 import drip from '../graphics/gpu/dripMaterial.ts?raw';
+import fineRain from '../graphics/gpu/fineRainMaterial.ts?raw';
 import burst from '../graphics/gpu/splashMaterial.ts?raw';
 import plants from '../objects/plants.ts?raw';
 import type { STAGES } from '../stages';
@@ -26,6 +27,7 @@ const WET_LEAF = source('src/content/ripple-pond/graphics/gpu/wetLeaf.ts', wetLe
 const CLOUDS = source('src/content/ripple-pond/graphics/gpu/rainClouds.ts', clouds);
 const DRIP = source('src/content/ripple-pond/graphics/gpu/dripMaterial.ts', drip);
 const BURST = source('src/content/ripple-pond/graphics/gpu/splashMaterial.ts', burst);
+const FINE_RAIN = source('src/content/ripple-pond/graphics/gpu/fineRainMaterial.ts', fineRain);
 const GROUND = source('src/content/ripple-pond/graphics/gpu/groundMaterial.ts', ground);
 const SKIN = source('src/content/ripple-pond/graphics/gpu/skins.ts', skins);
 const PLANTS = source('src/content/ripple-pond/objects/plants.ts', plants);
@@ -138,6 +140,10 @@ export const ripplePondTech: TechPage = {
           text: ['먼 빗줄기는 한 픽셀보다 가늘어, 그대로 그리면 픽셀 중심에 걸릴 때만 보여 깜박입니다. 폭을 한 픽셀로 넓히고 넓힌 만큼 어둡게 하면 화면에 더하는 빛의 총량이 그대로라 깜박임 없이 옅어집니다.'],
         },
         {
+          title: '빗줄기 사이는 무엇으로 채우는가',
+          text: ['파티클마다 물결을 일으키므로 파티클을 늘리면 물이 온통 물결로 뒤덮입니다. 그래서 물결 없는 가는 비를 따로 그립니다. 줄기마다 시계에 제 빠르기를 곱한 값의 소수 부분이 떨어진 거리이고, 정수 부분이 바뀔 때마다 새 자리를 뽑습니다. 저장하는 상태가 없어 수를 늘려도 Compute가 할 일이 없습니다.'],
+        },
+        {
           title: '처마의 낙숫물은 왜 파티클이 아닌가',
           formula: [tex`y(\tau) = y_0 - \frac{1}{2} g \tau^2 , \quad s = t - \tau`],
           symbols: [
@@ -152,10 +158,12 @@ export const ripplePondTech: TechPage = {
         { label: 'vector field', use: 'read', holds: '칸마다 흐름의 방향 (Compute)' },
         { label: 'field particles state', use: 'both', holds: '파티클마다 위치·나이, 속도·수명 (32 B). Compute가 고치고 정점 셰이더가 읽는다' },
         { label: 'streak quad vertices', use: 'read', holds: '띠 하나의 사각형' },
+        { label: 'hard tops', use: 'read', holds: '가는 비가 멈출 높이 (위에서 본 5cm 칸)' },
         { label: 'material rain streaks', use: 'read', holds: '띠의 폭과 길이, 색' },
         TARGET,
       ],
       code: [
+        { source: FINE_RAIN, from: 'let turn = material.clock', to: 'let head =', note: 'Vertex Shader: 시계만으로 가는 비의 자리와 높이를 정합니다.' },
         { source: DRIP, from: 'let tau = input.at.y;', to: 'light = edge * max(whole', note: 'Fragment Shader: 처마를 떠난 때로 물줄기와 방울을 가릅니다.' },
         { source: PARTICLES, from: 'let middle = p.position', to: 'p.age = age;', note: 'Compute Shader: 파티클 한 걸음입니다.' },
         { source: STREAK, from: 'let pixel = 2.0', to: 'let world = head.xyz', note: 'Vertex Shader: 지나온 쪽으로 늘인 띠를 카메라 쪽으로 세웁니다.' },

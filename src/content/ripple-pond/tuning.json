@@ -4,6 +4,7 @@
   },
   "rain": {
     "count": 76,
+    "fine": 1,
     "fallSpeed": 8,
     "eaves": 1,
     "bounce": 1,

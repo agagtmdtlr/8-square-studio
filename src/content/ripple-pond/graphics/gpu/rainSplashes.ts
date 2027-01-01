@@ -176,6 +176,8 @@ export class RainSplashes implements RenderFeature {
   readonly nearby = new BufferRef('rain splashes nearby');
   /** 딱딱한 면에서 튀는 자리와 때의 이름표 (`splashMaterial.ts`가 읽는다) */
   readonly hits = new BufferRef('rain hits');
+  /** 위에서 본 면의 지도의 이름표 (`fineRainMaterial.ts`가 읽는다) */
+  readonly groundMap = new BufferRef('hard tops');
   /** 가는 비가 튀는 몫 (0~1) */
   fine = 1;
   /** 고리가 퍼지는 거리 (재질의 `reach`와 같아야 한다) */
@@ -218,6 +220,7 @@ export class RainSplashes implements RenderFeature {
     this.buffers.set(this.nearby, this.cells);
     this.tops = gpu.buffer(BufferUsage.STORAGE, this.ground.byteLength, 'hard tops');
     this.tops.write(this.ground);
+    this.buffers.set(this.groundMap, this.tops);
     this.hitStore = gpu.buffer(BufferUsage.STORAGE, HIT_SLOTS * 16, 'rain hits');
     this.buffers.set(this.hits, this.hitStore);
     this.groupKey = '';
@@ -281,6 +284,7 @@ export class RainSplashes implements RenderFeature {
   detach(): void {
     this.buffers.delete(this.nearby);
     this.buffers.delete(this.hits);
+    this.buffers.delete(this.groundMap);
     this.tops?.destroy();
     this.hitStore?.destroy();
     this.tops = this.hitStore = null;
