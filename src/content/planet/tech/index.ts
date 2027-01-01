@@ -11,6 +11,7 @@ import focusCommon from '../../../lib/shading/post/gpu/depthOfFieldSoftCommon.wg
 import voronoi from '../../../lib/shading/wgsl/voronoi.wgsl?raw';
 import focus from '../focus.ts?raw';
 import moon from '../moon.ts?raw';
+import swing from '../swing.ts?raw';
 import forest from '../forest.ts?raw';
 import scene from '../graphics/gpu/planetGpuScene.ts?raw';
 import types from '../graphics/gpu/planetTypes.ts?raw';
@@ -29,6 +30,7 @@ const DOF_COMMON = source('src/lib/shading/post/gpu/depthOfFieldSoftCommon.wgsl'
 const VORONOI = source('src/lib/shading/wgsl/voronoi.wgsl', voronoi);
 const FOCUS = source(`${DIR}/focus.ts`, focus);
 const MOON = source(`${DIR}/moon.ts`, moon);
+const SWING = source(`${DIR}/swing.ts`, swing);
 const FOREST = source(`${DIR}/forest.ts`, forest);
 const SCENE = source(`${DIR}/graphics/gpu/planetGpuScene.ts`, scene);
 const TYPES = source(`${DIR}/graphics/gpu/planetTypes.ts`, types);
@@ -94,7 +96,7 @@ export const planetTech: TechPage = {
       title: '달에 분화구를 판다',
       where: 'CPU → GPU',
       when: '한 번, 씬을 열 때',
-      text: ['고르게 나눈 구의 정점을 분화구까지의 각으로 밀고 당깁니다. 바닥은 낮추고 테두리는 살짝 올리며, 낮은 곳의 정점 색을 어둡게 합니다. 행성과 달을 매단 실은 얇은 원기둥 하나를 늘여 함께 씁니다.'],
+      text: ['고르게 나눈 구의 정점을 분화구까지의 각으로 밀고 당깁니다. 바닥은 낮추고 테두리는 살짝 올리며, 낮은 곳의 정점 색을 어둡게 합니다. 행성과 달을 매단 실은 짧은 원기둥을 이어 만들어, 건드리면 휩니다.'],
       fills: ['icosahedron vertices', 'icosahedron indices'],
       code: [{ source: MOON, from: 'for (const { at, reach } of CRATERS)', to: 'shade *= 1 - 0.36', note: '분화구의 바닥과 테두리입니다 (TypeScript).' }],
     },
@@ -105,6 +107,14 @@ export const planetTech: TechPage = {
       text: ['구름은 행렬만 바꾸고, 배는 앞의 물이 트였는지 CPU가 살펴 뱃머리를 돌립니다. 지나간 자리에 남는 물결도 인스턴스로 보냅니다. 땅과 숲은 다시 보내지 않습니다.'],
       fills: ['object uniforms', 'boat-hull instances', 'boat-sails instances', 'boat-ripples instances', 'frame uniforms'],
       code: [{ source: SCENE, from: 'const seconds = now / 1000;', to: 'for (const { node, cloud, base } of this.clouds)', note: '구름을 축 둘레로 돌립니다 (TypeScript).' }],
+    },
+    {
+      title: '줄을 건드리면 흔든다',
+      where: 'CPU → GPU',
+      when: '흔들리는 동안 매 프레임',
+      text: ['커서가 줄을 스치면 감쇠 진동 셋(추처럼 오가기, 갸웃하기, 줄의 떨림)에 빠르기를 더합니다. 매번 정확한 풀이로 나아가므로 프레임 간격이 달라도 같은 자리로 갑니다. 땅의 색과 그림자는 행성 가운데를 원점으로 계산하기 때문에, 행성을 옮기는 대신 카메라와 달과 줄을 거꾸로 옮깁니다. 땅은 한 정점도 다시 보내지 않습니다.'],
+      fills: ['planet-cord instances', 'planet-moon-cord instances'],
+      code: [{ source: SWING, from: 'const go = (at: number, v: number)', to: '};', note: '감쇠 진동을 한 걸음 나아갑니다 (TypeScript).' }],
     },
   ],
   stages: [

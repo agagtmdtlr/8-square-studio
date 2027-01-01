@@ -22,7 +22,7 @@ import {
   type SphereHeightField,
 } from '../../lib/heightField';
 import { stageName } from '../../lib/stageView';
-import { normalize } from '../../lib/math/math';
+import { add, cross, normalize, sub } from '../../lib/math/math';
 import { debugControls } from '../../lib/profiler';
 import { ScreenPassList } from '../../lib/shading/post';
 import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../runtime/content';
@@ -38,7 +38,8 @@ import { PlanetFocus } from './focus';
 import { SPACES } from './placement';
 import { sunAround } from './sun';
 import { landUnder } from './village';
-import { moonInFace, moonInFront } from './moon';
+import { moonAt, moonInFace, moonInFront } from './moon';
+import { Swing, touchCord, type ScreenPoint } from './swing';
 import { edgeShare, fitFov } from './view';
 import { ClearHousesButton } from './clearButton';
 import { openVillageBook, type VillageBook } from './records';
@@ -54,6 +55,7 @@ const SCREEN_TEXT: PlayScreenText = {
 const CONTROLS: readonly ControlHint[] = [
   [['끌기', '바퀴'], '돌려 보기, 다가가기'],
   [['클릭'], '땅에 집 짓기'],
+  [['줄 스치기'], '매달린 채 흔들기'],
   [['Esc'], '일시 정지'],
 ];
 
@@ -64,6 +66,10 @@ const CENTER: Vec3 = [0, 0, 0];
 /** 붓 원의 점 수와, 땅에 묻히지 않게 띄우는 높이 (바탕 반지름에 대한 몫) */
 const OUTLINE_POINTS = 48;
 const OUTLINE_LIFT = 0.004;
+/** 줄을 눌렀다고 치는 거리 (화면 높이의 반이 1), 누른 세기, 스칠 때 가장 세게 미는 커서 빠르기 (화면 높이의 반/초) */
+const CORD_SLACK = 0.025;
+const TAP_PUSH = 0.6;
+const FAST_SWEEP = 8;
 
 /** 그림 코드 (`preload`가 받는다) */
 let gpuGraphics: { scene: typeof import('./graphics/gpu/planetGpuScene'); post: typeof import('../../lib/shading/post/gpu') } | null = null;
@@ -117,6 +123,9 @@ class PlanetContent implements ContentInstance {
   private readonly passes: ScreenPassList<PlanetPass>;
   /** 마지막으로 끌거나 굴린 뒤 지난 초 (가만히 두면 저절로 돈다) */
   private idle = 0;
+  /** 줄에 매달려 흔들리는 모습과, 줄을 스쳤는지 볼 커서의 앞선 자리 */
+  private readonly swing = new Swing();
+  private hoverBefore: ScreenPoint | null = null;
   /** 해가 처음 방향에서 돈 각 (라디안) */
   private sunAngle = 0;
   /** 단계 보기의 시각(밀리초): 구름과 배가 늘 같은 자리에 온다. 평소에는 `null` (실제 시계) */
@@ -160,7 +169,7 @@ class PlanetContent implements ContentInstance {
     void this.restoreHouses(() => left);
     // 편집기(지형 붓·오브젝트 모드·렌더 모드, 개발 서버에서만)
     if (import.meta.env.DEV) ctx.own(this.editScene(ctx.graphics, this.gpuEditView(ctx.graphics, scene)));
-    this.debug = { camera: this.camera, scene, field: this.field };
+    this.debug = { camera: this.camera, scene, field: this.field, swing: this.swing };
   }
 
   /** 지금 넣을 스크린 패스 */
@@ -291,7 +300,46 @@ class PlanetContent implements ContentInstance {
     this.camera.drag(dragX, dragY);
     this.camera.zoom(wheel);
     if (dragX !== 0 || dragY !== 0 || wheel !== 0 || tap) this.idle = 0;
-    if (tap && !isEditorOpen()) this.buildHouse(tap);
+    if (tap && !isEditorOpen() && !this.touchCords(tap, tap, TAP_PUSH, CORD_SLACK)) this.buildHouse(tap);
+  }
+
+  /** 커서를 움직여 줄을 스치면 움직인 쪽으로 민다 (docs/content/planet/hanging.md "흔들림"). 끌어서 돌려 보는 동안은 보지 않는다 */
+  private sweepCords(seconds: number): void {
+    const before = this.hoverBefore;
+    const now = this.pointer.pressed || isEditorOpen() ? null : this.pointer.position;
+    this.hoverBefore = now;
+    // 커서가 가만히 있으면 흔들리는 줄이 커서를 지나가도 건드린 것이 아니다
+    if (!before || !now || seconds <= 0 || Math.abs(now.x - before.x) < 1e-4) return;
+    this.touchCords(before, now, 0.25 + (Math.abs(now.x - before.x) * this.aspect()) / seconds / FAST_SWEEP);
+  }
+
+  /** 커서가 지난 자리에 줄이 있으면 밀고 `true`를 준다. 누르면 (`from`과 `to`가 같다) 누른 쪽의 반대로 조금 뒤로 민다 */
+  private touchCords(from: ScreenPoint, to: ScreenPoint, strength: number, slack = 0): boolean {
+    const viewProjection = this.viewProjection();
+    if (!viewProjection || !TUNED.swing.enabled) return false;
+    const eye = this.camera.position;
+    const forward = normalize(sub(this.camera.settings.target, eye));
+    const right = normalize(cross(forward, [0, 1, 0]));
+    const cords = this.scene.cords;
+    let touched = false;
+    for (const what of ['planet', 'moon'] as const) {
+      const touch = touchCord(cords[what], this.swing.toPlanet(eye), viewProjection, this.aspect(), from, to, slack);
+      if (!touch) continue;
+      const way = from.x === to.x ? -Math.sign(touch.side) : Math.sign(to.x - from.x);
+      const back = from.x === to.x ? 0.5 : 0.15;
+      this.swing.push(what, add([right[0] * way, 0, right[2] * way], [forward[0] * back, 0, forward[2] * back]), strength, touch.point[1], TUNED.swing);
+      touched = true;
+    }
+    return touched;
+  }
+
+  private aspect(): number {
+    return this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
+  }
+
+  /** 흔들리는 달의 지금 자리 (월드) */
+  private moonNow(): Vec3 {
+    return add(moonAt(TUNED.moon), this.swing.moon.offset);
   }
 
   /** 누른 자리가 집이 설 만한 땅이면 집을 세운다 (docs/content/planet/objects.md "누르면 서는 집") */
@@ -301,7 +349,7 @@ class PlanetContent implements ContentInstance {
     const land = ray && landUnder(this.field, PLANET_RADIUS, TUNED.sea.level, ray.origin, ray.direction);
     if (!land || !ray) return;
     const ground = Math.hypot(land[0] - ray.origin[0], land[1] - ray.origin[1], land[2] - ray.origin[2]);
-    if (TUNED.moon.enabled && moonInFront(ray.origin, ray.direction, TUNED.moon, ground)) return;
+    if (TUNED.moon.enabled && moonInFront(ray.origin, ray.direction, TUNED.moon, ground, this.swing.toPlanet(this.moonNow()))) return;
     if (this.scene.addHouse(land)) this.housesChanged();
   }
 
@@ -341,6 +389,8 @@ class PlanetContent implements ContentInstance {
     // 해도 행성 둘레를 돈다. 편집기에서는 튜닝의 해 방향 그대로 멈춘다 (값을 맞추기 쉽게)
     this.sunAngle = isEditorOpen() ? 0 : (this.sunAngle + TUNED.light.sunSpeed * seconds) % (Math.PI * 2);
     this.camera.update(seconds);
+    this.sweepCords(seconds);
+    this.swing.step(seconds, TUNED.swing);
     this.aimFocus(seconds);
     // 수채화는 시각을 쓰지 않지만 필름 룩을 넣으면 그레인이 흐른다
     this.passes.tick({ clock: (performance.now() / 1000) % 1000, scene: seconds });
@@ -348,14 +398,13 @@ class PlanetContent implements ContentInstance {
 
   /** 세로 시야각(도). 세로로 긴 화면에서도 행성이 가로로 다 들어온다 */
   private fovDegrees(): number {
-    const { clientWidth, clientHeight } = this.canvas;
-    return fitFov(TUNED.camera.fovDegrees, clientWidth / Math.max(1, clientHeight));
+    return fitFov(TUNED.camera.fovDegrees, this.aspect());
   }
 
   /** 미니어처 흐림의 초점: 화면 가운데의 땅이나 바다 (focus.ts) */
   private aimFocus(seconds: number): void {
     const fovY = (this.fovDegrees() * Math.PI) / 180;
-    const { near, far, aperture } = this.focus.update(seconds, this.camera.position, fovY, TUNED.sea.level, TUNED.depthOfField);
+    const { near, far, aperture } = this.focus.update(seconds, this.swing.toPlanet(this.camera.position), fovY, TUNED.sea.level, TUNED.depthOfField);
     const pass = this.passes.get('depthOfField');
     pass?.setFocus?.(Math.max(NEAR, near), far);
     pass?.setApertureScale?.(aperture);
@@ -365,9 +414,11 @@ class PlanetContent implements ContentInstance {
   render(): FrameView {
     const l = TUNED.light;
     const sun = sunAround(normalize(l.sunDirection) as Vec3, this.sunAngle);
-    this.scene.sync(sun, this.stageClock ?? undefined, !moonInFace(this.camera.position, TUNED.moon));
+    this.scene.sync(sun, this.stageClock ?? undefined, !moonInFace(this.camera.position, TUNED.moon, this.moonNow()), this.swing);
+    // 장면은 행성에 붙은 좌표로 그린다: 행성이 흔들리는 만큼 카메라를 거꾸로 옮긴다. 해는 행성과 함께 기운다 (몇 도라 티가 나지 않고 땅 그림자를 다시 그리지 않아도 된다)
+    const view = this.camera.view(this.fovDegrees(), NEAR, FAR);
     return {
-      camera: this.camera.view(this.fovDegrees(), NEAR, FAR),
+      camera: { ...view, position: this.swing.toPlanet(view.position), target: this.swing.toPlanet(view.target), up: this.swing.turnToPlanet(view.up) },
       environment: {
         lightDirection: sun,
         lightColor: l.sunColor,
