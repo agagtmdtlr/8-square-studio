@@ -1,0 +1,40 @@
+# 1인칭 팔 (lib/arms)
+
+<!-- 색인: 1인칭 팔과 손 | `lib/arms/`, `FirstPersonArms`, `ArmsMotion`, 손가락 쥐기, 팔 IK, 살갗 재질 `skin`, 리소스 `arms/left` -->
+
+눈 기준의 목표(손목 자리, 손 방향, 손가락 굽힘)로 두 팔과 손을 움직이고 그린다. 첫 쓰임은 [content/twoHands.md](../content/twoHands.md).
+
+- **기준:** main `bb4d3ce7` 위 (2027-01-01)
+- **규칙:** [rules.md](../rules.md)의 "구조", "리소스"
+
+## 파일
+
+| 자리 | 하는 일 |
+|---|---|
+| `pose.ts` | 두 마디 IK, 손가락 마디의 회전. 모델을 모르고 묶은 자세(`ArmRest`)만 받는다 |
+| `motion.ts` | `ArmsMotion`: 숨쉬기, 시점 지연, 뻗기와 쥐기. 손 모양 `RELAXED`·`OPEN`·`FIST` |
+| `armModel.ts` | `FirstPersonArms`: GLB를 읽어 왼팔과 거울로 뒤집은 오른팔을 만들고 뼈에 자세를 넣는다 |
+| `skinMaterial.ts` | 살갗 재질 `skin` |
+
+## 자세
+
+- 좌표는 눈 기준(+X 오른쪽, +Y 위, -Z 앞, 미터)이다. 손 모양의 각은 묶은 자세에 더하는 도(°)이고, 네 값은 첫·가운데·끝 마디와 벌림(+가 엄지 쪽)이다.
+- 팔뚝의 비틀림은 두 뼈가 0.25와 0.8로 나눠 갖는다. 손목 한 곳에서 돌면 살이 사탕 껍질처럼 꼬인다.
+- 쥘 때 끝 마디는 가운데 마디의 약 2/3만큼 굽는다 (Rijpkema, Girard 1991, "Computer animation of knowledge-based human grasping").
+- 손가락이 새끼부터 조금씩 늦게 감긴다 (`GRIP_DELAY`).
+
+## 살갗
+
+공용 PBR에 막(`coat`)을 단다. 빛과 그늘의 경계를 채널마다 다르게 감싸 붉은 띠를 만들고, 그 몫을 공용 PBR의 `coatLight`로 더한다. Penner 2011의 미리 적분한 살갗 음영을 표 없이 어림한 것이다. `coatLight`는 쓰지 않는 재질에서 0이다.
+
+## 모델
+
+리소스 `arms/left`(GLB, 꼭짓점 33,745, 2048 그림 셋)를 `tools/blender/firstPersonArms.py`가 만든다: 몸에서 왼팔을 떼어 두 번 나누고, UV를 다시 채우고, 마디 주름·손금·힘줄·핏줄·살결을 법선과 거칠기에 굽는다.
+
+- **원본:** MakeHuman의 몸, 모양, 뼈대와 무게([MPFB](https://extensions.blender.org/add-ons/mpfb/) 2.0.18의 `data/`)와 피부 그림([MakeHuman system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html)의 `young_lightskinned_male_diffuse3`). 모두 CC0 1.0 ([라이선스](https://static.makehumancommunity.org/about/license.html)). MPFB의 코드(GPL)는 쓰지 않았다.
+- 쓰는 파일만 묶은 zip이 비공개 리소스 `arms-source`다.
+
+## 고칠 곳과 함정
+
+- 오른팔은 왼팔을 뒤집은 것이라 벌림 축의 부호가 반대다 (`spreadAxis`).
+- 빠른 확인은 스크립트에 `--size 1024`, 굽은 결과만 보려면 `--preview <폴더>`.

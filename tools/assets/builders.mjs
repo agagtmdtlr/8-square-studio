@@ -101,6 +101,13 @@ export const BUILDERS = {
       },
     ]),
   ),
+  // 1인칭 왼팔: MakeHuman의 CC0 몸에서 팔만 떼어 주름과 살결을 굽는다 (docs/lib/arms.md "모델")
+  'arms/left': {
+    inputs: ['tools/blender/firstPersonArms.py'],
+    sources: ['arms-source'],
+    ext: 'glb',
+    command: (out, sources) => [blenderPath(), ['--background', '--factory-startup', '--python-exit-code', '1', '--python', 'tools/blender/firstPersonArms.py', '--', '--source', sources['arms-source'], '--out', out]],
+  },
   // Sponza 씬 모델: Khronos glTF Sponza 폴더 묶음(zip)의 그림을 줄여 GLB 하나로 (docs/content/sponza.md)
   'sponza/model': {
     inputs: ['tools/sponza/pack_sponza.py'],
