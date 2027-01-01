@@ -1,0 +1,40 @@
+/** 안뜰의 치수 (월드 미터, 물 높이 y = 0). 모델·물 셰이더·비·카메라가 함께 읽는다 (docs/content/ripplePond.md "안뜰"). GPU와 DOM에 의존하지 않는다 */
+
+/** 못의 물이 차지하는 네모 */
+export const POOL = { minX: -5, maxX: 5, minZ: -9, maxZ: 4 } as const;
+/** 못을 두르는 돌 테두리의 폭과 물 위 높이 */
+export const CURB = { width: 0.45, height: 0.12 } as const;
+/** 담의 안쪽 면과 높이 */
+export const WALL = { minX: -8, maxX: 8, minZ: -12, maxZ: 7, height: 3.6 } as const;
+/** 화단: 담에서 이만큼 나오고 흙이 이 높이까지 찬다 */
+export const BED = { depth: 1.65, soil: 0.3, rim: 0.37 } as const;
+/** 석등의 불이 있는 자리 */
+export const LAMP = [-5.95, 0.98, 4.9] as const;
+
+export interface TreeSpot {
+  readonly x: number;
+  readonly z: number;
+  /** 머리 가운데 높이와 머리의 가로·세로 반지름 */
+  readonly crown: number;
+  readonly radius: number;
+  readonly tall: number;
+}
+
+/** 나무 자리. 어느 쪽을 봐도 한두 그루가 들고, 시작 시점의 물에는 뒤쪽 가운데 오른편 나무가 비친다 */
+export const TREES: readonly TreeSpot[] = [
+  { x: 1.5, z: -11.0, crown: 4.5, radius: 1.95, tall: 1.75 },
+  { x: -4.6, z: -11.1, crown: 3.9, radius: 1.6, tall: 1.4 },
+  { x: 6.9, z: -8.2, crown: 4.7, radius: 1.8, tall: 1.8 },
+  { x: -7.1, z: -4.6, crown: 4.6, radius: 1.85, tall: 1.7 },
+  { x: 7.1, z: -0.6, crown: 4.2, radius: 1.7, tall: 1.5 },
+  { x: -7.1, z: 2.6, crown: 4.0, radius: 1.5, tall: 1.4 },
+  { x: 6.7, z: 5.5, crown: 4.5, radius: 1.75, tall: 1.6 },
+];
+
+/** 카메라가 다니는 상자: 못 위. 물과 바닥 아래로 내려가지 않고 담과 나뭇잎 속으로 들어가지 않는다 */
+export const CAMERA_BOX = { min: [-4.4, 0.45, -8.3], max: [4.4, 3.2, 4.6] } as const;
+
+/** 카메라 자리를 상자 안으로 되돌린다 */
+export function insideCourtyard(p: readonly [number, number, number]): [number, number, number] {
+  return [0, 1, 2].map((i) => Math.min(CAMERA_BOX.max[i], Math.max(CAMERA_BOX.min[i], p[i]))) as [number, number, number];
+}

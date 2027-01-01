@@ -1,8 +1,8 @@
 # 짓는 소리 (lib/sound)
 
-<!-- 색인: 짓는 소리 | `lib/sound/`, 잡음·빗방울·울림 파형, 켜고 끄기 `SoundSwitch`(M 키), 초원·Sponza 빗소리 -->
+<!-- 색인: 짓는 소리 | `lib/sound/`, 잡음·빗방울·울림 파형, 켜고 끄기 `SoundSwitch`(M 키), 초원·Sponza·못 빗소리 -->
 
-받아 온 소리 파일 없이 Web Audio로 짓는 씬 소리의 공용 조각이다. 초원([content/meadow.md](../content/meadow.md) "소리")과 Sponza([content/sponza.md](../content/sponza.md) "날씨")가 쓴다.
+받아 온 소리 파일 없이 Web Audio로 짓는 씬 소리의 공용 조각이다. 초원([content/meadow.md](../content/meadow.md) "소리")과 Sponza([content/sponza.md](../content/sponza.md) "날씨"), 빗방울 못([content/ripplePond.md](../content/ripplePond.md) "소리")이 쓴다.
 
 - **기준:** main `47313f78` 위 (2026-12-31)
 - **규칙:** [rules.md](../rules.md)의 "구조"
