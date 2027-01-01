@@ -4,12 +4,12 @@ import type { RuntimeContext } from '../../runtime/content';
 /** 마우스 단추 → 손 (0 왼쪽, 2 오른쪽) */
 const BUTTONS: Readonly<Record<number, ArmSide>> = { 0: 'left', 2: 'right' };
 
-/** 어느 손을 뻗고 있는지 읽는다: 마우스 왼쪽·오른쪽 단추, 또는 Q·E */
+/** 어느 손을 뻗고 있는지 읽는다: 마우스 왼쪽·오른쪽 단추. Q·E는 다른 씬에서 내려가고 올라가는 키라 쓰지 않는다 (2027-01-01 사용자 의견) */
 export class GrabControls {
   private readonly held = new Set<ArmSide>();
   private readonly abort = new AbortController();
 
-  constructor(private readonly ctx: Pick<RuntimeContext, 'canvas' | 'session' | 'input'>) {
+  constructor(private readonly ctx: Pick<RuntimeContext, 'canvas' | 'session'>) {
     const { canvas, session } = ctx;
     const signal = this.abort.signal;
     canvas.addEventListener('pointerdown', (event) => event.pointerType === 'mouse' && this.press(event.button), { signal });
@@ -22,8 +22,7 @@ export class GrabControls {
   }
 
   read(): Record<ArmSide, boolean> {
-    const { input } = this.ctx;
-    return { left: this.held.has('left') || input.isDown('KeyQ'), right: this.held.has('right') || input.isDown('KeyE') };
+    return { left: this.held.has('left'), right: this.held.has('right') };
   }
 
   dispose(): void {
