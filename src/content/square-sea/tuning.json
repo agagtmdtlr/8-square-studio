@@ -1,0 +1,32 @@
+{
+  "environment": {
+    "fovDegrees": 32,
+    "sunDirection": [-0.45, 0.85, 0.3],
+    "sunColor": [1.5, 1.35, 1.15],
+    "skyHigh": [0.16, 0.3, 0.62],
+    "skyLow": [0.86, 0.42, 0.28],
+    "softbox": 3.2
+  },
+  "water": {
+    "absorption": [1, 0.2, 0.13],
+    "depthTint": 2.6,
+    "scatter": [0, 0.16, 0.26],
+    "cloudiness": 0.9,
+    "refraction": 1.333,
+    "caustics": 1
+  },
+  "tank": {
+    "tile": [0.8, 0.88, 0.86],
+    "grout": [0.36, 0.55, 0.58],
+    "edge": 0.5
+  },
+  "motion": {
+    "gravity": 6.3,
+    "rockDegrees": 1.2,
+    "rockSeconds": 3.3,
+    "stiffness": 8,
+    "viscosity": 0.1,
+    "smoothing": 1.7,
+    "stirRadius": 0.16
+  }
+}

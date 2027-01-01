@@ -59,7 +59,7 @@ npm run task:start -- <feature|fix|docs>/<주제>  # 로컬 작업 시작 (dev/w
 |---|---|
 | `src/main.ts` | 진입점: 실행 틀에 `?content=`의 콘텐츠를 올린다(없으면 메인 페이지). 개발 서버에서는 편집기를 붙인다 |
 | `src/runtime/` | 실행 틀: 프레임 고리, 놀이 상태, 원시 입력, 고정 간격, 렌더러, 조작·화면 모듈. 어떤 콘텐츠가 있는지 모른다 ([engine/architecture.md](engine/architecture.md)) |
-| `src/content/` | 콘텐츠: `home/`(방 씬과 콘텐츠 목록, `home/studio/`가 메인 페이지), `meadow/`, `spheres/`, `holo/`, `sponza/`, `box-stack/`, `sausage/`, `materials/`, `overgrown/`, `planet/`, `flow-field/`, `ripple-pond/`, `rainforest/`, `tropical-shore/`, `keyboard/`, `clay-set/`, `interview-studio/`, `scenes/`(편집기에서 만든 씬 파일과 씬 실행기). 등록부 `index.ts` |
+| `src/content/` | 콘텐츠: `home/`(방 씬과 콘텐츠 목록, `home/studio/`가 메인 페이지), `meadow/`, `spheres/`, `holo/`, `sponza/`, `box-stack/`, `sausage/`, `materials/`, `overgrown/`, `planet/`, `flow-field/`, `ripple-pond/`, `square-sea/`, `rainforest/`, `tropical-shore/`, `keyboard/`, `clay-set/`, `interview-studio/`, `scenes/`(편집기에서 만든 씬 파일과 씬 실행기). 등록부 `index.ts` |
 | `src/lib/` | 공용 모듈: `shading/`, `tuning/`, `editable/`, `sceneObjects/`, `heightField/`, `vectorField/`, `particles/`, `profiler/`, `culling/`, `cloth/`, `gi/`(실시간 간접광), `sky/`(대기산란 하늘), `assets/`, `save/`, `storage/`, `resourceCache/`, `ransomText/`, `titleCard/`, `character/`, `camera/`, `physics/`, `rapier/`, `math/`, `tv/`, `linkMap/`, `contentFrame/`, `handheld/`, `gpu/`(gpu 층), `render/`(render 층), `scene/`·`geometry/`·`texture/`·`gltf/`(scene 데이터) |
 | `src/lib/props/`, `sound/`, `clay/`, `sceneFile/`, `lookPanel/` | 그 밖의 공용 모듈: 짓는 소리 ([lib/sound.md](lib/sound.md)), 공용 소품 ([lib/props.md](lib/props.md)), 점토 재질·청년 ([lib/clay.md](lib/clay.md)), 편집기 씬 파일 읽기 ([content/scenes.md](content/scenes.md)), 배포 룩 패널 ([tools/lookPanel.md](tools/lookPanel.md)) |
 | `src/editorMain.ts`, `editor.html` | 편집기 시작 화면(씬 목록)의 입구, 개발 전용 ([tools/editor/sceneList.md](tools/editor/sceneList.md)) |
@@ -79,7 +79,7 @@ npm run task:start -- <feature|fix|docs>/<주제>  # 로컬 작업 시작 (dev/w
 
 | 프로젝트 | 테스트 파일 | 돌리기 |
 |---|---|---|
-| 콘텐츠 폴더 이름 (`home`, `meadow`, `spheres`, `holo`, `sponza`, `box-stack`, `sausage`, `materials`, `overgrown`, `planet`, `flow-field`, `ripple-pond`, `rainforest`, `tropical-shore`, `keyboard`, `clay-set`, `interview-studio`, `scenes`) | `src/content/<이름>/**/*.test.ts` | `npm run test:only <이름>` |
+| 콘텐츠 폴더 이름 (`home`, `meadow`, `spheres`, `holo`, `sponza`, `box-stack`, `sausage`, `materials`, `overgrown`, `planet`, `flow-field`, `ripple-pond`, `square-sea`, `rainforest`, `tropical-shore`, `keyboard`, `clay-set`, `interview-studio`, `scenes`) | `src/content/<이름>/**/*.test.ts` | `npm run test:only <이름>` |
 | `shared` | 콘텐츠·`layers`·`repo`·`gitflow`를 뺀 나머지: `runtime/`, `lib/`, `editor/`, `layout/`, `tools/**/*.test.mjs` | `npm run test:only shared` |
 | `gitflow` | `tools/git/**/*.test.mjs` (임시 저장소에서 git을 많이 돌려 느리다) | `npm run test:only gitflow` |
 | `layers` | `src/layers.test.ts` (계층 규칙) | `test:only`가 늘 함께 돌린다 |
