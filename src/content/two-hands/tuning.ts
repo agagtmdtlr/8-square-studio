@@ -45,6 +45,14 @@ export const HANDS_TUNING = defineTuning(
         body: { type: 'color', default: [0.46, 0.44, 0.41], space: 'linear', label: '받침 색' },
       },
     },
+    lever: {
+      label: '레버',
+      files: ['./lever.ts', './graphics/gpu/buttonModel.ts'],
+      params: {
+        grip: { type: 'color', default: [0.022, 0.022, 0.024], space: 'linear', label: '손잡이 색' },
+        pull: { type: 'number', default: 0.0065, min: 0.002, max: 0.02, step: 0.0005, label: '마우스에 따라오는 정도', help: '마우스 1픽셀에 움직이는 몫' },
+      },
+    },
     light: {
       label: '빛과 둘레',
       files: ['./graphics/gpu/handsGpuScene.ts'],

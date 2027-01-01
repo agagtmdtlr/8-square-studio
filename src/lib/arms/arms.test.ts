@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { add, dot, length, normalize, quatRotateVec3, sub, type Vec3 } from '../math/math';
-import { ARM_SIDES, type ArmRest, ArmsMotion, type ArmSide, FINGERS, fingertip, type FingerRest, FIST, pressDepth, PressMotion, type PressTarget, RELAXED, solveArm, solveTwoBone, twistedFore } from './index';
+import { GRASP, GRASP_AT, GripMotion, ARM_SIDES, type ArmRest, ArmsMotion, type ArmSide, FINGERS, fingertip, type FingerRest, FIST, pressDepth, PressMotion, type PressTarget, RELAXED, solveArm, solveTwoBone, twistedFore } from './index';
 
 /** 시험용 팔: 옆으로 뻗고 손바닥이 아래를 본다 */
 function restArm(side: ArmSide): ArmRest {
@@ -130,5 +130,33 @@ describe('검지로 누르기', () => {
   });
   it('머리 밖을 짚으면 눌리지 않는다', () => {
     expect(pressDepth([0.05, -0.25, -0.5], target, 0.036)).toBe(0);
+  });
+});
+
+describe('막대 쥐기', () => {
+  const forward: Vec3 = [0, 0, -1];
+  const palm: Vec3 = [0, -1, 0];
+  const goalOf = (grip: GripMotion, side: ArmSide, bar: Vec3) => grip.goal(restArm(side), new ArmsMotion().goal(side), bar, forward, palm);
+  const run = (grip: GripMotion, seconds: number, held: boolean) => {
+    for (let t = 0; t < seconds; t += 1 / 120) grip.step(1 / 120, held);
+  };
+
+  it.each(ARM_SIDES)('%s: 쥔 손은 막대를 따라가고 막대가 중지와 약지 사이에 온다', (side) => {
+    const grip = new GripMotion();
+    run(grip, 1.5, true);
+    expect(grip.holding).toBe(true);
+    const s = side === 'left' ? -1 : 1;
+    for (const bar of [[0, -0.2, -0.45], [0, -0.16, -0.5]] as Vec3[]) {
+      const { wrist, shape } = goalOf(grip, side, bar);
+      near(wrist, [bar[0] - s * GRASP_AT.outward, bar[1] + GRASP_AT.below, bar[2] + GRASP_AT.ahead], 3);
+      expect(shape.middle[1]).toBeCloseTo(GRASP.middle[1], 2);
+    }
+  });
+  it('놓으면 쉬는 자세로 돌아온다', () => {
+    const grip = new GripMotion();
+    run(grip, 1.5, true);
+    run(grip, 2.5, false);
+    expect(grip.holding).toBe(false);
+    near(goalOf(grip, 'right', [0, -0.2, -0.45]).wrist, new ArmsMotion().goal('right').wrist, 3);
   });
 });

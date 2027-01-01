@@ -1,6 +1,6 @@
 # 1인칭 팔 (lib/arms)
 
-<!-- 색인: 1인칭 팔과 손 | `lib/arms/`, `FirstPersonArms`, `ArmsMotion`, 손가락 쥐기, 검지로 누르기 `PressMotion`, 팔 IK, 살갗 재질 `skin`, 리소스 `arms/left` -->
+<!-- 색인: 1인칭 팔과 손 | `lib/arms/`, `FirstPersonArms`, 손가락, 누르기 `PressMotion`, 쥐기 `GripMotion`, 팔 IK, 살갗 재질 `skin`, 리소스 `arms/left` -->
 
 눈 기준의 목표(손목 자리, 손 방향, 손가락 굽힘)로 두 팔과 손을 움직이고 그린다. 첫 쓰임은 [content/twoHands.md](../content/twoHands.md).
 
@@ -14,6 +14,7 @@
 | `pose.ts` | 두 마디 IK, 손가락 마디의 회전. 모델을 모르고 묶은 자세(`ArmRest`)만 받는다 |
 | `motion.ts` | `ArmsMotion`: 숨쉬기, 시점 지연, 뻗기와 쥐기. 손 모양 `RELAXED`·`OPEN`·`FIST` |
 | `press.ts` | `PressMotion`: 검지로 누르기. `fingertip`, `pressDepth` |
+| `grip.ts` | `GripMotion`: 가로 막대 쥐기. 손 모양 `GRASP` |
 | `armModel.ts` | `FirstPersonArms`: GLB를 읽어 왼팔과 거울로 뒤집은 오른팔을 만들고 뼈에 자세를 넣는다 |
 | `skinMaterial.ts` | 살갗 재질 `skin` |
 
@@ -29,6 +30,11 @@
 - 손끝이 갈 곳을 정하고, 푼 자세에서 잰 손목→손끝 거리로 손목 자리를 거꾸로 구한다.
 - 다가가기(손끝이 3.5cm 위에 선다)가 끝나야 누르기가 시작되고, 뗄 때는 손끝부터 든다. 다가갈 때는 누르는 면의 위쪽으로 둥글게 간다.
 - 팔 길이의 93%로 모자라면 몸을 기울이듯 어깨를 최대 32cm 내민다. 그보다 먼 것은 닿지 않는다.
+
+## 쥐기
+
+- 손을 펴고 손등 쪽에서 내려앉은 뒤 손가락을 감는다. 놓을 때는 손가락부터 편다. 막대가 움직이면 손목이 그대로 따라간다.
+- `GRASP`는 반지름 1.6cm 막대에 맞춘 굽힘이다. 굵기가 다르면 다시 맞춘다. 막대를 받치는 대는 중지와 약지 사이로 지난다 (`GRASP_AT.outward`).
 
 ## 살갗
 

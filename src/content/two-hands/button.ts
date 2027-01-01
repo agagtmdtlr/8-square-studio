@@ -3,24 +3,38 @@ import { add, cross, normalize, scale, type Vec3 } from '../../lib/math/math';
 
 /** 빨간 버튼의 자리와 손이 누르는 법 (docs/content/twoHands.md "버튼"). 미터, 월드. GPU와 DOM에 의존하지 않는다 */
 
-/** 상판 가운데 */
-export const PANEL_AT: Vec3 = [0, 1.37, -0.53];
+/** 상판 가운데. 왼쪽에 버튼, 오른쪽에 레버가 있다 */
+export const PANEL_AT: Vec3 = [0, 1.34, -0.57];
 /** 상판이 보는 사람 쪽으로 기운 각 */
 export const PANEL_TILT = 0.5;
 export const PANEL_NORMAL: Vec3 = [0, Math.cos(PANEL_TILT), Math.sin(PANEL_TILT)];
 
+/** 상판 가운데에서 버튼까지 옆으로 */
+export const BUTTON_X = -0.11;
 /** 머리의 반지름, 눌리지 않았을 때 상판 위로 나온 높이, 눌리는 깊이 */
 export const CAP = { radius: 0.036, height: 0.026, travel: 0.011 } as const;
 
 /** 손끝이 닿는 머리 꼭대기 */
-export const BUTTON: PressTarget = { at: add(PANEL_AT, scale(PANEL_NORMAL, CAP.height)), normal: PANEL_NORMAL, travel: CAP.travel };
+export const BUTTON: PressTarget = { at: add(add(PANEL_AT, [BUTTON_X, 0, 0]), scale(PANEL_NORMAL, CAP.height)), normal: PANEL_NORMAL, travel: CAP.travel };
 
-/** 버튼이 시선에서 옆으로, 위아래로 이 각 안에 있으면 (화면에 보이면) 손이 누르러 간다 */
+/** 버튼이나 레버가 시선에서 옆으로, 위아래로 이 각 안에 있으면 (화면에 보이면) 손이 누르러 간다 */
 const SIGHT = { across: Math.tan((44 * Math.PI) / 180), up: Math.tan((27 * Math.PI) / 180) };
 
-/** `at`은 눈 기준의 버튼 자리 (-Z가 앞) */
+/** `at`은 눈 기준의 자리 (-Z가 앞) */
 export function inSight([x, y, z]: Vec3): boolean {
   return z < 0 && Math.abs(x) < -z * SIGHT.across && Math.abs(y) < -z * SIGHT.up;
+}
+
+/** 보는 쪽에 가까운 것을 잡되, 이만큼(라디안)은 제 쪽에 있는 것을 먼저 친다 */
+const OWN_SIDE = 0.15;
+
+/** 눈 기준의 자리들 가운데 `side` 손이 맡을 것. 보이는 것이 없으면 null */
+export function pickTarget<T extends string>(side: ArmSide, spots: readonly { readonly name: T; readonly at: Vec3 }[]): T | null {
+  const s = side === 'left' ? -1 : 1;
+  const seen = spots.filter((spot) => inSight(spot.at));
+  const middle = seen.reduce((sum, spot) => sum + spot.at[0], 0) / Math.max(1, seen.length);
+  const cost = (at: Vec3) => Math.abs(Math.atan2(at[0], -at[2])) - ((at[0] - middle) * s > 0 ? OWN_SIDE : 0);
+  return seen.length ? seen.reduce((best, spot) => (cost(spot.at) < cost(best.at) ? spot : best)).name : null;
 }
 
 /** 누르는 손이 향하는 쪽과 손바닥이 보는 쪽 (월드): 제 어깨 쪽에서 비스듬히 내려온다 */

@@ -5,5 +5,6 @@ export type { ArmSide, ArmsLook } from './motion';
 export { alignFrame, FINGERS, flexAxis, solveArm, solveTwoBone, twistAngle, twistedFore } from './pose';
 export type { ArmGoal, ArmPose, ArmRest, Finger, FingerBend, FingerRest, HandShape, JointPose } from './pose';
 export { fingertip, POINT, pressDepth, PressMotion } from './press';
+export { GRASP, GRASP_AT, GripMotion } from './grip';
 export type { PressTarget } from './press';
 export { SKIN_MATERIAL } from './skinMaterial';

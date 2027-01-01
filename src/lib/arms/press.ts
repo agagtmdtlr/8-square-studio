@@ -30,6 +30,13 @@ const ARRIVED = 0.97;
 const COMFORT = 0.93;
 const MAX_LEAN = 0.32;
 
+/** 손목이 `wrist`에 닿기에 팔이 모자라면 몸을 기울이듯 어깨를 내민다. `share`는 그 가운데 지금의 몫 */
+export function leanToward(rest: ArmRest, shoulder: Vec3, wrist: Vec3, share: number): Vec3 {
+  const arm = length(sub(rest.elbow, rest.shoulder)) + length(sub(rest.wrist, rest.elbow));
+  const way = sub(wrist, shoulder);
+  return add(shoulder, scale(normalize(way), clamp(length(way) - arm * COMFORT, 0, MAX_LEAN) * share));
+}
+
 /** 자세를 풀었을 때 손가락 끝의 자리 */
 export function fingertip(rest: ArmRest, goal: ArmGoal, finger: Finger): Vec3 {
   return tipOf(rest, goal, finger).tip;
@@ -81,13 +88,9 @@ export class PressMotion {
     const over = add(sub(add(target.at, scale(target.normal, lift)), tip), wrist);
     // 옆에서 밀고 들어오지 않게 버튼 위쪽으로 둥글게 다가간다
     const arc = scale(target.normal, 0.03 * Math.sin(Math.PI * w));
-    // 팔이 모자라면 몸을 기울이듯 어깨를 내민다
-    const arm = length(sub(rest.elbow, rest.shoulder)) + length(sub(rest.wrist, rest.elbow));
-    const way = sub(over, idle.shoulder);
-    const lean = clamp(length(way) - arm * COMFORT, 0, MAX_LEAN);
     return {
       ...idle,
-      shoulder: add(idle.shoulder, scale(normalize(way), lean * w)),
+      shoulder: leanToward(rest, idle.shoulder, over, w),
       wrist: add(lerp(idle.wrist, over, w), arc),
       forward: normalize(lerp(idle.forward, forward, w)),
       palm: normalize(lerp(idle.palm, palm, w)),
@@ -106,5 +109,5 @@ export function pressDepth(tip: Vec3, target: PressTarget, radius: number): numb
 
 const blend = (a: number, b: number, t: number): number => a + (b - a) * t;
 
-const mixShape = (a: HandShape, b: HandShape, t: number): HandShape =>
+export const mixShape = (a: HandShape, b: HandShape, t: number): HandShape =>
   Object.fromEntries(FINGERS.map((name) => [name, a[name].map((v, k) => blend(v, b[name][k], t))])) as unknown as HandShape;

@@ -1,7 +1,8 @@
 import { cylinderGeometry, latheGeometry, mergeGeometries, roundedBoxGeometry } from '../../../../lib/geometry';
 import { Material, Mesh, Node } from '../../../../lib/scene';
 import { pbrCoatMaterial } from '../../../../lib/shading/wgsl';
-import { CAP, PANEL_AT, PANEL_TILT } from '../../button';
+import { BUTTON_X, CAP, PANEL_AT, PANEL_TILT } from '../../button';
+import { LEVER } from '../../lever';
 
 /** 버튼 받침과 머리 `hands.button`: 공용 PBR에 도장의 오돌토돌한 결과 얼룩을 물체 좌표로 입힌다 */
 export const BUTTON_MATERIAL = pbrCoatMaterial({
@@ -25,25 +26,41 @@ fn pbrCoat(surface: CoatSurface, input: VertexOut, world: vec3f, normal: vec3f) 
 });
 
 const HALF = 0.078;
+const WIDE = 0.2;
 const THICK = 0.05;
 
-/** 바닥에 선 기둥 위의 기운 상판과 빨간 머리 */
+/** 바닥에 선 기둥 위의 기운 상판, 빨간 머리와 레버 */
 export class ButtonModel {
-  readonly root = new Node('red button');
+  readonly root = new Node('control panel');
   readonly cap = new Material(BUTTON_MATERIAL.name, { roughness: 0.3, grain: 0.00003, grainScale: 500 }, 'button cap');
   readonly body = new Material(BUTTON_MATERIAL.name, { roughness: 0.55 }, 'button body');
   private readonly metal = new Material(BUTTON_MATERIAL.name, { baseColor: [0.56, 0.56, 0.57], metallic: 1, roughness: 0.36, grain: 0.00002, grainScale: 1600 }, 'button metal');
+  readonly grip = new Material(BUTTON_MATERIAL.name, { roughness: 0.62, grain: 0.00018, grainScale: 700 }, 'lever grip');
+  private readonly dark = new Material(BUTTON_MATERIAL.name, { baseColor: [0.006, 0.006, 0.007], roughness: 0.9 }, 'lever slot');
   private readonly head: Mesh;
+  private readonly lever = new Node('lever').setPosition(LEVER.x, -LEVER.sunk, 0);
 
   constructor() {
     const panel = new Node('button panel').setPosition(...PANEL_AT).setRotation(PANEL_TILT, 0, 0);
-    const housing = roundedBoxGeometry({ width: HALF * 2, height: THICK, depth: HALF * 2, segments: 6, radius: 0.012 }).translate(0, -THICK / 2, 0);
+    const housing = roundedBoxGeometry({ width: WIDE * 2, height: THICK, depth: HALF * 2, segments: 6, radius: 0.012 }).translate(0, -THICK / 2, 0);
     // 머리를 두른 쇠테
-    const bezel = latheGeometry({ segments: 72, points: [[0.0495, -0.002], [0.0495, 0.0015], [0.0485, 0.005], [0.0455, 0.0078], [0.0405, 0.0088], [0.0383, 0.0083], [0.0375, 0.007], [0.0375, -0.004]] });
+    const bezel = latheGeometry({ segments: 72, points: [[0.0495, -0.002], [0.0495, 0.0015], [0.0485, 0.005], [0.0455, 0.0078], [0.0405, 0.0088], [0.0383, 0.0083], [0.0375, 0.007], [0.0375, -0.004]] }).translate(BUTTON_X, 0, 0);
     const screws = [-1, 1].flatMap((x) => [-1, 1].map((z) =>
-      latheGeometry({ segments: 24, points: [[0.0046, -0.001], [0.0046, 0.0008], [0.0038, 0.0017], [0.0022, 0.0021], [0.002, 0.0009], [0, 0.0009]] }).translate(x * (HALF - 0.016), 0, z * (HALF - 0.016))));
-    this.head = this.mesh(latheGeometry({ segments: 96, points: capProfile() }), this.cap, 'button cap');
+      latheGeometry({ segments: 24, points: [[0.0046, -0.001], [0.0046, 0.0008], [0.0038, 0.0017], [0.0022, 0.0021], [0.002, 0.0009], [0, 0.0009]] }).translate(x * (WIDE - 0.016), 0, z * (HALF - 0.016))));
+    this.head = this.mesh(latheGeometry({ segments: 96, points: capProfile() }), this.cap, 'button cap').setPosition(BUTTON_X, 0, 0);
     panel.add(this.mesh(housing, this.body, 'button housing'), this.mesh(mergeGeometries([bezel, ...screws]), this.metal, 'button bezel'), this.head);
+
+    // 레버: 쇠 틀 속 어두운 홈, 쇠 막대, 가로 손잡이
+    const frame = roundedBoxGeometry({ width: 0.05, height: 0.008, depth: 0.092, segments: 5, radius: 0.0035 }).translate(LEVER.x, 0.001, 0);
+    const slot = roundedBoxGeometry({ width: 0.02, height: 0.002, depth: 0.066, segments: 3, radius: 0.0009 }).translate(LEVER.x, 0.0046, 0);
+    const { length, gripRadius: r, gripLength } = LEVER;
+    const rod = cylinderGeometry({ radiusTop: 0.0062, radiusBottom: 0.0074, height: length, radialSegments: 40 }).translate(0, length / 2, 0);
+    const collar = latheGeometry({ segments: 48, points: [[0.0066, length - 0.034], [0.0098, length - 0.032], [0.0105, length - 0.029], [0.0105, length - 0.01]] });
+    const end = gripLength / 2;
+    const bar = latheGeometry({ segments: 64, points: [[0, -end], [r * 0.55, -end], [r * 0.85, -end + 0.0015], [r, -end + 0.005], [r, end - 0.005], [r * 0.85, end - 0.0015], [r * 0.55, end], [0, end]] })
+      .rotateZ(Math.PI / 2).translate(0, length, 0);
+    this.lever.add(this.mesh(mergeGeometries([rod, collar]), this.metal, 'lever rod'), this.mesh(bar, this.grip, 'lever grip'));
+    panel.add(this.mesh(frame, this.metal, 'lever frame'), this.mesh(slot, this.dark, 'lever slot'), this.lever);
 
     const top = PANEL_AT[1] - 0.03;
     const post = cylinderGeometry({ radiusTop: 0.021, radiusBottom: 0.021, height: top, radialSegments: 48 }).translate(0, top / 2, 0);
@@ -52,9 +69,10 @@ export class ButtonModel {
     this.root.add(panel, stand);
   }
 
-  /** 머리를 `depth`(미터)만큼 누르고 불을 켠다 */
-  sync(depth: number, glow: number, color: readonly number[], light: number): void {
-    this.head.setPosition(0, -depth, 0);
+  /** 머리를 `depth`(미터)만큼 누르고 불을 켜고, 레버를 `lever`(-1 당김 ~ 1 밂)로 기울인다 */
+  sync(lever: number, depth: number, glow: number, color: readonly number[], light: number): void {
+    this.lever.setRotation(-lever * LEVER.swing, 0, 0);
+    this.head.setPosition(BUTTON_X, -depth, 0);
     this.cap.set('baseColor', color).set('emissive', [color[0] * light * glow, color[1] * light * glow, color[2] * light * glow]);
   }
 
