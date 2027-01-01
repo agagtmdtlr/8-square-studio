@@ -23,7 +23,7 @@ export class SeaGpuScene {
     render.materials.register(SEA_MATERIAL);
     this.water = new WaterSim(render.buffers);
     render.enable(this.water);
-    this.material = new Material(SEA_MATERIAL.name, {}, 'square sea').setBuffer('field', this.water.field).setBuffer('floorLight', this.water.floor);
+    this.material = new Material(SEA_MATERIAL.name, {}, 'square sea').setBuffer('field', this.water.field).setBuffer('floorLight', this.water.floor).setBuffer('duck', this.water.duck);
     const plane = planeGeometry({ width: 2, height: 2 });
     plane.label = 'sea screen';
     const mesh = new Mesh(plane, this.material, 'sea');
@@ -35,7 +35,7 @@ export class SeaGpuScene {
 
   /** 수조의 상태와 튜닝 값을 시뮬레이션과 재질에 쓴다 */
   sync(tank: Tank): void {
-    const { environment: e, water: w, tank: t, motion: m } = TUNED;
+    const { environment: e, water: w, tank: t, motion: m, duck: k } = TUNED;
     const sun = normalize(e.sunDirection);
     const { input } = this.water;
     const { stir } = tank;
@@ -51,6 +51,7 @@ export class SeaGpuScene {
     input.sun = tank.turnIn(sun);
     input.refraction = w.refraction;
     input.smoothing = m.smoothing;
+    input.duckWeight = k.weight;
     this.view?.sync(tank);
     const [x, y, z] = tank.axes;
     this.material
@@ -71,6 +72,9 @@ export class SeaGpuScene {
       .set('caustics', w.caustics)
       .set('tile', t.tile)
       .set('grout', t.grout)
-      .set('edge', t.edge);
+      .set('edge', t.edge)
+      .set('duckColor', k.color)
+      .set('beakColor', k.beak)
+      .set('duckGloss', k.gloss);
   }
 }
