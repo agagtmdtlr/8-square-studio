@@ -45,8 +45,6 @@ const FOREST_GROW_MS = 300;
 const SUN_JUMP = Math.cos(0.03);
 /** 배가 한 번에 나아가는 가장 긴 시간 (초, 탭을 떠났다 돌아왔을 때) */
 const BOAT_STEP = 0.1;
-/** 흔들리는 동안 그림자를 다시 그리는 횟수 (초당). 달과 실의 그림자가 늦게 따라오지 않게 한다 */
-const SWING_SHADOW_RATE = 20;
 
 /** 가만히 매달린 모습 */
 const REST = new Swing();
@@ -333,7 +331,9 @@ export class PlanetGpuScene {
     const l = TUNED.light;
     const shadow = TUNED.shadow;
     // 움직이는 것(해·구름·배)의 그림자는 정한 횟수로만 다시 그린다 (매 프레임 4096²를 그리면 무겁다)
-    const redraw = now - this.movedShadowAt >= 1000 / Math.max(TUNED.clouds.shadowRate, swing.still ? 0 : SWING_SHADOW_RATE);
+    // 흔들리는 동안은 매 프레임 그린다: 달이 한 프레임이라도 앞선 제 그림자를 밟으면 반쪽이 검게 깜빡인다
+    const swinging = this.hangDirty || !swing.still;
+    const redraw = swinging || now - this.movedShadowAt >= 1000 / TUNED.clouds.shadowRate;
     if (redraw) this.movedShadowAt = now;
     const s = this.shadowSun;
     if (redraw || s[0] * sunDirection[0] + s[1] * sunDirection[1] + s[2] * sunDirection[2] < SUN_JUMP) this.shadowSun = sunDirection;
@@ -346,7 +346,6 @@ export class PlanetGpuScene {
       : null;
     if (JSON.stringify(shadowNow) !== JSON.stringify(want)) this.lights.setShadow(want);
 
-    const swinging = this.hangDirty || !swing.still;
     if (swinging) this.hang(swing);
     this.cord.visible = TUNED.cord.enabled;
     this.cordMaterial.set('baseColor', TUNED.cord.color);
