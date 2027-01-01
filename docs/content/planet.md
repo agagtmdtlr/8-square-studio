@@ -5,9 +5,9 @@
 손바닥만 한 구 행성 디오라마다. 끌어서 돌려 보고 바퀴로 다가가며, 땅을 누르면 그 자리에 집이 선다. 땅 높낮이는 편집기 지형 도구의 붓으로 고치고, 디테일은 단계를 나눠 더해 간다 (2026-12-21 사용자 요청: "천천히 디테일을 살려가자").
 
 - **규칙:** [rules.md](../rules.md)의 "WebGPU", "공용 셰이더"
-- **나눈 문서:** 소품·숲·누르면 서는 집·배는 [planet/objects.md](planet/objects.md), 행성과 달을 매단 실은 [planet/hanging.md](planet/hanging.md)
+- **나눈 문서:** 소품·숲·누르면 서는 집·배는 [planet/objects.md](planet/objects.md), 행성과 달을 매단 실은 [planet/hanging.md](planet/hanging.md), 그 전후 비교 기록은 [planet/hangingComparison.md](planet/hangingComparison.md)
 - **관련:** [lib/heightField.md](../lib/heightField.md)(높이·붓·저장 파일), [tools/editor/sculpt.md](../tools/editor/sculpt.md)(지형 도구), [lib/sceneLights.md](../lib/sceneLights.md)
-- 메인 페이지 목록(`contents.json`)에 있고, 미리 보기는 아직 코드로 그린 그림이다 (아래 "단계"). `?content=planet`과 편집기 씬 메뉴로도 연다. 지형을 고칠 때는 바로가기 `GameBlog 지형 편집`(또는 `npm run sculpt`)이 지형 도구를 바로 연다. 옛 `?scene=planet`(지운 행성 산책)도 이 씬을 연다.
+- 메인 페이지 목록(`contents.json`)에 있고, 미리 보기는 시작 화면을 찍은 그림이다 (`npm run shot -- planet --play --size 900x600`). `?content=planet`과 편집기 씬 메뉴로도 연다. 지형을 고칠 때는 바로가기 `GameBlog 지형 편집`(또는 `npm run sculpt`)이 지형 도구를 바로 연다. 옛 `?scene=planet`(지운 행성 산책)도 이 씬을 연다.
 
 ## 고칠 곳
 
@@ -97,7 +97,7 @@
 | 1 | 구 땅, 도는 카메라, 해·둘레 빛, 높이 띠 색, 단색 바다, 지형 도구 붓 넷·되돌리기·저장·반영 |
 | 2 (지금) | 코지한 수채화 모습 (2026-12-21 사용자 결정, PC 품질에 맞춘다). 편집 쪽: 압축 저장(형식 2), 무작위 지형, 울퉁불퉁 붓, 해상도 128. 보이는 쪽: 수채화 후처리, 얕은 물·물결·해안 거품, 보랏빛 그늘과 산 그림자 |
 | 3 | 나무·집·바위를 표면에 놓기. 3-1 손으로 놓는 소품(2026.12.21-7), 3-2 저절로 자라는 숲 ([planet/objects.md](planet/objects.md)) |
-| 4 (지금) | 디오라마 연출(위 "디오라마 연출": 구름 띠, 미니어처 흐림, 저절로 돌기, 종이 결은 배경에만. 받침대는 뺐다), 4-1은 2026.12.21-11. 4-2 메인 페이지 목록(`contents.json` "작은 행성")과 코드로 그린 미리 보기(`draw: planet`, [home/drawnPreview.md](home/drawnPreview.md)). 진짜 화면 그림은 로컬에서 찍어 바꾼다 |
+| 4 (지금) | 디오라마 연출(위 "디오라마 연출": 구름 띠, 미니어처 흐림, 저절로 돌기, 종이 결은 배경에만. 받침대는 뺐다), 4-1은 2026.12.21-11. 4-2 메인 페이지 목록(`contents.json` "작은 행성")과 코드로 그린 미리 보기(`draw: planet`, [home/drawnPreview.md](home/drawnPreview.md)). 지금은 진짜 화면 그림을 쓴다 |
 
 ## 함정
 
