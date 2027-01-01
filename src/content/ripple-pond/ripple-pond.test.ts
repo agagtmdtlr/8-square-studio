@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { POND_MATERIAL, RIPPLES } from './graphics/gpu/pondMaterial';
 import { createRainMood } from './graphics/gpu/rainMood';
 import { DRIPS_ALIVE, MAX_RAIN, NEARBY_COLUMNS, NEARBY_ROWS, NEARBY_STRIDE, RIPPLING, SPLASH_SECONDS, SPLASH_SLOTS, SPLASHES_EACH } from './graphics/gpu/rainSplashes';
-import { courtyardGeometry, poolBlocks } from './objects/courtyard';
+import { courtyardGeometry, CURB_SINK, poolBlocks } from './objects/courtyard';
 import { BED, BEDS, CAMERA_BOX, CURB, insideCourtyard, POOL, TREES, WALL, YARD_SHARE } from './objects/layout';
 import { floorRise, groundGeometry, puddleGeometry } from './objects/pavement';
 import { DRIP_RATE, dripGeometry, landing, YARD_SPOUTS } from './objects/eaves';
@@ -50,7 +50,7 @@ describe('빗방울 못', () => {
     const max = { z: Math.max(...fixed.map((b) => b.max.z)) };
     expect(min.x).toBeLessThan(WALL.minX);
     expect(max.z).toBeGreaterThan(WALL.maxZ);
-    expect(min.y).toBeGreaterThan(-1e-6);
+    expect(min.y).toBeGreaterThan(-CURB_SINK - 0.02);
     for (const tree of TREES) expect(tree.x > POOL.minX - CURB.width && tree.x < POOL.maxX + CURB.width && tree.z > POOL.minZ - CURB.width && tree.z < POOL.maxZ + CURB.width).toBe(false);
   });
 

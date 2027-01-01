@@ -27,6 +27,8 @@ function paint(geometry: Geometry, kind: number, color: Color): Geometry {
 }
 
 const POOL_RING = { minX: POOL.minX - 0.012, maxX: POOL.maxX + 0.012, minZ: POOL.minZ - 0.012, maxZ: POOL.maxZ + 0.012 };
+/** 못의 테두리 돌이 물 밑으로 잠긴 깊이 (m) */
+export const CURB_SINK = 0.06;
 /** 네모 둘레에 폭 `w`로 두르는 돌 띠 네 개의 자리: 뒤, 앞, 왼쪽, 오른쪽 */
 const ringSpans = (r: typeof POOL_RING, w: number) =>
   [
@@ -69,13 +71,14 @@ export function courtyardGeometry(): Record<CourtyardPart, Geometry> {
   }
 
   /** 네모 둘레에 폭 `w`의 돌 띠를 두른다 (안쪽 네모가 주어진다) */
-  const ring = (r: { minX: number; maxX: number; minZ: number; maxZ: number }, w: number, y0: number, y1: number, wear: typeof STONEWORK, color: Color) => {
-    for (const [x, z] of ringSpans(r, w)) course(stone, x, [y0, y1], z, wear, rock(color));
+  const ring = (r: { minX: number; maxX: number; minZ: number; maxZ: number }, w: number, y0: number, y1: number, wear: typeof STONEWORK, color: Color, sink = 0) => {
+    for (const [x, z] of ringSpans(r, w)) course(stone, x, [y0, y1], z, wear, rock(color), undefined, sink);
   };
   // 갓돌은 담보다 조금 나온다
   ring({ minX: W.minX + 0.08, maxX: W.maxX - 0.08, minZ: W.minZ + 0.08, maxZ: W.maxZ - 0.08 }, 0.46, W.height, W.height + 0.14, { ...STONEWORK, cell: 0.09, chip: 0.05 }, STONE);
   // 못의 테두리는 물 쪽으로 나오지 않게 조금 물려 놓는다
-  ring(POOL_RING, CURB.width - 0.012, 0, CURB.height, STONEWORK, PALE);
+  // 이 빠진 밑동이 물 밑에 잠기게 내린다. 물 높이에 두면 깨진 자리마다 검은 틈이 벌어진다
+  ring(POOL_RING, CURB.width - 0.012, 0, CURB.height, STONEWORK, PALE, CURB_SINK);
   for (const { minX: x0, maxX: x1, minZ: z0, maxZ: z1 } of BEDS) {
     const e = 0.15;
     for (const [a, b, c, d] of [[x0 - e, x1 + e, z0 - e, z0], [x0 - e, x1 + e, z1, z1 + e], [x0 - e, x0, z0, z1], [x1, x1 + e, z0, z1]]) {

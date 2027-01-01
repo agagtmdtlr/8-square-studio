@@ -99,8 +99,8 @@ export function courseBlocks(x: Span, y: Span, z: Span, length = 0.95): readonly
   return Array.from({ length: count }, (_, i) => ({ from: cut(i), to: cut(i + 1), shade: 0.78 + 0.44 * pick(i, seed, 2), warm: (pick(i, seed, 3) - 0.5) * 0.12 }));
 }
 
-/** 길쭉한 띠를 길이가 조금씩 다른 덩이로 나눠 놓는다. 틈 사이로는 안쪽에 묻힌 심이 보인다 */
-export function course(heap: Heap, x: Span, y: Span, z: Span, wear: Omit<Wear, 'seed' | 'tilt'>, color: readonly number[], length = 0.95): void {
+/** 길쭉한 띠를 길이가 조금씩 다른 덩이로 나눠 놓는다. 틈 사이로는 안쪽에 묻힌 심이 보인다. `sink`만큼 밑동을 더 내린다 */
+export function course(heap: Heap, x: Span, y: Span, z: Span, wear: Omit<Wear, 'seed' | 'tilt'>, color: readonly number[], length = 0.95, sink = 0): void {
   const along = x[1] - x[0] > z[1] - z[0] ? 0 : 1;
   const seed = x[0] * 3.7 + z[0] * 9.1 + y[0] * 5.3 + 40;
   courseBlocks(x, y, z, length).forEach(({ from, to, shade, warm }, i) => {
@@ -108,7 +108,7 @@ export function course(heap: Heap, x: Span, y: Span, z: Span, wear: Omit<Wear, '
     const lift = (pick(i, seed, 4) - 0.5) * 0.012;
     const shift = (pick(i, seed, 5) - 0.5) * 0.012;
     const slide = ([a, b]: Span): Span => [a + shift, b + shift];
-    block(heap, along === 0 ? s : slide(x), [y[0], y[1] + lift], along === 0 ? slide(z) : s, { ...wear, seed: seed + i * 7.3, tilt: [(pick(i, seed, 6) - 0.5) * 0.02, (pick(i, seed, 7) - 0.5) * 0.02] }, [
+    block(heap, along === 0 ? s : slide(x), [y[0] - sink, y[1] + lift], along === 0 ? slide(z) : s, { ...wear, seed: seed + i * 7.3, tilt: [(pick(i, seed, 6) - 0.5) * 0.02, (pick(i, seed, 7) - 0.5) * 0.02] }, [
       color[0] * shade * (1 + warm),
       color[1] * shade,
       color[2] * shade * (1 - warm),

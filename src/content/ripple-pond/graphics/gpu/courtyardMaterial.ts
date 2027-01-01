@@ -16,7 +16,8 @@ export const COMMON = /* wgsl */ `
 #import color, noise
 
 fn mirrored(world: vec3f) -> vec4f {
-  return frame.viewProjection * vec4f(world.x, select(world.y, -world.y, material.mirror > 0.5), world.z, 1.0);
+  // 물 밑에 잠긴 부분은 뒤집으면 물 위로 올라와 실물과 겹치므로 물 바로 밑에 눌러 둔다
+  return frame.viewProjection * vec4f(world.x, select(world.y, -max(world.y, 0.002), material.mirror > 0.5), world.z, 1.0);
 }
 
 /// 뒤집기 전 자리에서 본 눈 (비친 것은 물 밑에서 올려다본다)
