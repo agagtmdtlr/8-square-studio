@@ -416,10 +416,10 @@ export const squareSeaTech: TechPage = {
       why: [
         {
           title: '왜 연립 방정식을 푸나',
-          formula: [tex`\Big( M + \sum_i m_i J_i^T K_i J_i \Big) \mathbf{u} = M \mathbf{u}^* + \sum_i m_i J_i^T K_i \mathbf{v}_i`],
+          formula: [tex`\left( M + \sum_i m_i J_i^T K_i J_i \right) \mathbf{u} = M \mathbf{u}_0 + \sum_i m_i J_i^T K_i \mathbf{v}_i`],
           symbols: [
             { tex: tex`\mathbf{u}`, code: 'var u: array<f32, 6>', means: '구하려는 오리의 속도 셋과 회전 셋' },
-            { tex: tex`\mathbf{u}^*`, code: 'var speed', means: '물과 부딪히기 전의 속도와 회전. 중력을 더한 값' },
+            { tex: tex`\mathbf{u}_0`, code: 'var speed', means: '물과 부딪히기 전의 속도와 회전. 중력을 더한 값' },
             { tex: 'M', code: 'sim.duckMass', means: '오리의 무게와 관성' },
             { tex: 'J_i', code: 'var columns', means: '오리의 속도와 회전을 그 격자점의 속도로 바꾸는 행렬' },
             { tex: 'K_i', code: 'fn held', means: '법선 쪽은 모두, 겉을 따라서는 12%만 막는다' },
@@ -446,11 +446,13 @@ export const squareSeaTech: TechPage = {
       ],
       code: [
         { source: WATER, fn: 'pushDuck', note: 'Compute Shader: 닿은 격자점의 몫을 더합니다. 대칭 행렬이라 위쪽 21개만 셉니다.' },
+        { source: WATER, fn: 'held', note: '격자점이 막는 몫입니다.' },
+        { source: WATER, fn: 'solveDuck', note: 'Compute Shader: 합을 모아 6×6 연립 방정식을 풉니다 (Gaussian Elimination).' },
         { source: WATER, fn: 'holdWater', note: 'Compute Shader: 물을 새 오리에 맞춥니다.' },
         { source: DUCK, fn: 'joined', note: '두 덩이를 매끈하게 잇는 식입니다 (Smooth Minimum).' },
         { source: SEA, fn: 'toDuck', note: 'Fragment Shader: 시선을 따라 오리를 찾습니다 (Sphere Tracing). 물에 꺾이고 되비친 시선도 같은 함수를 씁니다.' },
       ],
-      related: [MLS_MPM, SMOOTH_MIN],
+      related: [SMOOTH_MIN],
     },
     {
       id: 'sim-density',
