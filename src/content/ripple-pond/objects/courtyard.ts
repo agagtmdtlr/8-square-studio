@@ -3,7 +3,7 @@ import { BED, BEDS, CURB, LAMP, POOL, WALL } from './layout';
 import { gateEave } from './gateEave';
 import { KIND } from './kinds';
 import { Heap, lathe, noise } from './heap';
-import { block, course, wallFaces } from './masonry';
+import { block, course, courseBlocks, wallFaces, type CourseBlock } from './masonry';
 import { soilGeometry } from './soil';
 
 export { KIND };
@@ -12,7 +12,8 @@ export type CourtyardPart = 'wall' | 'stone' | 'soil' | 'wood' | 'cap';
 type Color = readonly [number, number, number];
 
 const STONE: Color = [0.34, 0.36, 0.33];
-const PALE: Color = [0.41, 0.42, 0.4];
+/** 못의 테두리와 화단의 돌 */
+export const PALE: Color = [0.41, 0.42, 0.4];
 const WOOD: Color = [0.2, 0.11, 0.06];
 
 /** 꼭짓점마다 색과 재질 칸을 적는다 */
@@ -24,6 +25,18 @@ function paint(geometry: Geometry, kind: number, color: Color): Geometry {
   geometry.clearGroups();
   return geometry.setAttribute('color', data, 4);
 }
+
+const POOL_RING = { minX: POOL.minX - 0.012, maxX: POOL.maxX + 0.012, minZ: POOL.minZ - 0.012, maxZ: POOL.maxZ + 0.012 };
+/** 네모 둘레에 폭 `w`로 두르는 돌 띠 네 개의 자리: 뒤, 앞, 왼쪽, 오른쪽 */
+const ringSpans = (r: typeof POOL_RING, w: number) =>
+  [
+    [[r.minX - w, r.maxX + w], [r.minZ - w, r.minZ]],
+    [[r.minX - w, r.maxX + w], [r.maxZ, r.maxZ + w]],
+    [[r.minX - w, r.minX], [r.minZ, r.maxZ]],
+    [[r.maxX, r.maxX + w], [r.minZ, r.maxZ]],
+  ] as const;
+/** 못을 두른 돌의 덩이들: 뒤, 앞, 왼쪽, 오른쪽 (물속 벽이 이어받는다) */
+export const poolBlocks = (): readonly (readonly CourseBlock[])[] => ringSpans(POOL_RING, CURB.width - 0.012).map(([x, z]) => courseBlocks(x, [0, CURB.height], z));
 
 /** 못 둘레의 붙박이를 재질별 지오메트리로: 담·갓돌, 돌 테두리, 화단, 나무 문, 석등, 긴 의자, 화분 */
 export function courtyardGeometry(): Record<CourtyardPart, Geometry> {
@@ -57,15 +70,12 @@ export function courtyardGeometry(): Record<CourtyardPart, Geometry> {
 
   /** 네모 둘레에 폭 `w`의 돌 띠를 두른다 (안쪽 네모가 주어진다) */
   const ring = (r: { minX: number; maxX: number; minZ: number; maxZ: number }, w: number, y0: number, y1: number, wear: typeof STONEWORK, color: Color) => {
-    course(stone, [r.minX - w, r.maxX + w], [y0, y1], [r.minZ - w, r.minZ], wear, rock(color));
-    course(stone, [r.minX - w, r.maxX + w], [y0, y1], [r.maxZ, r.maxZ + w], wear, rock(color));
-    course(stone, [r.minX - w, r.minX], [y0, y1], [r.minZ, r.maxZ], wear, rock(color));
-    course(stone, [r.maxX, r.maxX + w], [y0, y1], [r.minZ, r.maxZ], wear, rock(color));
+    for (const [x, z] of ringSpans(r, w)) course(stone, x, [y0, y1], z, wear, rock(color));
   };
   // 갓돌은 담보다 조금 나온다
   ring({ minX: W.minX + 0.08, maxX: W.maxX - 0.08, minZ: W.minZ + 0.08, maxZ: W.maxZ - 0.08 }, 0.46, W.height, W.height + 0.14, { ...STONEWORK, cell: 0.09, chip: 0.05 }, STONE);
   // 못의 테두리는 물 쪽으로 나오지 않게 조금 물려 놓는다
-  ring({ minX: POOL.minX - 0.012, maxX: POOL.maxX + 0.012, minZ: POOL.minZ - 0.012, maxZ: POOL.maxZ + 0.012 }, CURB.width - 0.012, 0, CURB.height, STONEWORK, PALE);
+  ring(POOL_RING, CURB.width - 0.012, 0, CURB.height, STONEWORK, PALE);
   for (const { minX: x0, maxX: x1, minZ: z0, maxZ: z1 } of BEDS) {
     const e = 0.15;
     for (const [a, b, c, d] of [[x0 - e, x1 + e, z0 - e, z0], [x0 - e, x1 + e, z1, z1 + e], [x0 - e, x0, z0, z1], [x1, x1 + e, z0, z1]]) {

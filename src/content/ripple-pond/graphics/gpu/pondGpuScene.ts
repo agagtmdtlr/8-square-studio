@@ -90,7 +90,9 @@ export class PondGpuScene {
     render.materials.register(POND_MATERIAL);
     render.materials.register(STREAK_MATERIAL);
     this.water = new Material(POND_MATERIAL.name, {}, 'pond water').setBuffer('splashes', null).setBuffer('leaves', null);
-    const plane = planeGeometry({ width: POOL.maxX - POOL.minX, height: POOL.maxZ - POOL.minZ }).rotateX(-Math.PI / 2);
+    // 물 판은 테두리 돌 밑으로 조금 들어가 틈이 벌어지지 않는다
+    const LAP = 0.03;
+    const plane = planeGeometry({ width: POOL.maxX - POOL.minX + LAP * 2, height: POOL.maxZ - POOL.minZ + LAP * 2 }).rotateX(-Math.PI / 2);
     plane.label = 'pond plane';
     const pond = new Mesh(plane, this.water, 'pond').setPosition((POOL.minX + POOL.maxX) / 2, 0, (POOL.minZ + POOL.maxZ) / 2);
     // 낙엽과 빗줄기(같은 반투명 통)보다 먼저 덮는다
@@ -105,7 +107,7 @@ export class PondGpuScene {
     render.materials.register(PUDDLE_MATERIAL);
     const { skins, leaves, drift, loaded } = loadSkins();
     // 잎 사진이 와야 그림자에 잎 모양 구멍이 난다
-    this.water.setTexture('map', skins.stone.color).setTexture('leaf', drift.color);
+    this.water.setTexture('map', skins.stone.color).setTexture('surface', skins.stone.surface).setTexture('leaf', drift.color);
     const wear = (material: Material, skin: SkinName) => material.setTexture('map', skins[skin].color).setTexture('surface', skins[skin].surface).set('scale', SKINS[skin].scale);
     const scans = loadPlants();
     const add = (name: string, geometry: Geometry, type: { name: string }, mirror: number, skin?: SkinName, outland = 0) => {
@@ -270,7 +272,12 @@ export class PondGpuScene {
       .set('tileSize', water.tileSize)
       .set('brightness', water.brightness)
       .set('reflection', water.reflection)
-      .set('moss', water.moss);
+      .set('moss', water.moss)
+      .set('stoneScale', SKINS.stone.scale)
+      .set('stoneBump', BUMP.stone * scenery.bump)
+      .set('stoneTint', TINT.stone)
+      .set('sky', scenery.sky)
+      .set('sun', scenery.sun);
     for (const material of this.courtyard) {
       material.set('clock', this.clock).set('sky', scenery.sky).set('wind', scenery.wind).set('sun', scenery.sun).set('lamp', scenery.lamp).set('wall', scenery.wall).set('leaf', scenery.leaf).set('wet', scenery.wet).set('haze', weather.haze);
     }

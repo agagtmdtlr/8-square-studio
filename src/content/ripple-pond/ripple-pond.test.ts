@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { POND_MATERIAL, RIPPLES } from './graphics/gpu/pondMaterial';
 import { createRainMood } from './graphics/gpu/rainMood';
 import { DRIPS_ALIVE, MAX_RAIN, NEARBY_COLUMNS, NEARBY_ROWS, NEARBY_STRIDE, RIPPLING, SPLASH_SECONDS, SPLASH_SLOTS, SPLASHES_EACH } from './graphics/gpu/rainSplashes';
-import { courtyardGeometry } from './objects/courtyard';
+import { courtyardGeometry, poolBlocks } from './objects/courtyard';
 import { BED, BEDS, CAMERA_BOX, CURB, insideCourtyard, POOL, TREES, WALL, YARD_SHARE } from './objects/layout';
 import { floorRise, groundGeometry, puddleGeometry } from './objects/pavement';
 import { DRIP_RATE, dripGeometry, landing, YARD_SPOUTS } from './objects/eaves';
@@ -321,5 +321,17 @@ describe('빗방울 못', () => {
       expect(s.at[1] - 4.9 * s.fall ** 2).toBeGreaterThan(-1e-6);
     }
     expect(rippling.length).toBeGreaterThan(0);
+  });
+
+  it('물속 벽의 덩이는 테두리 돌의 덩이이고, 못의 네 변을 빈틈없이 덮는다', () => {
+    const sides = poolBlocks();
+    expect(sides.length).toBe(4);
+    sides.forEach((blocks, side) => {
+      const [from, to] = side < 2 ? [POOL.minX, POOL.maxX] : [POOL.minZ, POOL.maxZ];
+      expect(blocks[0].from).toBeLessThanOrEqual(from);
+      expect(blocks[blocks.length - 1].to).toBeGreaterThanOrEqual(to);
+      for (let i = 1; i < blocks.length; i++) expect(blocks[i].from).toBe(blocks[i - 1].to);
+      for (const b of blocks) expect(b.to).toBeGreaterThan(b.from);
+    });
   });
 });

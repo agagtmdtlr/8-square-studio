@@ -82,17 +82,29 @@ export function block(heap: Heap, x: Span, y: Span, z: Span, wear: Wear, color: 
   heap.smooth(base, first);
 }
 
-/** 길쭉한 띠를 길이가 조금씩 다른 덩이로 나눠 놓는다. 틈 사이로는 안쪽에 묻힌 심이 보인다 */
-export function course(heap: Heap, x: Span, y: Span, z: Span, wear: Omit<Wear, 'seed' | 'tilt'>, color: readonly number[], length = 0.95): void {
-  const along = x[1] - x[0] > z[1] - z[0] ? 0 : 1;
-  const span = along === 0 ? x : z;
+/** 띠를 나눈 덩이 하나: 띠를 따라 시작과 끝, 밝기, 따뜻한 기운 */
+export interface CourseBlock {
+  readonly from: number;
+  readonly to: number;
+  readonly shade: number;
+  readonly warm: number;
+}
+
+/** 띠를 어디서 끊고 덩이마다 어떤 색조를 주는가. 못의 물속 벽(`pondMaterial.ts`)이 테두리 돌의 이음매를 이어받으려고 함께 읽는다 */
+export function courseBlocks(x: Span, y: Span, z: Span, length = 0.95): readonly CourseBlock[] {
+  const span = x[1] - x[0] > z[1] - z[0] ? x : z;
   const count = Math.max(1, Math.round((span[1] - span[0]) / length));
   const seed = x[0] * 3.7 + z[0] * 9.1 + y[0] * 5.3 + 40;
   const cut = (i: number) => (i === 0 || i === count ? span[0] + ((span[1] - span[0]) * i) / count : span[0] + ((span[1] - span[0]) * (i + (pick(i, seed, 1) - 0.5) * 0.4)) / count);
-  for (let i = 0; i < count; i++) {
-    const s: Span = [cut(i) + 0.005, cut(i + 1) - 0.005];
-    const shade = 0.78 + 0.44 * pick(i, seed, 2);
-    const warm = (pick(i, seed, 3) - 0.5) * 0.12;
+  return Array.from({ length: count }, (_, i) => ({ from: cut(i), to: cut(i + 1), shade: 0.78 + 0.44 * pick(i, seed, 2), warm: (pick(i, seed, 3) - 0.5) * 0.12 }));
+}
+
+/** 길쭉한 띠를 길이가 조금씩 다른 덩이로 나눠 놓는다. 틈 사이로는 안쪽에 묻힌 심이 보인다 */
+export function course(heap: Heap, x: Span, y: Span, z: Span, wear: Omit<Wear, 'seed' | 'tilt'>, color: readonly number[], length = 0.95): void {
+  const along = x[1] - x[0] > z[1] - z[0] ? 0 : 1;
+  const seed = x[0] * 3.7 + z[0] * 9.1 + y[0] * 5.3 + 40;
+  courseBlocks(x, y, z, length).forEach(({ from, to, shade, warm }, i) => {
+    const s: Span = [from + 0.005, to - 0.005];
     const lift = (pick(i, seed, 4) - 0.5) * 0.012;
     const shift = (pick(i, seed, 5) - 0.5) * 0.012;
     const slide = ([a, b]: Span): Span => [a + shift, b + shift];
@@ -102,7 +114,7 @@ export function course(heap: Heap, x: Span, y: Span, z: Span, wear: Omit<Wear, '
       color[2] * shade * (1 - warm),
       color[3],
     ]);
-  }
+  });
   // 덩이 사이의 어두운 심
   const inset = Math.min(0.06, (x[1] - x[0]) * 0.4, (z[1] - z[0]) * 0.4);
   const core = heap.count;

@@ -127,6 +127,11 @@
       "bytes": 1357958,
       "kind": "texture"
     },
+    "compare/ripple-pond-poolside": {
+      "file": "f001b9f44807bc38cdf7d076ed83498c6822ac926772b0c3f5126b461b1061cb.jpg",
+      "bytes": 830570,
+      "kind": "texture"
+    },
     "compare/ripple-pond-scan": {
       "file": "e8d95d159c27b10972b6d2db44dcbc7ef5cfa74669c9feda083d2696dc30703f.jpg",
       "bytes": 1005411,
@@ -453,8 +458,8 @@
       "kind": "texture"
     },
     "preview/ripple-pond": {
-      "file": "99528a5ec89e4fa0b6b39bbcfc98f4d5012c9e53ed1ae6d30c0d3facd0e343f7.jpg",
-      "bytes": 177275,
+      "file": "7b5a72638eb980fee9758e711882e38561cdd10dfdafccb304715c6afd77237f.jpg",
+      "bytes": 178847,
       "kind": "texture"
     },
     "preview/sausage": {
@@ -1163,13 +1168,13 @@
       "kind": "texture"
     },
     "tech/ripple-pond/below": {
-      "file": "7959ce607d873b7ed5b4e6ac98128a762150f4a6b3807835bbab601a02439b17.webp",
-      "bytes": 303908,
+      "file": "df5afb16176c643843ab0e98e96bce7e6183d26bc0c3cbc2bee4b64b58cf7e71.webp",
+      "bytes": 301246,
       "kind": "texture"
     },
     "tech/ripple-pond/final": {
-      "file": "9b841ed5651239fec5da9b2b9d053c062dbe6ca98ce3306d26d2ad2f3e92eb2f.webp",
-      "bytes": 392120,
+      "file": "688ca3fd2179e0c76ae83a9c32ac98471c24fe41dd7cc73a27ad23e1fc366d2d.webp",
+      "bytes": 389688,
       "kind": "texture"
     },
     "tech/ripple-pond/fresnel": {
@@ -1183,8 +1188,8 @@
       "kind": "texture"
     },
     "tech/ripple-pond/mixed": {
-      "file": "97b2125861fa0d983269cf50e50b39daa3382ee28ca14887ebfbf50c0d3e3e19.webp",
-      "bytes": 335872,
+      "file": "e717d4a1b1de1a271dfab0f0c0acae7be155b39beffaaf56c9403c85ee561138.webp",
+      "bytes": 336842,
       "kind": "texture"
     },
     "tech/ripple-pond/normal": {
@@ -1203,8 +1208,8 @@
       "kind": "texture"
     },
     "tech/ripple-pond/still": {
-      "file": "15cbe772ce71b00dc992d4d84025ba12bbedfd10127135c958126aebb0814955.webp",
-      "bytes": 230318,
+      "file": "b2bea11c27213608f0f8a338d05baed07969586fd0ee43b9537b2caa2e86eeee.webp",
+      "bytes": 230276,
       "kind": "texture"
     },
     "tech/sausage/bind": {

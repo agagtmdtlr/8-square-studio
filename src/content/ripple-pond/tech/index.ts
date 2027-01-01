@@ -305,8 +305,8 @@ export const ripplePondTech: TechPage = {
     },
     {
       id: 'below',
-      title: 'Refraction: 물 밑의 타일',
-      text: ['시선을 물에서 꺾어 35cm 아래 바닥에 닿는 자리를 구하고, 그 자리의 타일을 그립니다.', '물결이 있으면 꺾이는 방향이 픽셀마다 달라 곧은 줄눈이 구불구불해집니다. 바닥보다 못의 옆면에 먼저 닿는 시선은 옆면을 그립니다.'],
+      title: 'Refraction: 물 밑의 타일과 돌벽',
+      text: ['시선을 물에서 꺾어 35cm 아래 바닥에 닿는 자리를 구하고, 그 자리의 타일을 그립니다.', '물결이 있으면 꺾이는 방향이 픽셀마다 달라 곧은 줄눈이 구불구불해집니다. 바닥보다 못의 옆면에 먼저 닿는 시선은 테두리 돌이 물속으로 이어진 벽을 그립니다.'],
       before: still,
       after: below,
       why: [
@@ -324,12 +324,17 @@ export const ripplePondTech: TechPage = {
           title: '타일은 어떻게 나오나',
           text: ['바닥 좌표를 타일 크기로 나눠, 정수 부분은 타일의 번호로, 소수 부분은 타일 안의 자리로 씁니다. 번호를 Hash에 넣으면 타일마다 다른 색이 나오고, 가장자리에 가까우면 어두운 줄눈이 됩니다. 이끼의 얼룩은 크기가 다른 Noise를 겹친 fBm이고, 잔자갈의 결은 스캔한 돌의 밝기를 곱한 것입니다.'],
         },
+        {
+          title: '물속 벽은 어떻게 위의 돌과 이어지나',
+          text: ['테두리 돌과 같은 Texture를 같은 World 좌표로 읽으므로 물 높이에서 무늬가 끊기지 않습니다. 돌 사이의 이음매와 돌마다의 밝기도, 테두리를 쌓을 때 쓴 값을 Shader의 상수로 옮겨 그대로 씁니다. 물은 붉은 빛을 먼저 흡수하므로, 깊이에 지수로 줄어드는 세 색의 값을 곱합니다.'],
+        },
       ],
       resources: [MATERIAL, SPLASH_READ, { label: 'pond plane vertices', use: 'read', holds: '물 판의 네 꼭짓점' }, TARGET],
       code: [
-        { source: POND, from: 'let refr = refract(', to: 'below *= vec3f(', note: '시선을 물속으로 꺾습니다.' },
+        { source: POND, from: 'let refr = refract(', to: 'let below =', note: '시선을 물속으로 꺾습니다.' },
         { source: POND, fn: 'rwBelow', note: '꺾인 시선이 바닥이나 옆면에 닿는 자리를 구합니다.' },
         { source: POND, fn: 'rwFloor', note: '타일 바닥입니다.' },
+        { source: POND, fn: 'rwSide', note: '테두리 돌과 이어지는 물속 벽입니다.' },
         { source: POND, fn: 'rwHash', note: '타일 번호를 고르지 않은 수 세 개로 바꿉니다.' },
       ],
       related: [IQ_FBM, JARZYNSKI],
