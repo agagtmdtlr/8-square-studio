@@ -1,11 +1,11 @@
 import { planeGeometry, sphereGeometry, type Geometry } from '../../../../lib/geometry';
 import { FieldParticles, STREAK_MATERIAL, streakMesh } from '../../../../lib/particles';
-import type { RenderContext } from '../../../../lib/render';
-import { Material, Mesh, Scene } from '../../../../lib/scene';
+import { ShadowFeature, SkyOcclusionFeature, type RenderContext } from '../../../../lib/render';
+import { Material, Mesh, Scene, SceneLights } from '../../../../lib/scene';
 import { installShading } from '../../../../lib/shading/wgsl';
 import { VectorField } from '../../../../lib/vectorField';
 import { courtyardGeometry, groundGeometry } from '../../objects/courtyard';
-import { POOL, WALL, YARD_SHARE } from '../../objects/layout';
+import { KEY, POOL, WALL, YARD_SHARE } from '../../objects/layout';
 import { pondPlants } from '../../objects/plants';
 import { TUNED } from '../../tuning';
 import { COURTYARD_MATERIALS, LEAF_MATERIAL, SKY_MATERIAL, SOLID_MATERIAL } from './courtyardMaterial';
@@ -20,11 +20,20 @@ const rainCount = () => Math.min(Math.round(TUNED.rain.count * YARD_SHARE), MAX_
 /** 상자에 든 타원체보다 넓게 뿌려 못 모서리에도 떨어지게 한다 (상자 밖은 다시 난다) */
 const RAIN_SPREAD = 1.2;
 
+/** 그림자와 하늘 가림을 그리는 둘레 */
+const YARD = { center: [(WALL.minX + WALL.maxX) / 2, 1.5, (WALL.minZ + WALL.maxZ) / 2] as [number, number, number], radius: 13.5 };
+/** 하늘을 고르게 나눈 아홉 쪽 (위를 보는 면의 밝기에 맞춰 위쪽이 조금 더 촘촘하다) */
+const SKY_DIRECTIONS = Array.from({ length: 9 }, (_, i): [number, number, number] => {
+  const y = Math.sqrt((i + 0.5) / 9) * 0.88 + 0.1;
+  const r = Math.sqrt(1 - Math.min(1, y * y));
+  return [Math.cos(i * 2.39996) * r, y, Math.sin(i * 2.39996) * r];
+});
+
 /** 스캔 그림의 색조와 노멀의 세기 */
 const TINT: Readonly<Record<SkinName, readonly [number, number, number]>> = { wall: [1, 1, 1], paving: [1.25, 1.6, 2.2], stone: [0.75, 0.82, 0.85], soil: [1, 1, 1], wood: [1.9, 1.75, 1.6], bark: [1, 1, 1] };
 const BUMP: Readonly<Record<SkinName, number>> = { wall: 2.1, paving: 2.2, stone: 1.7, soil: 1.8, wood: 1.9, bark: 1.8 };
 /** 그림의 높이만큼 실제로 파이는 깊이 (m) */
-const RELIEF: Readonly<Record<SkinName, number>> = { wall: 0.035, paving: 0.05, stone: 0.02, soil: 0.05, wood: 0.02, bark: 0.04 };
+const RELIEF: Readonly<Record<SkinName, number>> = { wall: 0.035, paving: 0.05, stone: 0.02, soil: 0.03, wood: 0.02, bark: 0.04 };
 
 /**
  * 못의 장면: 물 판, 둘레의 안뜰(담·화단·나무·하늘), 빗줄기 파티클. 안뜰은 한 번 더 뒤집어 물 밑에 그리고 물 재질이 그 그림을 읽는다.
@@ -43,10 +52,16 @@ export class PondGpuScene {
   private readonly foliage: Material[] = [];
   private readonly worn: { material: Material; skin: SkinName }[] = [];
   private readonly streaks: Mesh;
+  /** 안뜰은 움직이지 않으니 그림자와 하늘 가림의 깊이 그림은 처음 한 번만 그린다 */
+  private readonly shadow = new ShadowFeature({ size: 2048, redraw: 'changed', cull: 'none' });
+  private readonly occlusion = new SkyOcclusionFeature({ size: 384, directions: SKY_DIRECTIONS });
   private clock = 0;
 
   constructor(render: RenderContext) {
     installShading(render);
+    render.lights = new SceneLights().setSun([...KEY], [1, 1, 1]).setShadow({ center: YARD.center, radius: YARD.radius, normalBias: 0.02, bias: 0.0008 });
+    render.enable(this.shadow);
+    render.enable(this.occlusion.setArea(YARD).setReading(0.05, 1));
     render.materials.register(POND_MATERIAL);
     render.materials.register(STREAK_MATERIAL);
     this.water = new Material(POND_MATERIAL.name, {}, 'pond water').setBuffer('splashes', null);
@@ -60,7 +75,11 @@ export class PondGpuScene {
     for (const type of COURTYARD_MATERIALS) render.materials.register(type);
     render.materials.register(GROUND_MATERIAL);
     const { skins, leaves, loaded } = loadSkins();
-    this.loaded = loaded;
+    // 잎 사진이 와야 그림자에 잎 모양 구멍이 난다
+    this.loaded = loaded.then(() => {
+      this.shadow.invalidate();
+      this.occlusion.invalidate();
+    });
     this.water.setTexture('map', skins.stone.color);
     const wear = (material: Material, skin: SkinName) => material.setTexture('map', skins[skin].color).setTexture('surface', skins[skin].surface).set('scale', SKINS[skin].scale);
     const add = (name: string, geometry: Geometry, type: { name: string }, mirror: number, skin?: SkinName) => {
@@ -72,6 +91,9 @@ export class PondGpuScene {
       if (type === LEAF_MATERIAL) this.foliage.push(material.setTexture('map', leaves.color).setTexture('surface', leaves.surface));
       const mesh = new Mesh(geometry, material, name);
       mesh.frustumCulled = false;
+      mesh.receiveShadow = true;
+      mesh.castShadow = mirror === 0 && type !== SKY_MATERIAL;
+      if (type === LEAF_MATERIAL) material.define('CUTOUT', true);
       this.courtyard.push(material);
       this.scene.add(mesh);
     };
@@ -89,6 +111,7 @@ export class PondGpuScene {
     this.ground = wear(new Material(GROUND_MATERIAL.name, {}, 'courtyard ground').setBuffer('splashes', null), 'paving');
     const ground = new Mesh(groundGeometry(), this.ground, 'courtyard ground');
     ground.renderOrder = -1;
+    ground.receiveShadow = true;
     this.courtyard.push(this.ground);
     this.scene.add(ground);
 
@@ -142,7 +165,7 @@ export class PondGpuScene {
       .set('reflection', water.reflection)
       .set('moss', water.moss);
     for (const material of this.courtyard) {
-      material.set('clock', this.clock).set('sky', scenery.sky).set('wind', scenery.wind).set('lamp', scenery.lamp).set('wall', scenery.wall).set('leaf', scenery.leaf).set('wet', scenery.wet);
+      material.set('clock', this.clock).set('sky', scenery.sky).set('wind', scenery.wind).set('sun', scenery.sun).set('lamp', scenery.lamp).set('wall', scenery.wall).set('leaf', scenery.leaf).set('wet', scenery.wet);
     }
     for (const { material, skin } of this.worn) material.set('tint', skin === 'wall' ? scenery.wall : TINT[skin]).set('bump', BUMP[skin] * scenery.bump).set('relief', RELIEF[skin] * scenery.bump);
     for (const material of this.foliage) material.set('leafBump', scenery.leafBump);

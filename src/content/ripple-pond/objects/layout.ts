@@ -10,6 +10,13 @@ export const WALL = { minX: -8, maxX: 8, minZ: -12, maxZ: 7, height: 3.6 } as co
 export const YARD_SHARE = ((WALL.maxX - WALL.minX) * (WALL.maxZ - WALL.minZ)) / ((POOL.maxX - POOL.minX) * (POOL.maxZ - POOL.minZ));
 /** 화단: 담에서 이만큼 나오고 흙이 이 높이까지 찬다 */
 export const BED = { depth: 1.65, soil: 0.3, rim: 0.37 } as const;
+/** 화단의 네모들 (흙이 차는 안쪽): 뒤와 양옆, 앞쪽은 오른쪽 구석만 */
+export const BEDS = [
+  { minX: WALL.minX, maxX: WALL.maxX, minZ: WALL.minZ, maxZ: WALL.minZ + BED.depth },
+  { minX: WALL.minX, maxX: WALL.minX + BED.depth, minZ: WALL.minZ + BED.depth + 0.4, maxZ: 3.9 },
+  { minX: WALL.maxX - BED.depth, maxX: WALL.maxX, minZ: WALL.minZ + BED.depth + 0.4, maxZ: 2.2 },
+  { minX: 5.4, maxX: WALL.maxX, minZ: 4.9, maxZ: WALL.maxZ },
+] as const;
 /** 석등의 불이 있는 자리 */
 export const LAMP = [-5.95, 0.98, 4.9] as const;
 

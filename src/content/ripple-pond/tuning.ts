@@ -41,6 +41,7 @@ export const POND_TUNING = defineTuning(
       files: ['./graphics/gpu/courtyardMaterial.ts', './graphics/gpu/groundMaterial.ts', './objects/layout.ts'],
       params: {
         sky: { type: 'number', default: 1, min: 0.2, max: 2, step: 0.01, label: '하늘 밝기', help: '흐린 하늘과 그 빛을 받는 담·잎의 밝기' },
+        sun: { type: 'number', default: 1, min: 0, max: 3, step: 0.01, label: '구름 사이 햇빛', help: '나무와 담이 그림자를 드리우는 빛. 0이면 고르게 흐린 날' },
         wall: { type: 'color', default: [1.12, 1.12, 1.1], space: 'linear', label: '담의 색조', help: '스캔한 회벽 그림에 곱한다' },
         wet: { type: 'number', default: 1, min: 0, max: 1, step: 0.01, label: '젖은 정도', help: '0이면 마른 안뜰, 1이면 비를 흠뻑 맞은 안뜰' },
         puddles: { type: 'number', default: 0.5, min: 0, max: 1, step: 0.01, label: '바닥에 고인 물', help: '클수록 웅덩이가 넓고 깊다' },

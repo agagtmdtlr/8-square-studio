@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { POND_MATERIAL } from './graphics/gpu/pondMaterial';
 import { MAX_RAIN, NEARBY_COLUMNS, NEARBY_ROWS } from './graphics/gpu/rainSplashes';
 import { courtyardGeometry, groundGeometry } from './objects/courtyard';
-import { CAMERA_BOX, CURB, insideCourtyard, POOL, TREES, WALL, YARD_SHARE } from './objects/layout';
+import { BED, BEDS, CAMERA_BOX, CURB, insideCourtyard, POOL, TREES, WALL, YARD_SHARE } from './objects/layout';
 import { pondPlants } from './objects/plants';
+import { soilGeometry, soilHeight } from './objects/soil';
 import { pondMix, rainLoop } from './sound/pondSound';
 import { POND_TUNING, TUNED } from './tuning';
 import { startCamera } from './index';
@@ -79,6 +80,21 @@ describe('빗방울 못', () => {
     expect(farthest).toBeLessThanOrEqual(1);
     expect(Math.max(...steps)).toBeLessThanOrEqual(31);
     expect(steps.size).toBeGreaterThan(16);
+  });
+
+  it('화단의 흙은 돌 테두리를 넘지 않으면서 울퉁불퉁하고, 식물은 그 위에 선다', () => {
+    const heights: number[] = [];
+    for (const b of BEDS) {
+      for (let x = b.minX; x <= b.maxX; x += 0.05) {
+        heights.push(soilHeight(x, b.minZ), soilHeight(x, b.maxZ));
+        for (let z = b.minZ + 0.3; z <= b.maxZ - 0.3; z += 0.05) heights.push(soilHeight(x, z));
+      }
+      // 돌 테두리 곁에서는 테두리보다 낮아 흙이 넘치지 않는다
+      for (let z = b.minZ; z <= b.maxZ; z += 0.05) expect(Math.max(soilHeight(b.minX, z), soilHeight(b.maxX, z))).toBeLessThan(BED.rim);
+    }
+    expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(0.15);
+    const { soil, pebbles } = soilGeometry({ soil: 1, pebble: 2 });
+    for (const g of [soil, pebbles]) expect(Array.from(g.attribute('position').array).every(Number.isFinite)).toBe(true);
   });
 
   it('물결을 추리는 1m 칸이 안뜰을 모두 덮는다', () => {

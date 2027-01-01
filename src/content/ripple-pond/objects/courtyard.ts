@@ -1,8 +1,9 @@
 import { boxGeometry, cylinderGeometry, mergeGeometries, planeGeometry, roundedBoxGeometry, sphereGeometry, type Geometry } from '../../../lib/geometry';
-import { BED, CURB, LAMP, POOL, WALL } from './layout';
+import { BED, BEDS, CURB, LAMP, POOL, WALL } from './layout';
+import { soilGeometry } from './soil';
 
 /** 재질 칸: 꼭짓점 색의 w로 넘어가 `pond.solid`가 무늬를 고른다 */
-export const KIND = { wall: 0, stone: 2, soil: 3, wood: 4, bark: 5, lamp: 6 } as const;
+export const KIND = { wall: 0, stone: 2, soil: 3, wood: 4, bark: 5, lamp: 6, pebble: 7 } as const;
 /** 붙박이를 나누는 재질 (그림 한 벌에 메시 하나). 석등의 불은 돌과 함께 그린다 */
 export type CourtyardPart = 'wall' | 'stone' | 'soil' | 'wood';
 type Color = readonly [number, number, number];
@@ -66,16 +67,13 @@ export function courtyardGeometry(): Record<CourtyardPart, Geometry> {
   ring({ minX: W.minX + 0.08, maxX: W.maxX - 0.08, minZ: W.minZ + 0.08, maxZ: W.maxZ - 0.08 }, 0.46, W.height, W.height + 0.14, KIND.stone, STONE);
   ring(POOL, CURB.width, 0, CURB.height, KIND.stone, PALE);
   // 화단: 뒤와 양옆, 앞쪽은 오른쪽 구석만
-  const bed = (x0: number, x1: number, z0: number, z1: number) => {
-    box(x0, x1, 0, BED.soil, z0, z1, KIND.soil, [0.07, 0.06, 0.035]);
+  for (const { minX: x0, maxX: x1, minZ: z0, maxZ: z1 } of BEDS) {
     const t = 0.13;
     for (const [a, b, c, d] of [[x0 - t, x1 + t, z0 - t, z0], [x0 - t, x1 + t, z1, z1 + t], [x0 - t, x0, z0, z1], [x1, x1 + t, z0, z1]]) box(a, b, 0, BED.rim, c, d, KIND.stone, PALE);
-  };
-  const d = BED.depth;
-  bed(W.minX, W.maxX, W.minZ, W.minZ + d);
-  bed(W.minX, W.minX + d, W.minZ + d + 0.4, 3.9);
-  bed(W.maxX - d, W.maxX, W.minZ + d + 0.4, 2.2);
-  bed(5.4, W.maxX, 4.9, W.maxZ);
+  }
+  const earth = soilGeometry({ soil: KIND.soil, pebble: KIND.pebble });
+  parts.soil.push(earth.soil);
+  parts.stone.push(earth.pebbles);
 
   // 나무 문: 앞쪽 담 가운데. 문틀, 널빤지 두 짝, 처마, 디딤돌
   const z = W.maxZ;

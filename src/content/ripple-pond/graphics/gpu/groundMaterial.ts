@@ -43,7 +43,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   let up = vec3f(0.0, 1.0, 0.0);
   let scan = scanAt(p, up, dx, dy);
   let blotch = fbm3(p * 1.3);
-  let open = openness(p) * (0.5 + 0.6 * scan.height);
+  let open = openness(p, up) * (0.5 + 0.6 * scan.height);
   let wet = clamp(material.wet * (1.0 - 0.75 * sheltered(p)), 0.0, 1.0);
 
   // 물 높이: 넓은 기복의 낮은 곳일수록 높고, 그림의 높이만큼 돌이 솟는다 (양수면 잠겼다)
@@ -75,7 +75,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   // 잔 요철마다 하늘을 조금씩 되비추는 젖은 돌의 윤기
   let sheen = vec3f(0.6, 0.68, 0.68) * material.sky * smoothstep(0.35, 0.95, r.y) * (1.0 - water) * 0.5;
   let reflected = mirrorAt(p, r, rough) * 1.15 + sheen;
-  return vec4f(outputFromLinear(wetLight(p, base, n, bumpy, keyFor(up), mix(scan.lit, 1.0, water * 0.5), wet, max(film, water), open, reflected)), 1.0);
+  return vec4f(outputFromLinear(wetLight(p, base, n, bumpy, keyFor(up), mix(scan.lit, 1.0, water * 0.5) * sunAt(p, up, 8, 4.5), wet, max(film, water), open, reflected)), 1.0);
 }
 `;
 

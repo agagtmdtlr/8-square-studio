@@ -298,7 +298,7 @@ export const ripplePondTech: TechPage = {
           ],
           text: [
             'Parallax Occlusion Mapping입니다. 시선을 면 안으로 조금씩 밀어 넣다가 처음으로 스캔한 높이 밑에 드는 자리의 색을 읽습니다. 솟은 돌이 뒤의 틈을 가려, 움직이면 깊이가 보입니다. 거기서 다시 빛 쪽으로 여섯 걸음 나가며 솟은 데에 걸리면 어둡게 합니다.',
-            '흐린 하늘은 어느 쪽이나 밝아서 요철에 그늘이 지지 않습니다. 그래서 구름 뒤의 해 쪽을 조금 더 밝게 두었습니다. 실루엣은 여전히 곧은 것이 이 방법의 한계라, 돌과 나무의 모서리는 실제로 둥글게 깎은 모형입니다.',
+            '흐린 하늘은 어느 쪽이나 밝아서 요철에 그늘이 지지 않습니다. 그래서 구름 사이로 드는 빛을 하나 두었습니다. 나무와 담쟁이가 그 빛을 가린 그림자는 Shadow Map으로, 구석과 덤불 밑의 그늘은 아홉 방향에서 내려다본 깊이로 구합니다. 안뜰은 움직이지 않으니 둘 다 처음 한 번만 그립니다. 실루엣은 여전히 곧은 것이 이 방법의 한계라, 돌과 나무의 모서리는 실제로 둥글게 깎은 모형입니다.',
           ],
         },
         {
@@ -389,7 +389,7 @@ export const ripplePondTech: TechPage = {
     { title: 'Worn Mossy Plasterwall', url: 'https://polyhaven.com/a/worn_mossy_plasterwall', author: 'Amal Kumar', license: CC0 },
     { title: 'Precast Stone Paving', url: 'https://polyhaven.com/a/precast_stone_paving', author: 'Dimitrios Savva', license: CC0 },
     { title: 'Gravel Embedded Concrete', url: 'https://polyhaven.com/a/gravel_embedded_concrete', author: 'Charlotte Baglioni', license: CC0 },
-    { title: 'Brown Mud Leaves 01', url: 'https://polyhaven.com/a/brown_mud_leaves_01', author: 'Rob Tuytel', license: CC0 },
+    { title: 'Brown Mud 02', url: 'https://polyhaven.com/a/brown_mud_02', author: 'Rob Tuytel', license: CC0 },
     { title: 'Weathered Planks', url: 'https://polyhaven.com/a/weathered_planks', author: 'Dimitrios Savva, Dario Barresi', license: CC0 },
     { title: 'Bark Willow 02', url: 'https://polyhaven.com/a/bark_willow_02', author: 'Charlotte Baglioni', license: CC0 },
     { title: 'Leaf Set 024', url: 'https://ambientcg.com/a/LeafSet024', author: 'ambientCG', license: CC0 },

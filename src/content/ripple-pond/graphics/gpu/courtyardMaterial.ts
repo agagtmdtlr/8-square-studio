@@ -33,6 +33,24 @@ fn keyFor(geo: vec3f) -> vec3f {
   return normalize(KEY - 2.0 * min(dot(KEY, flat), 0.0) * flat);
 }
 
+/// 구름 사이로 드는 빛이 나무·담·잎에 가려지지 않은 몫. 해가 구름에 번져 있어 그림자의 가장자리가 무르다.
+/// 해를 등진 면은 마주 본 담이 되비춘 빛을 조금 받는다 (keyFor)
+fn sunAt(p: vec3f, geo: vec3f, most: i32, wide: f32) -> f32 {
+  let params = passData.shadowParams;
+  // 물에 비친 것은 물결에 흔들려 번지므로 세 점이면 된다
+  let taps = select(most, 3, material.mirror > 0.5);
+  if (params.x < 0.5) { return 1.0; }
+  let clip = passData.shadowMatrix * vec4f(p + geo * params.z, 1.0);
+  let uv = clip.xy * vec2f(0.5, -0.5) + 0.5;
+  var lit = 0.0;
+  for (var i = 0; i < taps; i++) {
+    let a = f32(i) * 2.39996323;
+    let r = sqrt((f32(i) + 0.5) / f32(taps)) * wide * params.w;
+    lit += textureSampleCompareLevel(shadowMap, shadowSampler, uv + vec2f(cos(a), sin(a)) * r, clip.z - params.y);
+  }
+  return mix(0.32, lit / f32(taps), smoothstep(-0.05, 0.12, dot(KEY, geo)));
+}
+
 /// 석등의 따뜻한 빛
 fn lantern(p: vec3f, n: vec3f) -> vec3f {
   let to = vec3f(${LAMP.map(f).join(', ')}) - p;
@@ -115,20 +133,9 @@ fn scanAt(p: vec3f, n: vec3f, dx: vec3f, dy: vec3f) -> Scan {
   return out;
 }
 
-/// 나무 아래가 그늘진 몫 (1 = 트인 곳)
-fn treeShade(p: vec3f) -> f32 {
-  var open = 1.0;
-  for (var i = 0; i < ${TREES.length}; i++) {
-    let d = length(p.xz - CROWNS[i].xz) / CROWNS[i].w;
-    open *= 1.0 - 0.5 * (1.0 - smoothstep(0.2, 1.3, d));
-  }
-  return mix(open, 1.0, smoothstep(2.6, 4.2, p.y));
-}
-
-/// 하늘이 보이는 몫: 담에 가까운 구석일수록, 나무 아래일수록 적다
-fn openness(p: vec3f) -> f32 {
-  let gap = min(min(p.x - ${f(WALL.minX)}, ${f(WALL.maxX)} - p.x), min(p.z - ${f(WALL.minZ)}, ${f(WALL.maxZ)} - p.z));
-  return mix(0.62, 1.0, smoothstep(0.0, 2.2, gap + p.y * 0.55)) * treeShade(p);
+/// 하늘이 보이는 몫: 담·나무·덤불·처마에 실제로 가려진 만큼 (하늘 아홉 쪽의 깊이 그림, SkyOcclusionFeature)
+fn openness(p: vec3f, geo: vec3f) -> f32 {
+  return mix(0.22, 1.0, skyVisibility(p, geo));
 }
 
 /// 문의 처마 밑은 덜 젖는다
@@ -174,8 +181,10 @@ fn drizzle(p: vec2f, size: f32) -> vec2f {
 /// rough는 물막 아래 바탕의 요철 법선, lit은 요철에 가려지지 않은 몫
 fn wetLight(p: vec3f, base: vec3f, n: vec3f, rough: vec3f, key: vec3f, lit: f32, wet: f32, film: f32, open: f32, reflected: vec3f) -> vec3f {
   let dark = mix(base, base * (0.26 + 0.6 * base), wet);
-  let sun = vec3f(1.0, 0.98, 0.92) * material.sky * max(dot(rough, key), 0.0) * lit * smoothstep(0.1, 0.9, open) * 1.5;
-  let body = dark * (overcast(rough) * open * 0.85 + sun + lantern(p, rough));
+  let sun = vec3f(1.0, 0.93, 0.78) * material.sky * material.sun * max(dot(rough, key), 0.0) * lit * 2.5;
+  // 잎과 흙에 튕겨 그늘로 드는 푸르스름한 빛
+  let bounce = vec3f(0.2, 0.235, 0.145) * material.sky * (0.75 - 0.25 * rough.y);
+  let body = dark * (overcast(rough) * open * 0.95 + bounce + sun + lantern(p, rough));
   let v = normalize(p - eyeAt());
   let gloss = mix(0.45, 1.0, film) * wet;
   let fresnel = 0.04 + 0.94 * pow(1.0 - clamp(dot(n, -v), 0.0, 1.0), mix(3.0, 2.1, film));
@@ -223,7 +232,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   var base = scan.color * material.tint * mix(vec3f(1.0), input.color.rgb * 3.0, material.vary);
   var n = scan.normal;
   let blotch = fbm3(p * 1.3);
-  var open = openness(p);
+  var open = openness(p, geo);
   let up = smoothstep(0.35, 0.85, geo.y);
 
   // 비를 바로 맞는 윗면은 흠뻑, 옆면은 흘러내린 자국만큼 젖는다
@@ -235,14 +244,22 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   wet = clamp(wet * material.wet, 0.0, 1.0);
   // 물막: 윗면은 낮은 곳부터 고이고, 옆면은 젖은 자국을 따라 얇게 흐른다
   let trickle = smoothstep(0.45, 0.7, valueNoise3(vec3f(side.x * 24.0, side.y * 2.2 + material.clock * 1.1, geo.x * 5.0)));
-  let film = wet * mix(run * (0.25 + 0.5 * trickle), smoothstep(0.8, 0.45, 0.45 * scan.height + 1.6 * (blotch - 0.5) + 0.3), up);
+  var film = wet * mix(run * (0.25 + 0.5 * trickle), smoothstep(0.8, 0.45, 0.45 * scan.height + 1.6 * (blotch - 0.5) + 0.3), up);
 
-  if (kind == ${KIND.wall}) {
+  if (kind == ${KIND.soil}) {
+    // 흙은 물을 머금어 검고, 골에만 물이 고여 반짝인다. 둔덕은 부슬부슬해 물막이 없다
+    let hollow = smoothstep(0.36, 0.27, p.y + 0.05 * (scan.height - 0.5));
+    film = wet * 0.75 * hollow * smoothstep(0.62, 0.35, scan.height);
+    wet *= mix(0.55, 1.0, hollow);
+    base = mix(base * vec3f(1.3, 1.22, 1.12), base * vec3f(0.8, 0.72, 0.66), hollow);
+    base = mix(base, vec3f(0.07, 0.115, 0.025) * (0.4 + scan.height), smoothstep(0.54, 0.7, fbm3(p * 2.1 + 7.0) + 0.12 * (scan.height - 0.5)) * 0.65);
+  } else if (kind == ${KIND.pebble}) {
+    film *= 0.7;
+  } else if (kind == ${KIND.wall}) {
     // 갓돌에서 흘러내린 물때와 밑에서 올라온 이끼
     base = mix(base, base * vec3f(0.5, 0.56, 0.47), run * smoothstep(0.4, 3.6, p.y) * 0.5);
     let green = smoothstep(0.45, 0.95, blotch + 0.7 - p.y * 0.5 + 0.3 * (0.5 - scan.height));
     base = mix(base, vec3f(0.1, 0.16, 0.045) * (0.45 + scan.height), green * 0.75);
-    open *= 1.0 - 0.45 * smoothstep(3.1, 3.6, p.y);
   } else if (kind == ${KIND.stone}) {
     let moss = smoothstep(0.5, 0.72, blotch * 0.75 + fbm3(p * 7.0) * 0.3 + 0.12 * (1.0 - up));
     base = mix(base, vec3f(0.08, 0.13, 0.035) * (0.4 + scan.height), moss * 0.75);
@@ -264,7 +281,6 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
     }
   } else if (kind == ${KIND.bark}) {
     base = mix(base, vec3f(0.08, 0.14, 0.035) * (0.4 + scan.height), smoothstep(0.4, 0.7, blotch + 0.25 - p.y * 0.1) * 0.6);
-    open = mix(open, 0.45, smoothstep(2.4, 3.4, p.y));
   }
 
   let bumpy = n;
@@ -276,7 +292,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   let v = normalize(p - eyeAt());
   let rough = mix(0.5, 0.06, film);
   let reflected = surroundings(p, reflect(v, n), rough) * mix(0.7, 1.0, open);
-  return vec4f(outputFromLinear(wetLight(p, base, n, bumpy, keyFor(geo), scan.lit, wet, film, open * (0.5 + 0.6 * scan.height), reflected)), 1.0);
+  return vec4f(outputFromLinear(wetLight(p, base, n, bumpy, keyFor(geo), scan.lit * sunAt(p, geo, 8, 4.5), wet, film, open * (0.5 + 0.6 * scan.height), reflected)), 1.0);
 }
 `;
 
@@ -331,7 +347,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
     let t = q.y * 0.95 + 0.05;
     let wide = sqrt(t) * (1.0 - t) * 2.4;
     inside = wide - abs(q.x) * 1.3;
-    detail = vec3f(0.75 + 0.35 * smoothstep(0.0, 0.25, abs(q.x))) * (0.9 + 0.2 * step(0.5, fract(q.x * 5.0)));
+    detail = vec3f(0.75 + 0.35 * smoothstep(0.0, 0.25, abs(q.x))) * (0.94 + 0.1 * sin(q.x * 31.0)) * (0.72 + 0.4 * q.y);
   }
   if (inside <= 0.0) { discard; }
   // 카드의 두 축을 화면 미분에서 구해, 잎 하나하나의 기울기와 접힌 골·잎맥을 얹는다
@@ -357,16 +373,34 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   base = mix(base * vec3f(0.6, 0.72, 0.8), base * vec3f(1.6, 1.35, 1.1), smoothstep(0.35, 1.0, open));
   base *= mix(1.0, 0.8, material.wet);
   // 밝은 쪽 빛: 겉에 받은 것과, 등지면 얇은 잎을 지나온 노란 초록
-  let sun = vec3f(1.0, 0.98, 0.9) * material.sky * input.key * relief.z;
+  let sun = vec3f(1.0, 0.93, 0.78) * material.sky * material.sun * sunAt(input.world, n, 5, 3.0) * mix(0.4, 1.0, input.key) * relief.z;
   let front = max(dot(n, KEY), 0.0);
-  let through = max(dot(-n, KEY), 0.0) * 0.55 + 0.16;
-  var color = base * (overcast(n) * open * (0.25 + 0.75 * open) * 1.35 + sun * front * 1.9 + lantern(input.world, n)) + base * vec3f(1.5, 1.25, 0.5) * sun * through;
+  let through = max(dot(-n, KEY), 0.0) * 0.85 + 0.08;
+  // 땅에 떨어져 마른 잎은 빛을 비치지 않는다
+  let dry = step(input.color.g, input.color.r);
+  var color = base * (overcast(n) * open * (0.15 + 0.85 * open) * 1.15 + sun * front * 2.3 + lantern(input.world, n)) + base * vec3f(1.5, 1.25, 0.5) * sun * through * (1.0 - 0.85 * dry);
   // 젖은 잎은 하늘을 번들거리며 비춘다
   let r = reflect(v, n);
   let shine = (0.05 + 0.55 * pow(1.0 - abs(dot(n, v)), 4.0)) * mix(0.3, 1.0, material.wet);
   color += vec3f(0.7, 0.78, 0.76) * material.sky * smoothstep(-0.1, 0.7, r.y) * open * open * shine;
-  color += sun * pow(max(dot(r, KEY), 0.0), 18.0) * 0.3 * material.wet;
+  color += sun * pow(max(dot(r, KEY), 0.0), 26.0) * 0.55 * material.wet;
   return vec4f(outputFromLinear(color), 1.0);
+}
+`;
+
+/** 그림자 지도에서 잎 모양대로 구멍을 낸다 */
+const LEAF_DEPTH = /* wgsl */ `
+@fragment
+fn fsDepth(input: VertexOut) {
+  let shape = floor(input.uv.x / 4.0);
+  let q = vec2f(input.uv.x - shape * 4.0 - 1.0, input.uv.y);
+  let pick = floor(fract(input.pick * 91.7) * 3.0);
+  let cell = select(vec2f(pick - 2.0 * floor(pick * 0.5), select(1.0, 0.0, pick > 1.5)), vec2f(1.0, 0.0), shape > 1.5);
+  let at = clamp(vec2f(q.x * 0.5 + 0.5, q.y), vec2f(0.006), vec2f(0.994));
+  var inside = textureSample(mapTexture, mapSampler, (at + cell) * 0.5).a - 0.35;
+  let t = q.y * 0.95 + 0.05;
+  if (shape > 0.5 && shape < 1.5) { inside = sqrt(t) * (1.0 - t) * 2.4 - abs(q.x) * 1.3; }
+  if (inside <= 0.0) { discard; }
 }
 `;
 
@@ -414,6 +448,8 @@ export const PARAMS: MaterialType['params'] = [
   { name: 'mirror', type: 'f32', default: 0 },
   { name: 'clock', type: 'f32', default: 0 },
   { name: 'sky', type: 'f32', default: 1 },
+  /** 구름 사이로 드는 빛의 세기 */
+  { name: 'sun', type: 'f32', default: 1 },
   { name: 'wind', type: 'f32', default: 1 },
   { name: 'lamp', type: 'f32', default: 1 },
   { name: 'wall', type: 'vec3f', default: [1, 1, 1] },
@@ -434,6 +470,6 @@ export const SKIN_PARAMS: MaterialType['params'] = [
 export const SKIN_TEXTURES: MaterialType['textures'] = ['map', 'surface'].map((name) => ({ name, sampler: SMOOTH }));
 
 export const SOLID_MATERIAL: MaterialType = { name: 'pond.solid', params: [...PARAMS, ...SKIN_PARAMS], textures: SKIN_TEXTURES, vertex: ['position', 'normal', 'color'], shader: SOLID, state: { cull: 'none' } };
-export const LEAF_MATERIAL: MaterialType = { name: 'pond.leaf', params: [...PARAMS, { name: 'leafBump', type: 'f32', default: 1 }], textures: LEAF_TEXTURES, vertex: ['position', 'normal', 'uv', 'color'], shader: LEAF, state: { bucket: 'cutout', cull: 'none' } };
+export const LEAF_MATERIAL: MaterialType = { name: 'pond.leaf', params: [...PARAMS, { name: 'leafBump', type: 'f32', default: 1 }], textures: LEAF_TEXTURES, vertex: ['position', 'normal', 'uv', 'color'], shader: LEAF + LEAF_DEPTH, defines: ['CUTOUT'], depthFragment: { entry: 'fsDepth', when: 'CUTOUT' }, state: { bucket: 'cutout', cull: 'none' } };
 export const SKY_MATERIAL: MaterialType = { name: 'pond.sky', params: PARAMS, vertex: ['position'], shader: SKY, state: { cull: 'none', castShadow: false } };
 export const COURTYARD_MATERIALS: readonly MaterialType[] = [SOLID_MATERIAL, LEAF_MATERIAL, SKY_MATERIAL];

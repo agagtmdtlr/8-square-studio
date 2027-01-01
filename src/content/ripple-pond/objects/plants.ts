@@ -1,7 +1,8 @@
 import { Geometry } from '../../../lib/geometry';
 import { createRandom } from '../../../lib/math/random';
 import { KIND } from './courtyard';
-import { BED, KEY, LAMP, TREES, WALL } from './layout';
+import { BEDS, KEY, LAMP, TREES, WALL } from './layout';
+import { soilHeight } from './soil';
 
 type V3 = [number, number, number];
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
@@ -200,7 +201,7 @@ export function pondPlants(seed = 7): Plants {
 
   const hues: V3[] = [[1, 1, 1], [1.5, 1.15, 0.8], [0.8, 0.95, 1.1], [1.25, 1.2, 0.7]];
   TREES.forEach((tree, n) => {
-    const foot: V3 = [tree.x, BED.soil - 0.05, tree.z];
+    const foot: V3 = [tree.x, soilHeight(tree.x, tree.z) - 0.06, tree.z];
     const fork: V3 = [tree.x + spread(0.25), tree.crown - tree.tall * 0.75, tree.z + spread(0.2)];
     const top: V3 = [tree.x + spread(0.3), tree.crown + tree.tall * 0.45, tree.z + spread(0.2)];
     const girth = 0.075 * tree.radius;
@@ -235,6 +236,16 @@ export function pondPlants(seed = 7): Plants {
     }
   });
 
+  /** 땅에 누운 마른 잎 하나: 담쟁이 잎 사진을 갈색으로 물들여 눕힌다 */
+  const fallen = (x: number, z: number, heightAt: (x: number, z: number) => number) => {
+    const a = random() * Math.PI * 2;
+    const dry = random();
+    const fade = 0.55 + random() * 0.7;
+    const size = 0.06 + random() * 0.07;
+    const tint: V3 = [(1.5 + 1.1 * dry) * fade, (0.62 - 0.2 * dry) * fade, 0.5 * fade];
+    card([x, heightAt(x, z) + 0.008, z], unit([Math.cos(a), 0.05 + random() * 0.2, Math.sin(a)]), unit([spread(0.25), 1, spread(0.25)]), size, size, LEAF_SHAPE.ivy, 0.85, tint);
+  };
+
   /** 화단의 관목과 풀 한 무더기 */
   const clump = (x: number, z: number, r: number, floor: number) => {
     const hue = hues[Math.floor(random() * hues.length)];
@@ -250,16 +261,31 @@ export function pondPlants(seed = 7): Plants {
       card([x + Math.cos(a) * 0.08, floor - 0.02, z + Math.sin(a) * 0.08], along, unit([along[0], 1, along[2]]), r * (0.9 + random() * 0.7), 0.1, LEAF_SHAPE.blade, 0.75, [hue[0] * fresh * 1.2, hue[1] * fresh, hue[2] * fresh]);
     }
   };
-  const row = (x0: number, x1: number, z0: number, z1: number) => {
-    const count = Math.round((x1 - x0) * (z1 - z0) * 2.6);
-    for (let i = 0; i < count; i++) clump(x0 + 0.2 + random() * (x1 - x0 - 0.4), z0 + 0.2 + random() * (z1 - z0 - 0.4), 0.26 + random() * 0.3, BED.soil);
-  };
-  const W = WALL;
-  const d = BED.depth;
-  row(W.minX, W.maxX, W.minZ, W.minZ + d);
-  row(W.minX, W.minX + d, W.minZ + d + 0.4, 3.9);
-  row(W.maxX - d, W.maxX, W.minZ + d + 0.4, 2.2);
-  row(5.4, W.maxX, 4.9, W.maxZ);
+  for (const { minX, maxX, minZ, maxZ } of BEDS) {
+    const area = (maxX - minX) * (maxZ - minZ);
+    const spot = (edge: number): [number, number] => [minX + edge + random() * (maxX - minX - edge * 2), minZ + edge + random() * (maxZ - minZ - edge * 2)];
+    for (let i = 0; i < Math.round(area * 2.3); i++) {
+      const [x, z] = spot(0.2);
+      clump(x, z, 0.26 + random() * 0.3, soilHeight(x, z));
+    }
+    // 흙을 덮는 것: 떨어져 누운 마른 잎과 짧은 풀
+    for (let i = 0; i < area * 13; i++) fallen(...spot(0.04), soilHeight);
+    for (let i = 0; i < area * 5; i++) {
+      const [x, z] = spot(0.06);
+      const hue = hues[Math.floor(random() * hues.length)];
+      for (let j = 0; j < 7; j++) {
+        const a = random() * Math.PI * 2;
+        const lean = 0.3 + random() * 0.9;
+        const along = unit([Math.cos(a) * lean, 1, Math.sin(a) * lean]);
+        const fresh = 0.7 + random() * 0.5;
+        const at: V3 = [x + spread(0.05), 0, z + spread(0.05)];
+        at[1] = soilHeight(at[0], at[2]) - 0.01;
+        card(at, along, unit([along[0], 1, along[2]]), 0.07 + random() * 0.1, 0.025, LEAF_SHAPE.blade, 0.7, [hue[0] * fresh, hue[1] * fresh, hue[2] * fresh]);
+      }
+    }
+  }
+  // 바닥돌에도 몇 잎 떨어져 젖어 붙어 있다
+  for (let i = 0; i < 46; i++) fallen(random() < 0.5 ? -5.9 + spread(0.35) : spread(5), i % 3 ? 4.6 + random() * 2.2 : 4.6 + random(), () => 0.004);
   for (const s of [-1, 1]) puff([s * 1.75, 0.82, 6.45], 0.42, 130, 0.24, hues[2], undefined, 0.5);
   puff([LAMP[0] - 0.75, 0.3, LAMP[2] + 0.5], 0.36, 70, 0.24, hues[1], undefined, 0.08);
 
@@ -272,18 +298,18 @@ export function pondPlants(seed = 7): Plants {
       for (let y = 0; y < drop; y += 0.075) {
         s += spread(0.05) / length;
         const p = add(at(s), inward, 0.03 + random() * 0.09);
-        p[1] = W.height + 0.12 - y;
+        p[1] = WALL.height + 0.12 - y;
         const fresh = 0.75 + random() * 0.5;
         const size = 0.17 + random() * 0.08;
         card(p, unit([spread(0.5) + inward[0] * 0.5, -1, spread(0.5) + inward[2] * 0.5]), unit([inward[0], 0.5, inward[2]]), size, size, LEAF_SHAPE.ivy, 0.55 + random() * 0.35, [0.85 * fresh, 0.95 * fresh, 0.8 * fresh]);
       }
     }
   };
-  ivy((s) => [-3 + s * 3.4, 0, W.minZ], [0, 0, 1], 3.4, 46);
-  ivy((s) => [3.6 + s * 4.2, 0, W.minZ], [0, 0, 1], 4.2, 50);
-  ivy((s) => [W.minX, 0, -10 + s * 4], [1, 0, 0], 4, 44);
-  ivy((s) => [W.maxX, 0, -6.5 + s * 4.6], [-1, 0, 0], 4.6, 54);
-  ivy((s) => [-7.8 + s * 4.4, 0, W.maxZ], [0, 0, -1], 4.4, 56);
+  ivy((s) => [-3 + s * 3.4, 0, WALL.minZ], [0, 0, 1], 3.4, 46);
+  ivy((s) => [3.6 + s * 4.2, 0, WALL.minZ], [0, 0, 1], 4.2, 50);
+  ivy((s) => [WALL.minX, 0, -10 + s * 4], [1, 0, 0], 4, 44);
+  ivy((s) => [WALL.maxX, 0, -6.5 + s * 4.6], [-1, 0, 0], 4.6, 54);
+  ivy((s) => [-7.8 + s * 4.4, 0, WALL.maxZ], [0, 0, -1], 4.4, 56);
 
   shadeLeaves(leaves.uv, leaves.color, spots);
   return { leaves: leaves.geometry('pond leaves', true), limbs: limbs.geometry('pond limbs', false), cards };
