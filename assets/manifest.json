@@ -292,6 +292,11 @@
       "bytes": 137350,
       "kind": "texture"
     },
+    "preview/square-sea": {
+      "file": "f7cf1a1de1c66f8989a1ebdcc983b49bbb8eaa762563af4d02b299ea7496c457.jpg",
+      "bytes": 49515,
+      "kind": "texture"
+    },
     "preview/tropical-shore": {
       "file": "fd52f7fb7d0cd7638564b2cdc75c75f9892bb9cbcc8de9ae8d833f967c108f4b.jpg",
       "bytes": 246108,
@@ -1200,6 +1205,36 @@
     "tech/sponza/sun": {
       "file": "b3997ae7816cb973f1e5c7722f77c3356350468ae3045d603ddc0600b8418754.webp",
       "bytes": 109424,
+      "kind": "texture"
+    },
+    "tech/square-sea/caustics": {
+      "file": "76d751e5fd424d56f0f29d3260ffc42f47c1b43c60777ce43fa090edf41bc5fa.webp",
+      "bytes": 46872,
+      "kind": "texture"
+    },
+    "tech/square-sea/color": {
+      "file": "cd155e60980d184c21c1496df217e26577175989f49a4699e470eea7d2282651.webp",
+      "bytes": 36660,
+      "kind": "texture"
+    },
+    "tech/square-sea/final": {
+      "file": "dcb79a262e89c6f9be7b8ff09888bf3a47978f779edafbf307da2d7d3c482bbc.webp",
+      "bytes": 49418,
+      "kind": "texture"
+    },
+    "tech/square-sea/particles": {
+      "file": "584e73b71481f87a82be8ac1ea719d267be7f7b4829f137b0cdaa2d0244dc3b3.webp",
+      "bytes": 81742,
+      "kind": "texture"
+    },
+    "tech/square-sea/refraction": {
+      "file": "2d275c464dc9e2841a978bbd2baeadfcdf1eb381a72fb8605c2cd7631a0cb4ed.webp",
+      "bytes": 37102,
+      "kind": "texture"
+    },
+    "tech/square-sea/surface": {
+      "file": "6c21d878a7e0210bf8ea92f5a8c0ad2c53b1df349462d559f7a55604d1e62189.webp",
+      "bytes": 35394,
       "kind": "texture"
     },
     "tech/tropical-shore/base": {
