@@ -4,7 +4,7 @@
 
 줄을 건드리면 행성과 달이 흔들리게 한 앞뒤를 견준 기록이다. 지금의 구조는 [hanging.md](hanging.md) "흔들림"에 있다. 형식은 [docs/README.md](../../README.md) "전후 비교 기록"을 따른다.
 
-- **전:** `aad1b7f0`. **후:** PR_LINK.
+- **전:** `aad1b7f0`. **후:** [PR 437](https://github.com/agagtmdtlr/8-square-studio/pull/437).
 
 ## 무엇이 달라졌나
 
