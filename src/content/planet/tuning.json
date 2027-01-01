@@ -133,6 +133,12 @@
     "sizeMax": 1.1,
     "popSeconds": 0.45
   },
+  "hand": {
+    "enabled": true,
+    "skin": [0.6, 0.24, 0.13],
+    "sleeve": [0.73, 0.4, 0.07],
+    "prints": 2
+  },
   "clouds": {
     "enabled": true,
     "seed": 1,

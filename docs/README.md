@@ -124,6 +124,7 @@
 | 우림 비 전후 비교 | 전후 비교 기록, 비, 물안개, 잎 우산, 잎 뭉치, 물가의 틈 | [content/rainforest/rainComparison.md](content/rainforest/rainComparison.md) |
 | 빗방울 못 전후 비교 | 전후 비교 기록, 안뜰, 물에 비친 실물, 잔물결, 카메라 범위, 빗방울 소리 | [content/ripplePond/courtyardComparison.md](content/ripplePond/courtyardComparison.md) |
 | 네모난 바다 씬 | `content/square-sea/`, `?content=square-sea`, 출렁이는 3D 물, 유체 시뮬레이션, MLS-MPM, 수조, 굴절, 코스틱 | [content/squareSea.md](content/squareSea.md) |
+| 작은 행성을 집은 점토 손 | `content/planet/hand.ts`·`hand.json`, 리소스 `planet/hand`, `tools/blender/planetHand.py`, 손가락 자리, 구름·배·나무 비켜 가기, 손까지 담는 구도 | [content/planet/hand.md](content/planet/hand.md) |
 
 ## 결정 번호
 

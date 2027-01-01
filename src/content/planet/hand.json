@@ -1,0 +1,11 @@
+{
+  "yaw": 28.65,
+  "press": 0.8,
+  "fingers": {
+    "thumb": { "azimuth": -58, "latitude": -12, "radius": 0.212, "ground": 0.03 },
+    "index": { "azimuth": 52, "latitude": 2, "radius": 0.182, "ground": -0.02 },
+    "middle": { "azimuth": 82, "latitude": 8, "radius": 0.186, "ground": 0.05 },
+    "ring": { "azimuth": 111, "latitude": 2, "radius": 0.174, "ground": 0.03 },
+    "little": { "azimuth": 140, "latitude": -14, "radius": 0.152, "ground": 0.01 }
+  }
+}

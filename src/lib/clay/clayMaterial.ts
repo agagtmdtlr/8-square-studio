@@ -13,6 +13,8 @@ export const CLAY_MATERIAL = pbrCoatMaterial({
   params: [
     /** 자국 깊이 배율 */
     { name: 'prints', type: 'f32', default: 1 },
+    /** 1이면 무늬를 비추는 축이 바뀌는 자리에서 자국을 지운다 (둥근 큰 모양에서 이음매가 점선으로 보이지 않게) */
+    { name: 'seamless', type: 'f32', default: 0 },
   ],
   coat: /* wgsl */ `#import hash, noise, surface
 const PRINT_CELL = 0.21;
@@ -39,7 +41,11 @@ fn thumbPrint(p: vec2f, salt: f32, footprint: f32) -> vec2f {
 }
 
 fn pbrCoat(surface: CoatSurface, input: VertexOut, world: vec3f, normal: vec3f) -> CoatSurface {
-  let print = thumbPrint(surfacePlane(input.localPosition, normalize(input.localNormal)), 2.0, max(length(dpdx(world)), length(dpdy(world))));
+  let facing = abs(normalize(input.localNormal));
+  let most = max(facing.x, max(facing.y, facing.z));
+  let second = facing.x + facing.y + facing.z - most - min(facing.x, min(facing.y, facing.z));
+  let keep = mix(1.0, smoothstep(0.03, 0.2, most - second), material.seamless);
+  let print = keep * thumbPrint(surfacePlane(input.localPosition, normalize(input.localNormal)), 2.0, max(length(dpdx(world)), length(dpdy(world))));
   let n = surfaceBump(surface.normal, world, print.x * 0.8 + print.y * 0.13, 0.0042 * material.prints);
   return CoatSurface(surface.base, surface.roughness, surface.metallic, n);
 }`,

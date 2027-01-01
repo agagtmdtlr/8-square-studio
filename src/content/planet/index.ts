@@ -1,3 +1,4 @@
+import { assetUrl } from '../../lib/assets/assetUrl';
 import { OrbitCamera } from '../../lib/camera/orbitCamera';
 import {
   RENDER_MODES,
@@ -38,6 +39,7 @@ import { PlanetFocus } from './focus';
 import { SPACES } from './placement';
 import { sunAround } from './sun';
 import { landUnder } from './village';
+import { handInFront, lookHeight } from './hand';
 import { ClearHousesButton } from './clearButton';
 import { openVillageBook, type VillageBook } from './records';
 import { editableObjects, followTuning, type Kinds, type SpawnedObject } from '../../lib/sceneObjects';
@@ -65,6 +67,10 @@ const OUTLINE_LIFT = 0.004;
 
 /** 그림 코드 (`preload`가 받는다) */
 let gpuGraphics: { scene: typeof import('./graphics/gpu/planetGpuScene'); post: typeof import('../../lib/shading/post/gpu') } | null = null;
+
+/** 점토 손 모델 (리소스 `planet/hand`) */
+const fetchHand = (): Promise<ArrayBuffer> =>
+  fetch(assetUrl('planet/hand')).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`planet/hand: ${r.status}`))));
 
 /** 편집기가 그리는 쪽에 바라는 것 (`editScene`) */
 interface PlanetEditView {
@@ -103,9 +109,9 @@ export const planetContent: ContentDefinition = {
 
 class PlanetContent implements ContentInstance {
   private readonly pointer: PointerControls;
-  // 위아래로 거의 다 돌아간다 (행성은 어느 쪽에서 보아도 된다)
+  // 아래에는 손과 팔이 있어 조금만 올려다본다
   private readonly camera = new OrbitCamera({
-    target: [0, 0, 0], distance: 5.2, minDistance: 1.8, maxDistance: 10, yaw: 0.5, pitch: 0.45, minPitch: -1.45, maxPitch: 1.45,
+    target: [0, lookHeight(6.6), 0], distance: 6.6, minDistance: 1.8, maxDistance: 10, yaw: 0.5, pitch: 0.3, minPitch: -0.35, maxPitch: 1.45,
   });
   private readonly scene: PlanetGpuScene;
   private readonly field: SphereHeightField;
@@ -135,7 +141,9 @@ class PlanetContent implements ContentInstance {
     this.viewProjection = () => ctx.graphics.viewProjection();
     if (!gpuGraphics || !ctx.graphics.renderContext) throw new Error('planet: gpu 길의 그림 코드를 먼저 받아야 한다 (preload)');
     const post = gpuGraphics.post;
-    const scene = (this.scene = new gpuGraphics.scene.PlanetGpuScene(ctx.graphics.renderContext, this.field));
+    const scene = (this.scene = new gpuGraphics.scene.PlanetGpuScene(ctx.graphics.renderContext, this.field, fetchHand, ctx.onError));
+    ctx.own(() => scene.hand.dispose());
+    ctx.own(PLANET_TUNING.onChange(() => scene.handChanged(), 'hand', 'enabled'));
     this.passes = new ScreenPassList<PlanetPass>({ ...post.standaloneGpuPassFactories(TUNED), depthOfField: () => post.createDepthOfFieldGpu(TUNED.depthOfField, { soft: true }) }, false);
     ctx.own(PLANET_TUNING.onChange(() => scene.markForest(), 'forest'));
     ctx.own(PLANET_TUNING.onChange(() => scene.markForest(), 'sea', 'level'));
@@ -292,7 +300,10 @@ class PlanetContent implements ContentInstance {
     const viewProjection = this.viewProjection();
     const ray = viewProjection && rayFromScreen(viewProjection, x, y);
     const land = ray && landUnder(this.field, PLANET_RADIUS, TUNED.sea.level, ray.origin, ray.direction);
-    if (land && this.scene.addHouse(land)) this.housesChanged();
+    if (!land || !ray) return;
+    const ground = Math.hypot(land[0] - ray.origin[0], land[1] - ray.origin[1], land[2] - ray.origin[2]);
+    if (TUNED.hand.enabled && handInFront(ray.origin, ray.direction, this.scene.hand.meshes, ground)) return;
+    if (this.scene.addHouse(land)) this.housesChanged();
   }
 
   /** 지난번에 지은 집을 다시 세운다. 읽는 동안 새로 지은 집이 있으면 함께 남긴다 */
@@ -331,6 +342,7 @@ class PlanetContent implements ContentInstance {
     // 해도 행성 둘레를 돈다. 편집기에서는 튜닝의 해 방향 그대로 멈춘다 (값을 맞추기 쉽게)
     this.sunAngle = isEditorOpen() ? 0 : (this.sunAngle + TUNED.light.sunSpeed * seconds) % (Math.PI * 2);
     this.camera.update(seconds);
+    this.camera.settings.target = [0, TUNED.hand.enabled ? lookHeight(this.camera.distance) : 0, 0];
     this.aimFocus(seconds);
     // 수채화는 시각을 쓰지 않지만 필름 룩을 넣으면 그레인이 흐른다
     this.passes.tick({ clock: (performance.now() / 1000) % 1000, scene: seconds });

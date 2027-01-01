@@ -15,11 +15,13 @@ import { DataTexture } from '../../../../lib/texture';
 import { BoatFleet } from '../../boats';
 import { cloudBand, type Cloud } from '../../clouds';
 import { MAX_TREES, scatterForest, type Tree, type TreeKind } from '../../forest';
+import { CLOUDS_OVER_HAND, underFinger } from '../../hand';
 import { PLANET_RADIUS } from '../../objects/terrain';
 import { KIND_SPECS, LAYOUT, type SizeShape } from '../../placement';
 import { TUNED } from '../../tuning';
 import { MAX_HOUSES, canStand, houseAt, popScale, type House } from '../../village';
 import { BoatSets } from './boatSets';
+import { ClayHand } from './clayHand';
 import { PLANET_TYPES } from './planetTypes';
 
 /** 소품 한 칸의 월드 크기와 묻는 깊이 */
@@ -31,6 +33,8 @@ const HOUSE_SINK = 0.08;
 /** 해 그림자: 그림 크기, 상자 반폭, 빛 카메라 거리 */
 const SHADOW_SIZE = 4096;
 const SHADOW_HALF = 1.32;
+/** 빛 카메라의 깊이 범위: 해 쪽으로 나온 손가락과 손목까지 덮는다 */
+const SHADOW_RANGE = [1.5, 6] as const;
 const SHADOW_DISTANCE = 4;
 /** 칠하는 동안 높이 그림을 다시 굽는 가장 짧은 간격, 숲을 다시 뿌리는 가장 짧은 간격 (ms) */
 const HEIGHT_BAKE_MS = 300;
@@ -121,6 +125,8 @@ export class PlanetGpuScene {
   /** 누르면 선 집: 집 모양 조각마다 인스턴스 묶음 하나, 세운 차례대로 */
   private readonly houseSets: readonly InstanceSet[];
   private readonly houses: { house: House; born: number; grown: boolean }[] = [];
+  /** 행성을 밑에서 집은 점토 손 */
+  readonly hand: ClayHand;
   private readonly cloudNode = new Node('clouds');
   private clouds: { node: Mesh; cloud: Cloud; base: number[] }[] = [];
   private readonly fleet: BoatFleet;
@@ -139,12 +145,15 @@ export class PlanetGpuScene {
   constructor(
     render: RenderContext,
     private readonly field: SphereHeightField,
+    loadHand: (() => Promise<ArrayBuffer>) | null = null,
+    onError: (error: unknown) => void = () => {},
   ) {
     installShading(render);
     render.shaders.register(VORONOI_CHUNK);
     for (const type of PLANET_TYPES) render.materials.register(type);
     render.lights = this.lights;
     render.enable(this.shadow);
+    this.hand = new ClayHand(render, loadHand, onError, () => this.shadow.invalidate());
     this.terrain = new SphereTerrainMesh(field, PLANET_RADIUS);
     this.heights = new HeightData(field);
     this.ground = new Material('planet.ground', {}, 'planet ground').setTexture('heights', this.heights.texture).setTexture('strokes', this.strokes);
@@ -161,7 +170,7 @@ export class PlanetGpuScene {
     this.forest = { pine: this.treeSets('pine'), roundTree: this.treeSets('roundTree') };
     const forestRoot = new Node('planet-forest');
     for (const { trunk, crown } of Object.values(this.forest)) forestRoot.add(trunk, crown);
-    this.fleet = new BoatFleet(field);
+    this.fleet = new BoatFleet(field, (at, radius) => TUNED.hand.enabled && underFinger(at, radius));
     this.boatSets = new BoatSets((color, roughness) => this.fixed(color, roughness));
     this.launchBoats();
     this.scene.add(this.boatSets.node);
@@ -169,7 +178,7 @@ export class PlanetGpuScene {
     const villageRoot = new Node('planet-village');
     villageRoot.add(...this.houseSets);
     this.rebuildClouds();
-    this.scene.add(groundMesh, this.seaMesh, propRoot, forestRoot, villageRoot, this.cloudNode);
+    this.scene.add(groundMesh, this.seaMesh, propRoot, forestRoot, villageRoot, this.cloudNode, this.hand.node);
     this.growForest();
     render.addScene(this.scene);
   }
@@ -185,7 +194,7 @@ export class PlanetGpuScene {
    * 숲은 자리마다 운이 따로라 다시 뿌리지 않고 둘레 나무만 솎아도 같은 숲이다
    */
   addHouse(direction: Vec3): boolean {
-    if (this.houses.length >= MAX_HOUSES) return false;
+    if (this.houses.length >= MAX_HOUSES || (TUNED.hand.enabled && underFinger(direction, TUNED.village.spacing))) return false;
     const house = houseAt(this.field, TUNED.village, TUNED.sea.level, direction, this.occupied(), this.houses.length + 1, PLANET_RADIUS);
     if (!house) return false;
     this.pushHouse(house, false);
@@ -260,7 +269,7 @@ export class PlanetGpuScene {
   rebuildClouds(): void {
     for (const { node } of this.clouds) this.cloudNode.remove(node);
     const material = this.fixed(TUNED.clouds.color as unknown as Vec3, 1);
-    this.clouds = cloudBand(TUNED.clouds).map((cloud) => {
+    this.clouds = cloudBand(TUNED.clouds, TUNED.hand.enabled ? CLOUDS_OVER_HAND : undefined).map((cloud) => {
       const { up, front, side } = surfaceAxes(cloud.latitude, cloud.longitude, cloud.heading);
       const s = cloud.size;
       const base = basis([side[0] * s, side[1] * s, side[2] * s], [up[0] * s, up[1] * s, up[2] * s], [-front[0] * s, -front[1] * s, -front[2] * s], [up[0] * cloud.orbit, up[1] * cloud.orbit, up[2] * cloud.orbit]);
@@ -270,6 +279,13 @@ export class PlanetGpuScene {
       return { node, cloud, base };
     });
     this.shadow.invalidate();
+  }
+
+  /** 손을 보이거나 감췄다: 구름·배·숲이 비켜 갈 자리가 바뀐다 */
+  handChanged(): void {
+    this.rebuildClouds();
+    this.launchBoats();
+    this.markForest();
   }
 
   /** 배 규칙·해수면이 바뀌었다: 처음부터 다시 띄운다 */
@@ -297,10 +313,11 @@ export class PlanetGpuScene {
       .setAmbient([l.sky[0] * l.ambient, l.sky[1] * l.ambient, l.sky[2] * l.ambient], [l.ground[0] * l.ambient, l.ground[1] * l.ambient, l.ground[2] * l.ambient], sunDirection);
     const shadowNow = this.lights.sun.shadow;
     const want = shadow.enabled
-      ? { center: [0, 0, 0] as Vec3, radius: SHADOW_HALF, distance: SHADOW_DISTANCE, bias: shadow.bias, normalBias: shadow.normalBias, softness: shadow.softness * 1.5, direction: this.shadowSun }
+      ? { center: [0, 0, 0] as Vec3, radius: SHADOW_HALF, distance: SHADOW_DISTANCE, range: SHADOW_RANGE, bias: shadow.bias, normalBias: shadow.normalBias, softness: shadow.softness * 1.5, direction: this.shadowSun }
       : null;
     if (JSON.stringify(shadowNow) !== JSON.stringify(want)) this.lights.setShadow(want);
 
+    this.hand.sync(TUNED.hand);
     const t = TUNED.terrain;
     this.ground
       .set('radius', PLANET_RADIUS)
@@ -374,7 +391,8 @@ export class PlanetGpuScene {
   private growForest(): void {
     const keepOut = this.props.map((p) => surfaceDirection(p.spot[0], p.spot[1]));
     const rules = TUNED.forest;
-    this.trees = scatterForest(this.field, rules, TUNED.sea.level, keepOut, PLANET_RADIUS);
+    const trees = scatterForest(this.field, rules, TUNED.sea.level, keepOut, PLANET_RADIUS);
+    this.trees = TUNED.hand.enabled ? trees.filter(({ direction }) => !underFinger(direction)) : trees;
     this.clearTrees();
     this.refitForest();
     this.paintForest();

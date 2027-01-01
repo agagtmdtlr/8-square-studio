@@ -5,6 +5,7 @@ import { MAX_TREES, scatterForest, type ForestRules } from './forest';
 import { savedTerrain } from './objects/terrain';
 import { LAYOUT } from './placement';
 import { TUNED } from './tuning';
+import { underFinger } from './hand';
 import { PlanetGpuScene } from './graphics/gpu/planetGpuScene';
 import { PLANET_RADIUS } from './objects/terrain';
 import { RenderContext } from '../../lib/render';
@@ -80,7 +81,8 @@ describe('저절로 자라는 숲', () => {
       expect(sets.size).toBe(4);
       // 장면은 놓인 소품 둘레를 비우고 뿌린다
       const keepOut = scene.props.map((p) => surfaceDirection(p.spot[0], p.spot[1]));
-      const trees = scatterForest(field, rules(), sea, keepOut, PLANET_RADIUS);
+      // 손가락이 누르는 자리의 나무는 뺀다
+      const trees = scatterForest(field, rules(), sea, keepOut, PLANET_RADIUS).filter(({ direction }) => !underFinger(direction));
       expect(trees.length).toBeGreaterThan(0);
       expect([...sets.values()].reduce((n, set) => n + set.count, 0)).toBe(trees.length * 2);
       const trunk = sets.get('forest-pine-trunk')!;
