@@ -3,6 +3,7 @@ import { FieldParticles, STREAK_MATERIAL, streakMesh } from '../../../../lib/par
 import { ShadowFeature, SkyOcclusionFeature, type RenderContext } from '../../../../lib/render';
 import { Material, Mesh, Scene, SceneLights } from '../../../../lib/scene';
 import { installShading } from '../../../../lib/shading/wgsl';
+import { DataTexture } from '../../../../lib/texture';
 import { VectorField } from '../../../../lib/vectorField';
 import { driftGeometry, MAX_DRIFT } from '../../objects/driftLeaves';
 import { courtyardGeometry } from '../../objects/courtyard';
@@ -13,6 +14,7 @@ import { groundGeometry, puddleGeometry } from '../../objects/pavement';
 import { outlandGeometry } from '../../objects/outland';
 import { pondPlants } from '../../objects/plants';
 import { plantScans } from '../../objects/scanPlants';
+import { SEEP_ROWS, SEEP_WIDTH, wallWater } from '../../objects/wallWater';
 import { TUNED } from '../../tuning';
 import { COURTYARD_MATERIALS, LEAF_MATERIAL, SKY_MATERIAL, SOLID_MATERIAL } from './courtyardMaterial';
 import { DRIFT_MATERIAL, DriftLeaves } from './driftLeaves';
@@ -69,7 +71,9 @@ export class PondGpuScene {
   private readonly fineRain: Mesh;
   private readonly drift: DriftLeaves;
   private readonly afloat: Mesh;
+  private readonly walls: Material[] = [];
   private readonly drips: Material;
+  private readonly falls: Material;
   private readonly bursts: Material;
   /** 안뜰은 움직이지 않으니 그림자와 하늘 가림의 깊이 그림은 처음 한 번만 그린다 */
   private readonly shadow = new ShadowFeature({ size: 2048, redraw: 'changed', cull: 'none' });
@@ -110,6 +114,7 @@ export class PondGpuScene {
       if (skin) {
         wear(material, skin).set('vary', skin === 'wall' || skin === 'stone' || skin === 'cap' ? 1 : skin === 'wood' ? 0.45 : 0);
         this.worn.push({ material, skin });
+        if (skin === 'wall') this.walls.push(material.setTexture('seep', streams));
       }
       if (type === LEAF_MATERIAL) this.foliage.push(material.setTexture('map', leaves.color).setTexture('surface', leaves.surface));
       if (type === PLANT_MATERIAL) this.foliage.push(material.setTexture('map', scans.skin.color).setTexture('surface', scans.skin.surface));
@@ -126,6 +131,8 @@ export class PondGpuScene {
     const plants = pondPlants();
     const fixed = courtyardGeometry();
     const beyond = outlandGeometry();
+    const seep = wallWater();
+    const streams = new DataTexture(seep.map, SEEP_WIDTH, SEEP_ROWS * 4, 'rgba8unorm', { mipmaps: true, label: 'wall streams' });
     for (const mirror of [0, 1]) {
       const label = mirror ? ' mirror' : '';
       for (const part of ['wall', 'stone', 'soil', 'wood', 'cap'] as const) add(`courtyard ${part}${label}`, fixed[part], SOLID_MATERIAL, mirror, part);
@@ -198,6 +205,10 @@ export class PondGpuScene {
     const drips = new Mesh(dripGeometry(), this.drips, 'eave drips');
     drips.frustumCulled = false;
     this.scene.add(drips);
+    this.falls = new Material(DRIP_MATERIAL.name, {}, 'wall falls');
+    const falls = new Mesh(dripGeometry(seep.spouts, 'wall falls'), this.falls, 'wall falls');
+    falls.frustumCulled = false;
+    this.scene.add(falls);
     render.materials.register(BURST_MATERIAL);
     this.bursts = new Material(BURST_MATERIAL.name, {}, 'rain bursts').setBuffer('hits', this.splashes.hits);
     const bursts = new Mesh(splashGeometry(), this.bursts, 'rain bursts');
@@ -227,7 +238,9 @@ export class PondGpuScene {
     const count = rainCount();
     this.splashes.reach = rain.reach;
     this.splashes.drips = rain.eaves;
-    this.drips.set('clock', this.clock).set('amount', rain.eaves).set('brightness', rain.streakBrightness).set('tint', rain.streakColor);
+    this.splashes.leaks = rain.seep;
+    for (const material of this.walls) material.set('seep', rain.seep);
+    for (const [material, amount, bright] of [[this.drips, rain.eaves, 1], [this.falls, rain.seep, 1.5]] as const) material.set('clock', this.clock).set('amount', amount).set('brightness', rain.streakBrightness * bright).set('tint', rain.streakColor);
     this.fineRain.instanceCount = Math.max(1, Math.round(FINE_RAIN * rain.fine));
     this.fineRain.material.set('clock', this.clock).set('speed', rain.fallSpeed).set('brightness', rain.fine > 0 ? rain.streakBrightness : 0).set('tint', rain.streakColor);
     this.splashes.fine = rain.bounce;

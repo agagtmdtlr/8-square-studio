@@ -148,26 +148,55 @@ function wallAt(s: number, y: number, side: number, still: number): { readonly d
   return { depth: mix(swell * (1 - still), swell * 0.5 - 0.095 + stone), color: [mix(0.333, shade * 0.97 + warm), mix(0.333, shade), mix(0.333, shade * 1.03 - warm)] };
 }
 
-/** 안쪽을 보는 담 네 쪽 */
-export function wallFaces(heap: Heap, kind: number): void {
-  const { minX, maxX, minZ, maxZ, height } = WALL;
-  const sides: readonly { readonly from: readonly [number, number]; readonly to: readonly [number, number]; readonly inward: readonly [number, number] }[] = [
-    { from: [minX, minZ], to: [maxX, minZ], inward: [0, 1] },
-    { from: [minX, maxZ], to: [maxX, maxZ], inward: [0, -1] },
-    { from: [minX, minZ], to: [minX, maxZ], inward: [1, 0] },
-    { from: [maxX, minZ], to: [maxX, maxZ], inward: [-1, 0] },
-  ];
-  sides.forEach(({ from, to, inward }, side) => {
+/** 안쪽을 보는 담 네 쪽: 끝과 끝, 안뜰을 보는 쪽 */
+export const WALL_SIDES: readonly { readonly from: readonly [number, number]; readonly to: readonly [number, number]; readonly inward: readonly [number, number] }[] = [
+  { from: [WALL.minX, WALL.minZ], to: [WALL.maxX, WALL.minZ], inward: [0, 1] },
+  { from: [WALL.minX, WALL.maxZ], to: [WALL.maxX, WALL.maxZ], inward: [0, -1] },
+  { from: [WALL.minX, WALL.minZ], to: [WALL.minX, WALL.maxZ], inward: [1, 0] },
+  { from: [WALL.maxX, WALL.minZ], to: [WALL.maxX, WALL.maxZ], inward: [-1, 0] },
+];
+
+/** 담 하나의 그물: 꼭짓점마다 안쪽으로 나온 깊이와 색. 담의 겉과 물길(`wallWater.ts`)이 함께 읽는다 */
+export interface WallGrid {
+  readonly length: number;
+  readonly columns: number;
+  readonly rows: number;
+  readonly depth: Float32Array;
+  readonly color: readonly (readonly number[])[];
+}
+
+let grids: readonly WallGrid[] | null = null;
+export function wallGrid(): readonly WallGrid[] {
+  return (grids ??= WALL_SIDES.map(({ from, to }, side) => {
+    const { height } = WALL;
     const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
-    heap.net(Math.round(length / WALL_CELL), Math.round(height / WALL_CELL), false, (u, v) => {
+    const columns = Math.round(length / WALL_CELL);
+    const rows = Math.round(height / WALL_CELL);
+    const depth = new Float32Array((columns + 1) * (rows + 1));
+    const color: (readonly number[])[] = [];
+    for (let j = 0; j <= rows; j++) {
+      for (let i = 0; i <= columns; i++) {
+        const u = i / columns;
+        const y = (j / rows) * height;
+        // 구석과 문 둘레, 갓돌 밑은 곧게 두어 틈이 벌어지지 않게 한다
+        const door = side === 1 ? ramp(1.75, 1.4, Math.abs(from[0] + (to[0] - from[0]) * u)) * ramp(3.4, 3.1, y) : 0;
+        const at = wallAt(u * length, y, side, Math.max(door, ramp(0.12, 0, Math.min(u, 1 - u) * length), ramp(height - 0.12, height, y)));
+        depth[color.length] = at.depth;
+        color.push(at.color);
+      }
+    }
+    return { length, columns, rows, depth, color };
+  }));
+}
+
+export function wallFaces(heap: Heap, kind: number): void {
+  WALL_SIDES.forEach(({ from, to, inward }, side) => {
+    const { columns, rows, depth, color } = wallGrid()[side];
+    heap.net(columns, rows, false, (u, v) => {
+      const at = Math.round(u * columns) + Math.round(v * rows) * (columns + 1);
       const x = from[0] + (to[0] - from[0]) * u;
       const z = from[1] + (to[1] - from[1]) * u;
-      const y = v * height;
-      // 구석과 문 둘레, 갓돌 밑은 곧게 두어 틈이 벌어지지 않게 한다
-      const door = side === 1 ? ramp(1.75, 1.4, Math.abs(x)) * ramp(3.4, 3.1, y) : 0;
-      const still = Math.max(door, ramp(0.12, 0, Math.min(u, 1 - u) * length), ramp(height - 0.12, height, y));
-      const { depth, color } = wallAt(u * length, y, side, still);
-      return { p: [x + inward[0] * depth, y, z + inward[1] * depth], n: [inward[0], 0, inward[1]], c: [...color, kind] };
+      return { p: [x + inward[0] * depth[at], v * WALL.height, z + inward[1] * depth[at]], n: [inward[0], 0, inward[1]], c: [...color[at], kind] };
     });
   });
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { POND_MATERIAL, RIPPLES } from './graphics/gpu/pondMaterial';
 import { createRainMood } from './graphics/gpu/rainMood';
-import { DRIPS_ALIVE, MAX_RAIN, NEARBY_COLUMNS, NEARBY_ROWS, NEARBY_STRIDE, SPLASH_SECONDS, SPLASH_SLOTS, SPLASHES_EACH } from './graphics/gpu/rainSplashes';
+import { DRIPS_ALIVE, MAX_RAIN, NEARBY_COLUMNS, NEARBY_ROWS, NEARBY_STRIDE, RIPPLING, SPLASH_SECONDS, SPLASH_SLOTS, SPLASHES_EACH } from './graphics/gpu/rainSplashes';
 import { courtyardGeometry } from './objects/courtyard';
 import { BED, BEDS, CAMERA_BOX, CURB, insideCourtyard, POOL, TREES, WALL, YARD_SHARE } from './objects/layout';
 import { floorRise, groundGeometry, puddleGeometry } from './objects/pavement';
@@ -14,6 +14,7 @@ import { pondPlants } from './objects/plants';
 import { plantScans, SPECIES } from './objects/scanPlants';
 import { soilGeometry, soilHeight } from './objects/soil';
 import { pondMix, rainLoop } from './sound/pondSound';
+import { SEEP_CELL, SEEP_ROWS, SEEP_WIDTH, wallWater } from './objects/wallWater';
 import { POND_TUNING, TUNED } from './tuning';
 import { startCamera } from './index';
 
@@ -177,7 +178,7 @@ describe('빗방울 못', () => {
     }
     expect(DRIPS_ALIVE).toBeGreaterThanOrEqual(SPLASH_SECONDS * DRIP_RATE);
     // 모두 한 칸에 모여도 빗방울의 물결이 들 자리가 남는다
-    expect(YARD_SPOUTS.length * DRIPS_ALIVE).toBeLessThan(NEARBY_STRIDE / 2);
+    expect(RIPPLING.length * DRIPS_ALIVE).toBeLessThan(NEARBY_STRIDE / 2);
     const drips = dripGeometry();
     expect(drips.vertexCount).toBeLessThan(5000);
     for (const v of drips.attribute('position').array) expect(Number.isFinite(v)).toBe(true);
@@ -286,5 +287,39 @@ describe('빗방울 못', () => {
     expect(mood.enabled).toBe(true);
     values.strength = 0;
     expect(mood.enabled).toBe(false);
+  });
+
+  it('담의 물은 문을 비켜 흐르고, 담에서 떠난 물줄기는 안뜰 안에 떨어진다', () => {
+    const { map, spouts, rippling } = wallWater();
+    expect(map.length).toBe(SEEP_WIDTH * SEEP_ROWS * 4 * 4);
+    // 담마다 물길이 있고, 물길은 담 길이를 넘지 않는다
+    for (let side = 0; side < 4; side++) {
+      const length = side < 2 ? WALL.maxX - WALL.minX : WALL.maxZ - WALL.minZ;
+      let wet = 0;
+      let out = 0;
+      let door = 0;
+      for (let j = 0; j < SEEP_ROWS; j++) {
+        for (let i = 0; i < SEEP_WIDTH; i++) {
+          if (map[(i + (j + side * SEEP_ROWS) * SEEP_WIDTH) * 4] === 0) continue;
+          wet++;
+          const s = (i + 0.5) * SEEP_CELL;
+          if (s > length) out++;
+          if (side === 1 && Math.abs(s + WALL.minX) < 1.8) door++;
+        }
+      }
+      expect(wet).toBeGreaterThan(2000);
+      expect(out).toBe(0);
+      expect(door).toBe(0);
+    }
+    expect(spouts.length).toBeGreaterThan(40);
+    for (const s of spouts) {
+      const [x, z] = landing(s);
+      // 회가 떨어져 꺼진 자리는 담의 안쪽 면보다 조금 들어가 있다
+      const dent = 0.1;
+      expect(x > WALL.minX - dent && x < WALL.maxX + dent && z > WALL.minZ - dent && z < WALL.maxZ + dent).toBe(true);
+      expect(s.at[1]).toBeGreaterThan(1);
+      expect(s.at[1] - 4.9 * s.fall ** 2).toBeGreaterThan(-1e-6);
+    }
+    expect(rippling.length).toBeGreaterThan(0);
   });
 });

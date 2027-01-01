@@ -16,6 +16,7 @@ import fineRain from '../graphics/gpu/fineRainMaterial.ts?raw';
 import burst from '../graphics/gpu/splashMaterial.ts?raw';
 import driftLeaves from '../graphics/gpu/driftLeaves.ts?raw';
 import rainMood from '../graphics/gpu/rainMood.ts?raw';
+import wallWater from '../objects/wallWater.ts?raw';
 import plants from '../objects/plants.ts?raw';
 import type { STAGES } from '../stages';
 import gpu from './gpu.json';
@@ -34,6 +35,7 @@ const GROUND = source('src/content/ripple-pond/graphics/gpu/groundMaterial.ts', 
 const SKIN = source('src/content/ripple-pond/graphics/gpu/skins.ts', skins);
 const DRIFT = source('src/content/ripple-pond/graphics/gpu/driftLeaves.ts', driftLeaves);
 const MOOD = source('src/content/ripple-pond/graphics/gpu/rainMood.ts', rainMood);
+const WALL_WATER = source('src/content/ripple-pond/objects/wallWater.ts', wallWater);
 const PLANTS = source('src/content/ripple-pond/objects/plants.ts', plants);
 const PARTICLES = source('src/lib/particles/particles.wgsl.ts', particles);
 const STREAK = source('src/lib/particles/streakMaterial.ts', streak);
@@ -100,6 +102,14 @@ export const ripplePondTech: TechPage = {
       ],
       fills: ['courtyard paving color', 'courtyard paving surface', 'courtyard leaves color', 'courtyard leaves surface', 'courtyard plants color', 'courtyard plants surface', 'scanned plants vertices', 'drift leaves color', 'drift leaves surface'],
       code: [{ source: SKIN, from: 'export const SKINS = {', to: '} as const;', note: '재질마다 Texture 한 장이 덮는 크기와 평균색입니다 (TypeScript).' }],
+    },
+    {
+      title: '담을 타고 흐를 물길을 찾는다',
+      where: 'CPU → GPU',
+      when: '한 번',
+      text: ['담의 물은 시뮬레이션이 아니라 미리 찾아 둔 길입니다. 갓돌 밑과 돌 틈에서 물을 내보내고, 1cm 내려갈 때마다 조금 아래의 굴곡을 보고 더 파인 쪽으로 비켜 가게 합니다. 지나간 자리를 네 담을 펼친 Texture에 칠하면, Fragment Shader가 그 두께 위로 아래로 흐르는 잡음을 겹쳐 물이 내려가는 것처럼 보입니다. 튀어나온 돌 끝에서는 물이 벽을 떠나, 낙숫물과 같은 띠로 떨어집니다.'],
+      fills: ['wall streams', 'wall falls vertices', 'wall falls indices'],
+      code: [{ source: WALL_WATER, from: 'const ahead = y - 0.03;', to: 's += slide * STEP;', note: '물 한 줄기의 한 걸음입니다 (TypeScript).' }],
     },
     {
       title: '판과 띠를 올린다',

@@ -2,9 +2,10 @@ import { BufferUsage, ShaderStage, UniformBlock, UniformLayout, type BindGroupLa
 import type { FeatureFrame, RenderFeature } from '../../../../lib/render';
 import { MAX_STEP_SECONDS, type FieldParticles } from '../../../../lib/particles';
 import { BufferRef } from '../../../../lib/scene';
-import { DRIP_RATE, landing, YARD_SPOUTS } from '../../objects/eaves';
+import { DRIP_RATE, landing, YARD_SPOUTS, type Spout } from '../../objects/eaves';
 import { DRY, TOPS, TOPS_COLUMNS, TOPS_MIN, TOPS_ROWS } from '../../objects/hardTops';
 import { WALL } from '../../objects/layout';
+import { wallWater } from '../../objects/wallWater';
 
 /** 빗줄기 파티클 수의 위쪽 한계 (슬롯 배치의 한 줄) */
 export const MAX_RAIN = 340;
@@ -32,12 +33,17 @@ export const FINE_HITS = 1792;
 /** 튐 저장 버퍼의 칸 수 (칸마다 `vec4f`: 자리 x, y, z, 닿은 시각). 앞은 빗줄기, 뒤는 가는 비 */
 export const HIT_SLOTS = RAIN_HITS + FINE_HITS;
 
+/** 물결을 일으키는 물줄기: 처마의 것 뒤에 담에서 떨어져 바닥에 닿는 것 */
+export const RIPPLING: readonly Spout[] = [...YARD_SPOUTS, ...wallWater().rippling];
+
 const LAYOUT = new UniformLayout('Splash', [
   { name: 'count', type: 'f32' },
   { name: 'clock', type: 'f32' },
   { name: 'surface', type: 'f32' },
   { name: 'reach', type: 'f32' },
   { name: 'drips', type: 'f32' },
+  /** 담에서 떨어지는 물의 양 */
+  { name: 'leaks', type: 'f32' },
   /** 이번 걸음의 시간 (초) */
   { name: 'dt', type: 'f32' },
   /** 가는 비가 튀는 몫 0~1 */
@@ -118,7 +124,7 @@ const FINE_PIPELINE: ComputePipelineDesc = { label: 'rain splashes fine', code: 
 /** 칸마다 지금 닿아 있는 물결을 추린다. 빈 자리의 w = 0이 끝이다 */
 const SORT_WGSL = /* wgsl */ `${LAYOUT.wgsl}
 /// 낙숫물이 닿는 자리 (x, z)와 떨어지는 시간, 제 박자
-const SPOUTS = array<vec4f, ${YARD_SPOUTS.length}>(${YARD_SPOUTS.map((s) => `vec4f(${[...landing(s), s.fall, s.phase].map((v) => v.toFixed(4)).join(', ')})`).join(', ')});
+const SPOUTS = array<vec4f, ${RIPPLING.length}>(${RIPPLING.map((s) => `vec4f(${[...landing(s), s.fall, s.phase].map((v) => v.toFixed(4)).join(', ')})`).join(', ')});
 
 @group(0) @binding(0) var<uniform> splashData: Splash;
 @group(0) @binding(1) var<storage, read> splashes: array<vec4f>;
@@ -143,7 +149,8 @@ fn sortNearby(@builtin(global_invocation_id) id: vec3u) {
     used++;
   }
   // 처마의 낙숫물은 시계로 정해진 때에 떨어지므로 저장하지 않고 여기서 셈한다
-  for (var i = 0u; i < ${YARD_SPOUTS.length}u && splashData.drips > 0.0; i++) {
+  for (var i = 0u; i < ${RIPPLING.length}u; i++) {
+    if (select(splashData.drips, splashData.leaks, i >= ${YARD_SPOUTS.length}u) <= 0.0) { continue; }
     let spout = SPOUTS[i];
     let beat = floor((splashData.clock - spout.z) * ${DRIP_RATE.toFixed(2)} + spout.w);
     for (var k = 0u; k < ${DRIPS_ALIVE}u && used < ${NEARBY_STRIDE - 1}u; k++) {
@@ -186,6 +193,8 @@ export class RainSplashes implements RenderFeature {
   clock = 0;
   /** 처마에서 떨어지는 물의 양 (0이면 낙숫물의 물결이 없다) */
   drips = 1;
+  /** 담에서 떨어지는 물의 양 */
+  leaks = 1;
   /** 물 높이 (월드 y) */
   surface = 0;
   private gpu: GpuContext | null = null;
@@ -247,6 +256,7 @@ export class RainSplashes implements RenderFeature {
     this.block.set('surface', this.surface);
     this.block.set('reach', this.reach);
     this.block.set('drips', this.drips);
+    this.block.set('leaks', this.leaks);
     this.block.set('dt', dt);
     this.block.set('fine', Math.min(this.fine, 1));
     this.block.flush(uniforms);

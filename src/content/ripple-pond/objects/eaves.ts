@@ -21,7 +21,7 @@ const GRAVITY = 9.8;
 /** 물결을 일으키는 큰 방울: 낙숫물 하나가 1초에 떨어뜨리는 수 */
 export const DRIP_RATE = 0.5;
 
-const spout = (x: number, y: number, z: number, out: readonly [number, number], ground: number, flow: number): Spout => ({
+export const spoutFrom = (x: number, y: number, z: number, out: readonly [number, number], ground: number, flow: number): Spout => ({
   at: [x, y, z],
   out,
   fall: Math.sqrt((2 * (y - ground)) / GRAVITY),
@@ -33,11 +33,11 @@ const spout = (x: number, y: number, z: number, out: readonly [number, number], 
 export const YARD_SPOUTS: readonly Spout[] = [
   ...Array.from({ length: 15 }, (_, i) => {
     const x = -1.54 + i * 0.22;
-    return spout(x, DRIP_TIP, EAVE.front + 0.028, [0.06 * (pick(i, 1, 2) - 0.5), -0.16 - 0.1 * pick(i, 3, 4)], 0, 0.35 + 0.65 * pick(i, 5, 6));
+    return spoutFrom(x, DRIP_TIP, EAVE.front + 0.028, [0.06 * (pick(i, 1, 2) - 0.5), -0.16 - 0.1 * pick(i, 3, 4)], 0, 0.35 + 0.65 * pick(i, 5, 6));
   }),
   ...Array.from({ length: 6 }, (_, i) => {
     const a = ((i + 0.5) * Math.PI) / 3;
-    return spout(LAMP[0] + Math.cos(a) * 0.485, 1.165, LAMP[2] + Math.sin(a) * 0.485, [Math.cos(a) * 0.05, Math.sin(a) * 0.05], 0, 0.12 * pick(i, 7, 8));
+    return spoutFrom(LAMP[0] + Math.cos(a) * 0.485, 1.165, LAMP[2] + Math.sin(a) * 0.485, [Math.cos(a) * 0.05, Math.sin(a) * 0.05], 0, 0.12 * pick(i, 7, 8));
   }),
 ];
 
@@ -52,7 +52,7 @@ const STEPS = 10;
  * 낙숫물의 띠와 튀는 방울. 움직임은 모두 셰이더가 시계로 정한다.
  * `position` 처마 자리, `normal` (밀려나는 x, 튀는 방울의 번호(띠는 -1), 밀려나는 z), `uv` (가로 -1~1, 떨어진 시간의 몫 0~1), `color` (떨어지는 시간, 물의 양, 박자)
  */
-export function dripGeometry(): Geometry {
+export function dripGeometry(spouts: readonly Spout[] = YARD_SPOUTS, label = 'eave drips'): Geometry {
   const position: number[] = [];
   const normal: number[] = [];
   const uv: number[] = [];
@@ -69,11 +69,11 @@ export function dripGeometry(): Geometry {
     for (let i = 0; i <= steps; i++) for (const u of [-1, 1]) point(s, kind, u, i / steps);
     for (let i = 0; i < steps; i++) index.push(base + i * 2, base + i * 2 + 1, base + i * 2 + 2, base + i * 2 + 1, base + i * 2 + 3, base + i * 2 + 2);
   };
-  for (const s of YARD_SPOUTS) {
+  for (const s of spouts) {
     ribbon(s, -1, STEPS);
     for (let i = 0; i < SPRAY; i++) ribbon(s, i, 1);
   }
-  return new Geometry('eave drips')
+  return new Geometry(label)
     .setAttribute('position', new Float32Array(position), 3)
     .setAttribute('normal', new Float32Array(normal), 3)
     .setAttribute('uv', new Float32Array(uv), 2)

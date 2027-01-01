@@ -122,6 +122,11 @@
       "bytes": 1005411,
       "kind": "texture"
     },
+    "compare/ripple-pond-seep": {
+      "file": "68d12bbdfb356586855a039f61326c1bb6534c76b7715c8207010b54fd0d3e29.jpg",
+      "bytes": 906004,
+      "kind": "texture"
+    },
     "compare/ripple-pond-sky": {
       "file": "088ad5120880bffbd60402c137fee0ae7f69fb052119bccd6a1166f859508659.jpg",
       "bytes": 1098584,
@@ -438,8 +443,8 @@
       "kind": "texture"
     },
     "preview/ripple-pond": {
-      "file": "6d550ec65a3e519530cff75da60b4d038c5a740f068309d78343bf69de9d1f69.jpg",
-      "bytes": 177651,
+      "file": "99528a5ec89e4fa0b6b39bbcfc98f4d5012c9e53ed1ae6d30c0d3facd0e343f7.jpg",
+      "bytes": 177275,
       "kind": "texture"
     },
     "preview/sausage": {
@@ -1153,8 +1158,8 @@
       "kind": "texture"
     },
     "tech/ripple-pond/final": {
-      "file": "78b9185c51edd2adb5ac6c6c0f4b57740c8f76f137abbc9d4a0898f8d0177968.webp",
-      "bytes": 391936,
+      "file": "9b841ed5651239fec5da9b2b9d053c062dbe6ca98ce3306d26d2ad2f3e92eb2f.webp",
+      "bytes": 392120,
       "kind": "texture"
     },
     "tech/ripple-pond/fresnel": {

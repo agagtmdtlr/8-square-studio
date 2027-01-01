@@ -3,6 +3,7 @@ import { KIND } from '../../objects/courtyard';
 import { WET_LEAF } from './wetLeaf';
 import { CLOUD_LOOKUP } from './rainClouds';
 import { KEY, LAMP, TREES, WALL } from '../../objects/layout';
+import { SEEP_CELL, SEEP_ROWS, SEEP_WIDTH } from '../../objects/wallWater';
 
 /**
  * 못을 두르는 안뜰의 재질 셋 (docs/content/ripplePond.md "안뜰"): 붙박이·줄기 `pond.solid`, 잎 카드 `pond.leaf`, 비 하늘 `pond.sky`.
@@ -228,7 +229,54 @@ fn wetLight(p: vec3f, base: vec3f, n: vec3f, rough: vec3f, key: vec3f, lit: f32,
 const LAMP_AT = vec3f(${LAMP.map(f).join(', ')});
 `;
 
-const SOLID = /* wgsl */ `${COMMON}${WET_SURFACE}
+/** 담을 타고 흐르는 물 (`objects/wallWater.ts`가 칠한 길). 담의 겉(`KIND.wall`)만 부른다 */
+const SEEP = /* wgsl */ `
+struct Seep {
+  /// 물이 덮은 몫과 둘레가 스며 젖은 몫
+  cover: f32,
+  damp: f32,
+  /// 물의 겉이 기운 쪽 (담을 따라, 위로)
+  slope: vec2f,
+  /// 물결이 하늘을 되비춘 밝은 줄 0~1
+  shine: f32,
+}
+
+fn seepMap(at: vec2f, side: f32, lod: f32) -> vec4f {
+  let size = vec2f(${SEEP_WIDTH}.0, ${SEEP_ROWS * 4}.0);
+  let row = clamp(at.y / ${SEEP_CELL}, 1.0, ${SEEP_ROWS - 1}.0) + side * ${SEEP_ROWS}.0;
+  return textureSampleLevel(seepTexture, seepSampler, vec2f(at.x / ${SEEP_CELL}, row) / size, lod);
+}
+
+fn seepAt(p: vec3f, height: f32, texel: f32) -> Seep {
+  // 가장 가까운 담: 뒤, 앞, 왼쪽, 오른쪽 (WALL_SIDES 차례)
+  let gap = vec4f(p.z - (${f(WALL.minZ)}), ${f(WALL.maxZ)} - p.z, p.x - (${f(WALL.minX)}), ${f(WALL.maxX)} - p.x);
+  let near = min(min(gap.x, gap.y), min(gap.z, gap.w));
+  let side = select(select(select(3.0, 2.0, gap.z == near), 1.0, gap.y == near), 0.0, gap.x == near);
+  let at = vec2f(select(p.x - (${f(WALL.minX)}), p.z - (${f(WALL.minZ)}), side > 1.5), p.y);
+  let lod = clamp(log2(texel / ${SEEP_CELL}), 0.0, 3.0);
+  let here = seepMap(at, side, lod);
+  if (here.z < 0.01) { return Seep(0.0, 0.0, vec2f(0.0), 0.0); }
+  // 물에 비친 것은 물결에 흔들려 번지므로 자리와 밝기만 둔다
+  if (material.mirror > 0.5) { return Seep(smoothstep(0.25, 0.5, here.x * material.seep), here.z * min(material.seep, 1.0), vec2f(0.0), 0.35); }
+  let id = here.y * 37.0;
+  // 물은 굵어졌다 가늘어지며 내려간다. 무늬가 통째로 아래로 흐른다
+  let pulse = smoothstep(0.25, 0.75, valueNoise3(vec3f(at.x * 6.0, at.y * 3.1 + material.clock * 1.5, id)));
+  let q = vec3f(at.x * 70.0, at.y * 16.0 + material.clock * 6.5, id);
+  let wave = valueNoise3(q);
+  let e = ${SEEP_CELL};
+  let side0 = seepMap(at + vec2f(e, 0.0), side, lod).x - seepMap(at - vec2f(e, 0.0), side, lod).x;
+  let up0 = seepMap(at + vec2f(0.0, e), side, lod).x - seepMap(at - vec2f(0.0, e), side, lod).x;
+  // 얇은 물은 솟은 돌기를 비켜 파인 데로 몰려 가장자리가 들쭉날쭉하다
+  let thick = here.x * (0.62 + 0.5 * pulse) * material.seep + 0.4 * (0.5 - height) * smoothstep(0.0, 0.3, here.x);
+  let slope = -vec2f(side0, up0) * 0.4 - vec2f(valueNoise3(q + vec3f(0.6, 0.0, 0.0)) - wave, 1.3 * (valueNoise3(q + vec3f(0.0, 0.6, 0.0)) - wave)) * 0.9;
+  // 세로로 길게 늘어진 물결의 마루와, 두꺼운 가장자리의 테
+  let streak = smoothstep(0.52, 0.86, 0.6 * wave + 0.4 * valueNoise3(vec3f(at.x * 150.0, at.y * 26.0 + material.clock * 9.0, id)));
+  let rim = smoothstep(0.12, 0.5, length(vec2f(side0, up0))) * smoothstep(0.35, 0.7, valueNoise3(vec3f(at.x * 30.0, at.y * 9.0 + material.clock * 3.0, id + 9.0)));
+  return Seep(smoothstep(0.2, 0.42, thick), here.z * min(material.seep, 1.0), slope, (streak + 0.35 * rim) * (0.35 + 0.65 * pulse));
+}
+`;
+
+const SOLID = /* wgsl */ `${COMMON}${WET_SURFACE}${SEEP}
 struct VertexOut {
   @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
@@ -299,8 +347,18 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
     base = mix(base, vec3f(0.08, 0.14, 0.035) * (0.4 + scan.height), smoothstep(0.4, 0.7, blotch + 0.25 - p.y * 0.1) * 0.6);
   }
 
+  var stream = Seep(0.0, 0.0, vec2f(0.0), 0.0);
+  if (kind == ${KIND.wall} && material.seep > 0.0 && material.outland < 0.5) {
+    stream = seepAt(p, scan.height, max(length(dx), length(dy)));
+    wet = max(wet, max(min(stream.damp * 1.6, 1.0), stream.cover));
+    film = max(film, stream.cover);
+  }
   let bumpy = n;
   n = normalize(mix(n, geo, film * 0.45));
+  if (stream.cover > 0.0) {
+    let along = select(vec3f(1.0, 0.0, 0.0), vec3f(0.0, 0.0, 1.0), abs(geo.x) > abs(geo.z));
+    n = normalize(n + (along * stream.slope.x + vec3f(0.0, stream.slope.y, 0.0)) * stream.cover);
+  }
   if (up > 0.5 && film > 0.05) {
     let ring = drizzle(p.xz, 0.11) * film * 0.35 * smoothstep(0.012, 0.004, length(dx) + length(dy));
     n = normalize(n - vec3f(ring.x, 0.0, ring.y));
@@ -308,7 +366,10 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   let v = normalize(p - eyeAt());
   let rough = mix(0.5, 0.06, film);
   let reflected = surroundings(p, reflect(v, n), rough) * mix(0.7, 1.0, open);
-  return vec4f(outputFromLinear(haze(wetLight(p, base, n, bumpy, keyFor(geo), scan.lit * sunAt(p, geo, 8, 4.5), wet, film, open * (0.5 + 0.6 * scan.height), reflected), p)), 1.0);
+  var color = wetLight(p, base, n, bumpy, keyFor(geo), scan.lit * sunAt(p, geo, 8, 4.5), wet, film, open * (0.5 + 0.6 * scan.height), reflected);
+  // 물줄기의 볼록한 겉이 위쪽 하늘을 되비춘 흰 줄
+  color += overcast(n) * open * stream.cover * (0.06 + 0.75 * stream.shine);
+  return vec4f(outputFromLinear(haze(color, p)), 1.0);
 }
 `;
 
@@ -494,7 +555,7 @@ export const SKIN_PARAMS: MaterialType['params'] = [
 /** 스캔 그림 자리 (`skins.ts`) */
 export const SKIN_TEXTURES: MaterialType['textures'] = ['map', 'surface'].map((name) => ({ name, sampler: SMOOTH }));
 
-export const SOLID_MATERIAL: MaterialType = { name: 'pond.solid', params: [...PARAMS, ...SKIN_PARAMS], textures: SKIN_TEXTURES, vertex: ['position', 'normal', 'color'], shader: SOLID, state: { cull: 'none' } };
+export const SOLID_MATERIAL: MaterialType = { name: 'pond.solid', params: [...PARAMS, ...SKIN_PARAMS, { name: 'seep', type: 'f32', default: 0 }], textures: [...(SKIN_TEXTURES ?? []), { name: 'seep', sampler: { wrap: 'clamp-to-edge', filter: 'linear', mipmapFilter: 'linear' } }], vertex: ['position', 'normal', 'color'], shader: SOLID, state: { cull: 'none' } };
 export const LEAF_MATERIAL: MaterialType = { name: 'pond.leaf', params: [...PARAMS, { name: 'leafBump', type: 'f32', default: 1 }, { name: 'glow', type: 'f32', default: 1 }, { name: 'drops', type: 'f32', default: 1 }], textures: LEAF_TEXTURES, vertex: ['position', 'normal', 'uv', 'color'], shader: LEAF + LEAF_DEPTH, defines: ['CUTOUT'], depthFragment: { entry: 'fsDepth', when: 'CUTOUT' }, state: { bucket: 'cutout', cull: 'none' } };
 export const SKY_MATERIAL: MaterialType = { name: 'pond.sky', params: PARAMS, buffers: ['clouds'], vertex: ['position'], shader: SKY, state: { cull: 'none', castShadow: false } };
 export const COURTYARD_MATERIALS: readonly MaterialType[] = [SOLID_MATERIAL, LEAF_MATERIAL, SKY_MATERIAL];
