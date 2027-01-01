@@ -138,6 +138,25 @@ export const CREDITS: readonly Credit[] = [
     license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' },
     usedAs: 'sound/rain-on-pond',
   },
+  // 빗방울 못의 안뜰 재질 (`ripple-pond/graphics/gpu/skins.ts`). CC0
+  { title: 'Worn Mossy Plasterwall', url: 'https://polyhaven.com/a/worn_mossy_plasterwall', author: 'Amal Kumar', license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' }, usedAs: 'courtyard/wall-color' },
+  { title: 'Precast Stone Paving', url: 'https://polyhaven.com/a/precast_stone_paving', author: 'Dimitrios Savva', license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' }, usedAs: 'courtyard/paving-color' },
+  { title: 'Gravel Embedded Concrete', url: 'https://polyhaven.com/a/gravel_embedded_concrete', author: 'Charlotte Baglioni', license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' }, usedAs: 'courtyard/stone-color' },
+  { title: 'Brown Mud 02', url: 'https://polyhaven.com/a/brown_mud_02', author: 'Rob Tuytel', license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' }, usedAs: 'courtyard/soil-color' },
+  { title: 'Weathered Planks', url: 'https://polyhaven.com/a/weathered_planks', author: 'Dimitrios Savva, Dario Barresi', license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' }, usedAs: 'courtyard/wood-color' },
+  { title: 'Roof End Tile (Korea, 8th–9th century)', url: 'https://www.metmuseum.org/art/collection/search/42264', author: 'The Metropolitan Museum of Art', license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' }, usedAs: 'courtyard/cap-color' },
+  { title: 'Bark Willow 02', url: 'https://polyhaven.com/a/bark_willow_02', author: 'Charlotte Baglioni', license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' }, usedAs: 'courtyard/bark-color' },
+  { title: 'Leaf Set 027', url: 'https://ambientcg.com/a/LeafSet027', author: 'ambientCG', license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' }, usedAs: 'courtyard/drift-color' },
+  { title: 'Leaf Set 015', url: 'https://ambientcg.com/a/LeafSet015', author: 'ambientCG', license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' }, usedAs: 'courtyard/drift-color' },
+  { title: 'Leaf Set 007', url: 'https://ambientcg.com/a/LeafSet007', author: 'ambientCG', license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' }, usedAs: 'courtyard/drift-color' },
+  { title: 'Leaf Set 024', url: 'https://ambientcg.com/a/LeafSet024', author: 'ambientCG', license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' }, usedAs: 'courtyard/leaves-color' },
+  { title: 'Leaf Set 017', url: 'https://ambientcg.com/a/LeafSet017', author: 'ambientCG', license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' }, usedAs: 'courtyard/leaves-color' },
+  { title: 'Anthurium Botany 01', url: 'https://polyhaven.com/a/anthurium_botany_01', author: 'Rob Tuytel, Rico Cilliers', license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' }, usedAs: 'courtyard/plants' },
+  { title: 'Calathea Orbifolia 01', url: 'https://polyhaven.com/a/calathea_orbifolia_01', author: 'Rob Tuytel, Rico Cilliers', license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' }, usedAs: 'courtyard/plants' },
+  { title: 'Fern 02', url: 'https://polyhaven.com/a/fern_02', author: 'Rob Tuytel, Rico Cilliers', license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' }, usedAs: 'courtyard/plants' },
+  { title: 'Weed Plant 02', url: 'https://polyhaven.com/a/weed_plant_02', author: 'Rob Tuytel, Rico Cilliers', license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' }, usedAs: 'courtyard/plants' },
+  { title: 'Nettle Plant', url: 'https://polyhaven.com/a/nettle_plant', author: 'Rob Tuytel, Rico Cilliers', license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' }, usedAs: 'courtyard/plants' },
+  { title: 'Shrub Sorrel 01', url: 'https://polyhaven.com/a/shrub_sorrel_01', author: 'Rico Cilliers', license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' }, usedAs: 'courtyard/plants' },
 ];
 
 function link(text: string, href: string): HTMLAnchorElement {

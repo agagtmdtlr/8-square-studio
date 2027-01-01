@@ -128,6 +128,7 @@
 | 작은 행성 전후 비교 | 전후 비교 기록, 얇은 흰 실, 매단 달, 가장자리 흐림 | [content/planet/hangingComparison.md](content/planet/hangingComparison.md) |
 | 네모난 바다 전후 비교 | 전후 비교 기록, 고무 오리, 물에 뜬 물체 | [content/squareSea/duckComparison.md](content/squareSea/duckComparison.md) |
 | 작은 행성 흔들림 전후 비교 | 전후 비교 기록, 줄 건드리기, 흔들림, 프레임 시간 | [content/planet/swingComparison.md](content/planet/swingComparison.md) |
+| 빗방울 못 젖은 재질 전후 비교 | 전후 비교 기록, 스캔 재질, 젖은 표면, 웅덩이, 잎 사진, 요철(POM), 프레임 시간 | [content/ripplePond/wetComparison.md](content/ripplePond/wetComparison.md) |
 
 ## 결정 번호
 

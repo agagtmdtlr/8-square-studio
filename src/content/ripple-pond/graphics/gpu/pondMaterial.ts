@@ -1,6 +1,8 @@
 import type { MaterialType } from '../../../../lib/render';
-import { POOL } from '../../objects/layout';
-import { SPLASH_SLOTS } from './rainSplashes';
+import { DRIFT_COLUMNS, DRIFT_ROWS, DRIFT_STRIDE, MAX_DRIFT } from '../../objects/driftLeaves';
+import { PALE, poolBlocks } from '../../objects/courtyard';
+import { KEY, POOL, WALL } from '../../objects/layout';
+import { NEARBY_COLUMNS, NEARBY_ROWS, NEARBY_STRIDE } from './rainSplashes';
 
 /**
  * 빗방울 물결이 퍼지는 얕은 못 (docs/content/ripplePond.md). 못 크기의 판 하나를 이 재질로 그린다.
@@ -9,23 +11,8 @@ import { SPLASH_SLOTS } from './rainSplashes';
  * 물결만큼 밀어 읽는다 (`readsScene`, `courtyardMaterial.ts`의 `mirror`).
  * 시간은 재질 값 `clock`(콘텐츠 시계).
  */
-const SHADER = /* wgsl */ `
-#import color, noise
-
-struct VertexOut {
-  @builtin(position) clip: vec4f,
-  @location(0) world: vec3f,
-}
-
-@vertex
-fn vs(v: VertexIn) -> VertexOut {
-  let world = modelMatrix(v) * vec4f(v.position, 1.0);
-  var out: VertexOut;
-  out.clip = frame.viewProjection * world;
-  out.world = world.xyz;
-  return out;
-}
-
+/** 고리의 합 (못과 물 위의 낙엽이 함께 쓴다): 재질 값 `clock`·`reach`·`chop`과 저장 버퍼 `splashes`를 읽는다 */
+export const RINGS = /* wgsl */ `
 fn rwHash(p: vec2f) -> vec3f {
   var q = fract(vec3f(p.xyx) * vec3f(0.1031, 0.1030, 0.0973));
   q += dot(q, q.yxz + 33.33);
@@ -50,17 +37,19 @@ fn rwTrain(behind: f32, freq: f32, decay: f32) -> vec2f {
 // 점점 흐려진다. 기울기는 식을 그대로 미분한 값이다. 일렁임은 고리가 지나간 자리에 남은 기운으로, 잔물결(\`rwChop\`)의 세기가 된다
 fn rwSplashes(p: vec2f, fade: f32) -> vec4f {
   var out = vec4f(0.0);
-  for (var i = 0u; i < ${SPLASH_SLOTS}u; i++) {
-    let s = splashesBuffer[i];
-    if (s.w < 0.5) { continue; }
+  // 제 1m 칸에 추려 둔 물결만 본다 (빈 자리를 만나면 끝)
+  let cell = clamp(vec2i(floor(p - vec2f(${WALL.minX.toFixed(1)}, ${WALL.minZ.toFixed(1)}))), vec2i(0), vec2i(${NEARBY_COLUMNS - 1}, ${NEARBY_ROWS - 1}));
+  let first = u32(cell.y * ${NEARBY_COLUMNS} + cell.x) * ${NEARBY_STRIDE}u;
+  for (var i = 0u; i < ${NEARBY_STRIDE}u; i++) {
+    let s = splashesBuffer[first + i];
+    if (s.w < 0.5) { break; }
     let age = material.clock - s.z;
-    if (age < 0.0) { continue; }
+    let delta = p - s.xy;
     // 물방울마다 크기가 조금씩 다르다
     let h = rwHash(s.xy);
     let size = 0.65 + 0.7 * h.x;
     let life = 1.2 + 0.9 * size;
     if (age > life) { continue; }
-    let delta = p - s.xy;
     let reach = size * material.reach;
     let speed = reach / life;
     let dist = max(length(delta), 1e-4);
@@ -82,7 +71,10 @@ fn rwSplashes(p: vec2f, fade: f32) -> vec4f {
   }
   return out;
 }
+`;
 
+/** 물결의 기울기 (못과 바닥의 웅덩이가 함께 쓴다): 고리와 잔물결 */
+export const RIPPLES = /* wgsl */ `${RINGS}
 // 잔물결: 여러 방향의 잔파도가 겹친 기울기. 고리가 지나간 기운(\`stir\`)만큼 일고, 빈 물에도 아주 옅게 남는다
 fn rwChop(p: vec2f, stir: f32, fade: f32) -> vec2f {
   let warp = vec2f(valueNoise3(vec3f(p * 2.3, material.clock * 0.35)), valueNoise3(vec3f(p * 2.3 + 17.0, material.clock * 0.35))) - 0.5;
@@ -98,6 +90,76 @@ fn rwChop(p: vec2f, stir: f32, fade: f32) -> vec2f {
   return slope * (0.008 + 0.095 * (1.0 - exp(-stir * 1.1))) * material.chop * fade;
 }
 
+`;
+
+const BLOCKS = poolBlocks();
+const MOST_BLOCKS = Math.max(...BLOCKS.map((side) => side.length));
+/** 물속 벽을 쌓은 돌 한 켜의 높이 (m) */
+const COURSE = 0.36;
+
+/** 물속 벽: 테두리 돌(`pond.solid`의 `KIND.stone`)과 같은 스캔 그림을 같은 자리에 펴고, 덩이의 이음매와 색조도 이어받는다 */
+const POOL_SIDE = /* wgsl */ `
+/// 테두리 돌의 덩이 (시작, 끝, 밝기, 따뜻한 기운): 뒤, 앞, 왼쪽, 오른쪽
+const POOL_BLOCKS = array<vec4f, ${MOST_BLOCKS * 4}>(${BLOCKS.flatMap((side) => Array.from({ length: MOST_BLOCKS }, (_, i) => side[i] ?? { from: 99, to: 100, shade: 1, warm: 0 }))
+  .map((b) => `vec4f(${[b.from, b.to, b.shade, b.warm].map((v) => v.toFixed(4)).join(', ')})`)
+  .join(', ')});
+
+/// hit는 옆면의 자리, side는 0 뒤 1 앞 2 왼쪽 3 오른쪽
+fn rwSide(hit: vec3f, side: i32) -> vec3f {
+  let s = select(hit.z, hit.x, side < 2);
+  let inward = array<vec3f, 4>(vec3f(0.0, 0.0, 1.0), vec3f(0.0, 0.0, -1.0), vec3f(1.0, 0.0, 0.0), vec3f(-1.0, 0.0, 0.0))[side];
+  let along = select(vec3f(0.0, 0.0, 1.0), vec3f(1.0, 0.0, 0.0), side < 2);
+  // 맨 윗켜는 테두리 돌이 그대로 내려온 것이고, 그 밑의 켜는 반 덩이씩 어긋난다
+  let row = floor(-hit.y / ${COURSE});
+  let seat = s + 0.45 * (row - 2.0 * floor(row * 0.5));
+  var stone = vec4f(-100.0, 100.0, 1.0, 0.0);
+  for (var i = 0; i < ${MOST_BLOCKS}; i++) {
+    let b = POOL_BLOCKS[side * ${MOST_BLOCKS} + i];
+    if (seat >= b.x && seat < b.y) { stone = b; }
+  }
+  let fall = -hit.y - row * ${COURSE};
+  let seam = min(min(seat - stone.x, stone.y - seat), min(fall + 1.0 - min(row, 1.0), ${COURSE} - fall));
+  let uv = vec2f(s, hit.y) * material.stoneScale;
+  // 굴절로 자리가 튀므로 밉은 눈과의 거리로 고른다
+  let mip = clamp(log2(length(hit - frame.cameraPosition)) + 0.3, 0.0, 6.0);
+  let scan = textureSampleLevel(surfaceTexture, surfaceSampler, uv, mip).xyz;
+  let slope = (scan.xy * 2.0 - 1.0) * material.stoneBump;
+  // 모서리가 둥글어 이음매 곁은 틈을 본다
+  let round = smoothstep(0.03, 0.005, seam);
+  let n = normalize(inward + along * slope.x + vec3f(0.0, slope.y, 0.0));
+  let tone = vec3f(${PALE.map((v) => (v * 3).toFixed(3)).join(', ')}) * stone.z * vec3f(1.0 + stone.w, 1.0, 1.0 - stone.w);
+  var base = textureSampleLevel(mapTexture, mapSampler, uv, mip).rgb * material.stoneTint * tone;
+  let moss = smoothstep(0.5, 0.72, fbm3(hit * 1.3) * 0.75 + fbm3(hit * 7.0) * 0.3 + 0.12);
+  base = mix(base, vec3f(0.08, 0.13, 0.035) * (0.4 + scan.z), moss * 0.75);
+  // 흠뻑 젖은 돌의 빛깔 (courtyardMaterial.ts의 wetLight와 같은 식)
+  base *= 0.26 + 0.6 * base;
+  let sky = mix(vec3f(0.19, 0.24, 0.24), vec3f(0.96, 1.12, 1.2), 0.5 + 0.5 * n.y);
+  let sun = vec3f(0.84, 0.95, 1.0) * material.sun * max(dot(n, vec3f(${KEY.map((v) => v.toFixed(3)).join(', ')})), 0.0);
+  // 꺾인 시선은 물 위보다 벽을 비스듬히 보고 하늘빛이 물속에서 고르게 번지므로, 테두리 돌과 이어져 보이게 두 배로 밝힌다.
+  // 물은 깊을수록 붉은 빛부터 삼킨다
+  let water = exp(hit.y * vec3f(1.5, 0.7, 0.8));
+  return base * (sky * 0.85 + sun + vec3f(0.12, 0.15, 0.14)) * 2.0 * (0.4 + 0.8 * scan.z) * (1.0 - 0.85 * round) * water * material.sky;
+}
+`;
+
+const SHADER = /* wgsl */ `
+#import color, noise
+
+struct VertexOut {
+  @builtin(position) clip: vec4f,
+  @location(0) world: vec3f,
+}
+
+@vertex
+fn vs(v: VertexIn) -> VertexOut {
+  let world = modelMatrix(v) * vec4f(v.position, 1.0);
+  var out: VertexOut;
+  out.clip = frame.viewProjection * world;
+  out.world = world.xyz;
+  return out;
+}
+
+${RIPPLES}
 // 물 밑 이끼 낀 타일 (살짝 비튼 격자, 칸마다 다른 초록·누런 돌)
 fn rwFloor(q: vec2f) -> vec3f {
   let a = 0.38;
@@ -112,12 +174,41 @@ fn rwFloor(q: vec2f) -> vec3f {
   col = mix(col, vec3f(0.55, 0.5, 0.16) * (0.5 + 0.5 * h.y), step(0.86, h.z) * 0.85);
   let grain = fbm3(vec3f(p * 6.0, h.x * 9.0));
   col *= 0.65 + 0.7 * grain;
+  // 스캔한 돌의 얼룩과 잔자갈 (평균으로 나눠 밝기만 읽는다). 굴절로 자리가 튀므로 밉은 눈과의 거리로 고른다
+  let stone = textureSampleLevel(mapTexture, mapSampler, p * 0.37 + h.xy, clamp(log2(length(vec3f(q.x, 0.0, q.y) - frame.cameraPosition)) + 0.3, 0.0, 6.0)).rgb;
+  col *= mix(1.0, dot(stone, vec3f(0.333)) / 0.21, 0.8);
   return mix(col, moss * 0.06, grout);
 }
 
 const POOL_MIN = vec2f(${POOL.minX.toFixed(2)}, ${POOL.minZ.toFixed(2)});
 const POOL_MAX = vec2f(${POOL.maxX.toFixed(2)}, ${POOL.maxZ.toFixed(2)});
 
+// 물 위의 낙엽이 p를 덮은 몫 (높이 \`above\`만큼 위에 뜬 잎을 빛이 오는 쪽으로 올려다본다). 멀리 뜬 잎일수록 흐린 밉으로 읽는다
+fn rwLeaves(p: vec2f, above: f32, mip: f32) -> f32 {
+  var out = 0.0;
+  // 물에서 꺾인 햇빛은 거의 곧추 선다
+  let q = p + vec2f(${(KEY[0] / 1.33).toFixed(3)}, ${(KEY[2] / 1.33).toFixed(3)}) * above;
+  let home = clamp(vec2i(floor(q - vec2f(${POOL.minX.toFixed(1)}, ${POOL.minZ.toFixed(1)}))), vec2i(0), vec2i(${DRIFT_COLUMNS - 1}, ${DRIFT_ROWS - 1}));
+  let first = ${MAX_DRIFT * 2}u + u32(home.y * ${DRIFT_COLUMNS} + home.x) * ${DRIFT_STRIDE / 4}u;
+  for (var k = 0u; k < ${DRIFT_STRIDE}u; k++) {
+    // 제 1m 칸에 추려 둔 잎만 본다 (빈 자리를 만나면 끝)
+    let found = leavesBuffer[first + k / 4u][k % 4u];
+    if (found < 0.0 || found >= material.leafCount) { break; }
+    let i = u32(found);
+    let place = leavesBuffer[i * 2u];
+    let d = (q - place.xy) / place.w;
+    if (dot(d, d) > 0.6) { continue; }
+    let across = vec2f(cos(place.z), sin(place.z));
+    let at = vec2f(dot(d, across), dot(d, vec2f(-across.y, across.x))) + 0.5;
+    if (any(at < vec2f(0.0)) || any(at > vec2f(1.0))) { continue; }
+    let cell = leavesBuffer[i * 2u + 1u].w;
+    let uv = (vec2f(cell - 4.0 * floor(cell * 0.25), floor(cell * 0.25)) + clamp(vec2f(at.x, 1.0 - at.y), vec2f(0.03), vec2f(0.97))) * vec2f(0.25, 0.5);
+    out = max(out, textureSampleLevel(leafTexture, leafSampler, uv, mip).a);
+  }
+  return out;
+}
+
+${POOL_SIDE}
 // 꺾인 시선이 닿는 곳: 바닥, 또는 그보다 먼저 만나는 못의 옆면
 fn rwBelow(p: vec3f, r: vec3f) -> vec3f {
   let down = material.depth / max(-r.y, 0.05);
@@ -125,12 +216,13 @@ fn rwBelow(p: vec3f, r: vec3f) -> vec3f {
   let across = max(min(side.x, side.y), 0.0);
   if (across < down) {
     let hit = p + r * across;
-    return rwFloor(vec2f(select(hit.x, hit.z, side.x < side.y), hit.y)) * 0.55;
+    return rwSide(hit, select(select(0, 1, r.z > 0.0), select(2, 3, r.x > 0.0), side.x < side.y));
   }
   let hit = p + r * down;
   // 옆면 가까운 바닥은 그늘진다
   let gap = min(min(hit.x - POOL_MIN.x, POOL_MAX.x - hit.x), min(hit.z - POOL_MIN.y, POOL_MAX.y - hit.z));
-  return rwFloor(hit.xz) * mix(0.6, 1.0, smoothstep(0.0, 0.5, gap));
+  // 물 위의 낙엽이 바닥에 무른 그림자를 드리운다
+  return rwFloor(hit.xz) * mix(0.6, 1.0, smoothstep(0.0, 0.5, gap)) * (1.0 - 0.6 * rwLeaves(hit.xz, material.depth, 4.5)) * vec3f(0.85, 1.0, 0.8) * material.brightness;
 }
 
 // 둘레가 비친 모습. 튕긴 시선을 뒤집어 물 밑에 그려 둔 안뜰의 한 점으로 보내고, 그 점이 화면의 어디인지 찾아 읽는다.
@@ -161,10 +253,9 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   if (VIEW_NORMAL) { return vec4f(outputFromLinear(srgbToLinear(n.xzy * vec3f(0.5, -0.5, 0.5) + 0.5)), 1.0); }
   let v = normalize(p - frame.cameraPosition);
 
-  // 굴절: 물 밑 타일
+  // 굴절: 물 밑의 타일과 돌벽
   let refr = refract(v, n, 0.75);
-  var below = rwBelow(p, refr);
-  below *= vec3f(0.85, 1.0, 0.8) * material.brightness;
+  let below = rwBelow(p, refr);
   if (VIEW_BELOW) { return vec4f(outputFromLinear(below), 1.0); }
   // 반사: 둘레의 담과 나무와 하늘
   let refl = reflect(v, n);
@@ -176,10 +267,12 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   if (VIEW_FRESNEL) { return vec4f(outputFromLinear(vec3f(fresnel)), 1.0); }
   var color = mix(below, above, fresnel);
   if (VIEW_MIXED) { return vec4f(outputFromLinear(color), 1.0); }
+  // 물에 붙은 낙엽의 둘레는 하늘이 잎에 가려 어둡다
+  color *= 1.0 - 0.6 * rwLeaves(p.xz, 0.0, 4.0);
   // 물결 마루에 비치는 밝은 하늘빛 (물결이 있는 곳에만)
   let sun = normalize(vec3f(0.15, 0.8, -0.55));
   let glint = pow(max(dot(refl, sun), 0.0), 24.0) * smoothstep(0.05, 0.35, length(slope));
-  color += vec3f(0.95, 1.0, 0.95) * glint * 1.6 * material.reflection;
+  color += vec3f(0.9, 1.0, 1.0) * glint * 1.6 * material.reflection;
   return vec4f(outputFromLinear(color), 1.0);
 }
 `;
@@ -201,9 +294,19 @@ export const POND_MATERIAL: MaterialType = {
     { name: 'reflection', type: 'f32', default: 1.0 },
     /** 비치는 것까지의 거리 (월드): 물결이 비침을 미는 정도 */
     { name: 'distance', type: 'f32', default: 7.0 },
+    /** 물 위의 낙엽 수 */
+    { name: 'leafCount', type: 'f32', default: 0 },
     { name: 'moss', type: 'vec3f', default: [0.07, 0.42, 0.05] },
+    /** 물속 벽의 돌: 테두리 돌과 같은 값 (1m에 그림 몇 장, 노멀의 세기, 색조)과 빛 */
+    { name: 'stoneScale', type: 'f32', default: 1 },
+    { name: 'stoneBump', type: 'f32', default: 1 },
+    { name: 'stoneTint', type: 'vec3f', default: [1, 1, 1] },
+    { name: 'sky', type: 'f32', default: 1 },
+    { name: 'sun', type: 'f32', default: 0.35 },
   ],
-  buffers: ['splashes'],
+  /** 타일의 결과 물속 벽: 스캔한 돌의 색과 요철. 물 위의 낙엽 모양 (`skins.ts`) */
+  textures: [{ name: 'map' }, { name: 'surface' }, { name: 'leaf' }],
+  buffers: ['splashes', 'leaves'],
   /** 기술 페이지의 단계 보기 (`stages.ts`) */
   defines: ['VIEW_HEIGHT', 'VIEW_NORMAL', 'VIEW_BELOW', 'VIEW_ABOVE', 'VIEW_FRESNEL', 'VIEW_MIXED'],
   vertex: ['position'],
