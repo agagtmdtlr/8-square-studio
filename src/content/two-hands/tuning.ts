@@ -58,7 +58,6 @@ export const HANDS_TUNING = defineTuning(
       files: ['./dial.ts', './graphics/gpu/dialModel.ts'],
       params: {
         knob: { type: 'color', default: [0.03, 0.031, 0.034], space: 'linear', label: '꼭지 색' },
-        turn: { type: 'number', default: 0.0075, min: 0.002, max: 0.02, step: 0.0005, label: '마우스에 따라오는 정도', help: '마우스 1픽셀에 도는 각(라디안)' },
       },
     },
     light: {

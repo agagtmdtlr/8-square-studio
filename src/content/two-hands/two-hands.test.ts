@@ -4,7 +4,8 @@ import { assembleShader, MaterialRegistry, ShaderLibrary } from '../../lib/rende
 import { lintWgsl } from '../../lib/render/testing/wgslLint';
 import { SHARED_CHUNKS } from '../../lib/shading/wgsl/install';
 import { ButtonState, CAP, inSight, pickTarget } from './button';
-import { DIAL, DialState } from './dial';
+import { DIAL_STEP, DialState } from './dial';
+import { WheelNotches } from './grabControls';
 import { BUTTON_MATERIAL } from './graphics/gpu/buttonModel';
 import { knobGeometry } from './graphics/gpu/dialModel';
 import { FLOOR_MATERIAL } from './graphics/gpu/floorMaterial';
@@ -65,21 +66,35 @@ describe('두 손', () => {
     expect(leverGrip(-1)[2]).toBeGreaterThan(leverGrip(0)[2]);
   });
 
-  it('다이얼은 손이 돌린 만큼만 돌고, 눈금에 걸리고, 끝에서 서고, 놓으면 그 자리에 선다', () => {
+  it('다이얼은 쥔 채 굴린 휠 한 칸에 눈금 하나씩 돌고, 끝에서 서고, 놓으면 그 자리에 선다', () => {
     const dial = new DialState();
-    const run = (held: boolean, push: number, carry = (by: number) => by) => {
-      for (let i = 0; i < 120; i++) dial.step(1 / 120, held, i ? 0 : push, carry);
-      return dial.angle;
+    const run = (held: boolean, notches: number, carry = (by: number) => by, steps = 120) => {
+      for (let i = 0; i < steps; i++) dial.step(1 / 120, held, i ? 0 : notches, carry);
+      return dial.angle / DIAL_STEP;
     };
     expect(run(false, 1)).toBe(0);
     expect(run(true, 1, () => 0)).toBe(0);
     run(false, 0);
-    const step = (DIAL.range * 2) / (DIAL.marks - 1);
-    // 눈금에서 조금 벗어나게 밀면 눈금 가까이에 걸린다
-    expect(Math.abs(run(true, step * 1.15) - step)).toBeLessThan(step * 0.08);
-    expect(run(false, 2)).toBeCloseTo(dial.angle);
-    expect(run(true, 99)).toBeCloseTo(DIAL.range, 3);
-    expect(dial.share).toBeCloseTo(1, 3);
+    expect(run(true, 1)).toBeCloseTo(1, 2);
+    expect(run(true, -3)).toBeCloseTo(-2, 2);
+    // 돌다가 놓으면 그 자리, 다시 쥐기만 해서는 움직이지 않는다
+    const between = run(true, 1, undefined, 6);
+    expect(run(false, 2)).toBe(between);
+    expect(run(true, 0)).toBe(between);
+    expect(run(true, 99)).toBeCloseTo(5, 2);
+    expect(dial.share).toBeCloseTo(1, 2);
+  });
+
+  it('휠은 배율이 달라도 한 칸씩 세고, 터치패드의 잔값은 모아서 센다', () => {
+    const wheel = new WheelNotches();
+    const roll = (...deltas: number[]) => {
+      for (const delta of deltas) wheel.add(delta, 0);
+      return wheel.take();
+    };
+    expect([roll(-100), roll(120), roll(-80), roll(-300), roll()]).toEqual([1, -1, 1, 3, 0]);
+    expect(roll(...Array<number>(11).fill(-20))).toBe(2);
+    wheel.add(3, 1);
+    expect(wheel.take()).toBe(-1);
   });
 
   it('꼭지의 법선은 바깥을 보고 면의 도는 방향과 맞는다', () => {

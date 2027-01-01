@@ -24,7 +24,7 @@ const CONTROLS: readonly ControlHint[] = [
   [['마우스 왼쪽'], '왼손으로 누르기·쥐기'],
   [['마우스 오른쪽'], '오른손으로 누르기·쥐기'],
   [['레버를 쥔 채 앞뒤로'], '밀기·당기기'],
-  [['다이얼을 쥔 채 좌우로'], '돌리기'],
+  [['다이얼을 쥔 채 휠'], '돌리기'],
   [['Esc'], '일시 정지'],
 ];
 
@@ -75,7 +75,7 @@ class TwoHandsContent implements ContentInstance {
   /** 이번 프레임에 레버를 민 만큼 */
   private push = 0;
   private readonly dial = new DialState();
-  /** 이번 프레임에 다이얼을 돌리려 한 각 */
+  /** 이번 프레임에 다이얼을 쥔 채 굴린 휠의 칸 수 */
   private spin = 0;
   private readonly scene: HandsGpuScene;
   private pressed: Record<ArmSide, boolean> = { left: false, right: false };
@@ -103,10 +103,11 @@ class TwoHandsContent implements ContentInstance {
     const { lookX, lookY } = this.look.read();
     this.pressed = this.grab.read();
     this.choose();
-    // 레버나 다이얼을 잡는 동안은 마우스가 시점 대신 그것을 움직인다
+    const notches = this.grab.notches();
+    // 레버는 마우스로 밀고 당기고 다이얼은 휠로 돌린다. 잡는 동안 시점은 멈춘다
     const [lever, dial] = [this.sideOf('lever'), this.sideOf('dial')];
     if (lever) this.push -= lookY * TUNED.lever.pull;
-    if (dial) this.spin += lookX * TUNED.dial.turn;
+    if (dial) this.spin += notches;
     if (!lever && !dial) this.camera.applyLook(lookX, lookY);
   }
 
