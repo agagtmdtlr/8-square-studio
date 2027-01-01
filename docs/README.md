@@ -106,7 +106,7 @@
 | 왼쪽 모니터 화면 | `handheld/graphics/lofiLoop.ts`, 로파이 반복 그림, 화면 속 포인터와 머그 끌기 `createLofiPlay`, 책상 마우스 맞추기 | [content/home/lofiScreen.md](content/home/lofiScreen.md) |
 | 방 씬 장면 | `handheld/look/deskRoom.ts`, 누르기 입력, 4:3 틀, 창·노을빛·그림자, 제목 카드, 스크린 패스, 카메라·둘러보기, 바닥 재질 | [content/home/room.md](content/home/room.md) |
 | 작은 행성 위의 것 | `content/planet/`, 손으로 놓는 소품 `layout.json`, 저절로 자라는 숲 `forest.ts`, 누르면 서는 집 `village.ts`, 떠도는 배 `boats.ts` | [content/planet/objects.md](content/planet/objects.md) |
-| 작은 행성과 달을 매단 실 | `content/planet/cord.ts`, 얇은 흰 실, 튜닝 `cord`, 매단 달 `moon.ts`, `graphics/gpu/moonSet.ts`, 분화구, 튜닝 `moon` | [content/planet/hanging.md](content/planet/hanging.md) |
+| 작은 행성과 달을 매단 실 | `content/planet/cord.ts`, 얇은 흰 실, 튜닝 `cord`, 매단 달 `moon.ts`, 분화구, 튜닝 `moon`, 줄을 건드리면 흔들림 `swing.ts` | [content/planet/hanging.md](content/planet/hanging.md) |
 | 점토 촬영장 | `content/clay-set/`, `?content=clay-set`, 점토 청년·커피, 끄는 작업등과 그림자, 세트 파일 굽기 `tools/clay-set/`, 스톱모션 | [content/claySet.md](content/claySet.md) |
 | 인터뷰 스튜디오 | `content/interview-studio/`, `?content=interview-studio`, 카메라 9대, 배경 5·조명 7·색 무드 6가지, 직접 옮기기, 추천 조합 6벌, 견본 45개, 180도 선 | [content/interviewStudio.md](content/interviewStudio.md) |
 | 재질 격자의 재질 원리 | `materialTypes.ts` 읽는 법, 프레넬·뒷배경 읽기·이방성 반사·툰 음영을 재질마다 풀어 쓴 설명 | [content/materials/howItWorks.md](content/materials/howItWorks.md) |
@@ -127,6 +127,7 @@
 | 네모난 바다 씬 | `content/square-sea/`, `?content=square-sea`, 출렁이는 3D 물, 유체 시뮬레이션, MLS-MPM, 수조, 굴절, 코스틱, 고무 오리, 강체와 물 | [content/squareSea.md](content/squareSea.md) |
 | 작은 행성 전후 비교 | 전후 비교 기록, 얇은 흰 실, 매단 달, 가장자리 흐림 | [content/planet/hangingComparison.md](content/planet/hangingComparison.md) |
 | 네모난 바다 전후 비교 | 전후 비교 기록, 고무 오리, 물에 뜬 물체 | [content/squareSea/duckComparison.md](content/squareSea/duckComparison.md) |
+| 작은 행성 흔들림 전후 비교 | 전후 비교 기록, 줄 건드리기, 흔들림, 프레임 시간 | [content/planet/swingComparison.md](content/planet/swingComparison.md) |
 
 ## 결정 번호
 

@@ -37,9 +37,19 @@
       "bytes": 907936,
       "kind": "texture"
     },
+    "compare/planet-clouds": {
+      "file": "60a50adc8764abb8192d9458aa13a6e69ae9c7dc34c2a45ef630a7bee3d95fa2.jpg",
+      "bytes": 162199,
+      "kind": "texture"
+    },
     "compare/planet-hanging": {
       "file": "b769fdef35c75b96378a793e0bea6bfc8564f818f3064a38d2744edbd721f66e.jpg",
       "bytes": 234558,
+      "kind": "texture"
+    },
+    "compare/planet-swing": {
+      "file": "2551407f8641edafe78ad56531ccefab27dfd3360bec4d71f6c204a15a60bd67.webp",
+      "bytes": 1723710,
       "kind": "texture"
     },
     "compare/rainforest-edges": {
@@ -273,8 +283,8 @@
       "kind": "texture"
     },
     "preview/planet": {
-      "file": "272a42da1d0e021ba6b34a5c6e13541c39d151124c3b7d5324b9713ad52e6037.jpg",
-      "bytes": 55179,
+      "file": "a0d5ed2e21ca479decc9ed3eab6ae1403c0a0cd70629b4ed6f9160895057c842.jpg",
+      "bytes": 53439,
       "kind": "texture"
     },
     "preview/rainforest": {

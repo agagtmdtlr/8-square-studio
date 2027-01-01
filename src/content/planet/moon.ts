@@ -67,15 +67,14 @@ export function moonSurface(direction: Vec3): { radius: number; shade: number } 
   return { radius, shade };
 }
 
-/** 카메라가 달이나 달을 매단 실에 너무 붙었는지 (붙으면 화면을 가려 잠깐 감춘다) */
-export function moonInFace(eye: Vec3, rules: MoonRules): boolean {
-  const [x, y, z] = moonAt(rules);
+/** 카메라가 달이나 달을 매단 실에 너무 붙었는지 (붙으면 화면을 가려 잠깐 감춘다). `at`은 흔들리는 달의 지금 자리다 */
+export function moonInFace(eye: Vec3, rules: MoonRules, at = moonAt(rules)): boolean {
+  const [x, y, z] = at;
   return Math.hypot(eye[0] - x, Math.min(0, eye[1] - y), eye[2] - z) < rules.size + 0.25;
 }
 
-/** `origin`에서 `direction`(단위)으로 본 시선을 달이 `distance`보다 앞에서 가리는지 */
-export function moonInFront(origin: Vec3, direction: Vec3, rules: MoonRules, distance: number): boolean {
-  const c = moonAt(rules);
+/** `origin`에서 `direction`(단위)으로 본 시선을 달이 `distance`보다 앞에서 가리는지. `c`는 흔들리는 달의 지금 자리다 */
+export function moonInFront(origin: Vec3, direction: Vec3, rules: MoonRules, distance: number, c = moonAt(rules)): boolean {
   const to = [c[0] - origin[0], c[1] - origin[1], c[2] - origin[2]];
   const along = to[0] * direction[0] + to[1] * direction[1] + to[2] * direction[2];
   return along > 0 && along < distance && to[0] ** 2 + to[1] ** 2 + to[2] ** 2 - along ** 2 < rules.size ** 2;
