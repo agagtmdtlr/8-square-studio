@@ -77,6 +77,11 @@
       "bytes": 274589,
       "kind": "texture"
     },
+    "compare/ripple-pond-burst": {
+      "file": "4d6e555a6787932629efc94904ae6ba20d6eebc5e7b81b1193f4cdfee016a752.jpg",
+      "bytes": 908655,
+      "kind": "texture"
+    },
     "compare/ripple-pond-courtyard": {
       "file": "025dd8b75df03437874e4bbfd7f7b2ec086aabd68050d0eb82600388c736a472.jpg",
       "bytes": 952710,
@@ -393,8 +398,8 @@
       "kind": "texture"
     },
     "preview/ripple-pond": {
-      "file": "d243042ffd4fbd4ad1710c2b45f1d8ad22867c350614684b39a67c6fe5c22b92.jpg",
-      "bytes": 181323,
+      "file": "43e10c31a3c3dca7120bc63c2187befce8656520ad09c7d1d5ec816acd3a852a.jpg",
+      "bytes": 204235,
       "kind": "texture"
     },
     "preview/sausage": {

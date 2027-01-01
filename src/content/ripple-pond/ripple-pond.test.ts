@@ -6,6 +6,7 @@ import { BED, BEDS, CAMERA_BOX, CURB, insideCourtyard, POOL, TREES, WALL, YARD_S
 import { floorRise, groundGeometry, puddleGeometry } from './objects/pavement';
 import { DRIP_RATE, dripGeometry, landing, YARD_SPOUTS } from './objects/eaves';
 import { outlandGeometry, outside } from './objects/outland';
+import { hardTops, TOPS, TOPS_COLUMNS, TOPS_MIN } from './objects/hardTops';
 import { pondPlants } from './objects/plants';
 import { plantScans, SPECIES } from './objects/scanPlants';
 import { soilGeometry, soilHeight } from './objects/soil';
@@ -226,5 +227,22 @@ describe('빗방울 못', () => {
     // 그림의 위아래를 엔진에 맞춰 뒤집는다
     expect(geometry.attribute('uv').array[1]).toBe(1);
     expect(geometry.attribute('color').array[1]).toBe(0);
+  });
+
+  it('빗방울이 위에서 처음 만나는 면의 지도: 돌·나무·기와는 높이, 물은 0, 흙은 -1', () => {
+    const { stone, wood, soil } = courtyardGeometry();
+    const tops = hardTops([stone, wood], [soil]);
+    const at = (x: number, z: number) => tops[Math.floor((x - TOPS_MIN[0]) / TOPS.cell) + Math.floor((z - TOPS_MIN[1]) / TOPS.cell) * TOPS_COLUMNS];
+    expect(at(0, 0)).toBe(0);
+    // 못의 테두리, 긴 의자, 문의 기와, 석등의 꼭대기, 갓돌
+    expect(at(5.2, 0)).toBeGreaterThan(0.08);
+    expect(at(5.2, 0)).toBeLessThan(0.16);
+    expect(at(3, 6.1)).toBeCloseTo(0.53, 1);
+    expect(at(0.5, 6.5)).toBeGreaterThan(2.9);
+    expect(at(-5.95, 4.9)).toBeGreaterThan(1.4);
+    expect(at(-8.1, 0)).toBeGreaterThan(3.6);
+    // 화단의 흙에서는 튀지 않는다 (자갈이 놓인 칸은 뺀다)
+    const bed = Array.from({ length: 60 }, (_, i) => at(-7.8 + (i % 6) * 0.2, -8 + Math.floor(i / 6) * 0.9));
+    expect(bed.filter((v) => v === -1).length).toBeGreaterThan(40);
   });
 });

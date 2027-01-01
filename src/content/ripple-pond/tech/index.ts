@@ -12,6 +12,7 @@ import skins from '../graphics/gpu/skins.ts?raw';
 import splashes from '../graphics/gpu/rainSplashes.ts?raw';
 import clouds from '../graphics/gpu/rainClouds.ts?raw';
 import drip from '../graphics/gpu/dripMaterial.ts?raw';
+import burst from '../graphics/gpu/splashMaterial.ts?raw';
 import plants from '../objects/plants.ts?raw';
 import type { STAGES } from '../stages';
 import gpu from './gpu.json';
@@ -24,6 +25,7 @@ const COURTYARD = source('src/content/ripple-pond/graphics/gpu/courtyardMaterial
 const WET_LEAF = source('src/content/ripple-pond/graphics/gpu/wetLeaf.ts', wetLeaf);
 const CLOUDS = source('src/content/ripple-pond/graphics/gpu/rainClouds.ts', clouds);
 const DRIP = source('src/content/ripple-pond/graphics/gpu/dripMaterial.ts', drip);
+const BURST = source('src/content/ripple-pond/graphics/gpu/splashMaterial.ts', burst);
 const GROUND = source('src/content/ripple-pond/graphics/gpu/groundMaterial.ts', ground);
 const SKIN = source('src/content/ripple-pond/graphics/gpu/skins.ts', skins);
 const PLANTS = source('src/content/ripple-pond/objects/plants.ts', plants);
@@ -71,7 +73,7 @@ export const ripplePondTech: TechPage = {
       text: [
         '파티클의 위치와 속도, 물에 닿은 자리는 CPU가 올리지 않습니다. 0으로 찬 Storage Buffer를 만들면 첫 Compute Pass가 수명이 0인 파티클을 새로 태어나게 합니다. 화면이 열렸을 때 이미 비가 오고 있도록 처음에 40걸음을 미리 돌립니다.',
       ],
-      fills: ['field particles state', 'field particles surface', 'rain splashes', 'rain splashes nearby'],
+      fills: ['field particles state', 'field particles surface', 'rain splashes', 'rain splashes nearby', 'hard tops', 'rain hits'],
     },
     {
       title: '안뜰을 짓는다',
@@ -197,11 +199,22 @@ export const ripplePondTech: TechPage = {
           title: '픽셀이 모든 물결을 훑지 않는 까닭',
           text: ['비는 안뜰 전체에 내려 살아 있는 물결이 수백 개지만, 한 자리에 닿는 것은 몇 개뿐입니다. 그래서 프레임마다 Compute Shader가 안뜰을 1m 칸으로 나누고, 칸마다 고리의 맨 앞이 닿은 물결만 추려 적습니다. 픽셀은 제 칸의 목록만 더합니다. 화면을 나눠 빛을 추리는 Tiled Light Culling과 같은 생각입니다. 2560×1440에서 물이 가득한 화면의 GPU 시간이 27ms에서 7ms로 줄었습니다.'],
         },
+        {
+          title: '딱딱한 면에서는 어떻게 튀는가',
+          formula: [tex`y_t > h(x, z) \ge y_t + v \, \Delta t`],
+          symbols: [
+            { tex: 'h', code: 'top', means: '위에서 본 가장 높은 딱딱한 면의 높이' },
+            { tex: 'y_t', code: 'head.y', means: '이번 걸음 전 빗방울의 높이' },
+          ],
+          text: ['안뜰을 위에서 내려다본 높이 지도를 처음 한 번 만들어 둡니다. 빗방울이 이번 걸음에 그 높이를 지나면 그 자리와 시각만 적고, 물막과 잔방울은 Vertex Shader가 지난 시간으로 셈해 그립니다. 줄기로 보이지 않는 가는 비는 딱딱한 면의 아무 자리나 골라 작게 튀깁니다.'],
+        },
       ],
       resources: [
         { label: 'field particles state', use: 'read', holds: '물 높이 아래로 내려온 파티클을 찾는다 (Compute)' },
         { label: 'rain splashes uniforms', use: 'read', holds: '파티클 수, 시각, 줄 번호, 물 높이 (Compute)' },
         { label: 'rain splashes', use: 'both', holds: '칸마다 닿은 x, z, 시각 (vec4f). 첫 Compute Pass가 쓰고 둘째가 읽는다' },
+        { label: 'hard tops', use: 'read', holds: '위에서 본 5cm 칸마다 딱딱한 면의 높이. 물은 0, 흙은 -1 (Compute)' },
+        { label: 'rain hits', use: 'both', holds: '딱딱한 면에서 튄 자리 x, y, z와 시각 (vec4f). Compute가 쓰고 Vertex Shader가 읽는다' },
         { label: 'rain splashes nearby', use: 'both', holds: '안뜰을 나눈 1m 칸마다 닿아 있는 물결만 추린 것. Compute가 쓰고 Fragment Shader가 읽는다' },
         MATERIAL,
         TARGET,
@@ -209,6 +222,7 @@ export const ripplePondTech: TechPage = {
       code: [
         { source: SPLASHES, fn: 'main', note: 'Compute Shader: 물에 닿은 파티클의 자리와 시각을 적습니다.' },
         { source: SPLASHES, from: 'let front = min(', to: 'used++;', note: 'Compute Shader: 이 칸에 닿은 물결만 추립니다.' },
+        { source: BURST, from: 'let land = speed.y', to: 'let along =', note: 'Vertex Shader: 잔방울은 지난 시간만으로 포물선을 그립니다.' },
         { source: POND, fn: 'rwTrain', note: 'Fragment Shader: 고리 하나의 단면입니다.' },
         { source: POND, fn: 'rwSplashes', note: 'Fragment Shader: 닿은 자리마다 고리를 더하고 기울기도 함께 구합니다.' },
       ],

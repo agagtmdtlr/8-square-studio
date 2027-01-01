@@ -6,6 +6,7 @@ import { installShading } from '../../../../lib/shading/wgsl';
 import { VectorField } from '../../../../lib/vectorField';
 import { courtyardGeometry } from '../../objects/courtyard';
 import { dripGeometry } from '../../objects/eaves';
+import { hardTops } from '../../objects/hardTops';
 import { KEY, POOL, WALL, YARD_SHARE } from '../../objects/layout';
 import { groundGeometry, puddleGeometry } from '../../objects/pavement';
 import { outlandGeometry } from '../../objects/outland';
@@ -17,8 +18,9 @@ import { DRIP_MATERIAL } from './dripMaterial';
 import { GROUND_MATERIAL, PUDDLE_MATERIAL } from './groundMaterial';
 import { PLANT_MATERIAL } from './plantMaterial';
 import { POND_MATERIAL } from './pondMaterial';
-import { MAX_RAIN, RainSplashes } from './rainSplashes';
+import { HIT_SLOTS, MAX_RAIN, RainSplashes } from './rainSplashes';
 import { RainClouds } from './rainClouds';
+import { BURST_MATERIAL, splashGeometry } from './splashMaterial';
 import { loadPlants, loadSkins, SKINS, type SkinName } from './skins';
 
 /** 빗줄기가 내리는 상자: 안뜰 전체. 바닥(y = 0)이 물과 바닥돌의 높이다 */
@@ -62,6 +64,7 @@ export class PondGpuScene {
   private readonly worn: { material: Material; skin: SkinName }[] = [];
   private readonly streaks: Mesh;
   private readonly drips: Material;
+  private readonly bursts: Material;
   /** 안뜰은 움직이지 않으니 그림자와 하늘 가림의 깊이 그림은 처음 한 번만 그린다 */
   private readonly shadow = new ShadowFeature({ size: 2048, redraw: 'changed', cull: 'none' });
   private readonly occlusion = new SkyOcclusionFeature({ size: 384, directions: SKY_DIRECTIONS });
@@ -162,7 +165,7 @@ export class PondGpuScene {
       count: rainCount(),
       warmup: 40,
     });
-    this.splashes = new RainSplashes(render.buffers, this.particles);
+    this.splashes = new RainSplashes(render.buffers, this.particles, hardTops([fixed.stone, fixed.wood], [fixed.soil]));
     // 물결을 모으는 기능이 파티클 걸음보다 먼저 돈다
     render.enable(this.splashes);
     render.enable(this.particles);
@@ -174,6 +177,12 @@ export class PondGpuScene {
     const drips = new Mesh(dripGeometry(), this.drips, 'eave drips');
     drips.frustumCulled = false;
     this.scene.add(drips);
+    render.materials.register(BURST_MATERIAL);
+    this.bursts = new Material(BURST_MATERIAL.name, {}, 'rain bursts').setBuffer('hits', this.splashes.hits);
+    const bursts = new Mesh(splashGeometry(), this.bursts, 'rain bursts');
+    bursts.frustumCulled = false;
+    bursts.instanceCount = HIT_SLOTS;
+    this.scene.add(bursts);
     render.addScene(this.scene);
   }
 
@@ -196,6 +205,8 @@ export class PondGpuScene {
     this.splashes.reach = rain.reach;
     this.splashes.drips = rain.eaves;
     this.drips.set('clock', this.clock).set('amount', rain.eaves).set('brightness', rain.streakBrightness).set('tint', rain.streakColor);
+    this.splashes.fine = rain.bounce;
+    this.bursts.set('clock', this.clock).set('amount', rain.bounce).set('brightness', rain.streakBrightness).set('tint', rain.streakColor);
     this.particles.count = this.streaks.instanceCount = count;
     this.particles.motion = { speed: rain.fallSpeed, response: 0.05, life: [1000, 1000], spawn: RAIN_SPREAD };
     for (const name of ['slow', 'mid', 'fast'] as const) this.streaks.material.set(name, rain.streakColor);
