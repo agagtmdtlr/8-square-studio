@@ -282,6 +282,11 @@
       "bytes": 2274812,
       "kind": "model"
     },
+    "sound/rain-on-pond": {
+      "file": "17cb406fdda26ad1f661d161ac564c3cd35924be3a86aac6ef8ed6317293d426.mp3",
+      "bytes": 886452,
+      "kind": "audio"
+    },
     "sponza/model": {
       "file": "0bc75db81a6559eb0b512c226abd93ac74c175ed28aa1d877cda4627aa493405.glb",
       "bytes": 21225736,

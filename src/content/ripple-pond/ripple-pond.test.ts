@@ -4,7 +4,7 @@ import { MAX_RAIN } from './graphics/gpu/rainSplashes';
 import { courtyardGeometry } from './objects/courtyard';
 import { CAMERA_BOX, CURB, insideCourtyard, POOL, TREES, WALL } from './objects/layout';
 import { pondPlants } from './objects/plants';
-import { pondMix } from './sound/pondSound';
+import { pondMix, rainLoop } from './sound/pondSound';
 import { POND_TUNING, TUNED } from './tuning';
 import { startCamera } from './index';
 
@@ -52,10 +52,21 @@ describe('빗방울 못', () => {
     expect(darkest).toBeGreaterThanOrEqual(0.239);
   });
 
-  it('비가 오면 소리가 나고 물에 가까울수록 방울이 크다', () => {
+  it('물에 가까울수록 빗소리가 크고 또렷하며, 비가 없으면 조용하다', () => {
     const low = pondMix({ height: CAMERA_BOX.min[1], rain: 1 });
     const high = pondMix({ height: CAMERA_BOX.max[1], rain: 1 });
-    expect(low.plops).toBeGreaterThan(high.plops);
-    expect(pondMix({ height: 1, rain: 0 })).toEqual({ wash: 0, patter: 0, plops: 0 });
+    expect(low.level).toBeGreaterThan(high.level);
+    expect(low.cutoff).toBeGreaterThan(high.cutoff);
+    expect(pondMix({ height: 1, rain: 0 }).level).toBe(0);
+  });
+
+  it('빗소리 녹음의 끝과 처음이 이어진다', () => {
+    const rate = 100;
+    const ramp = Float32Array.from({ length: 38 * rate }, (_, i) => i / rate);
+    const loop = rainLoop(ramp, rate);
+    expect(loop.length).toBe(30 * rate);
+    // 마지막 값 바로 뒤의 원래 값(31초)으로 되풀이가 시작한다
+    expect(loop[0]).toBeCloseTo(31, 1);
+    expect(loop.at(-1)).toBeCloseTo(31, 1);
   });
 });

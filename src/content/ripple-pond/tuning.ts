@@ -51,11 +51,7 @@ export const POND_TUNING = defineTuning(
       label: '소리',
       files: ['./sound/pondSound.ts'],
       params: {
-        master: { type: 'number', default: 1.1, min: 0, max: 1.5, step: 0.01, label: '전체 크기' },
-        wash: { type: 'number', default: 0.14, min: 0, max: 1, step: 0.01, label: '고른 빗소리' },
-        patter: { type: 'number', default: 0.35, min: 0, max: 2, step: 0.01, label: '물에 듣는 잔 방울' },
-        plops: { type: 'number', default: 0.7, min: 0, max: 2, step: 0.01, label: '물에 떨어지는 낮은 방울' },
-        hall: { type: 'number', default: 0.18, min: 0, max: 1, step: 0.01, label: '담 안의 울림' },
+        master: { type: 'number', default: 0.5, min: 0, max: 1.5, step: 0.01, label: '빗소리 크기', help: '못에서 녹음한 빗소리의 전체 크기' },
       },
     },
   },

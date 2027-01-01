@@ -42,10 +42,6 @@
     "lamp": 1
   },
   "sound": {
-    "master": 1.1,
-    "wash": 0.14,
-    "patter": 0.35,
-    "plops": 0.7,
-    "hall": 0.18
+    "master": 0.5
   }
 }
