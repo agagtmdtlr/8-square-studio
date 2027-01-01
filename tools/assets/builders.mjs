@@ -40,13 +40,6 @@ export const BUILDERS = {
     ext: 'glb',
     command: (out) => [blenderPath(), ['--background', '--factory-startup', '--python', 'tools/blender/build_character.py', '--', '--out', out]],
   },
-  // 작은 행성을 밑에서 집은 점토 손 (docs/content/planet/hand.md)
-  'planet/hand': {
-    inputs: ['tools/blender/planetHand.py', 'src/content/planet/hand.json'],
-    sources: [],
-    ext: 'glb',
-    command: (out) => [blenderPath(), ['--background', '--factory-startup', '--python-exit-code', '1', '--python', 'tools/blender/planetHand.py', '--', '--out', out]],
-  },
   // 메인 페이지 책상의 CRT 모니터 (docs/content/home/crtMonitor.md)
   'handheld/crt-monitor': {
     inputs: ['tools/blender/crtMonitor.py'],

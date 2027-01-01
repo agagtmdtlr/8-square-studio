@@ -222,11 +222,6 @@
       "bytes": 2980424,
       "kind": "model"
     },
-    "planet/hand": {
-      "draft": true,
-      "kind": "model",
-      "ext": "glb"
-    },
     "preview/box-stack": {
       "file": "1ef7af9a4c6d8e6497881f99895a58dfc505f18eb79688eed158783e3fcb36a2.jpg",
       "bytes": 22652,

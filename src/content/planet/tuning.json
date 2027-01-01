@@ -67,7 +67,7 @@
     "maxRadius": 0.012,
     "samples": 73,
     "edgeBlur": 0.04,
-    "edgeStart": 0.85,
+    "edgeStart": 1,
     "edgeWidth": 0.52,
     "focusFront": 0.86,
     "focusDepth": 1.49,
@@ -133,11 +133,12 @@
     "sizeMax": 1.1,
     "popSeconds": 0.45
   },
-  "hand": {
+  "cord": {
     "enabled": true,
-    "skin": [0.6, 0.24, 0.13],
-    "sleeve": [0.73, 0.4, 0.07],
-    "prints": 2
+    "color": [0.56, 0.36, 0.17],
+    "thickness": 0.045,
+    "fiber": 1,
+    "fuzz": 1
   },
   "clouds": {
     "enabled": true,

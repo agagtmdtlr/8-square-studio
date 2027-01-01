@@ -174,15 +174,16 @@ export const PLANET_TUNING = defineTuning(
         popSeconds: { type: 'number', default: 0.45, min: 0, max: 2, step: 0.05, label: '솟아오르는 시간 (초)', help: '0이면 바로 선다', group: '모양' },
       },
     },
-    // 행성을 밑에서 집은 점토 손 (hand.ts). 모양은 리소스 `planet/hand`다
-    hand: {
-      label: '점토 손',
-      files: ['hand.ts', 'graphics/gpu/clayHand.ts'],
+    // 행성을 위에서 매단 꼰 실 (cord.ts)
+    cord: {
+      label: '매단 실',
+      files: ['cord.ts', 'graphics/gpu/cordSet.ts'],
       params: {
         enabled: { type: 'bool', default: true, label: '보이기' },
-        skin: { type: 'color', default: [0.6, 0.24, 0.13], space: 'linear', label: '손 점토 색' },
-        sleeve: { type: 'color', default: [0.73, 0.4, 0.07], space: 'linear', label: '소매 점토 색' },
-        prints: { type: 'number', default: 2, min: 0, max: 3, step: 0.05, label: '손자국 깊이', help: '점토에 남은 엄지 자국과 지문. 0이면 매끈하다' },
+        color: { type: 'color', default: [0.56, 0.36, 0.17], space: 'linear', label: '실 색' },
+        thickness: { type: 'number', default: 0.045, min: 0.02, max: 0.1, step: 0.005, label: '굵기', help: '꼰 실의 반지름 (바탕 반지름 1 기준)' },
+        fiber: { type: 'number', default: 1, min: 0, max: 2, step: 0.05, label: '섬유 결의 깊이', help: '0이면 매끈하다' },
+        fuzz: { type: 'number', default: 1, min: 0, max: 3, step: 0.1, label: '보풀의 양' },
       },
     },
     // 행성 둘레를 도는 구름 띠 (clouds.ts)
@@ -216,7 +217,7 @@ export const PLANET_TUNING = defineTuning(
     // 편집기 페이지 목록의 묶음 (docs/tools/editor/panel.md "패널 배치")
     sections: [
       { name: '빛·그림자', pages: ['light', 'shadow'] },
-      { name: '땅·바다', pages: ['terrain', 'sea', 'forest', 'village', 'boats', 'clouds', 'hand'] },
+      { name: '땅·바다', pages: ['terrain', 'sea', 'forest', 'village', 'boats', 'clouds', 'cord'] },
       { name: '구도·붓', pages: ['camera', 'brush'] },
       { name: '후처리', pages: ['post', 'depthOfField', 'watercolor', 'filmLook'] },
     ],

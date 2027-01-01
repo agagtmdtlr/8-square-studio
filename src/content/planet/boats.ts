@@ -86,7 +86,7 @@ export class BoatFleet {
   private seconds = 0;
   private random = createRandom(1);
 
-  /** `blocked`는 물이어도 못 가는 자리다 (행성을 집은 손가락) */
+  /** `blocked`는 물이어도 못 가는 자리다 (실이 묶인 자리) */
   constructor(
     private readonly field: SphereHeightField,
     private readonly blocked: (at: Vec3, radius: number) => boolean = () => false,

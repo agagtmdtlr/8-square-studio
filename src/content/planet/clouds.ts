@@ -49,8 +49,8 @@ export interface CloudRules {
 /** 해 그림자 상자 안에 들도록 구름 바깥 끝을 이 반지름 아래로 둔다 (`graphics/gpu/planetGpuScene.ts`의 상자 반폭 `SHADOW_HALF` 1.32) */
 export const CLOUD_LIMIT = 1.3;
 
-/** 구름 띠를 만든다. 같은 규칙·씨앗이면 늘 같다. `between`(도)을 주면 적도 둘레 대신 그 두 위도 사이에 뜬다 (손가락을 뚫지 않게, `hand.ts`) */
-export function cloudBand(rules: CloudRules, between?: readonly [number, number]): Cloud[] {
+/** 구름 띠를 만든다. 같은 규칙·씨앗이면 늘 같다 */
+export function cloudBand(rules: CloudRules): Cloud[] {
   if (!rules.enabled) return [];
   const random = createRandom(Math.round(rules.seed) * 6151 + 17);
   const count = Math.max(0, Math.round(rules.count));
@@ -58,8 +58,7 @@ export function cloudBand(rules: CloudRules, between?: readonly [number, number]
   for (let i = 0; i < count; i++) {
     // 경도는 고르게 나누고 조금 흔들어 한쪽에 몰리지 않게 한다
     const longitude = ((i + 0.5 + (random() - 0.5) * 0.7) / count) * 360 - 180;
-    const [south, north] = between ?? [-rules.band, rules.band];
-    const latitude = south + random() * (north - south);
+    const latitude = (random() * 2 - 1) * rules.band;
     const heading = Math.PI / 2 + (random() - 0.5) * 0.6;
     const size = rules.size * (0.7 + random() * 0.6);
     const orbit = Math.min(1 + rules.height + (random() * 2 - 1) * rules.heightJitter, CLOUD_LIMIT - size * 1.2);
