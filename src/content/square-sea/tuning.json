@@ -20,6 +20,12 @@
     "grout": [0.36, 0.55, 0.58],
     "edge": 0.5
   },
+  "duck": {
+    "color": [1, 0.5, 0.012],
+    "beak": [0.95, 0.2, 0.02],
+    "gloss": 0.6,
+    "weight": 0.3
+  },
   "motion": {
     "gravity": 6.3,
     "rockDegrees": 1.2,

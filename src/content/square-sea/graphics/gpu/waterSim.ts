@@ -2,13 +2,15 @@ import { BufferUsage, ShaderStage, UniformBlock, type BindGroupLayoutDesc, type 
 import type { Vec3 } from '../../../../lib/math/math';
 import type { FeatureFrame, RenderFeature } from '../../../../lib/render';
 import { BufferRef } from '../../../../lib/scene';
+import { DUCK_START, duckMass } from '../../duck';
 import { MAX_STEPS, startPositions, STEP_TIME, TIME_PER_SECOND } from '../../tank';
-import { CAUSTICS, CAUSTICS_WGSL, FIELD_COUNT, FIELD_WGSL, GRID_COUNT, PAD, PARTICLE_BYTES, PHOTONS_PER_TEXEL, SIM_LAYOUT, SIM_WGSL, WORKGROUP } from './waterSim.wgsl';
+import { DUCK_SLOTS } from './duck.wgsl';
+import { CAUSTICS, CAUSTICS_WGSL, DUCK_BOX, DUCK_BULK, DUCK_SUMS, FIELD_COUNT, FIELD_WGSL, GRID_COUNT, PAD, PARTICLE_BYTES, PHOTONS_PER_TEXEL, SIM_LAYOUT, SIM_WGSL, WORKGROUP } from './waterSim.wgsl';
 
 const at = (kind: 'uniform' | 'storage' | 'read-only-storage') => ({ kind, visibility: ShaderStage.COMPUTE });
-const SIM_GROUP: BindGroupLayoutDesc = [at('uniform'), at('storage'), at('storage')];
-const FIELD_GROUP: BindGroupLayoutDesc = [at('uniform'), at('read-only-storage'), at('storage'), at('storage'), at('storage'), at('storage')];
-const LIGHT_GROUP: BindGroupLayoutDesc = [at('uniform'), at('read-only-storage'), at('storage'), at('storage')];
+const SIM_GROUP: BindGroupLayoutDesc = [at('uniform'), at('storage'), at('storage'), at('storage'), at('storage')];
+const FIELD_GROUP: BindGroupLayoutDesc = [at('uniform'), at('read-only-storage'), at('storage'), at('storage'), at('storage'), at('storage'), at('read-only-storage')];
+const LIGHT_GROUP: BindGroupLayoutDesc = [at('uniform'), at('read-only-storage'), at('storage'), at('storage'), at('read-only-storage')];
 
 const pipeline = (code: string, group: BindGroupLayoutDesc, entry: string): ComputePipelineDesc => ({ label: `water ${entry}`, code, entry, bindGroups: [group] });
 const PIPELINES = {
@@ -16,6 +18,10 @@ const PIPELINES = {
   scatterMass: pipeline(SIM_WGSL, SIM_GROUP, 'scatterMass'),
   scatterStress: pipeline(SIM_WGSL, SIM_GROUP, 'scatterStress'),
   moveGrid: pipeline(SIM_WGSL, SIM_GROUP, 'moveGrid'),
+  pushDuck: pipeline(SIM_WGSL, SIM_GROUP, 'pushDuck'),
+  solveDuck: pipeline(SIM_WGSL, SIM_GROUP, 'solveDuck'),
+  holdWater: pipeline(SIM_WGSL, SIM_GROUP, 'holdWater'),
+  floatDuck: pipeline(SIM_WGSL, SIM_GROUP, 'floatDuck'),
   gather: pipeline(SIM_WGSL, SIM_GROUP, 'gather'),
   clearCounts: pipeline(FIELD_WGSL, FIELD_GROUP, 'clearCounts'),
   splat: pipeline(FIELD_WGSL, FIELD_GROUP, 'splat'),
@@ -45,6 +51,8 @@ export interface WaterInput {
   refraction: number;
   /** 입자를 수면으로 번지게 하는 폭 (밀도 칸) */
   smoothing: number;
+  /** 같은 부피의 물에 견준 오리의 무게 */
+  duckWeight: number;
 }
 
 interface Buffers {
@@ -57,6 +65,8 @@ interface Buffers {
   readonly field: GpuBuffer;
   readonly light: GpuBuffer;
   readonly floor: GpuBuffer;
+  readonly duck: GpuBuffer;
+  readonly duckSums: GpuBuffer;
 }
 
 /**
@@ -70,13 +80,15 @@ export class WaterSim implements RenderFeature {
   readonly field = new BufferRef('water field');
   /** 바닥에 모인 빛 */
   readonly floor = new BufferRef('water floor light');
+  /** 오리의 자리와 자세 (`duck.wgsl.ts`) */
+  readonly duck = new BufferRef('water duck');
   /** 시뮬레이션 보기(`simView.ts`)가 읽는 안쪽 버퍼: 입자, 격자, 번지기 전의 밀도 칸 */
   readonly particles = new BufferRef('water particles');
   readonly grid = new BufferRef('water grid');
   readonly counts = new BufferRef('water counts');
   readonly input: WaterInput = {
     force: [0, -0.2, 0], stirOrigin: [0, 0, 0], stirDirection: [0, 0, 1], stirVelocity: [0, 0, 0], stirHold: 0, stirRadius: 4,
-    stiffness: 8, viscosity: 0.05, sun: [0, 1, 0], refraction: 1.333, smoothing: 1.6,
+    stiffness: 8, viscosity: 0.05, sun: [0, 1, 0], refraction: 1.333, smoothing: 1.6, duckWeight: 0.3,
   };
   readonly start = startPositions();
   readonly count = this.start.length / 3;
@@ -111,6 +123,8 @@ export class WaterSim implements RenderFeature {
       field: store(FIELD_COUNT * 16, 'field'),
       light: store(CAUSTICS[0] * CAUSTICS[1] * 4, 'light'),
       floor: store(CAUSTICS[0] * CAUSTICS[1] * 16, 'floor light'),
+      duck: store(DUCK_SLOTS * 16, 'duck'),
+      duckSums: store(DUCK_SUMS * 4, 'duck sums'),
     };
     this.buffers = buffers;
     this.block = new UniformBlock(SIM_LAYOUT);
@@ -120,22 +134,32 @@ export class WaterSim implements RenderFeature {
       state[i * 20 + 3] = 1;
     }
     buffers.particles.write(state);
+    const turn = (DUCK_START.turnDegrees * Math.PI) / 360;
+    const duckState = new Float32Array(DUCK_SLOTS * 4);
+    duckState.set([...DUCK_START.at.map((v) => v + PAD), 0, 0, Math.sin(turn), 0, Math.cos(turn)]);
+    buffers.duck.write(duckState);
     this.provided.set(this.field, buffers.field);
     this.provided.set(this.floor, buffers.floor);
+    this.provided.set(this.duck, buffers.duck);
     for (const name of INSIDE) this.provided.set(this[name], buffers[name]);
     const group = (layout: BindGroupLayoutDesc, list: readonly GpuBuffer[], label: string) =>
       gpu.device.createBindGroup({ label, layout: gpu.bindGroupLayouts.get(layout), entries: list.map((buffer, binding) => ({ binding, resource: { buffer: buffer.gpu } })) });
-    const { uniforms, particles, grid, counts, first, second, field, light, floor } = buffers;
+    const { uniforms, particles, grid, counts, first, second, field, light, floor, duck, duckSums } = buffers;
     this.groups = {
-      sim: group(SIM_GROUP, [uniforms, particles, grid], 'water sim'),
-      field: group(FIELD_GROUP, [uniforms, particles, counts, first, second, field], 'water field'),
-      light: group(LIGHT_GROUP, [uniforms, field, light, floor], 'water light'),
+      sim: group(SIM_GROUP, [uniforms, particles, grid, duck, duckSums], 'water sim'),
+      field: group(FIELD_GROUP, [uniforms, particles, counts, first, second, field, duck], 'water field'),
+      light: group(LIGHT_GROUP, [uniforms, field, light, floor, duck], 'water light'),
     };
   }
 
   /** 입자 상태 버퍼 (시험이 읽는다) */
   get particleBuffer(): GpuBuffer | null {
     return this.buffers?.particles ?? null;
+  }
+
+  /** 오리 상태 버퍼 (시험이 읽는다) */
+  get duckState(): GpuBuffer | null {
+    return this.buffers?.duck ?? null;
   }
 
   beforeScene(frame: FeatureFrame): void {
@@ -151,19 +175,21 @@ export class WaterSim implements RenderFeature {
     if (this.waiting > 0) return;
     const steps = Math.floor(this.owed / STEP_TIME + 1e-6);
     this.owed = Math.max(0, this.owed - steps * STEP_TIME);
-    for (const [name, value] of Object.entries(this.input)) this.block.set(name, value);
+    const { duckWeight, ...input } = this.input;
+    for (const [name, value] of Object.entries(input)) this.block.set(name, value);
+    this.block.set('duckMass', duckMass(DUCK_BULK.volume, duckWeight));
     this.block.set('count', this.count);
     this.block.flush(buffers.uniforms);
-    const pass = (name: string, work: (run: (stage: Stage, x: number, y?: number) => void, use: (group: GPUBindGroup) => void) => void) =>
+    const pass = (name: string, work: (run: (stage: Stage, x: number, y?: number, z?: number) => void, use: (group: GPUBindGroup) => void) => void) =>
       frame.graph.addPass({
         name,
         setup: (builder) => builder.sideEffect(),
         execute: (context) => {
           const encoder = context.frame.beginComputePass(name);
           work(
-            (stage, x, y = 1) => {
+            (stage, x, y = 1, z = 1) => {
               encoder.setPipeline(ready[stage]);
-              encoder.dispatchWorkgroups(x, y);
+              encoder.dispatchWorkgroups(x, y, z);
             },
             (group) => encoder.setBindGroup(0, group),
           );
@@ -173,6 +199,7 @@ export class WaterSim implements RenderFeature {
     const perParticle = Math.ceil(this.count / WORKGROUP);
     const perCell = Math.ceil(GRID_COUNT / WORKGROUP);
     const perField = Math.ceil(FIELD_COUNT / WORKGROUP);
+    const box = DUCK_BOX / 4;
     if (steps > 0) {
       pass('water steps', (run, use) => {
         use(groups.sim);
@@ -181,6 +208,10 @@ export class WaterSim implements RenderFeature {
           run('scatterMass', perParticle);
           run('scatterStress', perParticle);
           run('moveGrid', perCell);
+          run('pushDuck', box, box, box);
+          run('solveDuck', 1);
+          run('holdWater', box, box, box);
+          run('floatDuck', 1);
           run('gather', perParticle);
         }
       });
@@ -205,6 +236,7 @@ export class WaterSim implements RenderFeature {
   detach(): void {
     this.provided.delete(this.field);
     this.provided.delete(this.floor);
+    this.provided.delete(this.duck);
     for (const name of INSIDE) this.provided.delete(this[name]);
     for (const buffer of Object.values(this.buffers ?? {})) (buffer as GpuBuffer).destroy();
     this.buffers = this.groups = this.gpu = null;
