@@ -27,6 +27,8 @@ export interface DepthOfFieldGpuPass extends ScreenPass {
   setBlurScale(scale: number): void;
   /** 조리개에만 곱한다 (가장 큰 흐림은 그대로). 다가가고 물러나도 흐림의 모습을 지키려고 초점 거리에 맞춰 넣는다. 기본 1 */
   setApertureScale(scale: number): void;
+  /** 화면 가장자리 흐림(`edgeBlur`)에 곱한다 (부드러운 길만). 기본 1 */
+  setEdgeScale(scale: number): void;
 }
 
 export interface DepthOfFieldOptions {
@@ -47,6 +49,7 @@ export function createDepthOfFieldGpu(values: DepthOfFieldValues & Partial<Depth
   let far = 1;
   let blurScale = 1;
   let apertureScale = 1;
+  let edgeScale = 1;
   return {
     gpuPass: true,
     name: 'depthOfField',
@@ -65,9 +68,12 @@ export function createDepthOfFieldGpu(values: DepthOfFieldValues & Partial<Depth
     setApertureScale(s) {
       apertureScale = s;
     },
+    setEdgeScale(s) {
+      edgeScale = s;
+    },
     record(ctx, io) {
       if (!ctx.depth) throw new Error('depthOfField: 체인이 깊이를 주지 않았습니다');
-      if (options.soft) return recordSoftDepthOfField(ctx, io, values, { near, far, aperture: values.aperture * apertureScale * blurScale, blurScale, samples });
+      if (options.soft) return recordSoftDepthOfField(ctx, io, values, { near, far, aperture: values.aperture * apertureScale * blurScale, edge: edgeScale, blurScale, samples });
       ctx.post.draw(ctx.graph, {
         program: PROGRAM,
         output: io.output,

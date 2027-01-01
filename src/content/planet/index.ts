@@ -38,6 +38,8 @@ import { PlanetFocus } from './focus';
 import { SPACES } from './placement';
 import { sunAround } from './sun';
 import { landUnder } from './village';
+import { moonInFace, moonInFront } from './moon';
+import { edgeShare, fitFov } from './view';
 import { ClearHousesButton } from './clearButton';
 import { openVillageBook, type VillageBook } from './records';
 import { editableObjects, followTuning, type Kinds, type SpawnedObject } from '../../lib/sceneObjects';
@@ -81,6 +83,7 @@ interface PlanetEditView {
 interface PlanetPass extends ScreenPass {
   setFocus?(near: number, far: number): void;
   setApertureScale?(scale: number): void;
+  setEdgeScale?(scale: number): void;
 }
 
 /**
@@ -103,6 +106,7 @@ export const planetContent: ContentDefinition = {
 
 class PlanetContent implements ContentInstance {
   private readonly pointer: PointerControls;
+  private readonly canvas: HTMLCanvasElement;
   // 위아래로 거의 다 돌아간다 (행성은 어느 쪽에서 보아도 된다)
   private readonly camera = new OrbitCamera({
     target: [0, 0, 0], distance: 5.2, minDistance: 1.8, maxDistance: 10, yaw: 0.5, pitch: 0.45, minPitch: -1.45, maxPitch: 1.45,
@@ -130,6 +134,7 @@ class PlanetContent implements ContentInstance {
   constructor(ctx: RuntimeContext) {
     ctx.own(new PlayScreen(ctx.session, SCREEN_TEXT, CONTROLS));
     this.pointer = ctx.own(new PointerControls(ctx));
+    this.canvas = ctx.graphics.canvas;
     this.field = savedTerrain();
     this.focus = new PlanetFocus(this.field, PLANET_RADIUS);
     this.viewProjection = () => ctx.graphics.viewProjection();
@@ -139,6 +144,8 @@ class PlanetContent implements ContentInstance {
     this.passes = new ScreenPassList<PlanetPass>({ ...post.standaloneGpuPassFactories(TUNED), depthOfField: () => post.createDepthOfFieldGpu(TUNED.depthOfField, { soft: true }) }, false);
     ctx.own(PLANET_TUNING.onChange(() => scene.markForest(), 'forest'));
     ctx.own(PLANET_TUNING.onChange(() => scene.markForest(), 'sea', 'level'));
+    ctx.own(PLANET_TUNING.onChange(({ key }) => key !== 'color' && scene.cordChanged(), 'cord'));
+    ctx.own(PLANET_TUNING.onChange(({ key }) => key !== 'color' && scene.rebuildMoon(), 'moon'));
     ctx.own(PLANET_TUNING.onChange(({ key }) => key !== 'speed' && key !== 'wake' && scene.launchBoats(), 'boats'));
     ctx.own(PLANET_TUNING.onChange(() => scene.launchBoats(), 'sea', 'level'));
     ctx.own(PLANET_TUNING.onChange(({ key }) => key !== 'speed' && key !== 'shadowRate' && scene.rebuildClouds(), 'clouds'));
@@ -292,7 +299,10 @@ class PlanetContent implements ContentInstance {
     const viewProjection = this.viewProjection();
     const ray = viewProjection && rayFromScreen(viewProjection, x, y);
     const land = ray && landUnder(this.field, PLANET_RADIUS, TUNED.sea.level, ray.origin, ray.direction);
-    if (land && this.scene.addHouse(land)) this.housesChanged();
+    if (!land || !ray) return;
+    const ground = Math.hypot(land[0] - ray.origin[0], land[1] - ray.origin[1], land[2] - ray.origin[2]);
+    if (TUNED.moon.enabled && moonInFront(ray.origin, ray.direction, TUNED.moon, ground)) return;
+    if (this.scene.addHouse(land)) this.housesChanged();
   }
 
   /** 지난번에 지은 집을 다시 세운다. 읽는 동안 새로 지은 집이 있으면 함께 남긴다 */
@@ -336,21 +346,28 @@ class PlanetContent implements ContentInstance {
     this.passes.tick({ clock: (performance.now() / 1000) % 1000, scene: seconds });
   }
 
+  /** 세로 시야각(도). 세로로 긴 화면에서도 행성이 가로로 다 들어온다 */
+  private fovDegrees(): number {
+    const { clientWidth, clientHeight } = this.canvas;
+    return fitFov(TUNED.camera.fovDegrees, clientWidth / Math.max(1, clientHeight));
+  }
+
   /** 미니어처 흐림의 초점: 화면 가운데의 땅이나 바다 (focus.ts) */
   private aimFocus(seconds: number): void {
-    const fovY = (TUNED.camera.fovDegrees * Math.PI) / 180;
+    const fovY = (this.fovDegrees() * Math.PI) / 180;
     const { near, far, aperture } = this.focus.update(seconds, this.camera.position, fovY, TUNED.sea.level, TUNED.depthOfField);
     const pass = this.passes.get('depthOfField');
     pass?.setFocus?.(Math.max(NEAR, near), far);
     pass?.setApertureScale?.(aperture);
+    pass?.setEdgeScale?.(edgeShare(this.camera.distance));
   }
 
   render(): FrameView {
     const l = TUNED.light;
     const sun = sunAround(normalize(l.sunDirection) as Vec3, this.sunAngle);
-    this.scene.sync(sun, this.stageClock ?? undefined);
+    this.scene.sync(sun, this.stageClock ?? undefined, !moonInFace(this.camera.position, TUNED.moon));
     return {
-      camera: this.camera.view(TUNED.camera.fovDegrees, NEAR, FAR),
+      camera: this.camera.view(this.fovDegrees(), NEAR, FAR),
       environment: {
         lightDirection: sun,
         lightColor: l.sunColor,

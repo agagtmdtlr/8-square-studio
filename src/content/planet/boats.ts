@@ -86,7 +86,11 @@ export class BoatFleet {
   private seconds = 0;
   private random = createRandom(1);
 
-  constructor(private readonly field: SphereHeightField) {}
+  /** `blocked`는 물이어도 못 가는 자리다 (실이 묶인 자리) */
+  constructor(
+    private readonly field: SphereHeightField,
+    private readonly blocked: (at: Vec3, radius: number) => boolean = () => false,
+  ) {}
 
   /** 규칙대로 처음부터 다시 띄운다. 넓은 물이 모자라면 덜 띄운다 */
   launch(rules: BoatRules, seaLevel: number): void {
@@ -169,7 +173,7 @@ export class BoatFleet {
   /** 이 자리와 둘레 `radius`가 모두 배가 뜰 만큼 깊은지 */
   private afloat(at: Vec3, radius: number, seaLevel: number): boolean {
     const floor = seaLevel - BOAT_DRAFT;
-    if (this.field.heightAt(at) > floor) return false;
+    if (this.field.heightAt(at) > floor || this.blocked(at, radius)) return false;
     const e1 = tangent(at);
     const e2 = cross(at, e1);
     for (let i = 0; i < 6; i++) {

@@ -174,6 +174,29 @@ export const PLANET_TUNING = defineTuning(
         popSeconds: { type: 'number', default: 0.45, min: 0, max: 2, step: 0.05, label: '솟아오르는 시간 (초)', help: '0이면 바로 선다', group: '모양' },
       },
     },
+    // 행성과 달을 위에서 매단 실 (cord.ts)
+    cord: {
+      label: '매단 실',
+      files: ['cord.ts', 'graphics/gpu/planetGpuScene.ts'],
+      params: {
+        enabled: { type: 'bool', default: true, label: '보이기' },
+        color: { type: 'color', default: [0.95, 0.94, 0.92], space: 'linear', label: '색' },
+        thickness: { type: 'number', default: 0.004, min: 0.002, max: 0.03, step: 0.001, label: '굵기', help: '실의 반지름 (바탕 반지름 1 기준). 행성과 달의 실이 함께 쓴다' },
+      },
+    },
+    // 행성 옆에 따로 매단 달 (moon.ts)
+    moon: {
+      label: '매단 달',
+      files: ['moon.ts', 'graphics/gpu/moonSet.ts'],
+      params: {
+        enabled: { type: 'bool', default: true, label: '보이기' },
+        color: { type: 'color', default: [0.56, 0.49, 0.36], space: 'linear', label: '색' },
+        size: { type: 'number', default: 0.18, min: 0.08, max: 0.4, step: 0.01, label: '크기', help: '달의 반지름 (바탕 반지름 1 기준)' },
+        distance: { type: 'number', default: 1.5, min: 0, max: 2.5, step: 0.05, label: '옆으로 떨어진 거리', group: '자리' },
+        height: { type: 'number', default: 0.9, min: -1, max: 2.5, step: 0.05, label: '높이', help: '행성 가운데에서 잰 높이. 구름과 부딪치지 않게 행성 가운데에서 1.3보다 멀리 둔다', group: '자리' },
+        angle: { type: 'number', default: 138, min: -180, max: 180, step: 1, label: '방향 (도)', help: '행성 축 둘레의 방향', group: '자리' },
+      },
+    },
     // 행성 둘레를 도는 구름 띠 (clouds.ts)
     clouds: {
       label: '구름 띠',
@@ -205,7 +228,7 @@ export const PLANET_TUNING = defineTuning(
     // 편집기 페이지 목록의 묶음 (docs/tools/editor/panel.md "패널 배치")
     sections: [
       { name: '빛·그림자', pages: ['light', 'shadow'] },
-      { name: '땅·바다', pages: ['terrain', 'sea', 'forest', 'village', 'boats', 'clouds'] },
+      { name: '땅·바다', pages: ['terrain', 'sea', 'forest', 'village', 'boats', 'clouds', 'cord', 'moon'] },
       { name: '구도·붓', pages: ['camera', 'brush'] },
       { name: '후처리', pages: ['post', 'depthOfField', 'watercolor', 'filmLook'] },
     ],
