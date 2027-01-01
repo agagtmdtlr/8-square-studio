@@ -39,12 +39,29 @@ const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[
 /** 담에서 바깥으로 떨어진 거리 */
 export const outside = (x: number, z: number): number => Math.max(WALL.minX - x, x - WALL.maxX, WALL.minZ - z, z - WALL.maxZ);
 
-function house(heap: Heap, h: (typeof HOUSES)[number]): void {
-  const place = (along: number, y: number, across: number): V3 => (h.turn ? [h.x + across, y, h.z + along] : [h.x + along, y, h.z + across]);
+type House = (typeof HOUSES)[number];
+const placeOn = (h: House, along: number, y: number, across: number): V3 => (h.turn ? [h.x + across, y, h.z + along] : [h.x + along, y, h.z + across]);
+/** 지붕의 높이: 처마로 갈수록 눕고, 네 귀가 들린다 */
+const roofLine = (h: House, u: number, v: number): number => h.ridge - h.half * 0.62 * (1.28 * v - 0.28 * v * v) + 0.45 * Math.abs(u) ** 4 * v * v + 0.16 * u * u;
+const tilesOn = (h: House): number => Math.round((h.long * 2) / 0.34);
+
+/** 안뜰을 보는 처마의 기왓골 끝과, 처마가 향한 쪽 */
+export function houseEaves(): { at: V3; out: [number, number] }[] {
+  return HOUSES.flatMap((h) => {
+    const s = (h.turn ? h.x : h.z) > 0 ? -1 : 1;
+    const tiles = tilesOn(h);
+    return Array.from({ length: tiles }, (_, i) => {
+      const u = ((i + 0.5) / tiles) * 2 - 1;
+      return { at: placeOn(h, u * h.long, roofLine(h, u, 1), s * (h.half + 0.03)), out: (h.turn ? [s, 0] : [0, s]) as [number, number] };
+    });
+  });
+}
+
+function house(heap: Heap, h: House): void {
+  const place = (along: number, y: number, across: number): V3 => placeOn(h, along, y, across);
   const drop = h.half * 0.62;
-  // 처마로 갈수록 눕고, 네 귀가 들린다
-  const line = (u: number, v: number) => h.ridge - drop * (1.28 * v - 0.28 * v * v) + 0.45 * Math.abs(u) ** 4 * v * v + 0.16 * u * u;
-  const tiles = Math.round((h.long * 2) / 0.34);
+  const line = (u: number, v: number) => roofLine(h, u, v);
+  const tiles = tilesOn(h);
   const courses = Math.round((h.half * 1.18) / 0.36);
   const tile = [...TILE, KIND.wood];
   for (const s of [-1, 1]) {

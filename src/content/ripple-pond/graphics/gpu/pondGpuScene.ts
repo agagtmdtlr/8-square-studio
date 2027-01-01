@@ -5,12 +5,14 @@ import { Material, Mesh, Scene, SceneLights } from '../../../../lib/scene';
 import { installShading } from '../../../../lib/shading/wgsl';
 import { VectorField } from '../../../../lib/vectorField';
 import { courtyardGeometry } from '../../objects/courtyard';
+import { dripGeometry } from '../../objects/eaves';
 import { KEY, POOL, WALL, YARD_SHARE } from '../../objects/layout';
 import { groundGeometry, puddleGeometry } from '../../objects/pavement';
 import { outlandGeometry } from '../../objects/outland';
 import { pondPlants } from '../../objects/plants';
 import { TUNED } from '../../tuning';
 import { COURTYARD_MATERIALS, LEAF_MATERIAL, SKY_MATERIAL, SOLID_MATERIAL } from './courtyardMaterial';
+import { DRIP_MATERIAL } from './dripMaterial';
 import { GROUND_MATERIAL, PUDDLE_MATERIAL } from './groundMaterial';
 import { POND_MATERIAL } from './pondMaterial';
 import { MAX_RAIN, RainSplashes } from './rainSplashes';
@@ -57,6 +59,7 @@ export class PondGpuScene {
   private readonly foliage: Material[] = [];
   private readonly worn: { material: Material; skin: SkinName }[] = [];
   private readonly streaks: Mesh;
+  private readonly drips: Material;
   /** 안뜰은 움직이지 않으니 그림자와 하늘 가림의 깊이 그림은 처음 한 번만 그린다 */
   private readonly shadow = new ShadowFeature({ size: 2048, redraw: 'changed', cull: 'none' });
   private readonly occlusion = new SkyOcclusionFeature({ size: 384, directions: SKY_DIRECTIONS });
@@ -154,6 +157,11 @@ export class PondGpuScene {
     for (const material of [this.water, this.puddle]) material.setBuffer('splashes', this.splashes.nearby);
     this.streaks = streakMesh(this.particles, 'rain streaks');
     this.scene.add(this.streaks);
+    render.materials.register(DRIP_MATERIAL);
+    this.drips = new Material(DRIP_MATERIAL.name, {}, 'eave drips');
+    const drips = new Mesh(dripGeometry(), this.drips, 'eave drips');
+    drips.frustumCulled = false;
+    this.scene.add(drips);
     render.addScene(this.scene);
   }
 
@@ -174,6 +182,8 @@ export class PondGpuScene {
     this.clouds.dark = weather.dark;
     const count = rainCount();
     this.splashes.reach = rain.reach;
+    this.splashes.drips = rain.eaves;
+    this.drips.set('clock', this.clock).set('amount', rain.eaves).set('brightness', rain.streakBrightness).set('tint', rain.streakColor).set('haze', weather.haze);
     this.particles.count = this.streaks.instanceCount = count;
     this.particles.motion = { speed: rain.fallSpeed, response: 0.05, life: [1000, 1000], spawn: RAIN_SPREAD };
     for (const name of ['slow', 'mid', 'fast'] as const) this.streaks.material.set(name, rain.streakColor);

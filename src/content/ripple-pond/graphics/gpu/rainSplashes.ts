@@ -2,6 +2,7 @@ import { BufferUsage, ShaderStage, UniformBlock, UniformLayout, type BindGroupLa
 import type { FeatureFrame, RenderFeature } from '../../../../lib/render';
 import type { FieldParticles } from '../../../../lib/particles';
 import { BufferRef } from '../../../../lib/scene';
+import { DRIP_RATE, landing, YARD_SPOUTS } from '../../objects/eaves';
 import { WALL } from '../../objects/layout';
 
 /** 빗줄기 파티클 수의 위쪽 한계 (슬롯 배치의 한 줄) */
@@ -17,12 +18,15 @@ export const SPLASH_SLOTS = MAX_RAIN * SPLASHES_EACH;
 export const NEARBY_COLUMNS = Math.ceil(WALL.maxX - WALL.minX);
 export const NEARBY_ROWS = Math.ceil(WALL.maxZ - WALL.minZ);
 export const NEARBY_STRIDE = 128;
+/** 낙숫물 하나가 남긴 물결 가운데 아직 살아 있을 수 있는 수 */
+export const DRIPS_ALIVE = Math.ceil(SPLASH_SECONDS * DRIP_RATE);
 
 const LAYOUT = new UniformLayout('Splash', [
   { name: 'count', type: 'f32' },
   { name: 'clock', type: 'f32' },
   { name: 'surface', type: 'f32' },
   { name: 'reach', type: 'f32' },
+  { name: 'drips', type: 'f32' },
 ]);
 
 const GROUP: BindGroupLayoutDesc = [
@@ -62,6 +66,8 @@ const PIPELINE: ComputePipelineDesc = { label: 'rain splashes', code: WGSL, bind
 
 /** 칸마다 지금 닿아 있는 물결을 추린다. 빈 자리의 w = 0이 끝이다 */
 const SORT_WGSL = /* wgsl */ `${LAYOUT.wgsl}
+/// 낙숫물이 닿는 자리 (x, z)와 떨어지는 시간, 제 박자
+const SPOUTS = array<vec4f, ${YARD_SPOUTS.length}>(${YARD_SPOUTS.map((s) => `vec4f(${[...landing(s), s.fall, s.phase].map((v) => v.toFixed(4)).join(', ')})`).join(', ')});
 
 @group(0) @binding(0) var<uniform> splashData: Splash;
 @group(0) @binding(1) var<storage, read> splashes: array<vec4f>;
@@ -85,6 +91,24 @@ fn sortNearby(@builtin(global_invocation_id) id: vec3u) {
     nearby[id.x * ${NEARBY_STRIDE}u + used] = s;
     used++;
   }
+  // 처마의 낙숫물은 시계로 정해진 때에 떨어지므로 저장하지 않고 여기서 셈한다
+  for (var i = 0u; i < ${YARD_SPOUTS.length}u && splashData.drips > 0.0; i++) {
+    let spout = SPOUTS[i];
+    let beat = floor((splashData.clock - spout.z) * ${DRIP_RATE.toFixed(2)} + spout.w);
+    for (var k = 0u; k < ${DRIPS_ALIVE}u && used < ${NEARBY_STRIDE - 1}u; k++) {
+      let n = beat - f32(k);
+      let born = (n - spout.w) / ${DRIP_RATE.toFixed(2)} + spout.z;
+      let age = splashData.clock - born;
+      // 떨어질 때마다 자리가 조금 어긋난다
+      let at = spout.xy + (fract(sin(vec2f(n * 12.9898 + spout.w * 78.2, n * 39.346 + spout.w * 11.1)) * 437.585) - 0.5) * 0.07;
+      if (n < 0.0 || age < 0.0 || age > ${SPLASH_SECONDS}) { continue; }
+      let wave = min(age * 0.62, 1.5) * splashData.reach;
+      let gap = at - clamp(at, low, low + 1.0);
+      if (dot(gap, gap) > wave * wave) { continue; }
+      nearby[id.x * ${NEARBY_STRIDE}u + used] = vec4f(at, born, 1.0);
+      used++;
+    }
+  }
   nearby[id.x * ${NEARBY_STRIDE}u + used] = vec4f(0.0);
 }
 `;
@@ -103,6 +127,8 @@ export class RainSplashes implements RenderFeature {
   reach = 1;
   /** 재질과 같은 시계 (초) */
   clock = 0;
+  /** 처마에서 떨어지는 물의 양 (0이면 낙숫물의 물결이 없다) */
+  drips = 1;
   /** 물 높이 (월드 y) */
   surface = 0;
   private gpu: GpuContext | null = null;
@@ -152,6 +178,7 @@ export class RainSplashes implements RenderFeature {
     this.block.set('clock', this.clock);
     this.block.set('surface', this.surface);
     this.block.set('reach', this.reach);
+    this.block.set('drips', this.drips);
     this.block.flush(uniforms);
     const key = `${uniforms.id}#${uniforms.version}|${state.id}#${state.version}|${store.id}#${store.version}|${cells.id}#${cells.version}`;
     if (this.groupKey !== key) {

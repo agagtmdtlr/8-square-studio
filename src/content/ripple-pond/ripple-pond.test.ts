@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { POND_MATERIAL, RIPPLES } from './graphics/gpu/pondMaterial';
-import { MAX_RAIN, NEARBY_COLUMNS, NEARBY_ROWS, SPLASH_SECONDS, SPLASH_SLOTS, SPLASHES_EACH } from './graphics/gpu/rainSplashes';
+import { DRIPS_ALIVE, MAX_RAIN, NEARBY_COLUMNS, NEARBY_ROWS, NEARBY_STRIDE, SPLASH_SECONDS, SPLASH_SLOTS, SPLASHES_EACH } from './graphics/gpu/rainSplashes';
 import { courtyardGeometry } from './objects/courtyard';
 import { BED, BEDS, CAMERA_BOX, CURB, insideCourtyard, POOL, TREES, WALL, YARD_SHARE } from './objects/layout';
 import { floorRise, groundGeometry, puddleGeometry } from './objects/pavement';
+import { DRIP_RATE, dripGeometry, landing, YARD_SPOUTS } from './objects/eaves';
 import { outlandGeometry, outside } from './objects/outland';
 import { pondPlants } from './objects/plants';
 import { soilGeometry, soilHeight } from './objects/soil';
@@ -156,6 +157,25 @@ describe('빗방울 못', () => {
     expect(leaves.vertexCount).toBeLessThan(250_000);
     expect(woods.vertexCount).toBeLessThan(300_000);
     expect(roofs.vertexCount + limbs.vertexCount).toBeLessThan(200_000);
+  });
+
+  it('낙숫물은 처마 밑 바닥에 떨어지고, 물결이 칸에 넘치지 않는다', () => {
+    expect(YARD_SPOUTS.length).toBe(21);
+    for (const s of YARD_SPOUTS) {
+      const [x, z] = landing(s);
+      // 못과 담 사이의 바닥
+      expect(x > WALL.minX && x < WALL.maxX && z > POOL.maxZ && z < WALL.maxZ).toBe(true);
+      // 중력으로 떨어지는 시간
+      expect(4.9 * s.fall ** 2).toBeCloseTo(s.at[1], 5);
+      expect(s.flow).toBeGreaterThanOrEqual(0);
+      expect(s.flow).toBeLessThanOrEqual(1);
+    }
+    expect(DRIPS_ALIVE).toBeGreaterThanOrEqual(SPLASH_SECONDS * DRIP_RATE);
+    // 모두 한 칸에 모여도 빗방울의 물결이 들 자리가 남는다
+    expect(YARD_SPOUTS.length * DRIPS_ALIVE).toBeLessThan(NEARBY_STRIDE / 2);
+    const drips = dripGeometry();
+    expect(drips.vertexCount).toBeLessThan(5000);
+    for (const v of drips.attribute('position').array) expect(Number.isFinite(v)).toBe(true);
   });
 
   it('물결의 칸은 가장 큰 물결이 사라질 때까지 덮이지 않는다', () => {

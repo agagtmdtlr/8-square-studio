@@ -10,6 +10,7 @@ import material from '../graphics/gpu/pondMaterial.ts?raw';
 import skins from '../graphics/gpu/skins.ts?raw';
 import splashes from '../graphics/gpu/rainSplashes.ts?raw';
 import clouds from '../graphics/gpu/rainClouds.ts?raw';
+import drip from '../graphics/gpu/dripMaterial.ts?raw';
 import plants from '../objects/plants.ts?raw';
 import type { STAGES } from '../stages';
 import gpu from './gpu.json';
@@ -20,6 +21,7 @@ const SPLASHES = source('src/content/ripple-pond/graphics/gpu/rainSplashes.ts', 
 const SCENE = source('src/content/ripple-pond/graphics/gpu/pondGpuScene.ts', scene);
 const COURTYARD = source('src/content/ripple-pond/graphics/gpu/courtyardMaterial.ts', courtyard);
 const CLOUDS = source('src/content/ripple-pond/graphics/gpu/rainClouds.ts', clouds);
+const DRIP = source('src/content/ripple-pond/graphics/gpu/dripMaterial.ts', drip);
 const GROUND = source('src/content/ripple-pond/graphics/gpu/groundMaterial.ts', ground);
 const SKIN = source('src/content/ripple-pond/graphics/gpu/skins.ts', skins);
 const PLANTS = source('src/content/ripple-pond/objects/plants.ts', plants);
@@ -93,7 +95,7 @@ export const ripplePondTech: TechPage = {
       where: 'CPU → GPU',
       when: '한 번',
       text: ['물이 될 못 크기의 판(정점 4개)과 빗줄기 하나를 그릴 사각형(정점 6개)입니다. 빗줄기마다 정점을 만들지 않고 같은 사각형을 파티클 수만큼 Instancing합니다.'],
-      fills: ['pond plane vertices', 'pond plane indices', 'streak quad vertices'],
+      fills: ['pond plane vertices', 'pond plane indices', 'streak quad vertices', 'eave drips vertices'],
     },
     {
       title: '시각과 카메라를 쓴다',
@@ -131,6 +133,15 @@ export const ripplePondTech: TechPage = {
           ],
           text: ['먼 빗줄기는 한 픽셀보다 가늘어, 그대로 그리면 픽셀 중심에 걸릴 때만 보여 깜박입니다. 폭을 한 픽셀로 넓히고 넓힌 만큼 어둡게 하면 화면에 더하는 빛의 총량이 그대로라 깜박임 없이 옅어집니다.'],
         },
+        {
+          title: '처마의 낙숫물은 왜 파티클이 아닌가',
+          formula: [tex`y(\tau) = y_0 - \frac{1}{2} g \tau^2 , \quad s = t - \tau`],
+          symbols: [
+            { tex: tex`\tau`, code: 'tau', means: '이 물이 처마를 떠난 지 지난 시간' },
+            { tex: 's', code: 'left', means: '이 물이 처마를 떠난 때. 방울의 무늬는 이것으로만 정한다' },
+          ],
+          text: ['떨어지는 자리가 정해져 있으니 상태를 저장할 까닭이 없습니다. 처마에서 바닥까지 띠 하나를 세우고, 띠의 점마다 처마를 떠난 때를 셈해 그때로 방울을 가릅니다. 같은 때에 떠난 물은 같은 무늬를 갖고 내려가므로, 방울이 저절로 중력만큼 빨라지며 늘어납니다. 위쪽은 이어진 물줄기, 아래쪽은 끊긴 방울입니다.'],
+        },
       ],
       resources: [
         { label: 'field particles step', use: 'read', holds: '걸음의 시간, 비가 내리는 상자, 파티클 수 (Compute)' },
@@ -141,6 +152,7 @@ export const ripplePondTech: TechPage = {
         TARGET,
       ],
       code: [
+        { source: DRIP, from: 'let tau = input.at.y;', to: 'light = edge * max(whole', note: 'Fragment Shader: 처마를 떠난 때로 물줄기와 방울을 가릅니다.' },
         { source: PARTICLES, from: 'let middle = p.position', to: 'p.age = age;', note: 'Compute Shader: 파티클 한 걸음입니다.' },
         { source: STREAK, from: 'let pixel = 2.0', to: 'let world = head.xyz', note: 'Vertex Shader: 지나온 쪽으로 늘인 띠를 카메라 쪽으로 세웁니다.' },
         { source: STREAK, from: 'out.color = mix(', to: 'out.color = mix(', note: 'Vertex Shader: 넓힌 만큼 어둡게 합니다.' },

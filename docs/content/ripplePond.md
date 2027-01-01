@@ -76,6 +76,13 @@
 - 튜닝 "바닥에 고인 물"(`scenery.puddles`)은 물이 아니라 바닥돌 전체를 올리고 내린다 (`floorLift`). 물의 높이가 바뀌면 거울상이 어긋난다.
 - 빗줄기는 안뜰 전체에 내리고 웅덩이의 물결도 `splashes` 버퍼에서 온다 (못과 같은 `RIPPLES`). 작은 고리 `drizzle`은 빗줄기와 짝이 아닌 잔방울이다.
 
+## 낙숫물
+
+- **자리** (`objects/eaves.ts`): 안뜰 안은 대문 기왓골 열다섯과 석등 지붕의 여섯 귀(`YARD_SPOUTS`), 담 너머는 기와집 네 채의 안뜰 쪽 기왓골(`outland.ts` `houseEaves`). 대문 지붕(`courtyard.ts`)이나 `HOUSES`를 고치면 함께 맞춘다.
+- **모습** (`graphics/gpu/dripMaterial.ts`): 상태를 두지 않고 시계만으로 그린다. 띠의 한 점은 처마를 떠난 지 `tau`초 된 물이고 무늬를 떠난 때(`clock - tau`)로 정해, 방울이 저절로 중력만큼 빨라진다. 처마 가까이는 실처럼 이어지고 (`whole`) 아래로 가며 방울로 끊긴다 (`drop`). 바닥에서는 작은 방울이 튄다.
+- **물결:** 파티클이 아니라 저장하지 않는다. `RainSplashes`의 둘째 Compute가 떨어질 때를 셈해 (`DRIP_RATE`) 빗방울의 물결과 같은 칸에 넣는다. 잦게 하면 대문 앞 웅덩이가 어지럽다.
+- 양은 튜닝 "처마의 낙숫물"(`rain.eaves`), 빛깔과 밝기는 빗줄기의 값을 따른다. 너무 희게 하면 빛줄기처럼 보인다.
+
 ## 소리
 
 - 실제로 못에서 녹음한 빗소리 하나(리소스 `sound/rain-on-pond`, CC0, freesound [Rain on pond](https://freesound.org/people/Mjeno/sounds/399281/))를 `sound/pondSound.ts`가 1~34초만 잘라 끝과 처음을 3초 겹쳐 되풀이한다. 플레이를 시작할 때 처음 받는다 (0.9MB).
