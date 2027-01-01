@@ -6,6 +6,8 @@ export const POOL = { minX: -5, maxX: 5, minZ: -9, maxZ: 4 } as const;
 export const CURB = { width: 0.45, height: 0.12 } as const;
 /** 담의 안쪽 면과 높이 */
 export const WALL = { minX: -8, maxX: 8, minZ: -12, maxZ: 7, height: 3.6 } as const;
+/** 튜닝의 빗줄기 수는 못 위의 몫이라, 안뜰 전체에는 넓이만큼 더 뿌린다 */
+export const YARD_SHARE = ((WALL.maxX - WALL.minX) * (WALL.maxZ - WALL.minZ)) / ((POOL.maxX - POOL.minX) * (POOL.maxZ - POOL.minZ));
 /** 화단: 담에서 이만큼 나오고 흙이 이 높이까지 찬다 */
 export const BED = { depth: 1.65, soil: 0.3, rim: 0.37 } as const;
 /** 석등의 불이 있는 자리 */

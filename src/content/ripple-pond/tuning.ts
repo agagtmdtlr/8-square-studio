@@ -16,7 +16,7 @@ export const POND_TUNING = defineTuning(
       label: '빗줄기와 물결',
       files: ['./graphics/gpu/pondMaterial.ts', './graphics/gpu/pondGpuScene.ts'],
       params: {
-        count: { type: 'int', default: 54, min: 4, max: 96, label: '빗줄기 파티클 수', help: '많을수록 물결이 자주 생긴다 (물결이 남는 시간은 약 1.8초)' },
+        count: { type: 'int', default: 54, min: 4, max: 96, label: '못 위의 빗줄기 수', help: '안뜰의 나머지에도 같은 촘촘함으로 내린다. 많을수록 물결이 자주 생긴다 (물결이 남는 시간은 약 1.8초)' },
         fallSpeed: { type: 'number', default: 8, min: 2, max: 20, step: 0.1, label: '떨어지는 빠르기(m/s)' },
         streakColor: { type: 'color', default: [0.9, 0.95, 1], space: 'linear', label: '빗줄기 색' },
         streakBrightness: { type: 'number', default: 1.6, min: 0, max: 4, step: 0.05, label: '빗줄기 밝기' },
@@ -38,10 +38,12 @@ export const POND_TUNING = defineTuning(
     },
     scenery: {
       label: '안뜰',
-      files: ['./graphics/gpu/courtyardMaterial.ts', './objects/layout.ts'],
+      files: ['./graphics/gpu/courtyardMaterial.ts', './graphics/gpu/groundMaterial.ts', './objects/layout.ts'],
       params: {
         sky: { type: 'number', default: 1, min: 0.2, max: 2, step: 0.01, label: '하늘 밝기', help: '흐린 하늘과 그 빛을 받는 담·잎의 밝기' },
-        wall: { type: 'color', default: [1.12, 1.12, 1.1], space: 'linear', label: '담 타일 색' },
+        wall: { type: 'color', default: [1.12, 1.12, 1.1], space: 'linear', label: '담의 색조', help: '스캔한 회벽 그림에 곱한다' },
+        wet: { type: 'number', default: 1, min: 0, max: 1, step: 0.01, label: '젖은 정도', help: '0이면 마른 안뜰, 1이면 비를 흠뻑 맞은 안뜰' },
+        puddles: { type: 'number', default: 0.5, min: 0, max: 1, step: 0.01, label: '바닥에 고인 물', help: '클수록 웅덩이가 넓고 깊다' },
         leaf: { type: 'color', default: [0.05, 0.16, 0.035], space: 'linear', label: '나뭇잎 색' },
         wind: { type: 'number', default: 1, min: 0, max: 4, step: 0.05, label: '잎이 흔들리는 정도' },
         lamp: { type: 'number', default: 1, min: 0, max: 3, step: 0.05, label: '석등 밝기' },

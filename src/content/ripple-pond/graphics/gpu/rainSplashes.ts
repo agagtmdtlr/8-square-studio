@@ -4,7 +4,7 @@ import type { FieldParticles } from '../../../../lib/particles';
 import { BufferRef } from '../../../../lib/scene';
 
 /** 빗줄기 파티클 수의 위쪽 한계 (슬롯 배치의 한 줄) */
-export const MAX_RAIN = 96;
+export const MAX_RAIN = 232;
 /** 한 줄이 몇 칸 시간 조각으로 돌아가는가, 그리고 조각 하나의 길이(초). 둘의 곱이 물결 하나가 남는 시간이다 */
 export const SPLASH_GENERATIONS = 6;
 export const SPLASH_SLOT_SECONDS = 0.3;

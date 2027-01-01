@@ -39,7 +39,9 @@
       0.035
     ],
     "wind": 1,
-    "lamp": 1
+    "lamp": 1,
+    "wet": 1,
+    "puddles": 0.5
   },
   "sound": {
     "master": 0.5

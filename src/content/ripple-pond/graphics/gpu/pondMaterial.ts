@@ -9,23 +9,8 @@ import { SPLASH_SLOTS } from './rainSplashes';
  * 물결만큼 밀어 읽는다 (`readsScene`, `courtyardMaterial.ts`의 `mirror`).
  * 시간은 재질 값 `clock`(콘텐츠 시계).
  */
-const SHADER = /* wgsl */ `
-#import color, noise
-
-struct VertexOut {
-  @builtin(position) clip: vec4f,
-  @location(0) world: vec3f,
-}
-
-@vertex
-fn vs(v: VertexIn) -> VertexOut {
-  let world = modelMatrix(v) * vec4f(v.position, 1.0);
-  var out: VertexOut;
-  out.clip = frame.viewProjection * world;
-  out.world = world.xyz;
-  return out;
-}
-
+/** 물결의 기울기 (못과 바닥의 웅덩이가 함께 쓴다): 재질 값 `clock`·`reach`·`chop`과 저장 버퍼 `splashes`를 읽는다 */
+export const RIPPLES = /* wgsl */ `
 fn rwHash(p: vec2f) -> vec3f {
   var q = fract(vec3f(p.xyx) * vec3f(0.1031, 0.1030, 0.0973));
   q += dot(q, q.yxz + 33.33);
@@ -50,9 +35,13 @@ fn rwTrain(behind: f32, freq: f32, decay: f32) -> vec2f {
 // 점점 흐려진다. 기울기는 식을 그대로 미분한 값이다. 일렁임은 고리가 지나간 자리에 남은 기운으로, 잔물결(\`rwChop\`)의 세기가 된다
 fn rwSplashes(p: vec2f, fade: f32) -> vec4f {
   var out = vec4f(0.0);
+  let furthest = 1.5 * material.reach;
   for (var i = 0u; i < ${SPLASH_SLOTS}u; i++) {
     let s = splashesBuffer[i];
     if (s.w < 0.5) { continue; }
+    let delta = p - s.xy;
+    // 가장 큰 고리도 닿지 못하는 먼 것은 일찍 거른다
+    if (dot(delta, delta) > furthest * furthest) { continue; }
     let age = material.clock - s.z;
     if (age < 0.0) { continue; }
     // 물방울마다 크기가 조금씩 다르다
@@ -60,7 +49,6 @@ fn rwSplashes(p: vec2f, fade: f32) -> vec4f {
     let size = 0.65 + 0.7 * h.x;
     let life = 1.2 + 0.9 * size;
     if (age > life) { continue; }
-    let delta = p - s.xy;
     let reach = size * material.reach;
     let speed = reach / life;
     let dist = max(length(delta), 1e-4);
@@ -98,6 +86,26 @@ fn rwChop(p: vec2f, stir: f32, fade: f32) -> vec2f {
   return slope * (0.008 + 0.095 * (1.0 - exp(-stir * 1.1))) * material.chop * fade;
 }
 
+`;
+
+const SHADER = /* wgsl */ `
+#import color, noise
+
+struct VertexOut {
+  @builtin(position) clip: vec4f,
+  @location(0) world: vec3f,
+}
+
+@vertex
+fn vs(v: VertexIn) -> VertexOut {
+  let world = modelMatrix(v) * vec4f(v.position, 1.0);
+  var out: VertexOut;
+  out.clip = frame.viewProjection * world;
+  out.world = world.xyz;
+  return out;
+}
+
+${RIPPLES}
 // 물 밑 이끼 낀 타일 (살짝 비튼 격자, 칸마다 다른 초록·누런 돌)
 fn rwFloor(q: vec2f) -> vec3f {
   let a = 0.38;
@@ -112,6 +120,9 @@ fn rwFloor(q: vec2f) -> vec3f {
   col = mix(col, vec3f(0.55, 0.5, 0.16) * (0.5 + 0.5 * h.y), step(0.86, h.z) * 0.85);
   let grain = fbm3(vec3f(p * 6.0, h.x * 9.0));
   col *= 0.65 + 0.7 * grain;
+  // 스캔한 돌의 얼룩과 잔자갈 (평균으로 나눠 밝기만 읽는다). 굴절로 자리가 튀므로 밉은 눈과의 거리로 고른다
+  let stone = textureSampleLevel(mapTexture, mapSampler, p * 0.37 + h.xy, clamp(log2(length(vec3f(q.x, 0.0, q.y) - frame.cameraPosition)) + 0.3, 0.0, 6.0)).rgb;
+  col *= mix(1.0, dot(stone, vec3f(0.333)) / 0.21, 0.8);
   return mix(col, moss * 0.06, grout);
 }
 
@@ -203,6 +214,8 @@ export const POND_MATERIAL: MaterialType = {
     { name: 'distance', type: 'f32', default: 7.0 },
     { name: 'moss', type: 'vec3f', default: [0.07, 0.42, 0.05] },
   ],
+  /** 타일의 결: 스캔한 돌 (`skins.ts`) */
+  textures: [{ name: 'map' }],
   buffers: ['splashes'],
   /** 기술 페이지의 단계 보기 (`stages.ts`) */
   defines: ['VIEW_HEIGHT', 'VIEW_NORMAL', 'VIEW_BELOW', 'VIEW_ABOVE', 'VIEW_FRESNEL', 'VIEW_MIXED'],

@@ -1,0 +1,68 @@
+import { assetUrl, type AssetId } from '../../../../lib/assets/assetUrl';
+import { ImageTexture, createCanvas } from '../../../../lib/texture';
+
+/**
+ * 안뜰의 스캔 재질 여섯 (Poly Haven, CC0, docs/content/ripplePond.md "재질"). 재질마다 그림이 둘이다:
+ * - `<이름>-color`: 색에 틈의 그늘(AO)을 곱해 둔 것
+ * - `<이름>-surface`: R·G 노멀의 x·y, B 높이 (0 = 가장 낮은 틈)
+ * 거칠기 그림은 쓰지 않는다: 비에 젖으면 물막이 거칠기를 정한다.
+ */
+export const SKINS = {
+  /** 이끼 낀 회벽 */
+  wall: { scale: 1 / 2.4, color: [0.24, 0.219, 0.18] },
+  /** 이음매에 이끼가 낀 네모 바닥돌 */
+  paving: { scale: 1 / 2.1, color: [0.155, 0.118, 0.072] },
+  /** 잔자갈이 드러난 거친 돌 */
+  stone: { scale: 1 / 1.1, color: [0.234, 0.214, 0.181] },
+  /** 잔풀이 덮인 젖은 흙 */
+  soil: { scale: 1 / 1.3, color: [0.104, 0.074, 0.026] },
+  /** 비바람에 삭은 널빤지 */
+  wood: { scale: 1 / 1.1, color: [0.07, 0.048, 0.036] },
+  /** 버드나무 껍질 */
+  bark: { scale: 1 / 0.8, color: [0.154, 0.121, 0.094] },
+} as const;
+export type SkinName = keyof typeof SKINS;
+
+export interface Skin {
+  readonly color: ImageTexture;
+  readonly surface: ImageTexture;
+}
+
+/** 그림이 올 때까지 자리를 지키는 한 점 그림 */
+function dot(fill: string, colorSpace: 'srgb' | 'linear', label: string): ImageTexture {
+  const canvas = createCanvas(1, 1);
+  const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
+  ctx.fillStyle = fill;
+  ctx.fillRect(0, 0, 1, 1);
+  return new ImageTexture(canvas, { colorSpace, repeat: true, anisotropy: 8, label });
+}
+
+async function fill(texture: ImageTexture, id: AssetId): Promise<void> {
+  const image = new Image();
+  image.crossOrigin = 'anonymous';
+  image.src = assetUrl(id);
+  await image.decode();
+  texture.setImage(image);
+}
+
+/**
+ * 여섯 재질과 잎 사진을 만들고 그림을 받기 시작한다. 못 받은 그림은 평균색으로 남는다.
+ * 잎 사진(ambientCG `LeafSet024`·`LeafSet017`, CC0)은 가지 셋과 담쟁이 잎 하나를 네 칸에 짜 맞춘 한 장이다.
+ */
+export function loadSkins(): { readonly skins: Readonly<Record<SkinName, Skin>>; readonly leaves: ImageTexture; readonly loaded: Promise<void> } {
+  const jobs: Promise<void>[] = [];
+  const skins = Object.fromEntries(
+    (Object.keys(SKINS) as SkinName[]).map((name) => {
+      const mean = SKINS[name].color.map((v) => Math.round(255 * v ** (1 / 2.2))).join(',');
+      const skin: Skin = { color: dot(`rgb(${mean})`, 'srgb', `courtyard ${name} color`), surface: dot('rgb(128,128,128)', 'linear', `courtyard ${name} surface`) };
+      jobs.push(fill(skin.color, `courtyard/${name}-color`), fill(skin.surface, `courtyard/${name}-surface`));
+      return [name, skin];
+    }),
+  ) as unknown as Record<SkinName, Skin>;
+  const leaves = dot('rgb(110,147,68)', 'srgb', 'courtyard leaves');
+  jobs.push(fill(leaves, 'courtyard/leaves-color'));
+  const loaded = Promise.allSettled(jobs).then((results) => {
+    for (const r of results) if (r.status === 'rejected') console.warn('ripple-pond: 재질 그림을 받지 못했습니다', r.reason);
+  });
+  return { skins, leaves, loaded };
+}

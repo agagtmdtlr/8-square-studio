@@ -138,6 +138,15 @@ export const CREDITS: readonly Credit[] = [
     license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' },
     usedAs: 'sound/rain-on-pond',
   },
+  // 빗방울 못의 안뜰 재질 (`ripple-pond/graphics/gpu/skins.ts`). CC0
+  { title: 'Worn Mossy Plasterwall', url: 'https://polyhaven.com/a/worn_mossy_plasterwall', author: 'Amal Kumar', license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' }, usedAs: 'courtyard/wall-color' },
+  { title: 'Precast Stone Paving', url: 'https://polyhaven.com/a/precast_stone_paving', author: 'Dimitrios Savva', license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' }, usedAs: 'courtyard/paving-color' },
+  { title: 'Gravel Embedded Concrete', url: 'https://polyhaven.com/a/gravel_embedded_concrete', author: 'Charlotte Baglioni', license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' }, usedAs: 'courtyard/stone-color' },
+  { title: 'Brown Mud Leaves 01', url: 'https://polyhaven.com/a/brown_mud_leaves_01', author: 'Rob Tuytel', license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' }, usedAs: 'courtyard/soil-color' },
+  { title: 'Weathered Planks', url: 'https://polyhaven.com/a/weathered_planks', author: 'Dimitrios Savva, Dario Barresi', license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' }, usedAs: 'courtyard/wood-color' },
+  { title: 'Bark Willow 02', url: 'https://polyhaven.com/a/bark_willow_02', author: 'Charlotte Baglioni', license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' }, usedAs: 'courtyard/bark-color' },
+  { title: 'Leaf Set 024', url: 'https://ambientcg.com/a/LeafSet024', author: 'ambientCG', license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' }, usedAs: 'courtyard/leaves-color' },
+  { title: 'Leaf Set 017', url: 'https://ambientcg.com/a/LeafSet017', author: 'ambientCG', license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' }, usedAs: 'courtyard/leaves-color' },
 ];
 
 function link(text: string, href: string): HTMLAnchorElement {

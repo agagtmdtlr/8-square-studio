@@ -4,18 +4,25 @@ import type { RenderContext } from '../../../../lib/render';
 import { Material, Mesh, Scene } from '../../../../lib/scene';
 import { installShading } from '../../../../lib/shading/wgsl';
 import { VectorField } from '../../../../lib/vectorField';
-import { courtyardGeometry } from '../../objects/courtyard';
-import { POOL } from '../../objects/layout';
+import { courtyardGeometry, groundGeometry } from '../../objects/courtyard';
+import { POOL, WALL, YARD_SHARE } from '../../objects/layout';
 import { pondPlants } from '../../objects/plants';
 import { TUNED } from '../../tuning';
 import { COURTYARD_MATERIALS, LEAF_MATERIAL, SKY_MATERIAL, SOLID_MATERIAL } from './courtyardMaterial';
+import { GROUND_MATERIAL } from './groundMaterial';
 import { POND_MATERIAL } from './pondMaterial';
 import { MAX_RAIN, RainSplashes } from './rainSplashes';
+import { loadSkins, SKINS, type SkinName } from './skins';
 
-/** 빗줄기가 내리는 상자: 못 전체. 바닥(y = 0)이 물 높이다 */
-const RAIN_BOX = { min: [POOL.minX, 0, POOL.minZ], max: [POOL.maxX, 6.5, POOL.maxZ] } as const;
+/** 빗줄기가 내리는 상자: 안뜰 전체. 바닥(y = 0)이 물과 바닥돌의 높이다 */
+const RAIN_BOX = { min: [WALL.minX, 0, WALL.minZ], max: [WALL.maxX, 6.5, WALL.maxZ] } as const;
+const rainCount = () => Math.min(Math.round(TUNED.rain.count * YARD_SHARE), MAX_RAIN);
 /** 상자에 든 타원체보다 넓게 뿌려 못 모서리에도 떨어지게 한다 (상자 밖은 다시 난다) */
 const RAIN_SPREAD = 1.2;
+
+/** 스캔 그림의 색조와 노멀의 세기 */
+const TINT: Readonly<Record<SkinName, readonly [number, number, number]>> = { wall: [1, 1, 1], paving: [1.25, 1.6, 2.2], stone: [0.75, 0.82, 0.85], soil: [1, 1, 1], wood: [1.9, 1.75, 1.6], bark: [1, 1, 1] };
+const BUMP: Readonly<Record<SkinName, number>> = { wall: 1.1, paving: 1, stone: 0.9, soil: 1.2, wood: 1, bark: 1.3 };
 
 /**
  * 못의 장면: 물 판, 둘레의 안뜰(담·화단·나무·하늘), 빗줄기 파티클. 안뜰은 한 번 더 뒤집어 물 밑에 그리고 물 재질이 그 그림을 읽는다.
@@ -26,8 +33,12 @@ export class PondGpuScene {
   readonly scene = new Scene('ripple-pond');
   readonly particles: FieldParticles;
   readonly splashes: RainSplashes;
+  /** 스캔 재질의 그림을 다 받았다 */
+  readonly loaded: Promise<void>;
   private readonly water: Material;
+  private readonly ground: Material;
   private readonly courtyard: Material[] = [];
+  private readonly worn: { material: Material; skin: SkinName }[] = [];
   private readonly streaks: Mesh;
   private clock = 0;
 
@@ -44,35 +55,52 @@ export class PondGpuScene {
     this.scene.add(pond);
 
     for (const type of COURTYARD_MATERIALS) render.materials.register(type);
-    const add = (name: string, geometry: Geometry, type: { name: string }, mirror: number) => {
+    render.materials.register(GROUND_MATERIAL);
+    const { skins, leaves, loaded } = loadSkins();
+    this.loaded = loaded;
+    this.water.setTexture('map', skins.stone.color);
+    const wear = (material: Material, skin: SkinName) => material.setTexture('map', skins[skin].color).setTexture('surface', skins[skin].surface).set('scale', SKINS[skin].scale);
+    const add = (name: string, geometry: Geometry, type: { name: string }, mirror: number, skin?: SkinName) => {
       const material = new Material(type.name, {}, name).set('mirror', mirror);
+      if (skin) {
+        wear(material, skin).set('bump', BUMP[skin]).set('vary', skin === 'wood' || skin === 'stone' ? 0.35 : 0);
+        this.worn.push({ material, skin });
+      }
+      if (type === LEAF_MATERIAL) material.setTexture('map', leaves);
       const mesh = new Mesh(geometry, material, name);
       mesh.frustumCulled = false;
       this.courtyard.push(material);
       this.scene.add(mesh);
     };
     const plants = pondPlants();
-    const walls = courtyardGeometry();
+    const fixed = courtyardGeometry();
     for (const mirror of [0, 1]) {
       const label = mirror ? ' mirror' : '';
-      add(`courtyard${label}`, walls, SOLID_MATERIAL, mirror);
-      add(`limbs${label}`, plants.limbs, SOLID_MATERIAL, mirror);
+      for (const part of ['wall', 'stone', 'soil', 'wood'] as const) add(`courtyard ${part}${label}`, fixed[part], SOLID_MATERIAL, mirror, part);
+      add(`limbs${label}`, plants.limbs, SOLID_MATERIAL, mirror, 'bark');
       add(`leaves${label}`, plants.leaves, LEAF_MATERIAL, mirror);
     }
     add('sky', sphereGeometry({ radius: 1, widthSegments: 32, heightSegments: 16 }), SKY_MATERIAL, 0);
+
+    // 바닥돌은 못처럼 비친 안뜰을 읽어 웅덩이에 비춘다
+    this.ground = wear(new Material(GROUND_MATERIAL.name, {}, 'courtyard ground').setBuffer('splashes', null), 'paving').set('bump', BUMP.paving);
+    const ground = new Mesh(groundGeometry(), this.ground, 'courtyard ground');
+    ground.renderOrder = -1;
+    this.courtyard.push(this.ground);
+    this.scene.add(ground);
 
     const field = new VectorField({ size: [2, 2, 2], min: [...RAIN_BOX.min], max: [...RAIN_BOX.max] }).fill(() => [0, -1, 0]);
     this.particles = new FieldParticles(render.buffers, {
       field,
       motion: { speed: TUNED.rain.fallSpeed, response: 0.05, life: [1000, 1000], spawn: RAIN_SPREAD },
-      count: TUNED.rain.count,
+      count: rainCount(),
       warmup: 40,
     });
     this.splashes = new RainSplashes(render.buffers, this.particles);
     // 물결을 모으는 기능이 파티클 걸음보다 먼저 돈다
     render.enable(this.splashes);
     render.enable(this.particles);
-    this.water.setBuffer('splashes', this.splashes.splashes);
+    for (const material of [this.water, this.ground]) material.setBuffer('splashes', this.splashes.splashes);
     this.streaks = streakMesh(this.particles, 'rain streaks');
     this.scene.add(this.streaks);
     render.addScene(this.scene);
@@ -89,7 +117,7 @@ export class PondGpuScene {
   /** 튜닝 값을 재질과 파티클에 쓴다 */
   sync(): void {
     const { rain, water, scenery } = TUNED;
-    const count = Math.min(rain.count, MAX_RAIN);
+    const count = rainCount();
     this.particles.count = this.streaks.instanceCount = count;
     this.particles.motion = { speed: rain.fallSpeed, response: 0.05, life: [1000, 1000], spawn: RAIN_SPREAD };
     for (const name of ['slow', 'mid', 'fast'] as const) this.streaks.material.set(name, rain.streakColor);
@@ -110,7 +138,9 @@ export class PondGpuScene {
       .set('reflection', water.reflection)
       .set('moss', water.moss);
     for (const material of this.courtyard) {
-      material.set('clock', this.clock).set('sky', scenery.sky).set('wind', scenery.wind).set('lamp', scenery.lamp).set('wall', scenery.wall).set('leaf', scenery.leaf);
+      material.set('clock', this.clock).set('sky', scenery.sky).set('wind', scenery.wind).set('lamp', scenery.lamp).set('wall', scenery.wall).set('leaf', scenery.leaf).set('wet', scenery.wet);
     }
+    for (const { material, skin } of this.worn) material.set('tint', skin === 'wall' ? scenery.wall : TINT[skin]);
+    this.ground.set('tint', TINT.paving).set('reach', rain.reach).set('chop', rain.chop).set('puddles', scenery.puddles);
   }
 }

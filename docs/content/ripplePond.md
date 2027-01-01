@@ -6,7 +6,7 @@
 
 - **기준:** main `9bd5d084` 위 (2027-01-01)
 - **규칙:** [rules.md](../rules.md)의 "컨셉", "구조"
-- **전후 비교:** [ripplePond/courtyardComparison.md](ripplePond/courtyardComparison.md) (빈 둘레 → 안뜰)
+- **전후 비교:** [ripplePond/courtyardComparison.md](ripplePond/courtyardComparison.md) (빈 둘레 → 안뜰), [ripplePond/wetComparison.md](ripplePond/wetComparison.md) (식으로 그린 무늬 → 젖은 스캔 재질)
 
 ## 놀이
 
@@ -14,8 +14,8 @@
 
 ## 물
 
-- 못 크기의 판 하나를 재질 타입 `pond.water`(`graphics/gpu/pondMaterial.ts`)로 그린다. 텍스처·리소스가 없다.
-- 빗줄기는 `lib/particles`의 `FieldParticles`다: 아래로 향하는 균일한 벡터 필드 상자(못 전체, 바닥 y = 0이 물 높이)를 타고 떨어지고, `streakMesh`로 그린다 ([lib/particles.md](../lib/particles.md)).
+- 못 크기의 판 하나를 재질 타입 `pond.water`(`graphics/gpu/pondMaterial.ts`)로 그린다. 바닥 타일은 식이고, 결만 스캔한 돌의 밝기를 곱한다.
+- 빗줄기는 `lib/particles`의 `FieldParticles`다: 아래로 향하는 균일한 벡터 필드 상자(안뜰 전체, 바닥 y = 0이 물 높이)를 타고 떨어지고, `streakMesh`로 그린다 ([lib/particles.md](../lib/particles.md)).
 - 물에 닿은 자리는 기능 `RainSplashes`(`rainSplashes.ts`)가 모은다. 파티클 걸음보다 먼저 도는 컴퓨트 패스가 물 높이 아래로 내려온 파티클의 (x, z, 때)를 저장 버퍼 `splashes`에 쓴다. 칸은 `파티클 번호 + 최대 수 × 시간 조각`이라 물결이 남는 동안(약 1.8초) 덮이지 않는다.
 - 고리(`rwTrain`·`rwSplashes`): 맨 앞이 촘촘하고 안쪽이 성긴 물결, 조금 늦게 따라오는 둘째 고리, 퍼질수록 찌그러지는 둘레. 기울기는 식을 미분해 구한다 (찌그러짐의 기울기는 작아서 뺐다).
 - 잔물결(`rwChop`): 고리가 지나간 기운만큼 방향이 다른 잔파도 여섯 줄을 일으킨다. 튜닝 "잔물결"(`rain.chop`)이 둘째 고리·찌그러짐까지 함께 조절하고, 0이면 동그란 고리만 남는다.
@@ -25,9 +25,28 @@
 ## 안뜰
 
 - 치수와 나무 자리는 `objects/layout.ts` 한 곳에 있고 모델·셰이더·비·카메라가 함께 읽는다.
-- 붙박이(`objects/courtyard.ts`): 타일 담, 돌 테두리, 바닥돌, 화단, 나무 문, 긴 의자, 석등, 화분을 한 지오메트리로 잇는다. 꼭짓점 색의 w(`KIND`)로 `pond.solid`가 무늬를 고른다.
+- 붙박이(`objects/courtyard.ts`): 회벽 담, 돌 테두리, 화단, 나무 문, 긴 의자, 석등, 화분을 재질별(담·돌·흙·나무) 지오메트리 넷으로 잇는다. 꼭짓점 색의 w(`KIND`)로 `pond.solid`가 이끼·이음매 같은 차이를 고른다. 바닥은 `groundGeometry`가 따로 만든다.
 - 식물(`objects/plants.ts`): 나무 머리는 크기가 다른 덩이 아홉이고, 덩이마다 가지 끝의 잎 뭉치를 속까지 카드로 채운다. 머리 겉에서의 깊이로 하늘이 보이는 몫을 미리 구해 속잎이 어둡되 검지 않다 (아래 한도 0.24).
 - 하늘(`pond.sky`): 카메라를 따라다니는 둥근 지붕. 흐린 구름과 담 너머 안개 낀 숲. 수평선 아래는 위를 뒤집은 것이라 비칠 하늘을 따로 그리지 않는다.
+
+## 재질
+
+- 스캔 재질 여섯(Poly Haven)과 잎 사진(ambientCG)이고 모두 CC0다. 목록과 붙이는 크기는 `graphics/gpu/skins.ts`의 `SKINS`, 출처는 `home/credits.ts`와 기술 페이지. Fab의 재질은 계정으로 받아야 하고 파일을 그대로 공개하는 데 제한이 있어 쓰지 않았다.
+- 리소스 `courtyard/<이름>-color`는 색 × AO, `-surface`는 R·G 노멀, B 높이(0이 가장 낮은 틈)다. 1024 × 1024. 모두 약 4.8MB이고 콘텐츠를 연 뒤 받으며, 오기 전에는 평균색이 보인다.
+- `scanAt`이 면이 보는 축에서 바로 펴 붙인다 (UV 없음, 비스듬한 면은 세 축을 섞는다).
+- 잎 `courtyard/leaves-color`는 네 칸(가지 셋, 담쟁이 잎 하나)이다. 평균색으로 나눠 쓰므로 잎 색은 튜닝 `scenery.leaf`가 정한다. 풀잎만 식으로 그린다.
+
+## 젖은 표면
+
+- `wetLight`(`courtyardMaterial.ts`의 `WET_SURFACE`): 젖은 만큼 바탕이 어두워지고, 물막(`film`)이 낄수록 매끈해져 프레넬로 둘레를 비춘다. 윗면은 흠뻑 젖고, 옆면은 흘러내린 자국을 따라 젖으며 물줄기가 내려온다. 문의 처마 밑은 덜 젖는다.
+- 붙박이가 비추는 둘레는 식(`surroundings`: 담 높이, 나무 머리 공 일곱, 하늘)이다.
+- 튜닝 "젖은 정도"(`scenery.wet`)가 0이면 마른 안뜰이다.
+
+## 젖은 바닥
+
+- 바닥(`pond.ground`, `graphics/gpu/groundMaterial.ts`)은 물과 같은 높이 y = 0의 판이다. 그래서 물을 위해 뒤집어 그린 안뜰이 바닥에도 맞는 거울상이고, 물처럼 `readsScene`으로 읽어 웅덩이에는 또렷하게, 젖은 돌에는 흐린 밉으로 비춘다.
+- 물은 넓은 기복(fBm)의 낮은 곳에 고이고, 스캔 높이가 낮은 이음매부터 찬다. 양은 튜닝 "바닥에 고인 물"(`scenery.puddles`).
+- 빗줄기는 안뜰 전체에 내리고 웅덩이의 물결도 `splashes` 버퍼에서 온다 (못과 같은 `RIPPLES`). 작은 고리 `drizzle`은 빗줄기와 짝이 아닌 잔방울이다.
 
 ## 소리
 
@@ -40,7 +59,8 @@
 ## 고칠 곳과 함정
 
 - `RainSplashes`는 `FieldParticles`보다 먼저 켠다 (`render.enable`). 물결의 시계 `clock`도 둘이 같아야 한다.
-- 픽셀마다 `splashes` 576칸을 훑는다. 빗줄기 수(`MAX_RAIN` 96)를 늘리면 비용이 는다.
+- 픽셀마다 `splashes` 1392칸을 훑는다. 먼 것은 일찍 거르지만 빗줄기 수(`MAX_RAIN` 232)를 늘리면 비용이 는다. 튜닝의 빗줄기 수는 못 위의 몫이고 안뜰 전체에는 `YARD_SHARE`배를 뿌린다.
+- 바닥의 높이(y = 0)를 바꾸면 웅덩이의 거울상이 어긋난다. 붙박이의 밑은 0에 닿게 둔다.
 - 멀리 갈수록 고리가 픽셀보다 촘촘해져 `fwidth`로 흐리게 한다. 주파수(`freq` 54, 잔물결 65)를 바꾸면 `fs`의 흐리기 식도 같이 바꾼다.
 - 물 판은 빗줄기와 같은 반투명 통이라 `renderOrder` -1로 먼저 그린다.
 - 물은 화면에 있는 것만 비춘다. 물결이 화면 밖을 가리키면 가장자리 색으로 메운다.

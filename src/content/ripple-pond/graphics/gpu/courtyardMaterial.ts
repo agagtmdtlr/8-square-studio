@@ -1,6 +1,6 @@
 import type { MaterialType } from '../../../../lib/render';
 import { KIND } from '../../objects/courtyard';
-import { LAMP, TREES, WALL } from '../../objects/layout';
+import { LAMP, POOL, TREES, WALL } from '../../objects/layout';
 
 /**
  * 못을 두르는 안뜰의 재질 셋 (docs/content/ripplePond.md "안뜰"): 붙박이·줄기 `pond.solid`, 잎 카드 `pond.leaf`, 비 하늘 `pond.sky`.
@@ -9,7 +9,7 @@ import { LAMP, TREES, WALL } from '../../objects/layout';
  */
 const f = (v: number) => v.toFixed(3);
 
-const COMMON = /* wgsl */ `
+export const COMMON = /* wgsl */ `
 #import color, noise
 
 fn mirrored(world: vec3f) -> vec4f {
@@ -33,7 +33,114 @@ fn lantern(p: vec3f, n: vec3f) -> vec3f {
 }
 `;
 
-const SOLID = /* wgsl */ `${COMMON}
+/**
+ * 스캔 재질과 젖은 표면 (붙박이 `pond.solid`와 바닥 `pond.ground`가 함께 쓴다).
+ * 젖은 돌은 물이 스며 어두워지고, 물막이 낀 곳은 매끈해져 하늘과 담을 비춘다.
+ */
+export const WET_SURFACE = /* wgsl */ `
+struct Scan {
+  color: vec3f,
+  normal: vec3f,
+  height: f32,
+}
+
+/// 면이 보는 축에서 그림을 바로 펴 붙인다 (비스듬한 면은 세 축을 섞는다)
+fn scanAt(p: vec3f, n: vec3f, dx: vec3f, dy: vec3f) -> Scan {
+  var w = pow(abs(n), vec3f(8.0));
+  w /= w.x + w.y + w.z;
+  var out = Scan(vec3f(0.0), vec3f(0.0), 0.0);
+  let s = material.scale;
+  for (var i = 0; i < 3; i++) {
+    if (w[i] < 0.02) { continue; }
+    var t = vec3f(1.0, 0.0, 0.0);
+    var b = vec3f(0.0, 1.0, 0.0);
+    if (i == 0) { t = vec3f(0.0, 0.0, 1.0); }
+    if (i == 1) { b = vec3f(0.0, 0.0, 1.0); }
+    let uv = vec2f(dot(p, t), dot(p, b)) * s;
+    let gx = vec2f(dot(dx, t), dot(dx, b)) * s;
+    let gy = vec2f(dot(dy, t), dot(dy, b)) * s;
+    let c = textureSampleGrad(mapTexture, mapSampler, uv, gx, gy).rgb;
+    let m = textureSampleGrad(surfaceTexture, surfaceSampler, uv, gx, gy).xyz;
+    let slope = (m.xy * 2.0 - 1.0) * material.bump;
+    out.color += c * w[i];
+    out.normal += (n + t * slope.x + b * slope.y) * w[i];
+    out.height += m.z * w[i];
+  }
+  out.normal = normalize(out.normal);
+  return out;
+}
+
+/// 나무 아래가 그늘진 몫 (1 = 트인 곳)
+fn treeShade(p: vec3f) -> f32 {
+  var open = 1.0;
+  for (var i = 0; i < ${TREES.length}; i++) {
+    let d = length(p.xz - CROWNS[i].xz) / CROWNS[i].w;
+    open *= 1.0 - 0.5 * (1.0 - smoothstep(0.2, 1.3, d));
+  }
+  return mix(open, 1.0, smoothstep(2.6, 4.2, p.y));
+}
+
+/// 하늘이 보이는 몫: 담에 가까운 구석일수록, 나무 아래일수록 적다
+fn openness(p: vec3f) -> f32 {
+  let gap = min(min(p.x - ${f(WALL.minX)}, ${f(WALL.maxX)} - p.x), min(p.z - ${f(WALL.minZ)}, ${f(WALL.maxZ)} - p.z));
+  return mix(0.62, 1.0, smoothstep(0.0, 2.2, gap + p.y * 0.55)) * treeShade(p);
+}
+
+/// 문의 처마 밑은 덜 젖는다
+fn sheltered(p: vec3f) -> f32 {
+  return smoothstep(1.75, 1.45, abs(p.x)) * smoothstep(6.0, 6.35, p.z) * step(p.y, 2.94);
+}
+
+const CROWNS = array<vec4f, ${TREES.length}>(${TREES.map((t) => `vec4f(${f(t.x)}, ${f(t.crown)}, ${f(t.z)}, ${f(t.radius)})`).join(', ')});
+
+/// 튕긴 시선이 만나는 안뜰: 담, 나무, 흐린 하늘. 거칠수록 경계가 흐리다
+fn surroundings(p: vec3f, d: vec3f, rough: f32) -> vec3f {
+  let far = (select(vec2f(${f(WALL.minX)}, ${f(WALL.minZ)}), vec2f(${f(WALL.maxX)}, ${f(WALL.maxZ)}), d.xz > vec2f(0.0)) - p.xz) / select(d.xz, vec2f(1e-4), abs(d.xz) < vec2f(1e-4));
+  let t = max(min(far.x, far.y), 0.0);
+  let y = p.y + d.y * t;
+  let soft = 0.15 + rough * (1.0 + t * 0.35);
+  let sky = mix(vec3f(0.72, 0.79, 0.79), vec3f(0.5, 0.58, 0.61), clamp(d.y, 0.0, 1.0)) * material.sky;
+  var out = mix(vec3f(0.11, 0.13, 0.1) * material.sky, sky, smoothstep(${f(WALL.height)} - soft, ${f(WALL.height)} + soft, y));
+  for (var i = 0; i < ${TREES.length}; i++) {
+    let to = CROWNS[i].xyz - p;
+    let along = dot(to, d);
+    if (along < 0.0) { continue; }
+    let miss = length(to - d * along) / CROWNS[i].w;
+    out = mix(out, vec3f(0.07, 0.12, 0.05) * material.sky, 0.8 * (1.0 - smoothstep(1.0 - 0.4 * soft, 1.0 + 0.4 * soft, miss)));
+  }
+  return out;
+}
+
+/// 젖은 면에 떨어지는 잔방울: 작은 칸마다 제 박자로 퍼지는 고리의 기울기
+fn drizzle(p: vec2f, size: f32) -> vec2f {
+  let cell = floor(p / size);
+  let h = fract(sin(vec3f(dot(cell, vec2f(127.1, 311.7)), dot(cell, vec2f(269.5, 183.3)), dot(cell, vec2f(419.2, 371.9)))) * 43758.5453);
+  let beat = material.clock * (0.55 + 0.5 * h.z) + h.x * 7.0;
+  let turn = fract(sin((floor(beat) + h.y * 31.0) * vec2f(12.9898, 78.233)) * 43758.5453);
+  let age = fract(beat) * 2.5;
+  if (age > 1.0) { return vec2f(0.0); }
+  let d = p / size - cell - (0.3 + 0.4 * turn);
+  let r = length(d);
+  let x = (r - age * 0.3) / 0.05;
+  return d / max(r, 1e-3) * sin(x * 2.2) * exp(-x * x) * (1.0 - age);
+}
+
+/// 젖은 면의 빛: 스민 물에 어두워진 바탕 위에 물막의 프레넬 반사를 얹는다. film 1이면 물이 덮은 것이다
+fn wetLight(p: vec3f, base: vec3f, n: vec3f, geo: vec3f, wet: f32, film: f32, open: f32, reflected: vec3f) -> vec3f {
+  let dark = mix(base, base * (0.26 + 0.6 * base), wet);
+  let lit = dark * (overcast(n) * open * 1.5 + lantern(p, n));
+  let v = normalize(p - eyeAt());
+  let gloss = mix(0.45, 1.0, film) * wet;
+  let fresnel = 0.04 + 0.94 * pow(1.0 - clamp(dot(n, -v), 0.0, 1.0), mix(3.0, 2.1, film));
+  // 석등이 젖은 면에 길게 비친다
+  let to = normalize(LAMP_AT - p);
+  let hot = pow(max(dot(normalize(to - v), n), 0.0), mix(24.0, 220.0, film)) * material.lamp / (0.4 + dot(LAMP_AT - p, LAMP_AT - p));
+  return mix(lit, reflected, fresnel * gloss) + vec3f(1.0, 0.5, 0.18) * hot * gloss * mix(0.8, 3.0, film);
+}
+const LAMP_AT = vec3f(${LAMP.map(f).join(', ')});
+`;
+
+const SOLID = /* wgsl */ `${COMMON}${WET_SURFACE}
 struct VertexOut {
   @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
@@ -51,92 +158,72 @@ fn vs(v: VertexIn) -> VertexOut {
   return out;
 }
 
-fn cellHash(p: vec2f) -> f32 {
-  var q = fract(vec3f(p.xyx) * vec3f(0.1031, 0.1030, 0.0973));
-  q += dot(q, q.yzx + 33.33);
-  return fract((q.x + q.y) * q.z);
-}
-
-/// 줄눈: 폭을 픽셀보다 가늘게 두지 않고 멀면 옅게 한다
-fn joint(p: vec2f, w: vec2f, size: vec2f, width: f32) -> f32 {
-  let edge = (vec2f(0.5) - abs(fract(p / size) - vec2f(0.5))) * size;
-  let line = vec2f(1.0) - smoothstep(vec2f(width), vec2f(width) + max(w, vec2f(0.004)), edge);
-  let thin = clamp(vec2f(width * 2.0) / max(w, vec2f(1e-5)), vec2f(0.0), vec2f(1.0));
-  return max(line.x * thin.x, line.y * thin.y);
-}
-
-/// 나무 아래가 그늘진 몫 (1 = 트인 곳)
-fn treeShade(p: vec3f) -> f32 {
-  var trees = array<vec3f, ${TREES.length}>(${TREES.map((t) => `vec3f(${f(t.x)}, ${f(t.z)}, ${f(t.radius)})`).join(', ')});
-  var open = 1.0;
-  for (var i = 0; i < ${TREES.length}; i++) {
-    let d = length(p.xz - trees[i].xy) / trees[i].z;
-    open *= 1.0 - 0.5 * (1.0 - smoothstep(0.2, 1.3, d));
-  }
-  return mix(open, 1.0, smoothstep(2.6, 4.2, p.y));
+/// 띠 돌이 뻗은 쪽 (x로 뻗었으면 (1, 0)): 못 앞뒤와 앞뒤 담 쪽은 x, 나머지는 z
+fn runs(p: vec3f) -> vec2f {
+  let far = vec2f(max(${f(POOL.minX)} - p.x, p.x - ${f(POOL.maxX)}), max(${f(POOL.minZ)} - p.z, p.z - ${f(POOL.maxZ)}));
+  return select(vec2f(0.0, 1.0), vec2f(1.0, 0.0), far.y > 0.0 && (far.x < 0.45 || far.y > far.x));
 }
 
 @fragment
 fn fs(input: VertexOut) -> @location(0) vec4f {
   let p = input.world;
-  let w = fwidth(p);
-  let n = normalize(input.normal);
+  let dx = dpdx(p);
+  let dy = dpdy(p);
+  let geo = normalize(input.normal);
   let kind = i32(input.color.w + 0.5);
-  var base = input.color.rgb;
+  if (kind == ${KIND.lamp}) { return vec4f(outputFromLinear(vec3f(1.0, 0.5, 0.16) * (0.3 + material.lamp * mix(0.45, 1.3, exp(-40.0 * (p.y - LAMP_AT.y) * (p.y - LAMP_AT.y))))), 1.0); }
+  let scan = scanAt(p, geo, dx, dy);
+  var base = scan.color * material.tint * mix(vec3f(1.0), input.color.rgb * 3.0, material.vary);
+  var n = scan.normal;
   let blotch = fbm3(p * 1.3);
-  let grain = fbm3(p * 9.0);
-  var wet = 0.0;
-  // 담에 가까운 구석일수록 하늘이 덜 보인다
-  let gap = min(min(p.x - ${f(WALL.minX)}, ${f(WALL.maxX)} - p.x), min(p.z - ${f(WALL.minZ)}, ${f(WALL.maxZ)} - p.z));
-  var open = mix(0.62, 1.0, smoothstep(0.0, 2.2, gap + p.y * 0.55)) * treeShade(p);
+  var open = openness(p);
+  let up = smoothstep(0.35, 0.85, geo.y);
+
+  // 비를 바로 맞는 윗면은 흠뻑, 옆면은 흘러내린 자국만큼 젖는다
+  let side = select(vec2f(p.x, p.y), vec2f(p.z, p.y), abs(geo.x) > 0.5);
+  let run = smoothstep(0.42, 0.62, fbm3(vec3f(side.x * 3.2, side.y * 0.28, geo.x * 7.0 + geo.z * 3.0)));
+  let splash = smoothstep(0.7, 0.05, p.y + 0.25 * blotch);
+  var wet = max(up, max(run * 0.95, splash)) * (1.0 - 0.8 * sheltered(p));
+  wet = clamp(wet * material.wet, 0.0, 1.0);
+  // 물막: 윗면은 낮은 곳부터 고이고, 옆면은 젖은 자국을 따라 얇게 흐른다
+  let trickle = smoothstep(0.45, 0.7, valueNoise3(vec3f(side.x * 24.0, side.y * 2.2 + material.clock * 1.1, geo.x * 5.0)));
+  let film = wet * mix(run * (0.25 + 0.5 * trickle), smoothstep(0.8, 0.45, 0.45 * scan.height + 1.6 * (blotch - 0.5) + 0.3), up);
 
   if (kind == ${KIND.wall}) {
-    let q = select(vec2f(p.x, p.y), vec2f(p.z, p.y), abs(n.x) > 0.5);
-    let size = vec2f(0.6, 0.6);
-    let line = joint(q, select(w.xy, w.zy, abs(n.x) > 0.5), size, 0.012);
-    let h = cellHash(floor(q / size) + n.xz * 17.0);
-    base *= material.wall * (0.86 + 0.14 * h);
-    // 갓돌에서 흘러내린 물때와 아래에서 올라온 이끼
-    let streak = fbm3(vec3f(q.x * 5.0, q.y * 0.35, n.x * 7.0 + n.z * 3.0));
-    let run = smoothstep(0.42, 0.72, streak) * (0.35 + 0.65 * smoothstep(0.8, 3.6, p.y));
-    base = mix(base, base * vec3f(0.46, 0.53, 0.45), run * 0.55);
-    let green = smoothstep(0.35, 0.85, blotch + 0.75 - p.y * 0.55);
-    base = mix(base, vec3f(0.11, 0.2, 0.07) * (0.5 + grain), green * 0.72);
-    base = mix(base, base * vec3f(0.4, 0.46, 0.4), line * 0.75);
-    base *= 0.9 + 0.2 * grain;
+    // 갓돌에서 흘러내린 물때와 밑에서 올라온 이끼
+    base = mix(base, base * vec3f(0.5, 0.56, 0.47), run * smoothstep(0.4, 3.6, p.y) * 0.7);
+    let green = smoothstep(0.45, 0.95, blotch + 0.7 - p.y * 0.5 + 0.3 * (0.5 - scan.height));
+    base = mix(base, vec3f(0.1, 0.16, 0.045) * (0.45 + scan.height), green * 0.75);
     open *= 1.0 - 0.45 * smoothstep(3.1, 3.6, p.y);
-    wet = 0.25;
-  } else if (kind == ${KIND.paving}) {
-    let size = vec2f(0.9, 0.6);
-    let rowAt = floor(p.z / size.y);
-    let q = vec2f(p.x + 0.45 * (rowAt - 2.0 * floor(rowAt * 0.5)), p.z);
-    let line = joint(q, w.xz, size, 0.014);
-    base *= 0.7 + 0.5 * cellHash(floor(q / size) + 3.0);
-    base *= 0.75 + 0.5 * grain;
-    base = mix(base, vec3f(0.07, 0.15, 0.04), max(line * 0.9, smoothstep(0.52, 0.75, blotch) * 0.6));
-    wet = 0.8;
   } else if (kind == ${KIND.stone}) {
-    base *= 0.65 + 0.7 * grain;
-    base = mix(base, vec3f(0.1, 0.19, 0.06), smoothstep(0.46, 0.7, blotch * 0.7 + grain * 0.35) * 0.65);
-    wet = 0.6;
-  } else if (kind == ${KIND.soil}) {
-    base = mix(base, vec3f(0.06, 0.13, 0.03), smoothstep(0.3, 0.6, grain)) * (0.6 + 0.8 * grain);
-  } else if (kind == ${KIND.wood}) {
-    base *= 0.55 + 0.9 * fbm3(vec3f(p.x * 22.0, p.y * 1.6, p.z * 22.0));
-    wet = 0.3;
+    let moss = smoothstep(0.5, 0.72, blotch * 0.75 + fbm3(p * 7.0) * 0.3 + 0.12 * (1.0 - up));
+    base = mix(base, vec3f(0.08, 0.13, 0.035) * (0.4 + scan.height), moss * 0.75);
+    // 테두리·화단·갓돌은 통돌이 아니라 잇댄 돌이다 (석등과 화분은 뺀다)
+    if ((p.y < 0.4 && length(p.xz - LAMP_AT.xz) > 0.7 && length(vec2f(abs(p.x) - 1.75, p.z - 6.45)) > 0.35) || p.y > 3.5) {
+      let along = vec2f(p.x, p.z) / 0.96;
+      let edge = abs(fract(along) - 0.5) * 0.96;
+      let wide = 0.006 + 0.5 * (abs(dx.xz) + abs(dy.xz));
+      // 옆면은 길이 쪽 이음매만, 윗면은 좁은 쪽을 가로지르는 이음매만 보인다
+      let lengthwise = select(vec2f(0.0), vec2f(1.0), vec2<bool>(abs(geo.x) < 0.5, abs(geo.z) < 0.5)) * select(vec2f(1.0), runs(p), up > 0.5);
+      let seam = max((1.0 - smoothstep(wide.x * 0.5, wide.x * 1.5, 0.48 - edge.x)) * lengthwise.x * min(1.0, 0.012 / wide.x), (1.0 - smoothstep(wide.y * 0.5, wide.y * 1.5, 0.48 - edge.y)) * lengthwise.y * min(1.0, 0.012 / wide.y));
+      base *= 1.0 - 0.75 * seam;
+      let block = floor(along + 0.5) * lengthwise;
+      base *= 0.82 + 0.36 * fract(sin(dot(block, vec2f(12.9898, 78.233))) * 43758.5453);
+    }
   } else if (kind == ${KIND.bark}) {
-    base *= 0.5 + 1.0 * fbm3(vec3f(p.x * 16.0, p.y * 3.0, p.z * 16.0));
-    base = mix(base, vec3f(0.08, 0.15, 0.04), smoothstep(0.4, 0.7, blotch + 0.25 - p.y * 0.1) * 0.6);
+    base = mix(base, vec3f(0.08, 0.14, 0.035) * (0.4 + scan.height), smoothstep(0.4, 0.7, blotch + 0.25 - p.y * 0.1) * 0.6);
     open = mix(open, 0.45, smoothstep(2.4, 3.4, p.y));
   }
 
-  var color = base * (overcast(n) * open + lantern(p, n));
-  // 비에 젖은 윗면은 하늘을 비춘다
+  n = normalize(mix(n, geo, film * 0.7));
+  if (up > 0.5 && film > 0.05) {
+    let ring = drizzle(p.xz, 0.11) * film * 0.35 * smoothstep(0.012, 0.004, length(dx) + length(dy));
+    n = normalize(n - vec3f(ring.x, 0.0, ring.y));
+  }
   let v = normalize(p - eyeAt());
-  let gloss = 0.03 + 0.6 * pow(1.0 - clamp(dot(n, -v), 0.0, 1.0), 4.0);
-  color = mix(color, vec3f(0.7, 0.76, 0.75) * material.sky * open, gloss * wet * max(n.y, 0.15) * (0.6 + 0.8 * blotch));
-  if (kind == ${KIND.lamp}) { color = vec3f(1.0, 0.56, 0.2) * (0.5 + material.lamp * 1.1); }
-  return vec4f(outputFromLinear(color), 1.0);
+  let rough = mix(0.5, 0.06, film);
+  let reflected = surroundings(p, reflect(v, n), rough) * mix(0.7, 1.0, open);
+  return vec4f(outputFromLinear(wetLight(p, base, n, geo, wet, film, open * (0.7 + 0.3 * scan.height), reflected)), 1.0);
 }
 `;
 
@@ -147,6 +234,7 @@ struct VertexOut {
   @location(1) normal: vec3f,
   @location(2) color: vec4f,
   @location(3) uv: vec2f,
+  @location(4) @interpolate(flat) pick: f32,
 }
 
 @vertex
@@ -161,56 +249,47 @@ fn vs(v: VertexIn) -> VertexOut {
   out.normal = v.normal;
   out.color = v.color;
   out.uv = v.uv;
+  out.pick = v.color.r + v.color.w;
   out.clip = mirrored(p);
   return out;
-}
-
-/// 밑동 a에서 b로 난 갸름한 잎: x 잎 안쪽 정도(0보다 크면 잎), y 가운데 맥에서 떨어진 정도
-fn blade(p: vec2f, a: vec2f, b: vec2f, width: f32) -> vec2f {
-  let d = b - a;
-  let l = length(d);
-  let t = dot(p - a, d) / (l * l);
-  let off = abs(d.x * (p.y - a.y) - d.y * (p.x - a.x)) / l;
-  let w = width * sqrt(max(t, 0.0)) * (1.0 - t) * 2.6;
-  return vec2f(select(-1.0, (w - off) / width, t > 0.0 && t < 1.0), off / width);
 }
 
 @fragment
 fn fs(input: VertexOut) -> @location(0) vec4f {
   let shape = floor(input.uv.x / 4.0);
   let q = vec2f(input.uv.x - shape * 4.0 - 1.0, input.uv.y);
-  var inside = -1.0;
-  var rib = 1.0;
-  if (shape < 0.5) {
-    // 어긋난 잎 여덟 장과 끝의 한 장
-    for (var i = 0; i < 9; i++) {
-      let s = select(-1.0, 1.0, i % 2 == 0);
-      let at = vec2f(0.0, 0.04 + 0.075 * f32(i));
-      let tip = select(at + vec2f(s * (0.92 - 0.05 * f32(i)), 0.28), vec2f(0.0, 1.0), i == 8);
-      let b = blade(q * vec2f(0.5, 1.0), at, tip * vec2f(0.5, 1.0), 0.085);
-      if (b.x > inside) { inside = b.x; rib = b.y; }
-    }
-    if (abs(q.x) < 0.025 && q.y < 0.7) { inside = max(inside, 0.5); }
-  } else if (shape < 1.5) {
-    let b = blade(vec2f(q.x * 0.1, q.y), vec2f(0.0, -0.05), vec2f(0.0, 1.0), 0.07);
-    inside = b.x;
-    rib = b.y;
-  } else {
-    // 담쟁이: 세 갈래로 뾰족한 둥근 잎
-    let c = vec2f(q.x, q.y * 2.0 - 0.85);
-    let a = atan2(c.x, c.y);
-    inside = 0.62 + 0.22 * cos(a * 3.0) + 0.1 * cos(a) - length(c);
-    rib = abs(c.x);
+  // 그림 한 장의 네 칸: 가지 셋과 담쟁이 잎 하나. 카드마다 다른 가지를 고른다
+  let pick = floor(fract(input.pick * 91.7) * 3.0);
+  let cell = select(vec2f(pick - 2.0 * floor(pick * 0.5), select(1.0, 0.0, pick > 1.5)), vec2f(1.0, 0.0), shape > 1.5);
+  let at = clamp(vec2f(q.x * 0.5 + 0.5, q.y), vec2f(0.006), vec2f(0.994));
+  let uv = (at + cell) * 0.5;
+  let texel = fwidth(vec2f(q.x * 0.5, q.y)) * 512.0;
+  let photo = textureSample(mapTexture, mapSampler, uv);
+  // 멀어지면 밉에서 잎이 여위므로 자르는 문턱을 낮춘다
+  var inside = photo.a - mix(0.5, 0.25, clamp(log2(max(texel.x, texel.y)) * 0.3, 0.0, 1.0));
+  // 사진의 평균색으로 나눠, 잎 색은 튜닝이 정하고 사진은 잎맥과 얼룩만 준다
+  var detail = photo.rgb / select(vec3f(0.176, 0.308, 0.054), vec3f(0.116, 0.186, 0.081), shape > 1.5);
+  if (shape > 0.5 && shape < 1.5) {
+    // 좁고 긴 풀잎은 식으로 그린다
+    let t = q.y * 0.95 + 0.05;
+    let wide = sqrt(t) * (1.0 - t) * 2.4;
+    inside = wide - abs(q.x) * 1.3;
+    detail = vec3f(0.75 + 0.35 * smoothstep(0.0, 0.25, abs(q.x))) * (0.9 + 0.2 * step(0.5, fract(q.x * 5.0)));
   }
   if (inside <= 0.0) { discard; }
-  let n = normalize(input.normal);
+  let n = normalize(input.normal + (fract(vec3f(3.1, 17.3, 41.9) * input.pick * 9.0) - 0.5) * 0.9);
   let open = input.color.w;
-  var base = material.leaf * input.color.rgb * (0.8 + 0.35 * smoothstep(0.05, 0.3, rib));
+  var base = material.leaf * input.color.rgb * detail;
   // 겉잎은 빛이 비쳐 밝고 노란 초록, 속잎은 짙다
-  base = mix(base * vec3f(0.75, 0.85, 0.9), base * vec3f(1.9, 1.45, 1.1), smoothstep(0.35, 1.0, open));
-  var color = base * (overcast(n) * open * 1.7 + lantern(input.world, n));
+  base = mix(base * vec3f(0.6, 0.72, 0.8), base * vec3f(1.6, 1.35, 1.1), smoothstep(0.35, 1.0, open));
+  base *= mix(1.0, 0.8, material.wet);
+  var color = base * (overcast(normalize(input.normal)) * open * open * 1.9 + lantern(input.world, n));
+  // 젖은 잎은 하늘을 번들거리며 비춘다
   let v = normalize(input.world - eyeAt());
-  color += vec3f(0.7, 0.78, 0.76) * material.sky * open * (0.015 + 0.1 * pow(1.0 - abs(dot(n, v)), 3.0));
+  let facing = select(n, -n, dot(n, v) > 0.0);
+  let r = reflect(v, facing);
+  let shine = (0.03 + 0.55 * pow(1.0 - abs(dot(facing, v)), 4.0)) * mix(0.3, 1.0, material.wet);
+  color += vec3f(0.7, 0.78, 0.76) * material.sky * smoothstep(-0.1, 0.7, r.y) * open * open * shine;
   return vec4f(outputFromLinear(color), 1.0);
 }
 `;
@@ -250,7 +329,10 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
 }
 `;
 
-const PARAMS: MaterialType['params'] = [
+const SMOOTH = { wrap: 'repeat', filter: 'linear', mipmapFilter: 'linear', maxAnisotropy: 8 } as const;
+const LEAF_TEXTURES: MaterialType['textures'] = [{ name: 'map', sampler: SMOOTH }];
+
+export const PARAMS: MaterialType['params'] = [
   /** 1이면 물 밑에 뒤집어 그린다 */
   { name: 'mirror', type: 'f32', default: 0 },
   { name: 'clock', type: 'f32', default: 0 },
@@ -259,9 +341,20 @@ const PARAMS: MaterialType['params'] = [
   { name: 'lamp', type: 'f32', default: 1 },
   { name: 'wall', type: 'vec3f', default: [1, 1, 1] },
   { name: 'leaf', type: 'vec3f', default: [0.05, 0.16, 0.035] },
+  /** 비에 젖은 정도 (0이면 마른 안뜰) */
+  { name: 'wet', type: 'f32', default: 1 },
 ];
+/** 스캔 그림을 붙이는 값: 1m에 그림 몇 장, 노멀의 세기, 색조, 꼭짓점 색을 얼마나 섞는가 */
+export const SKIN_PARAMS: MaterialType['params'] = [
+  { name: 'scale', type: 'f32', default: 1 },
+  { name: 'bump', type: 'f32', default: 1 },
+  { name: 'tint', type: 'vec3f', default: [1, 1, 1] },
+  { name: 'vary', type: 'f32', default: 0 },
+];
+/** 스캔 그림 자리 (`skins.ts`) */
+export const SKIN_TEXTURES: MaterialType['textures'] = ['map', 'surface'].map((name) => ({ name, sampler: SMOOTH }));
 
-export const SOLID_MATERIAL: MaterialType = { name: 'pond.solid', params: PARAMS, vertex: ['position', 'normal', 'color'], shader: SOLID, state: { cull: 'none' } };
-export const LEAF_MATERIAL: MaterialType = { name: 'pond.leaf', params: PARAMS, vertex: ['position', 'normal', 'uv', 'color'], shader: LEAF, state: { bucket: 'cutout', cull: 'none' } };
+export const SOLID_MATERIAL: MaterialType = { name: 'pond.solid', params: [...PARAMS, ...SKIN_PARAMS], textures: SKIN_TEXTURES, vertex: ['position', 'normal', 'color'], shader: SOLID, state: { cull: 'none' } };
+export const LEAF_MATERIAL: MaterialType = { name: 'pond.leaf', params: PARAMS, textures: LEAF_TEXTURES, vertex: ['position', 'normal', 'uv', 'color'], shader: LEAF, state: { bucket: 'cutout', cull: 'none' } };
 export const SKY_MATERIAL: MaterialType = { name: 'pond.sky', params: PARAMS, vertex: ['position'], shader: SKY, state: { cull: 'none', castShadow: false } };
 export const COURTYARD_MATERIALS: readonly MaterialType[] = [SOLID_MATERIAL, LEAF_MATERIAL, SKY_MATERIAL];
