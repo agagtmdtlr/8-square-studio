@@ -3,7 +3,7 @@
     "fovDegrees": 60
   },
   "rain": {
-    "count": 54,
+    "count": 76,
     "fallSpeed": 8,
     "streakColor": [
       0.9,
@@ -43,6 +43,7 @@
     "lamp": 1,
     "bump": 1,
     "leafBump": 1,
+    "glow": 1,
     "wet": 1,
     "puddles": 0.5
   },

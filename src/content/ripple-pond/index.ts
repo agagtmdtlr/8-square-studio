@@ -16,7 +16,7 @@ const SCREEN_TEXT: PlayScreenText = {
 };
 
 /** 소리가 기본 크기인 빗줄기 수 */
-const RAIN_COUNT = 54;
+const RAIN_COUNT = 76;
 
 /** 그림 코드 (`preload`가 받는다) */
 let gpuGraphics: { scene: typeof import('./graphics/gpu/pondGpuScene') } | null = null;

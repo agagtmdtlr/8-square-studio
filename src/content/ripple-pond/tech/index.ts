@@ -1,6 +1,6 @@
 import type { TechPage } from '../../../lib/techPage';
 import { source, techShots } from '../../../lib/techPage/kit';
-import { EFFECTIVE_WATER, IQ_FBM, JARZYNSKI, SCHLICK } from '../../../lib/techPage/references';
+import { EFFECTIVE_WATER, IQ_FBM, JARZYNSKI, SCHLICK, TRANSLUCENCY } from '../../../lib/techPage/references';
 import particles from '../../../lib/particles/particles.wgsl.ts?raw';
 import streak from '../../../lib/particles/streakMaterial.ts?raw';
 import scene from '../graphics/gpu/pondGpuScene.ts?raw';
@@ -172,9 +172,9 @@ export const ripplePondTech: TechPage = {
         },
         {
           title: '왜 파티클마다 제 칸을 두나',
-          formula: [tex`\text{slot} = i + 232 \, g , \quad 0 \le g < 12`],
+          formula: [tex`\text{slot} = i + 340 \, g , \quad 0 \le g < 12`],
           symbols: [
-            { tex: 'i', code: 'id.x', means: '파티클 번호 (최대 232)' },
+            { tex: 'i', code: 'id.x', means: '파티클 번호 (최대 340)' },
             { tex: 'g', code: 'g', means: '파티클마다 가진 열두 칸 가운데 하나. 물결이 다 사라진 첫 칸을 고른다' },
           ],
           text: ['칸마다 쓰는 파티클이 정해져 있어 두 파티클이 다투지 않습니다. 그래서 Atomic 카운터 없이 병렬로 쓸 수 있습니다. 물결은 길게는 2.4초 남는데, 낮은 데서 다시 난 빗방울은 곧바로 또 닿습니다. 시각만으로 칸을 돌려쓰면 한창 퍼지는 물결이 덮여 갑자기 사라지므로, 다 사라진 물결의 칸에만 씁니다.'],
@@ -304,6 +304,17 @@ export const ripplePondTech: TechPage = {
           ],
         },
         {
+          title: '잎에는 어떻게 빛이 비치나',
+          formula: [tex`L_t = \rho \, e^{-\sigma t} \left( E_{\text{back}} + k \, (\mathbf{v} \cdot \mathbf{h})^3 E \right)`],
+          symbols: [
+            { tex: 't', code: 'thick', means: '잎의 두께. 잎 모양마다 다르고 잎맥과 접힌 골에서 두껍다' },
+            { tex: tex`e^{-\sigma t}`, code: 'leafThrough', means: '잎을 지나며 남는 빛. 노란빛이 더 남아 연둣빛이 된다' },
+            { tex: tex`(\mathbf{v} \cdot \mathbf{h})^3`, code: 'toward', means: '빛을 마주 보는 만큼. 앞으로 흩어진 빛이 눈에 바로 든다' },
+            { tex: 'E', code: 'seep', means: '잎 뒷면에 닿는 빛. 그림자 속에서도 겹친 잎을 지나 조금 스민다' },
+          ],
+          text: ['Subsurface Scattering을 얇은 판으로 줄인 것입니다. 피부처럼 두꺼운 물체는 빛이 옆으로 번져 나오지만, 잎은 아주 얇아 들어간 자리의 바로 뒤로 나옵니다. 그래서 화면을 흐리는 단계 없이, 잎의 반대쪽 면이 받은 햇빛과 하늘빛에 두께만큼의 감쇠를 곱해 더합니다.'],
+        },
+        {
           title: '담과 돌은 어떻게 평평한 면에서 튀어나와 보이나',
           formula: [tex`\mathbf{u}(d) = \mathbf{u}_0 - \frac{\mathbf{v}_{uv}}{\mathbf{v} \cdot \mathbf{n}} \, R \, d , \quad d = 1 - H(\mathbf{u}(d))`],
           symbols: [
@@ -347,11 +358,13 @@ export const ripplePondTech: TechPage = {
         },
       ],
       resources: [{ label: 'rain cloud map', use: 'both', holds: '하늘 반구의 구름: 빛깔 rgb와 뒤가 비쳐 보이는 몫. Compute가 쓰고 하늘의 Fragment Shader가 읽는다' }, MATERIAL, SPLASH_READ, BACKDROP, { label: 'frame uniforms', use: 'read', holds: '카메라 위치와 행렬' }, TARGET],
+      related: [TRANSLUCENCY],
       code: [
         { source: COURTYARD, fn: 'mirrored', note: 'Vertex Shader: 안뜰을 물 밑으로 뒤집습니다.' },
         { source: POND, fn: 'rwAbove', note: 'Fragment Shader: 튕긴 시선이 닿을 화면 자리를 읽습니다.' },
         { source: POND, from: 'let refl = reflect(', to: 'let above =', note: '물결의 Normal로 시선을 튕깁니다.' },
         { source: CLOUDS, from: 'let dense = density(p, true);', to: 'through *= pass_;', note: 'Compute Shader: 구름 속을 한 걸음씩 나가며 빛을 쌓습니다.' },
+        { source: COURTYARD, from: 'let thick = body', to: 'color += (base +', note: 'Fragment Shader: 잎의 두께와 보는 방향으로 잎을 지나온 빛을 구합니다.' },
         { source: COURTYARD, from: 'let slide = -vec2f(', to: 'uv += slide * depth;', note: 'Fragment Shader: 시선이 스캔한 높이와 만나는 자리를 찾습니다.' },
         { source: GROUND, from: 'let down = refract(', to: 'let bed = vec3f(', note: 'Fragment Shader: 수면에서 꺾인 시선이 물속 바닥돌에 닿는 자리를 찾습니다.' },
       ],

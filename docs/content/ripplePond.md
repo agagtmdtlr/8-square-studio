@@ -56,6 +56,7 @@
 - `scanAt`이 면이 보는 축에서 바로 펴 붙인다 (UV 없음, 비스듬한 면은 세 축을 섞는다).
 - **요철:** `scanAt`이 높이 그림만큼 면을 파 들어가 읽고 (Parallax Occlusion Mapping) 밝은 쪽으로 가려졌는지 본다 (`lit`). 깊이는 `pondGpuScene.ts`의 `RELIEF`(담 3.5cm, 바닥 5cm), 노멀의 세기는 `BUMP`. 6~10m에서 사라지고 물에 비친 것은 파지 않는다. 튜닝 "담·돌·나무의 요철"(`scenery.bump`).
 - **빛:** 흐린 하늘빛만으로는 요철에 그늘이 지지 않아 `KEY` 쪽을 조금 더 밝게 둔다. 해를 등진 담은 `keyFor`가 빛을 되비춰 비스듬히 받게 한다. 세기는 튜닝 "구름 사이 햇빛"(`scenery.sun`).
+- **잎의 빛 투과** (`LEAF`의 `leafThrough`): 얇은 판으로 줄인 subsurface scattering. 잎의 반대쪽 면이 받은 햇빛·하늘빛에 두께(잎 모양, 잎맥, 접힌 골)만큼의 감쇠를 곱해 더하고, 빛을 마주 보면 더 밝다 (`toward`). 그림자 속에도 겹친 잎을 지나 조금 스민다 (`seep`; 크게 잡으면 나무 머리가 납작해 보인다). 마른 잎은 거의 비치지 않는다. 세기는 튜닝 "잎에 비치는 빛"(`glow`).
 - **그림자와 그늘:** 나무·담쟁이·담이 드리우는 그림자는 `ShadowFeature`(2048²)를 `sunAt`이 여덟 점으로 무르게 읽고, 하늘이 가려진 구석의 그늘은 `SkyOcclusionFeature`(아홉 방향, 384²)를 `openness`가 읽는다. 잎은 `fsDepth`가 잎 모양대로 구멍을 낸다. 안뜰이 움직이지 않아 둘 다 잎 사진이 온 뒤 한 번만 그린다 (바람에 흔들리는 잎의 그림자는 멈춰 있다). 물에 비친 것은 세 점만 읽는다. 구조는 [../lib/render/shadows.md](../lib/render/shadows.md).
 - 돌과 나무 상자는 모서리를 둥글린다 (`roundedBoxGeometry`).
 - 잎의 요철 `courtyard/leaves-surface`는 색 그림과 같은 자리의 R·G 노멀(잎마다의 기울기, 접힌 골, 잎맥)과 B 위에 얹힌 잎의 그늘이다. 튜닝 "잎의 요철"(`scenery.leafBump`).

@@ -16,7 +16,7 @@ export const POND_TUNING = defineTuning(
       label: '빗줄기와 물결',
       files: ['./graphics/gpu/pondMaterial.ts', './graphics/gpu/pondGpuScene.ts'],
       params: {
-        count: { type: 'int', default: 54, min: 4, max: 96, label: '못 위의 빗줄기 수', help: '안뜰의 나머지에도 같은 촘촘함으로 내린다. 많을수록 물결이 자주 생긴다 (물결이 남는 시간은 1.8~2.4초)' },
+        count: { type: 'int', default: 76, min: 4, max: 140, label: '못 위의 빗줄기 수', help: '안뜰의 나머지에도 같은 촘촘함으로 내린다. 많을수록 물결이 자주 생긴다 (물결이 남는 시간은 1.8~2.4초)' },
         fallSpeed: { type: 'number', default: 8, min: 2, max: 20, step: 0.1, label: '떨어지는 빠르기(m/s)' },
         streakColor: { type: 'color', default: [0.9, 0.95, 1], space: 'linear', label: '빗줄기 색' },
         streakBrightness: { type: 'number', default: 1.6, min: 0, max: 4, step: 0.05, label: '빗줄기 밝기' },
@@ -47,6 +47,7 @@ export const POND_TUNING = defineTuning(
         puddles: { type: 'number', default: 0.5, min: 0, max: 1, step: 0.01, label: '바닥에 고인 물', help: '클수록 웅덩이가 넓고 깊다' },
         bump: { type: 'number', default: 1, min: 0, max: 2, step: 0.01, label: '담·돌·나무의 요철', help: '스캔 높이만큼 파이는 깊이와 그늘. 0이면 평평하다' },
         leafBump: { type: 'number', default: 1, min: 0, max: 2, step: 0.01, label: '잎의 요철', help: '잎마다의 기울기와 접힌 골, 잎맥의 세기' },
+        glow: { type: 'number', default: 1, min: 0, max: 3, step: 0.01, label: '잎에 비치는 빛', help: '얇은 잎을 지나 나오는 연둣빛. 빛을 마주 보고 올려다볼 때 가장 잘 보인다. 0이면 비치지 않는다' },
         leaf: { type: 'color', default: [0.05, 0.16, 0.035], space: 'linear', label: '나뭇잎 색' },
         wind: { type: 'number', default: 1, min: 0, max: 4, step: 0.05, label: '잎이 흔들리는 정도' },
         lamp: { type: 'number', default: 1, min: 0, max: 3, step: 0.05, label: '석등 밝기' },

@@ -101,6 +101,12 @@ export const SCHLICK: TechReference = {
   url: 'https://diglib.eg.org/handle/10.2312/6905',
   about: 'Fresnel을 거듭제곱 하나로 줄인 근사식',
 };
+export const TRANSLUCENCY: TechReference = {
+  title: 'Approximating Translucency for a Fast, Cheap and Convincing Subsurface Scattering Look',
+  by: 'Colin Barré-Brisebois · Marc Bouchard, GDC 2011',
+  url: 'https://www.ea.com/frostbite/news/approximating-translucency-for-a-fast-cheap-and-convincing-subsurface-scattering-look',
+  about: '두께와 보는 방향만으로 빛이 물체를 지나 나오는 모습을 어림하는 법',
+};
 export const PBD: TechReference = {
   title: 'Position Based Dynamics (PDF)',
   by: 'Müller, Heidelberger, Hennix, Ratcliff, VRIPHYS 2006',

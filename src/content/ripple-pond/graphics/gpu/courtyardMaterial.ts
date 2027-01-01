@@ -293,6 +293,11 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
 `;
 
 const LEAF = /* wgsl */ `${COMMON}
+/// 얇은 잎을 지나 나오는 빛. 잎이 두꺼울수록 줄고, 겉에서 튕긴 빛보다 노란빛이 돌아 연둣빛이 된다
+fn leafThrough(thick: f32) -> vec3f {
+  return exp(-vec3f(0.25, 0.95, 1.5) * thick);
+}
+
 struct VertexOut {
   @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
@@ -379,13 +384,21 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   // 겉잎은 빛이 비쳐 밝고 노란 초록, 속잎은 짙다
   base = mix(base * vec3f(0.6, 0.72, 0.8), base * vec3f(1.6, 1.35, 1.1), smoothstep(0.35, 1.0, open));
   base *= mix(1.0, 0.8, material.wet);
-  // 밝은 쪽 빛: 겉에 받은 것과, 등지면 얇은 잎을 지나온 노란 초록
-  let sun = vec3f(1.0, 0.93, 0.78) * material.sky * material.sun * sunAt(input.world, n, 5, 3.0) * mix(0.4, 1.0, input.key) * relief.z;
-  let front = max(dot(n, KEY), 0.0);
-  let through = max(dot(-n, KEY), 0.0) * 0.85 + 0.08;
+  // 밝은 쪽 빛. 등진 잎도 빛은 반대쪽 면에 닿으므로 그림자는 빛을 보는 면에서 읽는다
+  let facing = dot(n, KEY);
+  let sun = vec3f(1.0, 0.93, 0.78) * material.sky * material.sun * sunAt(input.world, select(-n, n, facing > 0.0), 5, 3.0) * mix(0.4, 1.0, input.key) * relief.z;
+  let front = max(facing, 0.0);
+  // 잎을 지나온 빛: 반대쪽 면이 받은 햇빛과 하늘빛. 빛을 마주 보면 앞으로 흩어진 몫이 더해져 환해진다
+  let body = select(select(select(0.5, 0.75, shape > 1.5), 0.4, shape > 0.5 && shape < 1.5), 0.85, shape > 2.5);
+  let thick = body + 0.9 * (1.0 - relief.z) + 0.6 * length(slope);
+  let toward = pow(clamp(dot(v, normalize(KEY + n * 0.25)), 0.0, 1.0), 3.0);
+  // 그림자 진 잎에도 겹친 잎을 여러 장 지나온 빛이 조금 스민다
+  let seep = vec3f(1.0, 0.93, 0.78) * material.sky * material.sun * (0.05 + 0.2 * input.key) * (0.3 + 0.7 * open) * relief.z;
+  let passed = max(sun, seep) * (max(-facing, 0.0) * 1.1 + 0.15 + toward * 1.25) + overcast(-n) * (0.1 + 0.25 * open + 0.25 * open * open);
   // 땅에 떨어져 마른 잎은 빛을 비치지 않는다
   let dry = step(input.color.g, input.color.r);
-  var color = base * (overcast(n) * open * (0.15 + 0.85 * open) * 1.15 + sun * front * 2.3 + lantern(input.world, n)) + base * vec3f(1.5, 1.25, 0.5) * sun * through * (1.0 - 0.85 * dry);
+  var color = base * (overcast(n) * open * (0.15 + 0.85 * open) * 1.15 + sun * front * 2.3 + lantern(input.world, n));
+  color += (base + material.leaf * 0.35) * leafThrough(thick) * 1.9 * material.glow * passed * (1.0 - 0.85 * dry);
   // 젖은 잎은 하늘을 번들거리며 비춘다
   let r = reflect(v, n);
   let shine = (0.05 + 0.55 * pow(1.0 - abs(dot(n, v)), 4.0)) * mix(0.3, 1.0, material.wet);
@@ -482,6 +495,6 @@ export const SKIN_PARAMS: MaterialType['params'] = [
 export const SKIN_TEXTURES: MaterialType['textures'] = ['map', 'surface'].map((name) => ({ name, sampler: SMOOTH }));
 
 export const SOLID_MATERIAL: MaterialType = { name: 'pond.solid', params: [...PARAMS, ...SKIN_PARAMS], textures: SKIN_TEXTURES, vertex: ['position', 'normal', 'color'], shader: SOLID, state: { cull: 'none' } };
-export const LEAF_MATERIAL: MaterialType = { name: 'pond.leaf', params: [...PARAMS, { name: 'leafBump', type: 'f32', default: 1 }], textures: LEAF_TEXTURES, vertex: ['position', 'normal', 'uv', 'color'], shader: LEAF + LEAF_DEPTH, defines: ['CUTOUT'], depthFragment: { entry: 'fsDepth', when: 'CUTOUT' }, state: { bucket: 'cutout', cull: 'none' } };
+export const LEAF_MATERIAL: MaterialType = { name: 'pond.leaf', params: [...PARAMS, { name: 'leafBump', type: 'f32', default: 1 }, { name: 'glow', type: 'f32', default: 1 }], textures: LEAF_TEXTURES, vertex: ['position', 'normal', 'uv', 'color'], shader: LEAF + LEAF_DEPTH, defines: ['CUTOUT'], depthFragment: { entry: 'fsDepth', when: 'CUTOUT' }, state: { bucket: 'cutout', cull: 'none' } };
 export const SKY_MATERIAL: MaterialType = { name: 'pond.sky', params: PARAMS, buffers: ['clouds'], vertex: ['position'], shader: SKY, state: { cull: 'none', castShadow: false } };
 export const COURTYARD_MATERIALS: readonly MaterialType[] = [SOLID_MATERIAL, LEAF_MATERIAL, SKY_MATERIAL];

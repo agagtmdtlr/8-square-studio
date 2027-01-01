@@ -197,7 +197,7 @@ export class PondGpuScene {
       material.set('clock', this.clock).set('sky', scenery.sky).set('wind', scenery.wind).set('sun', scenery.sun).set('lamp', scenery.lamp).set('wall', scenery.wall).set('leaf', scenery.leaf).set('wet', scenery.wet).set('haze', weather.haze);
     }
     for (const { material, skin } of this.worn) material.set('tint', skin === 'wall' ? scenery.wall : TINT[skin]).set('bump', BUMP[skin] * scenery.bump).set('relief', RELIEF[skin] * scenery.bump);
-    for (const material of this.foliage) material.set('leafBump', scenery.leafBump);
+    for (const material of this.foliage) material.set('leafBump', scenery.leafBump).set('glow', scenery.glow);
     for (const material of [this.ground, this.puddle]) material.set('bump', BUMP.paving * scenery.bump).set('relief', RELIEF.paving * scenery.bump).set('tint', TINT.paving).set('puddles', scenery.puddles);
     this.puddle.set('reach', rain.reach).set('chop', rain.chop);
   }

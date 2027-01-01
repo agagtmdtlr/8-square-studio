@@ -5,7 +5,7 @@ import { BufferRef } from '../../../../lib/scene';
 import { WALL } from '../../objects/layout';
 
 /** 빗줄기 파티클 수의 위쪽 한계 (슬롯 배치의 한 줄) */
-export const MAX_RAIN = 232;
+export const MAX_RAIN = 340;
 /** 파티클 하나가 남길 수 있는 물결 수. 낮은 데서 다시 난 파티클은 곧바로 또 닿으므로 넉넉히 둔다 */
 export const SPLASHES_EACH = 12;
 /** 물결이 남는 가장 긴 시간(초): `rwSplashes`의 `life`가 크기 1.35일 때 */
