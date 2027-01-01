@@ -11,7 +11,7 @@
 |---|---|
 | 모양 (판, 공, 가락, 그릇, 깔개, 잎, 도넛, 고양이, 벽 방울) | `tools/clay/shapes.ts` (고치면 그것을 쓰는 파일을 다시 굽는다) |
 | 노드 나무를 GLB로 굽기 | `tools/clay/packScene.ts`, `bake.mjs` |
-| 손자국 크기·결, 색마다 재질 | `clayMaterial.ts` (`CLAY_MATERIAL`, `KNEADED_CLAY_MATERIAL`, `ClayMaterials`) |
+| 손자국 크기·결, 색마다 재질 | `clayMaterial.ts` (`CLAY_MATERIAL`, `ClayMaterials`) |
 | 청년 모델 받기·달기, 옷 광택 | `clayYouth.ts` (`ClayYouth`, `fetchClayYouth`) |
 | 머리·손이 실제로 어디 있는지 재기 | `boneBounds.ts` (`boneBounds`) |
 | 동작 차례 (쉬는 수, 갈아타는 시간) | `youthActs.ts` (`YOUTH_ACTS`) |
@@ -28,8 +28,6 @@
 
 - 재질 타입 이름은 `clay`이고 공용 PBR에 막을 단 것이다. 물체 좌표의 칸마다 엄지 자국을 찍고 색은 두고 요철만 바꾼다.
 - 콘텐츠는 `installShading(render)` 다음에 `new ClayMaterials(render)` 하나를 만들어 `get(색)`으로 받는다. 같은 색은 재질 하나를 함께 쓴다. 손자국 깊이는 `setPrints`로 한 번에 바꾼다.
-- 주물러 빚은 둥근 덩이는 `KNEADED_CLAY_MATERIAL`(`kneaded-clay`)이다 (작은 행성의 구름). 엄지 자국에 주무른 굴곡과 옅은 손때를 더한다. `unit`에 물체 좌표 1의 월드 길이를 넣지 않으면 자국이 물체보다 커져 보이지 않는다. 기울기는 물체 좌표에서 잰다: 화면 미분은 깊은 골에서 부호가 뒤집혀 점이 튄다. 객체 행렬을 읽으므로 인스턴스에는 쓰지 않는다.
-- 이 계산을 `clay`에 분기로 넣지 않는다. 점토 촬영장은 `clay`로 화면을 채우므로 쓰지 않는 계산을 물 수 있다.
 - 손자국 결은 두세 픽셀보다 잘아지는 거리에서 지운다. 지우지 않으면 멀리서 자글거린다.
 
 ## 점토 청년
