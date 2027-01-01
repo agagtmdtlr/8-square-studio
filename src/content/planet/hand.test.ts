@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { surfaceDirection, surfaceLatLon } from '../../lib/editable';
 import { BoatFleet } from './boats';
 import { cloudBand } from './clouds';
-import { CLOUDS_OVER_HAND, FINGER_SPOTS, lookHeight, underFinger } from './hand';
+import { CLOUDS_OVER_HAND, FINGER_SPOTS, fitFov, lookHeight, underFinger } from './hand';
 import spec from './hand.json';
 import { savedTerrain } from './objects/terrain';
 import { LAYOUT } from './placement';
@@ -41,5 +41,10 @@ describe('행성을 집은 점토 손', () => {
   it('다가가면 행성 가운데를 보고, 물러나면 손까지 담는다', () => {
     expect(lookHeight(1.8)).toBeCloseTo(0);
     expect(lookHeight(10)).toBeLessThan(-0.4);
+  });
+
+  it('세로 화면에서만 시야각을 넓힌다', () => {
+    expect(fitFov(30, 1.6)).toBe(30);
+    expect(fitFov(30, 0.5)).toBeGreaterThan(50);
   });
 });

@@ -39,7 +39,7 @@ import { PlanetFocus } from './focus';
 import { SPACES } from './placement';
 import { sunAround } from './sun';
 import { landUnder } from './village';
-import { handInFront, lookHeight } from './hand';
+import { fitFov, handInFront, lookHeight } from './hand';
 import { ClearHousesButton } from './clearButton';
 import { openVillageBook, type VillageBook } from './records';
 import { editableObjects, followTuning, type Kinds, type SpawnedObject } from '../../lib/sceneObjects';
@@ -109,6 +109,7 @@ export const planetContent: ContentDefinition = {
 
 class PlanetContent implements ContentInstance {
   private readonly pointer: PointerControls;
+  private readonly canvas: HTMLCanvasElement;
   // 아래에는 손과 팔이 있어 조금만 올려다본다
   private readonly camera = new OrbitCamera({
     target: [0, lookHeight(6.6), 0], distance: 6.6, minDistance: 1.8, maxDistance: 10, yaw: 0.5, pitch: 0.3, minPitch: -0.35, maxPitch: 1.45,
@@ -136,6 +137,7 @@ class PlanetContent implements ContentInstance {
   constructor(ctx: RuntimeContext) {
     ctx.own(new PlayScreen(ctx.session, SCREEN_TEXT, CONTROLS));
     this.pointer = ctx.own(new PointerControls(ctx));
+    this.canvas = ctx.graphics.canvas;
     this.field = savedTerrain();
     this.focus = new PlanetFocus(this.field, PLANET_RADIUS);
     this.viewProjection = () => ctx.graphics.viewProjection();
@@ -348,9 +350,15 @@ class PlanetContent implements ContentInstance {
     this.passes.tick({ clock: (performance.now() / 1000) % 1000, scene: seconds });
   }
 
+  /** 세로 시야각(도). 세로로 긴 화면에서는 손까지 들어오게 넓힌다 */
+  private fovDegrees(): number {
+    const { clientWidth, clientHeight } = this.canvas;
+    return fitFov(TUNED.camera.fovDegrees, clientWidth / Math.max(1, clientHeight));
+  }
+
   /** 미니어처 흐림의 초점: 화면 가운데의 땅이나 바다 (focus.ts) */
   private aimFocus(seconds: number): void {
-    const fovY = (TUNED.camera.fovDegrees * Math.PI) / 180;
+    const fovY = (this.fovDegrees() * Math.PI) / 180;
     const { near, far, aperture } = this.focus.update(seconds, this.camera.position, fovY, TUNED.sea.level, TUNED.depthOfField);
     const pass = this.passes.get('depthOfField');
     pass?.setFocus?.(Math.max(NEAR, near), far);
@@ -362,7 +370,7 @@ class PlanetContent implements ContentInstance {
     const sun = sunAround(normalize(l.sunDirection) as Vec3, this.sunAngle);
     this.scene.sync(sun, this.stageClock ?? undefined);
     return {
-      camera: this.camera.view(TUNED.camera.fovDegrees, NEAR, FAR),
+      camera: this.camera.view(this.fovDegrees(), NEAR, FAR),
       environment: {
         lightDirection: sun,
         lightColor: l.sunColor,
