@@ -85,7 +85,7 @@ export class PondGpuScene {
     const add = (name: string, geometry: Geometry, type: { name: string }, mirror: number, skin?: SkinName) => {
       const material = new Material(type.name, {}, name).set('mirror', mirror);
       if (skin) {
-        wear(material, skin).set('vary', skin === 'wood' || skin === 'stone' ? 0.35 : 0);
+        wear(material, skin).set('vary', skin === 'wall' || skin === 'stone' ? 1 : skin === 'wood' ? 0.45 : 0);
         this.worn.push({ material, skin });
       }
       if (type === LEAF_MATERIAL) this.foliage.push(material.setTexture('map', leaves.color).setTexture('surface', leaves.surface));

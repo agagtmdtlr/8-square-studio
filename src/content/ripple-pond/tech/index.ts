@@ -71,7 +71,7 @@ export const ripplePondTech: TechPage = {
       title: '안뜰을 짓는다',
       where: 'CPU → GPU',
       when: '한 번',
-      text: ['담, 화단, 석등은 상자와 원기둥을 이어 붙인 한 덩어리입니다. 나무는 가지 끝마다 잎 카드를 공 모양 속까지 흩뿌리고, 카드마다 머리 겉에서 얼마나 깊은지를 재어 하늘이 보이는 몫으로 적어 둡니다. 카드는 가운데가 골이 되게 접히고 끝이 뒤로 휩니다.', '그다음 안뜰을 16cm 칸으로 나눠 칸마다 잎의 빽빽함을 쌓고, 카드마다 해 쪽과 하늘 여러 쪽으로 걸으며 막힌 만큼 빛을 줄입니다. 그래서 Shadow Map 없이도 잎이 잎에 그늘을 드리웁니다.'],
+      text: ['담은 4.5cm 간격의 그물을 밀어 회벽의 굴곡과 그 밑에 드러난 속돌을 만들고, 돌 테두리는 이가 빠진 덩이를 하나씩 놓은 것입니다. 나무는 가지 끝마다 잎 카드를 공 모양 속까지 흩뿌리고, 카드마다 머리 겉에서 얼마나 깊은지를 재어 하늘이 보이는 몫으로 적어 둡니다. 카드는 가운데가 골이 되게 접히고 끝이 뒤로 휩니다.', '그다음 안뜰을 16cm 칸으로 나눠 칸마다 잎의 빽빽함을 쌓고, 카드마다 해 쪽과 하늘 여러 쪽으로 걸으며 막힌 만큼 빛을 줄입니다. 그래서 Shadow Map 없이도 잎이 잎에 그늘을 드리웁니다.'],
       fills: ['courtyard wall vertices', 'courtyard stone vertices', 'courtyard ground vertices', 'pond limbs vertices', 'pond leaves vertices'],
       code: [{ source: PLANTS, from: 'let depth = k;', to: 'const open = Math.min(', note: '머리 안쪽일수록 하늘이 덜 보이게 합니다 (TypeScript).' }, { source: PLANTS, from: 'const through = (at: V3, d: V3): number => {', to: 'return Math.exp(', note: '빛 쪽으로 걸으며 잎의 빽빽함을 더합니다 (TypeScript).' }],
     },

@@ -1,6 +1,6 @@
 import type { MaterialType } from '../../../../lib/render';
 import { KIND } from '../../objects/courtyard';
-import { KEY, LAMP, POOL, TREES, WALL } from '../../objects/layout';
+import { KEY, LAMP, TREES, WALL } from '../../objects/layout';
 
 /**
  * 못을 두르는 안뜰의 재질 셋 (docs/content/ripplePond.md "안뜰"): 붙박이·줄기 `pond.solid`, 잎 카드 `pond.leaf`, 비 하늘 `pond.sky`.
@@ -135,6 +135,8 @@ fn scanAt(p: vec3f, n: vec3f, dx: vec3f, dy: vec3f) -> Scan {
 
 /// 하늘이 보이는 몫: 담·나무·덤불·처마에 실제로 가려진 만큼 (하늘 아홉 쪽의 깊이 그림, SkyOcclusionFeature)
 fn openness(p: vec3f, geo: vec3f) -> f32 {
+  // 물에 비친 것은 흔들려 번지므로 높이로 어림한다
+  if (material.mirror > 0.5) { return mix(0.45, 0.85, smoothstep(0.1, 3.2, p.y)) * mix(0.75, 1.0, smoothstep(-0.2, 0.8, geo.y)); }
   return mix(0.22, 1.0, skyVisibility(p, geo));
 }
 
@@ -214,12 +216,6 @@ fn vs(v: VertexIn) -> VertexOut {
   return out;
 }
 
-/// 띠 돌이 뻗은 쪽 (x로 뻗었으면 (1, 0)): 못 앞뒤와 앞뒤 담 쪽은 x, 나머지는 z
-fn runs(p: vec3f) -> vec2f {
-  let far = vec2f(max(${f(POOL.minX)} - p.x, p.x - ${f(POOL.maxX)}), max(${f(POOL.minZ)} - p.z, p.z - ${f(POOL.maxZ)}));
-  return select(vec2f(0.0, 1.0), vec2f(1.0, 0.0), far.y > 0.0 && (far.x < 0.45 || far.y > far.x));
-}
-
 @fragment
 fn fs(input: VertexOut) -> @location(0) vec4f {
   let p = input.world;
@@ -263,22 +259,6 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   } else if (kind == ${KIND.stone}) {
     let moss = smoothstep(0.5, 0.72, blotch * 0.75 + fbm3(p * 7.0) * 0.3 + 0.12 * (1.0 - up));
     base = mix(base, vec3f(0.08, 0.13, 0.035) * (0.4 + scan.height), moss * 0.75);
-    // 테두리·화단·갓돌은 통돌이 아니라 잇댄 돌이다 (석등과 화분은 뺀다)
-    if ((p.y < 0.4 && length(p.xz - LAMP_AT.xz) > 0.7 && length(vec2f(abs(p.x) - 1.75, p.z - 6.45)) > 0.35) || p.y > 3.5) {
-      let along = vec2f(p.x, p.z) / 0.96;
-      let edge = abs(fract(along) - 0.5) * 0.96;
-      let wide = 0.006 + 0.5 * (abs(dx.xz) + abs(dy.xz));
-      // 옆면은 길이 쪽 이음매만, 윗면은 좁은 쪽을 가로지르는 이음매만 보인다
-      let lengthwise = select(vec2f(0.0), vec2f(1.0), vec2<bool>(abs(geo.x) < 0.5, abs(geo.z) < 0.5)) * select(vec2f(1.0), runs(p), up > 0.5);
-      let seam = max((1.0 - smoothstep(wide.x * 0.5, wide.x * 1.5, 0.48 - edge.x)) * lengthwise.x * min(1.0, 0.012 / wide.x), (1.0 - smoothstep(wide.y * 0.5, wide.y * 1.5, 0.48 - edge.y)) * lengthwise.y * min(1.0, 0.012 / wide.y));
-      base *= 1.0 - 0.75 * seam;
-      // 이음매 쪽으로 모서리가 닳아 둥글다
-      let turn = (fract(along) - 0.5) * 0.96;
-      let worn = smoothstep(vec2f(0.44), vec2f(0.48), abs(turn)) * sign(turn) * lengthwise * 0.9;
-      n = normalize(n + vec3f(worn.x, 0.0, worn.y));
-      let block = floor(along + 0.5) * lengthwise;
-      base *= 0.82 + 0.36 * fract(sin(dot(block, vec2f(12.9898, 78.233))) * 43758.5453);
-    }
   } else if (kind == ${KIND.bark}) {
     base = mix(base, vec3f(0.08, 0.14, 0.035) * (0.4 + scan.height), smoothstep(0.4, 0.7, blotch + 0.25 - p.y * 0.1) * 0.6);
   }
@@ -349,6 +329,13 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
     inside = wide - abs(q.x) * 1.3;
     detail = vec3f(0.75 + 0.35 * smoothstep(0.0, 0.25, abs(q.x))) * (0.94 + 0.1 * sin(q.x * 31.0)) * (0.72 + 0.4 * q.y);
   }
+  if (shape > 2.5) {
+    // 모형으로 오린 넓은 잎: 가운데 맥과 끝으로 모이는 나란한 맥만 그린다
+    inside = 1.0;
+    let vein = abs(fract(q.x * 3.1 * (1.0 + 0.25 * q.y) + 0.5) - 0.5);
+    detail = vec3f(0.82 + 0.3 * smoothstep(0.0, 0.3, vein)) * mix(vec3f(1.25, 1.2, 1.05), vec3f(1.0), smoothstep(0.02, 0.09, abs(q.x)));
+    detail *= 0.85 + 0.3 * valueNoise3(input.world * 30.0);
+  }
   if (inside <= 0.0) { discard; }
   // 카드의 두 축을 화면 미분에서 구해, 잎 하나하나의 기울기와 접힌 골·잎맥을 얹는다
   let v = normalize(input.world - eyeAt());
@@ -365,6 +352,10 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   along = normalize(along - n * dot(along, n) + vec3f(1e-6));
   var relief = textureSample(surfaceTexture, surfaceSampler, uv).xyz;
   if (shape > 0.5 && shape < 1.5) { relief = vec3f(0.5 - 0.3 * sign(q.x) * smoothstep(0.0, 0.12, abs(q.x)), 0.5, 1.0); }
+  if (shape > 2.5) {
+    let vein = fract(q.x * 3.1 * (1.0 + 0.25 * q.y) + 0.5) - 0.5;
+    relief = vec3f(0.5 + 0.22 * sign(vein) * smoothstep(0.3, 0.0, abs(vein)), 0.5, 1.0);
+  }
   let slope = (relief.xy * 2.0 - 1.0) * material.leafBump;
   n = normalize(n + across * slope.x + along * slope.y);
   let open = input.color.w * mix(1.0, relief.z, min(material.leafBump, 1.0));
@@ -400,6 +391,7 @@ fn fsDepth(input: VertexOut) {
   var inside = textureSample(mapTexture, mapSampler, (at + cell) * 0.5).a - 0.35;
   let t = q.y * 0.95 + 0.05;
   if (shape > 0.5 && shape < 1.5) { inside = sqrt(t) * (1.0 - t) * 2.4 - abs(q.x) * 1.3; }
+  if (shape > 2.5) { inside = 1.0; }
   if (inside <= 0.0) { discard; }
 }
 `;

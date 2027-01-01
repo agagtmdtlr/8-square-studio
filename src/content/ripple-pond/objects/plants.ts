@@ -1,10 +1,10 @@
-import { Geometry } from '../../../lib/geometry';
+import type { Geometry } from '../../../lib/geometry';
 import { createRandom } from '../../../lib/math/random';
 import { KIND } from './courtyard';
+import { Heap, noise, ramp, type V3 } from './heap';
 import { BEDS, KEY, LAMP, TREES, WALL } from './layout';
 import { soilHeight } from './soil';
 
-type V3 = [number, number, number];
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const unit = (a: V3): V3 => {
   const l = Math.hypot(...a) || 1;
@@ -12,25 +12,12 @@ const unit = (a: V3): V3 => {
 };
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
-/** 꼭짓점을 쌓는 곳 */
-class Pile {
-  readonly position: number[] = [];
-  readonly normal: number[] = [];
+/** 잎은 잎 안의 자리(`uv`)도 쌓는다 */
+class LeafPile extends Heap {
   readonly uv: number[] = [];
-  readonly color: number[] = [];
-  readonly index: number[] = [];
 
-  get count(): number {
-    return this.position.length / 3;
-  }
-
-  geometry(label: string, uv: boolean): Geometry {
-    const g = new Geometry(label)
-      .setAttribute('position', new Float32Array(this.position), 3)
-      .setAttribute('normal', new Float32Array(this.normal), 3)
-      .setAttribute('color', new Float32Array(this.color), 4)
-      .setIndex(this.index);
-    return uv ? g.setAttribute('uv', new Float32Array(this.uv), 2) : g;
+  build(label: string): Geometry {
+    return this.geometry(label).setAttribute('uv', new Float32Array(this.uv), 2);
   }
 }
 
@@ -41,11 +28,11 @@ export interface Plants {
   readonly cards: number;
 }
 
-/** 잎 모양 (셰이더 `uv.x`의 정수 몫): 갸름한 잎이 어긋난 가지, 좁고 긴 풀잎, 둥근 담쟁이 */
-export const LEAF_SHAPE = { sprig: 0, blade: 1, ivy: 2 } as const;
+/** 잎 모양 (셰이더 `uv.x`의 정수 몫): 갸름한 잎이 어긋난 가지, 좁고 긴 풀잎, 둥근 담쟁이, 사진 없이 모형으로 오린 넓은 잎 */
+export const LEAF_SHAPE = { sprig: 0, blade: 1, ivy: 2, broad: 3 } as const;
 
 /** 모양마다 [길이로 나눈 칸, 양옆을 드는 몫, 끝이 휘는 몫]. 평평한 네모로는 옆에서 종잇장으로 보인다 */
-const BEND: Readonly<Record<number, readonly [number, number, number]>> = { [LEAF_SHAPE.sprig]: [2, 0.16, 0.2], [LEAF_SHAPE.blade]: [4, 0.2, 0.34], [LEAF_SHAPE.ivy]: [1, 0.1, 0.12] };
+const BEND: Readonly<Record<number, readonly [number, number, number]>> = { [LEAF_SHAPE.sprig]: [2, 0.16, 0.2], [LEAF_SHAPE.blade]: [4, 0.2, 0.34], [LEAF_SHAPE.ivy]: [2, 0.16, 0.16] };
 
 interface LeafSpot {
   readonly at: V3;
@@ -109,26 +96,32 @@ export function pondPlants(seed = 7): Plants {
     const r = Math.sqrt(1 - y * y);
     return [Math.cos(a) * r, y, Math.sin(a) * r];
   };
-  const leaves = new Pile();
-  const limbs = new Pile();
+  const leaves = new LeafPile();
+  const limbs = new Heap();
   let cards = 0;
   const spots: LeafSpot[] = [];
 
   /** 밑동 `at`에서 `along`으로 자라는 카드. `facing`은 명암을 정하는 부드러운 법선, `open`은 하늘이 보이는 몫 */
-  const card = (at: V3, along: V3, facing: V3, size: number, width: number, shape: number, open: number, tint: V3) => {
+  const card = (at: V3, along: V3, facing: V3, size: number, width: number, shape: number, open: number, tint: V3, fine = 0) => {
     const side = unit(cross(along, add(ball(), facing, 0.6)));
     // 잎이 눕는 쪽이 겉이 되게 카드의 앞면을 고른다
     let out = unit(cross(side, along));
     if (out[0] * facing[0] + out[1] * facing[1] + out[2] * facing[2] < 0) out = [-out[0], -out[1], -out[2]];
     const base = leaves.count;
-    const [rows, cup, droop] = BEND[shape];
+    const [coarse, cup, droop] = BEND[shape];
+    // 가까이 보이는 덤불은 더 잘게 나누고, 잎마다 물결치게 한다
+    const rows = coarse + fine * 3;
+    const half = 1 + fine;
+    const wave = fine * 0.045 * size;
+    const phase = fine ? random() * 6 : 0;
     // 잎 하나에 꼭짓점이 여럿이라 여기서는 배열을 새로 만들지 않고 바로 쌓는다
     const { position, normal, uv, color } = leaves;
     for (let i = 0; i <= rows; i++) {
       const v = i / rows;
-      for (let u = -1; u <= 1; u++) {
+      for (let h = -half; h <= half; h++) {
+        const u = h / half;
         // 가운데가 골이 되게 양옆을 들고, 끝으로 갈수록 뒤로 휜다
-        const lift = Math.abs(u) * cup * width - droop * size * v * v;
+        const lift = Math.abs(u) * cup * width - droop * size * v * v + wave * Math.sin(v * 9 + phase + u * 2.6) * Math.abs(u);
         const wide = u * width * 0.5;
         const nx = out[0] - side[0] * u * cup * 2 + along[0] * 2 * droop * v;
         const ny = out[1] - side[1] * u * cup * 2 + along[1] * 2 * droop * v;
@@ -141,9 +134,10 @@ export function pondPlants(seed = 7): Plants {
         color.push(tint[0], tint[1], tint[2], open);
       }
       if (i === rows) break;
-      for (const j of [0, 1]) {
-        const a = base + i * 3 + j;
-        leaves.index.push(a, a + 1, a + 4, a, a + 4, a + 3);
+      const row = half * 2 + 1;
+      for (let j = 0; j < row - 1; j++) {
+        const a = base + i * row + j;
+        leaves.index.push(a, a + 1, a + row + 1, a, a + row + 1, a + row);
       }
     }
     spots.push({ at: add(at, along, size * 0.5), area: size * width, base, count: leaves.count - base });
@@ -152,34 +146,59 @@ export function pondPlants(seed = 7): Plants {
 
   /** 굵기가 줄어드는 휜 가지 */
   const limb = (from: V3, bend: V3, to: V3, r0: number, r1: number, sides: number, rings: number) => {
-    const base = limbs.count;
-    for (let i = 0; i <= rings; i++) {
-      const t = i / rings;
+    limbs.net(sides, rings, true, (u, t) => {
       const s = 1 - t;
       const p = add(add([from[0] * s * s, from[1] * s * s, from[2] * s * s], bend, 2 * s * t), to, t * t);
       const dir = unit(add(add([0, 0, 0], add(bend, from, -1), s), add(to, bend, -1), t));
       const x = unit(cross(dir, Math.abs(dir[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]));
       const z = cross(x, dir);
-      for (let j = 0; j < sides; j++) {
-        const a = (j / sides) * Math.PI * 2;
-        const n = add(add([0, 0, 0], x, Math.cos(a)), z, Math.sin(a));
-        // 굵은 줄기는 세로로 골이 지고 밑동이 벌어진다
-        const ridge = r0 > 0.08 ? 1 + 0.09 * Math.sin(3 * a + t * 4) + 0.05 * Math.sin(5 * a - t * 7) + (r0 > r1 * 1.3 ? 0.55 * Math.exp(-t * 9) : 0) : 1;
-        limbs.position.push(...add(p, n, (r0 + (r1 - r0) * t) * ridge));
-        limbs.normal.push(...n);
-        limbs.color.push(0.17, 0.14, 0.1, KIND.bark);
+      const a = u * Math.PI * 2;
+      const n = add(add([0, 0, 0], x, Math.cos(a)), z, Math.sin(a));
+      const r = r0 + (r1 - r0) * t;
+      const ridge = r0 > 0.03 ? 1 + 0.09 * Math.sin(3 * a + t * 4) + 0.3 * (noise(Math.cos(a) * 2 + from[0] + 20, Math.sin(a) * 2 + 20, t * 9) - 0.5) : 1;
+      return { p: add(p, n, r * ridge), n, c: [0.17, 0.14, 0.1, KIND.bark] };
+    });
+  };
+
+  /**
+   * 줄기: 갈라진 껍질의 골과 마디, 사방으로 뻗어 흙에 묻히는 뿌리까지 한 그물로 짓는다.
+   * 껍질 골은 세로로 길게 이어지다 끊기고, 밑동은 뿌리 쪽으로만 벌어진다.
+   */
+  const trunk = (from: V3, bend: V3, to: V3, r0: number, r1: number, seed: number) => {
+    const roots = Array.from({ length: 6 }, (_, i) => ({ a: (i / 6) * Math.PI * 2 + spread(0.35), long: 0.26 + random() * 0.34 }));
+    const knots = Array.from({ length: 4 }, () => ({ a: random() * Math.PI * 2, t: 0.25 + random() * 0.65, r: 0.1 + random() * 0.1 }));
+    const turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+    limbs.net(44, 54, true, (u, v) => {
+      // 밑동일수록 촘촘히 나눈다
+      const t = v ** 1.5;
+      const s = 1 - t;
+      const p = add(add([from[0] * s * s, from[1] * s * s, from[2] * s * s], bend, 2 * s * t), to, t * t);
+      const a = u * Math.PI * 2;
+      const n: V3 = [Math.cos(a), 0, Math.sin(a)];
+      const q = a + t * 0.7;
+      const groove = noise(Math.cos(q) * 3.4 + seed * 7 + 20, Math.sin(q) * 3.4 + 20, p[1] * 1.3);
+      const fine = noise(Math.cos(q) * 9 + seed + 20, Math.sin(q) * 9 + 20, p[1] * 5);
+      let r = (r0 + (r1 - r0) * t) * (1 + 0.1 * Math.sin(3 * a + t * 4)) + 0.05 * (groove - 0.5) * (r0 / 0.2) + 0.022 * (fine - 0.5);
+      for (const k of knots) {
+        const d = Math.hypot(turn(a - k.a) * r0, (t - k.t) * (to[1] - from[1]));
+        // 가지가 떨어진 옹이: 둘레가 솟고 가운데가 꺼진다
+        r += 0.035 * ramp(k.r, k.r * 0.45, d) - 0.045 * ramp(k.r * 0.45, 0, d);
       }
-      if (i === rings) break;
-      for (let j = 0; j < sides; j++) {
-        const a = base + i * sides + j;
-        const b = base + i * sides + ((j + 1) % sides);
-        limbs.index.push(a, b, a + sides, b, b + sides, a + sides);
-      }
-    }
+      const up = p[1] - from[1];
+      let flare = 0.05 * Math.exp(-up * 6);
+      for (const root of roots) flare = Math.max(flare, root.long * Math.exp(-((turn(a - root.a) / 0.27) ** 2)) * Math.exp(-up * 8.5));
+      r += flare;
+      // 뻗은 뿌리는 흙의 굴곡을 타고 내려간다
+      const x = p[0] + n[0] * r;
+      const z = p[2] + n[2] * r;
+      const sink = flare > 0.06 ? soilHeight(x, z) - soilHeight(from[0], from[2]) : 0;
+      const shade = 0.75 + 0.5 * groove;
+      return { p: [x, p[1] + sink * ramp(0.4, 0, up), z], n, c: [0.17 * shade, 0.14 * shade, 0.1 * shade, KIND.bark] };
+    });
   };
 
   /** 잎 뭉치: 공 모양 속까지 채운다. `heart`는 큰 덩이(머리)의 가운데와 반지름으로, 덩이 안쪽일수록 어둡다 */
-  const puff = (at: V3, r: number, count: number, size: number, hue: V3, heart?: { at: V3; r: V3 }, floor = -Infinity) => {
+  const puff = (at: V3, r: number, count: number, size: number, hue: V3, heart?: { at: V3; r: V3 }, floor = -Infinity, fine = 0) => {
     for (let i = 0; i < count; i++) {
       const out = ball();
       const k = random() ** 0.5;
@@ -195,7 +214,7 @@ export function pondPlants(seed = 7): Plants {
       const open = Math.min(1, 0.3 + 0.5 * depth * depth + 0.22 * facing[1] + spread(0.05));
       const fresh = 0.8 + random() * 0.45;
       const along = unit(add(add(out, ball(), 0.75), [0, -0.18, 0]));
-      card(p, along, facing, size * (0.75 + random() * 0.5), size * 0.8, LEAF_SHAPE.sprig, Math.max(0.24, open), [hue[0] * fresh, hue[1] * fresh, hue[2] * fresh]);
+      card(p, along, facing, size * (0.75 + random() * 0.5), size * 0.8, LEAF_SHAPE.sprig, Math.max(0.24, open), [hue[0] * fresh, hue[1] * fresh, hue[2] * fresh], fine);
     }
   };
 
@@ -205,8 +224,8 @@ export function pondPlants(seed = 7): Plants {
     const fork: V3 = [tree.x + spread(0.25), tree.crown - tree.tall * 0.75, tree.z + spread(0.2)];
     const top: V3 = [tree.x + spread(0.3), tree.crown + tree.tall * 0.45, tree.z + spread(0.2)];
     const girth = 0.075 * tree.radius;
-    limb(foot, add([(foot[0] + fork[0]) / 2, (foot[1] + fork[1]) / 2, (foot[2] + fork[2]) / 2], [spread(0.3), 0, spread(0.2)]), fork, girth * 1.5, girth, 10, 10);
-    limb(fork, add(fork, [spread(0.2), 0.8, spread(0.2)]), top, girth, 0.03, 8, 8);
+    trunk(foot, add([(foot[0] + fork[0]) / 2, (foot[1] + fork[1]) / 2, (foot[2] + fork[2]) / 2], [spread(0.3), 0, spread(0.2)]), fork, girth * 1.5, girth, n);
+    limb(fork, add(fork, [spread(0.2), 0.8, spread(0.2)]), top, girth, 0.03, 12, 12);
     const heart = { at: [tree.x, tree.crown, tree.z] as V3, r: [tree.radius, tree.tall, tree.radius] as V3 };
     const hue = hues[n % hues.length];
     // 머리는 공이 아니라 크기가 다른 덩이 여럿이 층을 이룬 모양이다: 위로 갈수록 좁고, 아래 덩이는 옆으로 뻗어 처진다
@@ -224,13 +243,13 @@ export function pondPlants(seed = 7): Plants {
       const root = add(add([0, 0, 0], fork, 1 - t), top, t);
       const elbow = add(add([0, 0, 0], root, 0.5), middle, 0.5);
       elbow[1] += 0.22;
-      limb(root, elbow, middle, girth * 0.5, girth * 0.16, 6, 6);
+      limb(root, elbow, middle, girth * 0.5, girth * 0.16, 9, 9);
       const big = tree.radius * (0.4 + random() * 0.16);
       const around = 6;
       for (let j = 0; j < around; j++) {
         const out = ball();
         const tip = add(middle, [out[0], out[1] * 0.55 + 0.1, out[2]], big * (j === 0 ? 0.1 : 0.8));
-        limb(middle, add(add([0, 0, 0], middle, 0.5), tip, 0.5), tip, girth * 0.15, 0.008, 4, 3);
+        limb(middle, add(add([0, 0, 0], middle, 0.5), tip, 0.5), tip, girth * 0.15, 0.008, 5, 4);
         puff(tip, big * (0.54 + random() * 0.18), 84, 0.27, hue, heart);
       }
     }
@@ -246,11 +265,62 @@ export function pondPlants(seed = 7): Plants {
     card([x, heightAt(x, z) + 0.008, z], unit([Math.cos(a), 0.05 + random() * 0.2, Math.sin(a)]), unit([spread(0.25), 1, spread(0.25)]), size, size, LEAF_SHAPE.ivy, 0.85, tint);
   };
 
+  /** 넓은 잎이 밑동에서 돌려 난 풀 (비비추). 잎마다 오목하고 잎맥 사이가 부풀며 끝이 처진다 */
+  const hosta = (x: number, z: number, r: number, floor: number, hue: V3) => {
+    const count = 20 + Math.floor(random() * 10);
+    for (let i = 0; i < count; i++) {
+      const ring = i / count;
+      const a = i * 2.39996 + spread(0.25);
+      const out: V3 = [Math.cos(a), 0, Math.sin(a)];
+      const side: V3 = [-out[2], 0, out[0]];
+      const size = r * (0.75 + 0.35 * random()) * (0.75 + 0.35 * ring);
+      const wide = size * (0.3 + 0.06 * random());
+      const stalk = r * (0.35 + 0.55 * ring);
+      const rise = r * (1.05 - 0.75 * ring);
+      const from: V3 = [x + out[0] * 0.03, floor - 0.02, z + out[2] * 0.03];
+      const neck: V3 = [x + out[0] * stalk * 0.7, floor + rise, z + out[2] * stalk * 0.7];
+      limb(from, [from[0] + out[0] * 0.02, floor + rise * 0.7, from[2] + out[2] * 0.02], neck, 0.009, 0.006, 5, 4);
+      const climb = 0.55 - 0.6 * ring;
+      const fresh = 0.75 + random() * 0.4;
+      const base = leaves.count;
+      const first = leaves.index.length;
+      const rows = 10;
+      const cols = 8;
+      for (let j = 0; j <= rows; j++) {
+        const v = j / rows;
+        const w = wide * Math.sin(Math.PI * Math.min(1, v * 0.97 + 0.03) ** 0.62) ** 0.85 + 0.002;
+        for (let k = 0; k <= cols; k++) {
+          const u = (k / cols) * 2 - 1;
+          const y = climb * v - 0.75 * v * v;
+          const quilt = 0.022 * size * Math.abs(Math.sin(u * 6.5)) * (1 - v * 0.6) * (1 - Math.abs(u) ** 4);
+          const lift = Math.abs(u) ** 1.6 * w * 0.42 + quilt + 0.03 * size * Math.sin(v * 8 + i) * Math.abs(u) ** 3;
+          const reach = v * (1 - 0.18 * v);
+          leaves.position.push(neck[0] + out[0] * size * reach + side[0] * w * u, neck[1] + size * y + lift, neck[2] + out[2] * size * reach + side[2] * w * u);
+          leaves.normal.push(0, 1, 0);
+          leaves.uv.push(LEAF_SHAPE.broad * 4 + u + 1, v);
+          leaves.color.push(hue[0] * fresh * 0.55, hue[1] * fresh * 0.66, hue[2] * fresh * 0.85, 0.55 + 0.4 * ring);
+          if (j < rows && k < cols) {
+            const q = base + j * (cols + 1) + k;
+            leaves.index.push(q, q + 1, q + cols + 2, q, q + cols + 2, q + cols + 1);
+          }
+        }
+      }
+      leaves.smooth(base, first);
+      spots.push({ at: add(neck, out, size * 0.5), area: size * wide * 1.3, base, count: leaves.count - base });
+      cards++;
+    }
+  };
+
   /** 화단의 관목과 풀 한 무더기 */
   const clump = (x: number, z: number, r: number, floor: number) => {
     const hue = hues[Math.floor(random() * hues.length)];
-    if (random() < 0.62) {
-      puff([x, floor + r * 0.5, z], r, Math.floor(110 * r + 40), 0.27, hue, undefined, floor);
+    const sort = random();
+    if (sort < 0.28) {
+      hosta(x, z, r, floor, hue);
+      return;
+    }
+    if (sort < 0.72) {
+      puff([x, floor + r * 0.5, z], r, Math.floor(110 * r + 40), 0.27, hue, undefined, floor, 1);
       return;
     }
     for (let i = 0; i < 46; i++) {
@@ -258,7 +328,7 @@ export function pondPlants(seed = 7): Plants {
       const lean = 0.25 + random() * 0.75;
       const along = unit([Math.cos(a) * lean, 1, Math.sin(a) * lean]);
       const fresh = 0.9 + random() * 0.5;
-      card([x + Math.cos(a) * 0.08, floor - 0.02, z + Math.sin(a) * 0.08], along, unit([along[0], 1, along[2]]), r * (0.9 + random() * 0.7), 0.1, LEAF_SHAPE.blade, 0.75, [hue[0] * fresh * 1.2, hue[1] * fresh, hue[2] * fresh]);
+      card([x + Math.cos(a) * 0.08, floor - 0.02, z + Math.sin(a) * 0.08], along, unit([along[0], 1, along[2]]), r * (0.9 + random() * 0.7), 0.1, LEAF_SHAPE.blade, 0.75, [hue[0] * fresh * 1.2, hue[1] * fresh, hue[2] * fresh], 1);
     }
   };
   for (const { minX, maxX, minZ, maxZ } of BEDS) {
@@ -286,8 +356,8 @@ export function pondPlants(seed = 7): Plants {
   }
   // 바닥돌에도 몇 잎 떨어져 젖어 붙어 있다
   for (let i = 0; i < 46; i++) fallen(random() < 0.5 ? -5.9 + spread(0.35) : spread(5), i % 3 ? 4.6 + random() * 2.2 : 4.6 + random(), () => 0.004);
-  for (const s of [-1, 1]) puff([s * 1.75, 0.82, 6.45], 0.42, 130, 0.24, hues[2], undefined, 0.5);
-  puff([LAMP[0] - 0.75, 0.3, LAMP[2] + 0.5], 0.36, 70, 0.24, hues[1], undefined, 0.08);
+  for (const s of [-1, 1]) puff([s * 1.75, 0.82, 6.45], 0.42, 130, 0.24, hues[2], undefined, 0.5, 1);
+  puff([LAMP[0] - 0.75, 0.3, LAMP[2] + 0.5], 0.36, 70, 0.24, hues[1], undefined, 0.08, 1);
 
   // 담쟁이: 갓돌에서 늘어지는 줄기마다 잎을 단다
   const ivy = (at: (s: number) => V3, inward: V3, length: number, strands: number) => {
@@ -312,5 +382,5 @@ export function pondPlants(seed = 7): Plants {
   ivy((s) => [-7.8 + s * 4.4, 0, WALL.maxZ], [0, 0, -1], 4.4, 56);
 
   shadeLeaves(leaves.uv, leaves.color, spots);
-  return { leaves: leaves.geometry('pond leaves', true), limbs: limbs.geometry('pond limbs', false), cards };
+  return { leaves: leaves.build('pond leaves'), limbs: limbs.geometry('pond limbs'), cards };
 }

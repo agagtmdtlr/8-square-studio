@@ -1,27 +1,9 @@
-import { Geometry } from '../../../lib/geometry';
+import type { Geometry } from '../../../lib/geometry';
 import { createRandom } from '../../../lib/math/random';
+import { Heap, noise, ramp } from './heap';
 import { BED, BEDS, TREES } from './layout';
 
 /** 화단의 흙: 울퉁불퉁한 땅과 그 위의 흙덩이·자갈 (docs/content/ripplePond.md "흙"). GPU와 DOM에 의존하지 않는다 */
-
-const hash = (x: number, z: number): number => {
-  const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
-  return s - Math.floor(s);
-};
-/** 0~1의 부드러운 잡음 */
-function noise(x: number, z: number): number {
-  const i = Math.floor(x);
-  const j = Math.floor(z);
-  const u = x - i;
-  const v = z - j;
-  const s = u * u * (3 - 2 * u);
-  const t = v * v * (3 - 2 * v);
-  return (hash(i, j) * (1 - s) + hash(i + 1, j) * s) * (1 - t) + (hash(i, j + 1) * (1 - s) + hash(i + 1, j + 1) * s) * t;
-}
-const ramp = (a: number, b: number, v: number): number => {
-  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
 
 /** 흙의 높이 (월드 y). 돌 테두리 곁은 낮고 안쪽은 둔덕과 골이 지며, 나무 밑동은 뿌리에 들려 솟는다 */
 export function soilHeight(x: number, z: number): number {
@@ -32,33 +14,6 @@ export function soilHeight(x: number, z: number): number {
   let roots = 0;
   for (const t of TREES) roots += 0.09 * Math.exp(-((x - t.x) ** 2 + (z - t.z) ** 2) / 0.2);
   return BED.soil - 0.07 + crumbs + (mound + roots) * ramp(-0.02, 0.4, inside);
-}
-
-class Heap {
-  private readonly position: number[] = [];
-  private readonly normal: number[] = [];
-  private readonly color: number[] = [];
-  private readonly index: number[] = [];
-
-  get count(): number {
-    return this.position.length / 3;
-  }
-  point(p: readonly number[], n: readonly number[], c: readonly number[]): void {
-    const l = Math.hypot(n[0], n[1], n[2]) || 1;
-    this.position.push(p[0], p[1], p[2]);
-    this.normal.push(n[0] / l, n[1] / l, n[2] / l);
-    this.color.push(c[0], c[1], c[2], c[3]);
-  }
-  face(...i: number[]): void {
-    this.index.push(...i);
-  }
-  geometry(label: string): Geometry {
-    return new Geometry(label)
-      .setAttribute('position', new Float32Array(this.position), 3)
-      .setAttribute('normal', new Float32Array(this.normal), 3)
-      .setAttribute('color', new Float32Array(this.color), 4)
-      .setIndex(this.index);
-  }
 }
 
 /** 땅을 나누는 간격 (m) */

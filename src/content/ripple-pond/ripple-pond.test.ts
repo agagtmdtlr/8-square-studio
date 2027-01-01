@@ -97,6 +97,27 @@ describe('빗방울 못', () => {
     for (const g of [soil, pebbles]) expect(Array.from(g.attribute('position').array).every(Number.isFinite)).toBe(true);
   });
 
+  it('담과 돌은 굴곡이 있는 촘촘한 그물이고, 법선은 모두 길이가 1이다', () => {
+    const { wall, stone } = courtyardGeometry();
+    const at = wall.attribute('position').array;
+    let out = -Infinity;
+    let deep = Infinity;
+    for (let i = 0; i < at.length; i += 3) {
+      // 뒤쪽 담의 겉면만 (속을 채운 상자는 그보다 뒤에 있다)
+      if (Math.abs(at[i + 2] - WALL.minZ) > 0.13 || Math.abs(at[i]) > 7) continue;
+      out = Math.max(out, at[i + 2] - WALL.minZ);
+      deep = Math.min(deep, at[i + 2] - WALL.minZ);
+    }
+    expect(out).toBeGreaterThan(0.02);
+    expect(deep).toBeLessThan(-0.06);
+    for (const g of [wall, stone]) {
+      const n = g.attribute('normal').array;
+      let worst = 0;
+      for (let i = 0; i < n.length; i += 3) worst = Math.max(worst, Math.abs(Math.hypot(n[i], n[i + 1], n[i + 2]) - 1));
+      expect(worst).toBeLessThan(1e-3);
+    }
+  });
+
   it('물결을 추리는 1m 칸이 안뜰을 모두 덮는다', () => {
     expect(NEARBY_COLUMNS).toBeGreaterThanOrEqual(WALL.maxX - WALL.minX);
     expect(NEARBY_ROWS).toBeGreaterThanOrEqual(WALL.maxZ - WALL.minZ);
