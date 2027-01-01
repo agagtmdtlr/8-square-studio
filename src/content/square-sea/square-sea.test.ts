@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { lintWgsl } from '../../lib/render/testing/wgslLint';
 import { dot, type Vec3 } from '../../lib/math/math';
+import { DUCK_BOUND, DUCK_BUMPERS, DUCK_CELLS, DUCK_HEAVY, DUCK_START, duckBulk, duckMass, duckSolid } from './duck';
+import { DUCK_SLOTS } from './graphics/gpu/duck.wgsl';
 import { SEA_MATERIAL } from './graphics/gpu/seaMaterial';
 import { SIM_VIEWS } from './graphics/gpu/simView';
-import { CAUSTICS_WGSL, FIELD, FIELD_COUNT, FIELD_WGSL, GRID, GRID_COUNT, PARTICLE_BYTES, SIM_WGSL, WORKGROUP } from './graphics/gpu/waterSim.wgsl';
+import { CAUSTICS_WGSL, FIELD, DUCK_BOX, FIELD_COUNT, FIELD_WGSL, GRID, GRID_COUNT, PARTICLE_BYTES, SIM_WGSL, WORKGROUP } from './graphics/gpu/waterSim.wgsl';
 import { STAGES } from './stages';
-import { REST_DENSITY, startPositions, Tank, TANK_CELLS, TANK_SIZE } from './tank';
+import { REST_DENSITY, START_COLUMN, startPositions, Tank, TANK_CELLS, TANK_SIZE } from './tank';
 import { squareSeaTech } from './tech';
 import { kernel } from './tech/kernelFigure';
 import { SEA_TUNING, TUNED } from './tuning';
@@ -49,10 +51,39 @@ describe('네모난 바다', () => {
     expect(layouts.get('water particles')!.fields.reduce((sum, f) => sum + f.bytes, 0)).toBe(PARTICLE_BYTES);
     expect(layouts.get('water grid')).toMatchObject({ count: GRID_COUNT, index: `x + ${GRID[0]} * (y + ${GRID[1]} * z)` });
     expect(layouts.get('water field')).toMatchObject({ count: FIELD_COUNT, index: `x + ${FIELD[0]} * (y + ${FIELD[1]} * z)` });
+    expect(layouts.get('water duck')).toMatchObject({ count: DUCK_SLOTS });
     const groups = (n: number) => Math.ceil(n / WORKGROUP).toLocaleString('en-US');
-    const [step, density] = squareSeaTech.stages.flatMap((s) => s.tables ?? []).map((t) => t.rows.map((row) => row[1].split(' ').at(-1)));
+    const [step, duck, density] = squareSeaTech.stages.flatMap((s) => s.tables ?? []).map((t) => t.rows.map((row) => row[1].split(' ').at(-1)));
     expect(step).toEqual([GRID_COUNT, count, count, GRID_COUNT, count].map(groups));
+    expect(duck).toEqual([`${DUCK_BOX}×${DUCK_BOX}×${DUCK_BOX}칸`, '1', `${DUCK_BOX}×${DUCK_BOX}×${DUCK_BOX}칸`, '1']);
     expect(density).toEqual([FIELD_COUNT, count, FIELD_COUNT, FIELD_COUNT, FIELD_COUNT, FIELD_COUNT].map(groups));
+  });
+
+  it('고무 오리의 몸은 감싼 공과 물을 주고받는 칸 상자 안에 들고, 시작할 때 마른 바닥에 앉아 있다', () => {
+    const { center, radius } = DUCK_BOUND;
+    // 공의 겉에서는 어느 쪽이든 몸 밖이다
+    for (let i = 0; i < 400; i++) {
+      const y = 1 - (2 * i + 1) / 400;
+      const r = Math.sqrt(1 - y * y);
+      const at: Vec3 = [center[0] + radius * r * Math.cos(i * 2.4), center[1] + radius * y, center[2] + radius * r * Math.sin(i * 2.4)];
+      expect(duckSolid(at)).toBeGreaterThan(0);
+    }
+    expect(radius * DUCK_CELLS + 1).toBeLessThan(DUCK_BOX / 2);
+    for (const b of DUCK_BUMPERS) expect(Math.hypot(...b.center.map((v, a) => v - center[a])) + b.radius).toBeLessThan(radius);
+    const lowest = Math.min(...DUCK_BUMPERS.map((b) => b.center[1] - b.radius));
+    const floor = DUCK_START.at[1] + (lowest - DUCK_HEAVY[1]) * DUCK_CELLS;
+    expect(floor).toBeGreaterThanOrEqual(0);
+    expect(floor).toBeLessThan(0.2);
+    expect(DUCK_START.at[0] - radius * DUCK_CELLS).toBeGreaterThan(START_COLUMN.max[0]);
+  });
+
+  it('고무 오리는 물보다 가볍고, 무게 중심이 몸통 가운데보다 낮다', () => {
+    const { volume, inertia } = duckBulk(0.04);
+    expect(volume).toBeGreaterThan(300);
+    expect(volume).toBeLessThan(600);
+    expect(Math.min(...inertia)).toBeGreaterThan(0);
+    expect(duckMass(volume, TUNED.duck.weight)).toBeLessThan(volume * REST_DENSITY);
+    expect(DUCK_HEAVY[1]).toBeLessThan(0);
   });
 
   it('입자가 둘레 칸에 나누는 몫은 더하면 1이고 칸 경계에서 이어진다', () => {

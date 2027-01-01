@@ -42,6 +42,16 @@ export const SEA_TUNING = defineTuning(
         edge: { type: 'number', default: 0.5, min: 0, max: 2, step: 0.01, label: '유리 모서리 밝기' },
       },
     },
+    duck: {
+      label: '고무 오리',
+      files: [SEA],
+      params: {
+        color: { type: 'color', default: [1, 0.5, 0.012], space: 'linear', label: '몸 색' },
+        beak: { type: 'color', default: [0.95, 0.2, 0.02], space: 'linear', label: '부리 색' },
+        gloss: { type: 'number', default: 0.6, min: 0, max: 1.5, step: 0.01, label: '반들거림' },
+        weight: { type: 'number', default: 0.3, min: 0.1, max: 0.95, step: 0.01, label: '무게', help: '같은 부피의 물에 견준 무게. 크면 깊이 잠긴다' },
+      },
+    },
     motion: {
       label: '출렁임',
       files: [SIM],
@@ -68,6 +78,7 @@ export const SEA_TUNING = defineTuning(
       { ref: 'water.absorption', group: '색', label: '물이 삼키는 색' },
       { ref: 'water.depthTint', group: '색', label: '물빛 짙기' },
       { ref: 'water.scatter', group: '색', label: '물속 색' },
+      { ref: 'duck.color', group: '색', label: '오리 색' },
     ],
   },
 );

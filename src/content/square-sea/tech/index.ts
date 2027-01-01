@@ -1,6 +1,7 @@
 import type { TechPage, TechReference } from '../../../lib/techPage';
 import { source, techShots } from '../../../lib/techPage/kit';
 import { RAY_MARCHING, SCHLICK } from '../../../lib/techPage/references';
+import duck from '../graphics/gpu/duck.wgsl.ts?raw';
 import material from '../graphics/gpu/seaMaterial.ts?raw';
 import runner from '../graphics/gpu/waterSim.ts?raw';
 import view from '../graphics/gpu/simView.wgsl.ts?raw';
@@ -15,6 +16,7 @@ const WATER = source('src/content/square-sea/graphics/gpu/waterSim.wgsl.ts', wat
 const VIEW = source('src/content/square-sea/graphics/gpu/simView.wgsl.ts', view);
 const RUNNER = source('src/content/square-sea/graphics/gpu/waterSim.ts', runner);
 const SEA = source('src/content/square-sea/graphics/gpu/seaMaterial.ts', material);
+const DUCK = source('src/content/square-sea/graphics/gpu/duck.wgsl.ts', duck);
 const TANK = source('src/content/square-sea/tank.ts', tank);
 const tex = String.raw;
 
@@ -74,6 +76,13 @@ const WEBGPU_SYNC: TechReference = {
   about: 'Dispatch마다 Usage Scope가 나뉘어 앞의 쓰기를 뒤에서 읽을 수 있는 까닭',
 };
 
+const SMOOTH_MIN: TechReference = {
+  title: 'smooth minimum',
+  by: 'Inigo Quilez',
+  url: 'https://iquilezles.org/articles/smin/',
+  about: '거리 함수 둘을 매끈하게 잇는 여러 식',
+};
+
 const simParticles = shot('sim-particles', '입자');
 const simMass = shot('sim-mass', '격자의 질량');
 const simPressure = shot('sim-pressure', '압력');
@@ -99,7 +108,7 @@ export const squareSeaTech: TechPage = {
   title: '네모난 바다',
   intro: [
     '물은 입자 158,760개입니다. Compute Shader가 입자를 굴리고, 입자가 모인 정도(밀도)에서 수면을 찾아 그립니다. 물의 모양을 정해 둔 메시나 애니메이션은 없습니다.',
-    '그리는 것은 화면을 덮는 판 하나입니다. 픽셀마다 시선을 수조 안으로 보내 물에서 꺾고, 바닥 타일과 유리와 배경까지 식으로 그립니다. 텍스처도 모델도 쓰지 않습니다.',
+    '그리는 것은 화면을 덮는 판 하나입니다. 픽셀마다 시선을 수조 안으로 보내 물에서 꺾고, 바닥 타일과 유리와 배경까지 식으로 그립니다. 텍스처도 모델도 쓰지 않습니다. 물에 뜬 고무 오리도 메시가 아니라 거리 함수입니다.',
   ],
   cover: final,
   gpu,
@@ -165,7 +174,7 @@ export const squareSeaTech: TechPage = {
       ],
       tables: [
         {
-          title: '한 걸음을 이루는 Dispatch 다섯 개',
+          title: '물의 한 걸음을 이루는 Dispatch 다섯 개',
           heads: ['Dispatch', 'Workgroup 수', '읽기', '쓰기', '여러 스레드가 같은 곳에 쓰나'],
           rows: [
             ['clearGrid', '칸 64개씩 2,613', '', '격자를 0으로', '아니요'],
@@ -174,7 +183,7 @@ export const squareSeaTech: TechPage = {
             ['moveGrid', '칸 64개씩 2,613', '격자', '격자의 운동량을 속도로', '아니요'],
             ['gather (G2P)', '입자 64개씩 2,481', '격자의 속도', '입자', '아니요'],
           ],
-          text: ['다섯 개가 Compute Pass 하나에서 차례로 돕니다. WebGPU는 Dispatch마다 앞 Dispatch가 쓴 Storage Buffer를 다 볼 수 있게 보장하므로 Barrier를 따로 적지 않습니다. CPU는 걸음 수만 정하고, 시뮬레이션 값을 읽어 오지 않습니다.'],
+          text: ['다섯 개가 Compute Pass 하나에서 차례로 돕니다. moveGrid와 gather 사이에는 고무 오리를 움직이는 작은 Dispatch 네 개가 더 돕니다 (뒤의 "고무 오리" 단계). WebGPU는 Dispatch마다 앞 Dispatch가 쓴 Storage Buffer를 다 볼 수 있게 보장하므로 Barrier를 따로 적지 않습니다. CPU는 걸음 수만 정하고, 시뮬레이션 값을 읽어 오지 않습니다.'],
         },
       ],
       why: [
@@ -307,7 +316,7 @@ export const squareSeaTech: TechPage = {
       title: '격자에서 힘과 벽을 처리한다',
       text: [
         '칸마다 운동량을 질량으로 나눠 속도를 얻고, 중력과 수조의 기울기와 젓는 막대를 더한 뒤 벽으로 나가는 속도를 없앱니다.',
-        '그림은 가운데 한 층의 칸마다 속도를 화살표로 놓은 것입니다. 아래쪽의 물이 비스듬히 밀려 올라가고, 벽에 닿은 물은 벽을 따라 미끄러집니다.',
+        '그림은 가운데 한 층의 칸마다 속도를 화살표로 놓은 것입니다. 수면 가까이의 물이 오른쪽으로 빠르게 쏠리고, 벽에 닿은 물은 벽을 따라 미끄러집니다.',
       ],
       after: simVelocity,
       why: [
@@ -370,6 +379,80 @@ export const squareSeaTech: TechPage = {
         { source: VIEW, from: 'if (VIEW_SPIN)', to: 'if (VIEW_SPIN)', note: '디버그 뷰: C의 비대칭 부분이 회전(Curl)입니다.' },
       ],
       used: [APIC, MLS_MPM],
+    },
+    {
+      id: 'duck',
+      title: '고무 오리: 물과 물체가 서로 민다',
+      text: [
+        '오리는 정해 둔 길을 따라 움직이지 않습니다. 물이 오리를 밀고, 오리도 같은 크기로 물을 밉니다. 뜨는 힘(부력)도 식으로 따로 넣지 않았고, 격자에 쌓인 압력이 오리의 겉을 미는 데서 나옵니다.',
+        '오리의 몸은 둥근 덩이 다섯 개를 매끈하게 이은 거리 함수(Signed Distance Function)입니다. 시뮬레이션과 그리기와 그림자가 같은 함수를 읽습니다. 날개와 부리와 눈은 그릴 때만 더합니다.',
+      ],
+      after: final,
+      layouts: [
+        {
+          label: 'water duck',
+          element: '오리의 값 하나',
+          count: 6,
+          index: 'duckBuffer[i]',
+          fields: [
+            { name: 'xyz', type: 'vec3f', bytes: 12, holds: '차례로 무게 중심, 자세(Quaternion), 속도, 회전, 이번 걸음에 푼 속도, 푼 회전' },
+            { name: 'w', type: 'f32', bytes: 4, holds: '자세의 w. 나머지 다섯에서는 쓰지 않는다' },
+          ],
+          text: ['오리의 상태도 GPU에만 있습니다. CPU는 처음 자리를 한 번 쓰고 다시 읽지 않습니다.'],
+        },
+      ],
+      tables: [
+        {
+          title: '오리를 움직이는 Dispatch 네 개',
+          heads: ['Dispatch', 'Invocation 수', '하는 일'],
+          rows: [
+            ['pushDuck', '20×20×20칸', '오리 몸속에 든 격자점마다 연립 방정식에 제 몫을 더한다 (Atomic)'],
+            ['solveDuck', '1', '6×6 연립 방정식을 풀어 부딪힌 뒤의 속도와 회전을 얻는다'],
+            ['holdWater', '20×20×20칸', '그 격자점의 물을 새로 푼 오리에 맞춰 움직인다'],
+            ['floatDuck', '1', '오리를 옮기고 돌린 뒤 벽과 바닥에서 튕긴다'],
+          ],
+        },
+      ],
+      why: [
+        {
+          title: '왜 연립 방정식을 푸나',
+          formula: [tex`\left( M + \sum_i m_i J_i^T K_i J_i \right) \mathbf{u} = M \mathbf{u}_0 + \sum_i m_i J_i^T K_i \mathbf{v}_i`],
+          symbols: [
+            { tex: tex`\mathbf{u}`, code: 'var u: array<f32, 6>', means: '구하려는 오리의 속도 셋과 회전 셋' },
+            { tex: tex`\mathbf{u}_0`, code: 'var speed', means: '물과 부딪히기 전의 속도와 회전. 중력을 더한 값' },
+            { tex: 'M', code: 'sim.duckMass', means: '오리의 무게와 관성' },
+            { tex: 'J_i', code: 'var columns', means: '오리의 속도와 회전을 그 격자점의 속도로 바꾸는 행렬' },
+            { tex: 'K_i', code: 'fn held', means: '법선 쪽은 모두, 겉을 따라서는 12%만 막는다' },
+          ],
+          text: [
+            '오리는 같은 부피의 물보다 훨씬 가볍습니다 (30%). 물이 준 힘을 모아 다음 걸음에 더하면 오리가 너무 크게 튀고, 그 오리가 물을 되밀어 걸음마다 더 크게 떨립니다.',
+            '그래서 오리와 닿은 격자점들이 부딪힌 뒤 함께 움직일 속도를 한 번에 풉니다. 비탄성 충돌의 운동량 보존을 회전까지 넓힌 것입니다. 오리가 얻은 운동량은 물이 잃은 운동량과 같습니다.',
+          ],
+        },
+        {
+          title: '왜 저절로 바로 서나',
+          text: ['무게 중심을 몸통의 한가운데보다 아래에 두었습니다. 바닥에 추를 넣은 것과 같아서, 기울면 물이 미는 힘과 무게가 어긋나 되돌리는 회전이 생깁니다.'],
+        },
+        {
+          title: '오리 둘레에 틈이 보이지 않게',
+          text: ['오리 몸속에는 입자가 없어서, 번진 밀도를 그대로 쓰면 오리 곁의 물이 성기게 세어져 물속의 오리가 공기 방울에 싸인 것처럼 보입니다. 밀도 칸을 만들 때 번지는 둘레가 오리 밖에 든 몫으로 나눠 물을 겉에 붙입니다.'],
+        },
+      ],
+      resources: [
+        UNIFORMS,
+        GRID,
+        { label: 'water duck', use: 'both', holds: '오리의 자리, 자세, 속도. Compute가 쓰고 Fragment Shader가 읽는다' },
+        { label: 'water duck sums', use: 'both', holds: '연립 방정식의 합 27개 (atomic<i32>). 풀 때 다시 0으로 비운다' },
+      ],
+      code: [
+        { source: WATER, fn: 'pushDuck', note: 'Compute Shader: 닿은 격자점의 몫을 더합니다. 대칭 행렬이라 위쪽 21개만 셉니다.' },
+        { source: WATER, fn: 'held', note: '격자점이 막는 몫입니다.' },
+        { source: WATER, fn: 'solveDuck', note: 'Compute Shader: 합을 모아 6×6 연립 방정식을 풉니다 (Gaussian Elimination).' },
+        { source: WATER, fn: 'holdWater', note: 'Compute Shader: 물을 새 오리에 맞춥니다.' },
+        { source: DUCK, fn: 'joined', note: '두 덩이를 매끈하게 잇는 식입니다 (Smooth Minimum).' },
+        { source: SEA, fn: 'toDuck', note: 'Fragment Shader: 시선을 따라 오리를 찾습니다 (Sphere Tracing). 물에 꺾이고 되비친 시선도 같은 함수를 씁니다.' },
+      ],
+      related: [SMOOTH_MIN],
     },
     {
       id: 'sim-density',
@@ -524,7 +607,7 @@ export const squareSeaTech: TechPage = {
     {
       id: 'caustics',
       title: 'Caustics: 바닥에 모인 빛',
-      text: ['해에서 빛줄기 184,320개를 쏘아 수면에서 꺾고, 바닥의 어느 칸에 떨어지는지 셉니다. 물결이 렌즈처럼 빛을 모은 자리가 밝은 그물무늬가 됩니다.', '무늬는 그려 둔 그림이 아니라 지금 수면에서 나온 것이라, 물을 저으면 함께 흔들립니다.'],
+      text: ['해에서 빛줄기 184,320개를 쏘아 수면에서 꺾고, 바닥의 어느 칸에 떨어지는지 셉니다. 고무 오리에 막힌 빛줄기는 버리므로 오리의 그림자도 여기서 나옵니다. 물결이 렌즈처럼 빛을 모은 자리가 밝은 그물무늬가 됩니다.', '무늬는 그려 둔 그림이 아니라 지금 수면에서 나온 것이라, 물을 저으면 함께 흔들립니다.'],
       before: color,
       after: caustics,
       why: [

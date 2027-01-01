@@ -1,4 +1,5 @@
 import type { MaterialType } from '../../../../lib/render';
+import { DUCK_WGSL } from './duck.wgsl';
 import { CAUSTICS, FIELD_READ_WGSL } from './waterSim.wgsl';
 
 /**
@@ -21,6 +22,7 @@ fn vs(v: VertexIn) -> VertexOut {
   return out;
 }
 ${FIELD_READ_WGSL}
+${DUCK_WGSL}
 const SLAB = 0.07;
 const GROUND = -0.42;
 
@@ -116,6 +118,93 @@ fn edgeGlow(p: vec3f, pixel: f32) -> f32 {
   return smoothstep(width + pixel, width - pixel, edgeDistance(p)) * material.edge;
 }
 
+/// 부리 (오리 단위): 끝이 살짝 들린 납작한 두 장
+fn bill(p: vec3f) -> f32 {
+  let q = vec3f(p.x, p.y - 1.1 * max(p.x - 0.46, 0.0) * max(p.x - 0.46, 0.0), p.z);
+  let upper = lump(q - vec3f(0.5, 0.44, 0.0), vec3f(0.165, 0.038, 0.12));
+  let lower = lump(q - vec3f(0.47, 0.395, 0.0), vec3f(0.125, 0.032, 0.09));
+  return joined(upper, lower, 0.018);
+}
+
+/// 보이는 오리: 몸에 날개와 부리를 더한다
+fn duckShape(p: vec3f) -> f32 {
+  let side = vec3f(p.x, p.y, abs(p.z));
+  // 날개: 옆구리에 도톰하게 솟고 끝이 뒤로 들린다
+  let w = side - vec3f(-0.1, 0.06, 0.3);
+  let wing = lump(vec3f(w.x, w.y + 0.45 * w.x + 0.5 * w.x * w.x, w.z), vec3f(0.24, 0.125, 0.07));
+  return joined(joined(duckSolid(p), wing, 0.035), bill(p), 0.022);
+}
+
+fn duckNormal(p: vec3f) -> vec3f {
+  let e = vec2f(0.0025, -0.0025);
+  return normalize(e.xyy * duckShape(p + e.xyy) + e.yyx * duckShape(p + e.yyx) + e.yxy * duckShape(p + e.yxy) + e.xxx * duckShape(p + e.xxx));
+}
+
+/// 시선이 오리에 닿는 거리 (m, 닿지 않으면 \`far\`)와, 스쳐 지날 때 가장 가까웠던 틈과 그 거리
+struct DuckHit {
+  at: f32,
+  gap: f32,
+  nearest: f32,
+}
+
+fn toDuck(p: vec3f, d: vec3f, far: f32) -> DuckHit {
+  var hit = DuckHit(far, 1e3, far);
+  let o = duckFromTank(p);
+  let w = unturned(duckBuffer[1], d);
+  let span = duckSpan(o, w);
+  let end = min(span.y, far / DUCK_SIZE);
+  var t = span.x;
+  for (var i = 0; i < 72 && t < end; i++) {
+    let gap = duckShape(o + w * t);
+    if (gap < 0.0012) { return DuckHit(t * DUCK_SIZE, 0.0, t * DUCK_SIZE); }
+    if (gap * DUCK_SIZE < hit.gap) {
+      hit.gap = gap * DUCK_SIZE;
+      hit.nearest = t * DUCK_SIZE;
+    }
+    t += gap * 0.85;
+  }
+  return hit;
+}
+
+/// 오리 겉의 빛 (수조 좌표). 칠한 고무: 부드럽게 번지는 그늘과 반들거리는 겉
+fn duckColor(p: vec3f, d: vec3f, wet: bool) -> vec3f {
+  let local = duckFromTank(p);
+  let shape = duckNormal(local);
+  let inTank = turned(duckBuffer[1], shape);
+  let n = toWorld(inTank);
+  var albedo = mix(material.duckColor, material.beakColor, smoothstep(0.004, -0.004, bill(local) - duckSolid(local)));
+  // 눈: 머리에 칠한 검은 점과 흰 빛점
+  let eye = vec3f(local.x, local.y, abs(local.z)) - vec3f(0.385, 0.535, 0.158);
+  albedo = mix(albedo, vec3f(0.006), smoothstep(0.046, 0.042, length(eye * vec3f(1.0, 0.82, 1.0))));
+  albedo = mix(albedo, vec3f(0.9), smoothstep(0.016, 0.013, length(eye - vec3f(0.012, 0.018, 0.0))));
+  let sunTank = vec3f(dot(material.sun, material.axisX), dot(material.sun, material.axisY), dot(material.sun, material.axisZ));
+  let facing = dot(n, material.sun);
+  var lit = 0.0;
+  if (facing > -0.3) {
+    // 제 몸에 지는 그림자: 해 쪽으로 가며 가장 좁은 틈을 본다
+    let w = unturned(duckBuffer[1], sunTank);
+    var t = 0.03;
+    var open = 1.0;
+    for (var i = 0; i < 14; i++) {
+      let gap = duckSolid(local + shape * 0.015 + w * t);
+      open = min(open, 0.5 + 6.0 * gap / t);
+      t += clamp(gap, 0.02, 0.12);
+    }
+    lit = smoothstep(0.0, 1.0, clamp(open, 0.0, 1.0));
+  }
+  let sun = material.sunColor * (max(facing, 0.0) * lit + 0.16 * smoothstep(-0.3, 0.5, facing) * (0.4 + 0.6 * lit));
+  // 하늘, 머리 위 조명, 물에서 올라오는 빛
+  let above = 0.5 + 0.5 * n.y;
+  let hollow = clamp(0.35 + duckSolid(local + shape * 0.14) / 0.14 * 0.65, 0.0, 1.0);
+  let sky = mix(material.skyLow * 0.55 + material.scatter * 0.5, material.skyHigh * 0.6 + vec3f(0.06 * material.softbox), above) * hollow;
+  var color = albedo * (sun + sky);
+  let mirror = reflect(d, inTank);
+  let shine = (0.04 + 0.96 * pow(1.0 - max(-dot(d, inTank), 0.0), 5.0)) * material.duckGloss * hollow;
+  let wetness = select(1.0, 0.2, wet);
+  color += shine * wetness * backdrop(toWorld(mirror), true);
+  return color;
+}
+
 @fragment
 fn fs(input: VertexOut) -> @location(0) vec4f {
   let eye = frame.cameraPosition;
@@ -164,13 +253,27 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
     let inv = 1.0 / select(d, vec3f(1e-7), abs(d) < vec3f(1e-7));
     let ends = max((TANK_MIN - p) * inv, (TANK_MAX - p) * inv);
     let exit = min(ends.x, min(ends.y, ends.z));
-    let t = toSurface(p, d, start, exit, inside, FIELD_CELL * 1.2);
+    let duck = toDuck(p, d, exit);
+    let solid = duck.at;
+    let t = min(toSurface(p, d, start, solid, inside, FIELD_CELL * 1.2), solid);
     if (inside) {
       let before = through;
       through = absorbed(through, t);
       color += before * material.scatter * (1.0 - exp(-material.cloudiness * t)) * (0.4 + 0.6 * material.sunColor);
     }
+    if (solid >= exit && duck.nearest < t && duck.gap < blur) {
+      // 오리의 가장자리: 픽셀을 덮은 만큼만 섞는다
+      let cover = 1.0 - duck.gap / blur;
+      color += through * cover * duckColor(p + d * duck.nearest, d, inside);
+      through *= 1.0 - cover;
+    }
     p += d * t;
+    if (t >= solid && solid < exit) {
+      // 오리에 닿았다
+      color += through * duckColor(p, d, inside);
+      through = vec3f(0.0);
+      break;
+    }
     if (t < exit) {
       // 수면을 만났다
       var n = surfaceNormal(p);
@@ -184,7 +287,12 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
       } else {
         let air = select(-dot(d, n), -dot(bent, n), inside);
         let f = fresnel(air);
-        if (!inside) { color += through * f * backdrop(toWorld(reflect(d, n)), true); }
+        if (!inside) {
+          // 물에 비친 배경과 오리
+          let up = reflect(d, n);
+          let seen = toDuck(p + n * 0.004, up, 2.0).at;
+          if (seen < 2.0) { color += through * f * duckColor(p + n * 0.004 + up * seen, up, false); } else { color += through * f * backdrop(toWorld(up), true); }
+        }
         through *= 1.0 - f;
         d = bent;
         inside = !inside;
@@ -245,8 +353,11 @@ export const SEA_MATERIAL: MaterialType = {
     { name: 'tile', type: 'vec3f', default: [0.8, 0.9, 0.9] },
     { name: 'grout', type: 'vec3f', default: [0.4, 0.5, 0.6] },
     { name: 'edge', type: 'f32', default: 0.5 },
+    { name: 'duckColor', type: 'vec3f', default: [1, 0.62, 0.02] },
+    { name: 'beakColor', type: 'vec3f', default: [0.95, 0.2, 0.02] },
+    { name: 'duckGloss', type: 'f32', default: 0.6 },
   ],
-  buffers: ['field', 'floorLight'],
+  buffers: ['field', 'floorLight', 'duck'],
   /** 기술 페이지의 단계 보기 (`stages.ts`) */
   defines: ['VIEW_NORMAL'],
   vertex: ['position'],
