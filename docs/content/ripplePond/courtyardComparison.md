@@ -4,7 +4,7 @@
 
 2027-01-01에 못 둘레를 안뜰로 채운 앞뒤를 견준 기록이다 (사용자 요청: 시야를 돌리면 텅 비어 덜 완성된 작품 같다). 지금의 구조는 [../ripplePond.md](../ripplePond.md)에 있다. 형식은 [docs/README.md](../../README.md) "전후 비교 기록"을 따른다.
 
-- **전:** `9bd5d084`. **후:** PR_LINK
+- **전:** `9bd5d084`. **후:** [PR 428](https://github.com/agagtmdtlr/8-square-studio/pull/428)
 
 ## 무엇이 달라졌나
 
