@@ -30,12 +30,14 @@ export const POND_TUNING = defineTuning(
     },
     water: {
       label: '물과 바닥',
-      files: ['./graphics/gpu/pondMaterial.ts'],
+      files: ['./graphics/gpu/pondMaterial.ts', './graphics/gpu/driftLeaves.ts'],
       params: {
         depth: { type: 'number', default: 0.35, min: 0.05, max: 2, step: 0.01, label: '물 깊이', help: '밑바닥이 얼마나 아래로 보이는가' },
         tileSize: { type: 'number', default: 0.45, min: 0.2, max: 2, step: 0.01, label: '타일 크기' },
         brightness: { type: 'number', default: 0.62, min: 0.2, max: 2.5, step: 0.01, label: '바닥 밝기' },
         reflection: { type: 'number', default: 1, min: 0, max: 1.5, step: 0.01, label: '비침의 세기' },
+        leaves: { type: 'int', default: 48, min: 0, max: 64, label: '물 위의 낙엽', help: '물결에 밀리며 떠다니는 잎의 수' },
+        flow: { type: 'number', default: 1, min: 0, max: 4, step: 0.05, label: '낙엽이 흐르는 빠르기', help: '못을 천천히 도는 물의 빠르기. 0이면 빗방울에만 밀린다' },
         moss: { type: 'color', default: [0.06, 0.25, 0.055], space: 'linear', label: '이끼 색' },
       },
     },

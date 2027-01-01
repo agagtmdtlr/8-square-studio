@@ -1,5 +1,6 @@
 import type { MaterialType } from '../../../../lib/render';
-import { POOL, WALL } from '../../objects/layout';
+import { DRIFT_COLUMNS, DRIFT_ROWS, DRIFT_STRIDE, MAX_DRIFT } from '../../objects/driftLeaves';
+import { KEY, POOL, WALL } from '../../objects/layout';
 import { NEARBY_COLUMNS, NEARBY_ROWS, NEARBY_STRIDE } from './rainSplashes';
 
 /**
@@ -9,8 +10,8 @@ import { NEARBY_COLUMNS, NEARBY_ROWS, NEARBY_STRIDE } from './rainSplashes';
  * 물결만큼 밀어 읽는다 (`readsScene`, `courtyardMaterial.ts`의 `mirror`).
  * 시간은 재질 값 `clock`(콘텐츠 시계).
  */
-/** 물결의 기울기 (못과 바닥의 웅덩이가 함께 쓴다): 재질 값 `clock`·`reach`·`chop`과 저장 버퍼 `splashes`를 읽는다 */
-export const RIPPLES = /* wgsl */ `
+/** 고리의 합 (못과 물 위의 낙엽이 함께 쓴다): 재질 값 `clock`·`reach`·`chop`과 저장 버퍼 `splashes`를 읽는다 */
+export const RINGS = /* wgsl */ `
 fn rwHash(p: vec2f) -> vec3f {
   var q = fract(vec3f(p.xyx) * vec3f(0.1031, 0.1030, 0.0973));
   q += dot(q, q.yxz + 33.33);
@@ -69,7 +70,10 @@ fn rwSplashes(p: vec2f, fade: f32) -> vec4f {
   }
   return out;
 }
+`;
 
+/** 물결의 기울기 (못과 바닥의 웅덩이가 함께 쓴다): 고리와 잔물결 */
+export const RIPPLES = /* wgsl */ `${RINGS}
 // 잔물결: 여러 방향의 잔파도가 겹친 기울기. 고리가 지나간 기운(\`stir\`)만큼 일고, 빈 물에도 아주 옅게 남는다
 fn rwChop(p: vec2f, stir: f32, fade: f32) -> vec2f {
   let warp = vec2f(valueNoise3(vec3f(p * 2.3, material.clock * 0.35)), valueNoise3(vec3f(p * 2.3 + 17.0, material.clock * 0.35))) - 0.5;
@@ -128,6 +132,31 @@ fn rwFloor(q: vec2f) -> vec3f {
 const POOL_MIN = vec2f(${POOL.minX.toFixed(2)}, ${POOL.minZ.toFixed(2)});
 const POOL_MAX = vec2f(${POOL.maxX.toFixed(2)}, ${POOL.maxZ.toFixed(2)});
 
+// 물 위의 낙엽이 p를 덮은 몫 (높이 \`above\`만큼 위에 뜬 잎을 빛이 오는 쪽으로 올려다본다). 멀리 뜬 잎일수록 흐린 밉으로 읽는다
+fn rwLeaves(p: vec2f, above: f32, mip: f32) -> f32 {
+  var out = 0.0;
+  // 물에서 꺾인 햇빛은 거의 곧추 선다
+  let q = p + vec2f(${(KEY[0] / 1.33).toFixed(3)}, ${(KEY[2] / 1.33).toFixed(3)}) * above;
+  let home = clamp(vec2i(floor(q - vec2f(${POOL.minX.toFixed(1)}, ${POOL.minZ.toFixed(1)}))), vec2i(0), vec2i(${DRIFT_COLUMNS - 1}, ${DRIFT_ROWS - 1}));
+  let first = ${MAX_DRIFT * 2}u + u32(home.y * ${DRIFT_COLUMNS} + home.x) * ${DRIFT_STRIDE / 4}u;
+  for (var k = 0u; k < ${DRIFT_STRIDE}u; k++) {
+    // 제 1m 칸에 추려 둔 잎만 본다 (빈 자리를 만나면 끝)
+    let found = leavesBuffer[first + k / 4u][k % 4u];
+    if (found < 0.0 || found >= material.leafCount) { break; }
+    let i = u32(found);
+    let place = leavesBuffer[i * 2u];
+    let d = (q - place.xy) / place.w;
+    if (dot(d, d) > 0.6) { continue; }
+    let across = vec2f(cos(place.z), sin(place.z));
+    let at = vec2f(dot(d, across), dot(d, vec2f(-across.y, across.x))) + 0.5;
+    if (any(at < vec2f(0.0)) || any(at > vec2f(1.0))) { continue; }
+    let cell = leavesBuffer[i * 2u + 1u].w;
+    let uv = (vec2f(cell - 4.0 * floor(cell * 0.25), floor(cell * 0.25)) + clamp(vec2f(at.x, 1.0 - at.y), vec2f(0.03), vec2f(0.97))) * vec2f(0.25, 0.5);
+    out = max(out, textureSampleLevel(leafTexture, leafSampler, uv, mip).a);
+  }
+  return out;
+}
+
 // 꺾인 시선이 닿는 곳: 바닥, 또는 그보다 먼저 만나는 못의 옆면
 fn rwBelow(p: vec3f, r: vec3f) -> vec3f {
   let down = material.depth / max(-r.y, 0.05);
@@ -140,7 +169,8 @@ fn rwBelow(p: vec3f, r: vec3f) -> vec3f {
   let hit = p + r * down;
   // 옆면 가까운 바닥은 그늘진다
   let gap = min(min(hit.x - POOL_MIN.x, POOL_MAX.x - hit.x), min(hit.z - POOL_MIN.y, POOL_MAX.y - hit.z));
-  return rwFloor(hit.xz) * mix(0.6, 1.0, smoothstep(0.0, 0.5, gap));
+  // 물 위의 낙엽이 바닥에 무른 그림자를 드리운다
+  return rwFloor(hit.xz) * mix(0.6, 1.0, smoothstep(0.0, 0.5, gap)) * (1.0 - 0.6 * rwLeaves(hit.xz, material.depth, 4.5));
 }
 
 // 둘레가 비친 모습. 튕긴 시선을 뒤집어 물 밑에 그려 둔 안뜰의 한 점으로 보내고, 그 점이 화면의 어디인지 찾아 읽는다.
@@ -186,6 +216,8 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   if (VIEW_FRESNEL) { return vec4f(outputFromLinear(vec3f(fresnel)), 1.0); }
   var color = mix(below, above, fresnel);
   if (VIEW_MIXED) { return vec4f(outputFromLinear(color), 1.0); }
+  // 물에 붙은 낙엽의 둘레는 하늘이 잎에 가려 어둡다
+  color *= 1.0 - 0.6 * rwLeaves(p.xz, 0.0, 4.0);
   // 물결 마루에 비치는 밝은 하늘빛 (물결이 있는 곳에만)
   let sun = normalize(vec3f(0.15, 0.8, -0.55));
   let glint = pow(max(dot(refl, sun), 0.0), 24.0) * smoothstep(0.05, 0.35, length(slope));
@@ -211,11 +243,13 @@ export const POND_MATERIAL: MaterialType = {
     { name: 'reflection', type: 'f32', default: 1.0 },
     /** 비치는 것까지의 거리 (월드): 물결이 비침을 미는 정도 */
     { name: 'distance', type: 'f32', default: 7.0 },
+    /** 물 위의 낙엽 수 */
+    { name: 'leafCount', type: 'f32', default: 0 },
     { name: 'moss', type: 'vec3f', default: [0.07, 0.42, 0.05] },
   ],
-  /** 타일의 결: 스캔한 돌 (`skins.ts`) */
-  textures: [{ name: 'map' }],
-  buffers: ['splashes'],
+  /** 타일의 결: 스캔한 돌, 물 위의 낙엽 모양 (`skins.ts`) */
+  textures: [{ name: 'map' }, { name: 'leaf' }],
+  buffers: ['splashes', 'leaves'],
   /** 기술 페이지의 단계 보기 (`stages.ts`) */
   defines: ['VIEW_HEIGHT', 'VIEW_NORMAL', 'VIEW_BELOW', 'VIEW_ABOVE', 'VIEW_FRESNEL', 'VIEW_MIXED'],
   vertex: ['position'],

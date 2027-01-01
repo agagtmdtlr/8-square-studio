@@ -54,7 +54,7 @@ async function fill(texture: ImageTexture, id: AssetId): Promise<void> {
  * 잎 사진(ambientCG `LeafSet024`·`LeafSet017`, CC0)은 가지 셋과 담쟁이 잎 하나를 네 칸에 짜 맞춘 한 장이고,
  * `leaves-surface`는 같은 자리의 R·G 노멀(잎마다의 기울기, 접힌 골, 잎맥)과 B 위에 얹힌 잎의 그늘이다.
  */
-export function loadSkins(): { readonly skins: Readonly<Record<SkinName, Skin>>; readonly leaves: Skin; readonly loaded: Promise<void> } {
+export function loadSkins(): { readonly skins: Readonly<Record<SkinName, Skin>>; readonly leaves: Skin; readonly drift: Skin; readonly loaded: Promise<void> } {
   const jobs: Promise<void>[] = [];
   const skins = Object.fromEntries(
     (Object.keys(SKINS) as SkinName[]).map((name) => {
@@ -66,10 +66,13 @@ export function loadSkins(): { readonly skins: Readonly<Record<SkinName, Skin>>;
   ) as unknown as Record<SkinName, Skin>;
   const leaves: Skin = { color: dot('rgb(110,147,68)', 'srgb', 'courtyard leaves color'), surface: dot('rgb(128,128,255)', 'linear', 'courtyard leaves surface') };
   jobs.push(fill(leaves.color, 'courtyard/leaves-color'), fill(leaves.surface, 'courtyard/leaves-surface'));
+  // 물에 뜬 낙엽 여덟 장 (ambientCG `LeafSet027`·`LeafSet015`·`LeafSet007`, CC0). 오기 전에는 비쳐 보인다
+  const drift: Skin = { color: dot('rgba(0,0,0,0)', 'srgb', 'drift leaves color'), surface: dot('rgb(128,128,255)', 'linear', 'drift leaves surface') };
+  jobs.push(fill(drift.color, 'courtyard/drift-color'), fill(drift.surface, 'courtyard/drift-surface'));
   const loaded = Promise.allSettled(jobs).then((results) => {
     for (const r of results) if (r.status === 'rejected') console.warn('ripple-pond: 재질 그림을 받지 못했습니다', r.reason);
   });
-  return { skins, leaves, loaded };
+  return { skins, leaves, drift, loaded };
 }
 
 /** 스캔한 식물의 그림 (Poly Haven, CC0): 종마다 한 칸씩 여섯 칸. 색의 A는 잎 모양이고, 요철은 R·G 노멀과 B 그늘이다 */

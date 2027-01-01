@@ -460,7 +460,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
 
 const SMOOTH = { wrap: 'repeat', filter: 'linear', mipmapFilter: 'linear', maxAnisotropy: 8 } as const;
 /** 잎 그림 자리: 색과, 잎마다의 기울기·잎맥·서로의 그늘 */
-const LEAF_TEXTURES: MaterialType['textures'] = ['map', 'surface'].map((name) => ({ name, sampler: SMOOTH }));
+export const LEAF_TEXTURES: MaterialType['textures'] = ['map', 'surface'].map((name) => ({ name, sampler: SMOOTH }));
 
 export const PARAMS: MaterialType['params'] = [
   /** 1이면 물 밑에 뒤집어 그린다 */

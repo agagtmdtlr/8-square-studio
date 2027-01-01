@@ -4,6 +4,7 @@ import { ShadowFeature, SkyOcclusionFeature, type RenderContext } from '../../..
 import { Material, Mesh, Scene, SceneLights } from '../../../../lib/scene';
 import { installShading } from '../../../../lib/shading/wgsl';
 import { VectorField } from '../../../../lib/vectorField';
+import { driftGeometry, MAX_DRIFT } from '../../objects/driftLeaves';
 import { courtyardGeometry } from '../../objects/courtyard';
 import { dripGeometry } from '../../objects/eaves';
 import { hardTops } from '../../objects/hardTops';
@@ -14,6 +15,7 @@ import { pondPlants } from '../../objects/plants';
 import { plantScans } from '../../objects/scanPlants';
 import { TUNED } from '../../tuning';
 import { COURTYARD_MATERIALS, LEAF_MATERIAL, SKY_MATERIAL, SOLID_MATERIAL } from './courtyardMaterial';
+import { DRIFT_MATERIAL, DriftLeaves } from './driftLeaves';
 import { DRIP_MATERIAL } from './dripMaterial';
 import { FINE_RAIN, FINE_RAIN_MATERIAL, fineRainGeometry } from './fineRainMaterial';
 import { GROUND_MATERIAL, PUDDLE_MATERIAL } from './groundMaterial';
@@ -65,6 +67,8 @@ export class PondGpuScene {
   private readonly worn: { material: Material; skin: SkinName }[] = [];
   private readonly streaks: Mesh;
   private readonly fineRain: Mesh;
+  private readonly drift: DriftLeaves;
+  private readonly afloat: Mesh;
   private readonly drips: Material;
   private readonly bursts: Material;
   /** 안뜰은 움직이지 않으니 그림자와 하늘 가림의 깊이 그림은 처음 한 번만 그린다 */
@@ -72,7 +76,7 @@ export class PondGpuScene {
   private readonly occlusion = new SkyOcclusionFeature({ size: 384, directions: SKY_DIRECTIONS });
   private clock = 0;
   /** 구름이 흘러온 시간. 튜닝의 빠르기가 바뀌어도 구름이 건너뛰지 않게 따로 쌓는다 */
-  private drift = 0;
+  private blown = 0;
 
   constructor(render: RenderContext) {
     installShading(render);
@@ -81,12 +85,12 @@ export class PondGpuScene {
     render.enable(this.occlusion.setArea(YARD).setReading(0.05, 1));
     render.materials.register(POND_MATERIAL);
     render.materials.register(STREAK_MATERIAL);
-    this.water = new Material(POND_MATERIAL.name, {}, 'pond water').setBuffer('splashes', null);
+    this.water = new Material(POND_MATERIAL.name, {}, 'pond water').setBuffer('splashes', null).setBuffer('leaves', null);
     const plane = planeGeometry({ width: POOL.maxX - POOL.minX, height: POOL.maxZ - POOL.minZ }).rotateX(-Math.PI / 2);
     plane.label = 'pond plane';
     const pond = new Mesh(plane, this.water, 'pond').setPosition((POOL.minX + POOL.maxX) / 2, 0, (POOL.minZ + POOL.maxZ) / 2);
-    // 빗줄기(같은 반투명 통)보다 먼저 덮는다
-    pond.renderOrder = -1;
+    // 낙엽과 빗줄기(같은 반투명 통)보다 먼저 덮는다
+    pond.renderOrder = -2;
     this.scene.add(pond);
 
     this.clouds = new RainClouds(render.buffers);
@@ -95,9 +99,9 @@ export class PondGpuScene {
     render.materials.register(PLANT_MATERIAL);
     render.materials.register(GROUND_MATERIAL);
     render.materials.register(PUDDLE_MATERIAL);
-    const { skins, leaves, loaded } = loadSkins();
+    const { skins, leaves, drift, loaded } = loadSkins();
     // 잎 사진이 와야 그림자에 잎 모양 구멍이 난다
-    this.water.setTexture('map', skins.stone.color);
+    this.water.setTexture('map', skins.stone.color).setTexture('leaf', drift.color);
     const wear = (material: Material, skin: SkinName) => material.setTexture('map', skins[skin].color).setTexture('surface', skins[skin].surface).set('scale', SKINS[skin].scale);
     const scans = loadPlants();
     const add = (name: string, geometry: Geometry, type: { name: string }, mirror: number, skin?: SkinName, outland = 0) => {
@@ -151,8 +155,8 @@ export class PondGpuScene {
     const ground = new Mesh(groundGeometry(), this.ground, 'courtyard ground');
     const puddle = new Mesh(puddleGeometry(), this.puddle, 'courtyard puddle');
     // 물부터 그려, 잠긴 바닥돌은 칠하지 않는다
-    puddle.renderOrder = -2;
-    ground.renderOrder = -1;
+    puddle.renderOrder = -3;
+    ground.renderOrder = -2;
     for (const mesh of [ground, puddle]) {
       mesh.frustumCulled = false;
       mesh.receiveShadow = true;
@@ -172,6 +176,17 @@ export class PondGpuScene {
     render.enable(this.splashes);
     render.enable(this.particles);
     for (const material of [this.water, this.puddle]) material.setBuffer('splashes', this.splashes.nearby);
+    this.drift = new DriftLeaves(render.buffers, this.splashes);
+    render.enable(this.drift);
+    render.materials.register(DRIFT_MATERIAL);
+    this.water.setBuffer('leaves', this.drift.leaves);
+    const wet = new Material(DRIFT_MATERIAL.name, {}, 'drift leaves').setTexture('map', drift.color).setTexture('surface', drift.surface).setBuffer('splashes', this.splashes.nearby).setBuffer('leaves', this.drift.leaves);
+    this.afloat = new Mesh(driftGeometry(), wet, 'drift leaves');
+    this.afloat.frustumCulled = false;
+    this.afloat.receiveShadow = true;
+    this.afloat.renderOrder = -1;
+    this.scene.add(this.afloat);
+    this.courtyard.push(wet);
     this.streaks = streakMesh(this.particles, 'rain streaks');
     this.scene.add(this.streaks);
     render.materials.register(FINE_RAIN_MATERIAL);
@@ -195,11 +210,13 @@ export class PondGpuScene {
   /** 시계와 파티클을 `seconds`만큼 진행한다 */
   advance(seconds: number): void {
     this.clock += seconds;
-    this.drift += seconds * TUNED.weather.drift;
-    this.clouds.clock = this.drift;
+    this.blown += seconds * TUNED.weather.drift;
+    this.clouds.clock = this.blown;
     this.splashes.clock = this.clock;
     this.particles.advance(seconds);
     this.splashes.advance(seconds);
+    this.drift.clock = this.clock;
+    this.drift.advance(seconds);
   }
 
   /** 튜닝 값을 재질과 파티클에 쓴다 */
@@ -224,7 +241,14 @@ export class PondGpuScene {
       .set('width', 0.012)
       .set('trail', 0.07)
       .set('fade', 0.05);
+    const leaves = Math.min(water.leaves, MAX_DRIFT);
+    this.drift.count = leaves;
+    this.drift.flow = water.flow;
+    this.afloat.visible = leaves > 0;
+    this.afloat.instanceCount = Math.max(1, leaves);
+    this.afloat.material.set('leafBump', scenery.leafBump).set('drops', scenery.drops).set('reach', rain.reach).set('chop', rain.chop);
     this.water
+      .set('leafCount', leaves)
       .set('clock', this.clock)
       .set('reach', rain.reach)
       .set('strength', rain.strength)

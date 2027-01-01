@@ -23,6 +23,8 @@
     "tileSize": 0.45,
     "brightness": 0.62,
     "reflection": 1,
+    "leaves": 48,
+    "flow": 1,
     "moss": [
       0.06,
       0.25,

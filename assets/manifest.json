@@ -87,6 +87,11 @@
       "bytes": 952710,
       "kind": "texture"
     },
+    "compare/ripple-pond-drift": {
+      "file": "7591079b875c0d2cc584a845e2fdc1841625364c3c872f75466d6538774916d6.jpg",
+      "bytes": 1252546,
+      "kind": "texture"
+    },
     "compare/ripple-pond-eave": {
       "file": "1d000798b35eca60d6fea6b224901345cc2667b637686fbf33053cecddc0df97.jpg",
       "bytes": 1229865,
@@ -170,6 +175,16 @@
     "courtyard/cap-surface": {
       "file": "211194ed2167cd703aeb99460d1f6ccd42e4b05771d809f653896546b9c419bf.jpg",
       "bytes": 631154,
+      "kind": "texture"
+    },
+    "courtyard/drift-color": {
+      "file": "755c657f035a0698e50b3ea1093671b4798f78f737fbd8af5df5e2baecb7c3a9.webp",
+      "bytes": 177920,
+      "kind": "texture"
+    },
+    "courtyard/drift-surface": {
+      "file": "b2e871b4a15e58d78501981a72834b1008d5ff0bc8d88ecde3db96a8309d0ac8.jpg",
+      "bytes": 211807,
       "kind": "texture"
     },
     "courtyard/leaves-color": {
@@ -418,8 +433,8 @@
       "kind": "texture"
     },
     "preview/ripple-pond": {
-      "file": "3dc73d16bf8c5059193ff6a744064e1eb7e51bb6ac370dbebe232bdf57b94653.jpg",
-      "bytes": 212517,
+      "file": "aa85953ee9eeafea8906b4cf507881af0136aed036115f375d5ed323da46e406.jpg",
+      "bytes": 214000,
       "kind": "texture"
     },
     "preview/sausage": {

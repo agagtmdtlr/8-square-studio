@@ -6,6 +6,7 @@ import { BED, BEDS, CAMERA_BOX, CURB, insideCourtyard, POOL, TREES, WALL, YARD_S
 import { floorRise, groundGeometry, puddleGeometry } from './objects/pavement';
 import { DRIP_RATE, dripGeometry, landing, YARD_SPOUTS } from './objects/eaves';
 import { outlandGeometry, outside } from './objects/outland';
+import { DRIFT_COLUMNS, DRIFT_ROWS, DRIFT_SIZES, driftStart, MAX_DRIFT } from './objects/driftLeaves';
 import { DRIP_TIP, EAVE } from './objects/gateEave';
 import { hardTops, TOPS, TOPS_COLUMNS, TOPS_MIN } from './objects/hardTops';
 import { pondPlants } from './objects/plants';
@@ -259,5 +260,22 @@ describe('빗방울 못', () => {
     for (let i = 1; i < p.length; i += 3) low = Math.min(low, p[i]);
     expect(low).toBeCloseTo(DRIP_TIP, 3);
     for (const s of YARD_SPOUTS.slice(0, 15)) expect(s.at[1]).toBe(DRIP_TIP);
+  });
+
+  it('물 위의 낙엽은 못 안에서 시작하고, 1m 칸이 못을 모두 덮는다', () => {
+    const leaves = driftStart();
+    expect(leaves.length).toBe(MAX_DRIFT * 8);
+    const cells = new Set<number>();
+    for (let i = 0; i < MAX_DRIFT; i++) {
+      const [x, z, , size, , , , cell] = leaves.subarray(i * 8, i * 8 + 8);
+      expect(x - size / 2).toBeGreaterThanOrEqual(POOL.minX - 1e-5);
+      expect(x + size / 2).toBeLessThanOrEqual(POOL.maxX + 1e-5);
+      expect(z - size / 2).toBeGreaterThanOrEqual(POOL.minZ - 1e-5);
+      expect(z + size / 2).toBeLessThanOrEqual(POOL.maxZ + 1e-5);
+      cells.add(cell);
+    }
+    expect(cells.size).toBe(DRIFT_SIZES.length);
+    expect(POOL.minX + DRIFT_COLUMNS).toBeGreaterThanOrEqual(POOL.maxX);
+    expect(POOL.minZ + DRIFT_ROWS).toBeGreaterThanOrEqual(POOL.maxZ);
   });
 });

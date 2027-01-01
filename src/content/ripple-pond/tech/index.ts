@@ -14,6 +14,7 @@ import clouds from '../graphics/gpu/rainClouds.ts?raw';
 import drip from '../graphics/gpu/dripMaterial.ts?raw';
 import fineRain from '../graphics/gpu/fineRainMaterial.ts?raw';
 import burst from '../graphics/gpu/splashMaterial.ts?raw';
+import driftLeaves from '../graphics/gpu/driftLeaves.ts?raw';
 import plants from '../objects/plants.ts?raw';
 import type { STAGES } from '../stages';
 import gpu from './gpu.json';
@@ -30,6 +31,7 @@ const BURST = source('src/content/ripple-pond/graphics/gpu/splashMaterial.ts', b
 const FINE_RAIN = source('src/content/ripple-pond/graphics/gpu/fineRainMaterial.ts', fineRain);
 const GROUND = source('src/content/ripple-pond/graphics/gpu/groundMaterial.ts', ground);
 const SKIN = source('src/content/ripple-pond/graphics/gpu/skins.ts', skins);
+const DRIFT = source('src/content/ripple-pond/graphics/gpu/driftLeaves.ts', driftLeaves);
 const PLANTS = source('src/content/ripple-pond/objects/plants.ts', plants);
 const PARTICLES = source('src/lib/particles/particles.wgsl.ts', particles);
 const STREAK = source('src/lib/particles/streakMaterial.ts', streak);
@@ -93,22 +95,22 @@ export const ripplePondTech: TechPage = {
         '담, 바닥돌, 돌, 흙, 나무, 껍질은 실제 표면을 찍어 만든 Texture입니다. 재질마다 두 장을 씁니다. 하나는 색이고, 하나는 R·G에 Normal의 기울기, B에 높이를 담은 것입니다. 높이는 물이 어디부터 고이는지를 정하는 데 씁니다. 잎은 잎 사진 여러 장을 가지 모양으로 짜 맞춘 것이고, 같은 자리에 잎마다의 기울기와 잎맥, 위에 얹힌 잎의 그늘을 담은 한 장이 더 있습니다. 기와 끝의 연꽃무늬는 미술관이 공개한 한국 막새의 사진에서 왔습니다. 솟은 곳은 닳아 회색이고 파인 곳은 흙이 끼어 갈색이라, 그 빛깔의 차이로 높이를 뽑았습니다. 화단의 식물은 실제 식물을 스캔한 모형 여섯 종이고, 여섯 종의 Texture를 한 장에 모아 한 번의 Draw로 그립니다.',
         '거칠기 Texture는 쓰지 않습니다. 비에 젖은 표면은 돌의 거칠기보다 그 위의 물막이 윤기를 정하기 때문입니다.',
       ],
-      fills: ['courtyard paving color', 'courtyard paving surface', 'courtyard leaves color', 'courtyard leaves surface', 'courtyard plants color', 'courtyard plants surface', 'scanned plants vertices'],
+      fills: ['courtyard paving color', 'courtyard paving surface', 'courtyard leaves color', 'courtyard leaves surface', 'courtyard plants color', 'courtyard plants surface', 'scanned plants vertices', 'drift leaves color', 'drift leaves surface'],
       code: [{ source: SKIN, from: 'export const SKINS = {', to: '} as const;', note: '재질마다 Texture 한 장이 덮는 크기와 평균색입니다 (TypeScript).' }],
     },
     {
       title: '판과 띠를 올린다',
       where: 'CPU → GPU',
       when: '한 번',
-      text: ['물이 될 못 크기의 판(정점 4개)과 빗줄기 하나를 그릴 사각형(정점 6개)입니다. 빗줄기마다 정점을 만들지 않고 같은 사각형을 파티클 수만큼 Instancing합니다.'],
-      fills: ['pond plane vertices', 'pond plane indices', 'streak quad vertices', 'eave drips vertices'],
+      text: ['물이 될 못 크기의 판(정점 4개)과 빗줄기 하나를 그릴 사각형(정점 6개)입니다. 빗줄기마다 정점을 만들지 않고 같은 사각형을 파티클 수만큼 Instancing합니다. 물에 뜬 낙엽도 잎 하나의 그물을 잎 수만큼 Instancing하고, 처음 자리만 CPU가 정해 올립니다.'],
+      fills: ['pond plane vertices', 'pond plane indices', 'streak quad vertices', 'eave drips vertices', 'drift leaves vertices', 'drift leaves indices', 'drift leaves'],
     },
     {
       title: '시각과 카메라를 쓴다',
       where: 'CPU → GPU',
       when: '매 프레임',
       text: ['CPU가 프레임마다 보내는 것은 흐른 시간과 물결의 시계, 카메라뿐입니다. 빗방울의 자리는 GPU에서 GPU로만 흐르고 CPU로 돌아오지 않습니다.'],
-      fills: ['field particles step', 'rain splashes uniforms', 'material pond water', 'frame uniforms'],
+      fills: ['field particles step', 'rain splashes uniforms', 'drift leaves uniforms', 'material drift leaves', 'material pond water', 'frame uniforms'],
     },
   ],
   stages: [
@@ -208,6 +210,15 @@ export const ripplePondTech: TechPage = {
           text: ['비는 안뜰 전체에 내려 살아 있는 물결이 수백 개지만, 한 자리에 닿는 것은 몇 개뿐입니다. 그래서 프레임마다 Compute Shader가 안뜰을 1m 칸으로 나누고, 칸마다 고리의 맨 앞이 닿은 물결만 추려 적습니다. 픽셀은 제 칸의 목록만 더합니다. 화면을 나눠 빛을 추리는 Tiled Light Culling과 같은 생각입니다. 2560×1440에서 물이 가득한 화면의 GPU 시간이 27ms에서 7ms로 줄었습니다.'],
         },
         {
+          title: '낙엽은 어떻게 물결을 타나',
+          formula: [tex`\mathbf{v} \leftarrow \mathbf{u} + (\mathbf{v} - \mathbf{u}) \, e^{-1.5 \Delta t} + \mathbf{a} \, \Delta t`],
+          symbols: [
+            { tex: tex`\mathbf{u}`, code: 'water', means: '그 자리의 물이 흐르는 속도. 천천히 도는 소용돌이 몇 개의 합' },
+            { tex: tex`\mathbf{a}`, code: 'push', means: '지나가는 고리, 이웃한 잎, 돌 테두리가 미는 힘' },
+          ],
+          text: ['낙엽의 자리는 CPU가 모릅니다. Compute Shader가 빗방울이 적어 둔 같은 버퍼를 읽어, 고리의 맨 앞이 지나가는 잎을 바깥으로 밀고 비껴 맞은 만큼 돌립니다. 정점 셰이더는 잎의 그물을 물과 같은 식의 높이와 기울기로 휘므로 잎이 물에서 뜨거나 잠기지 않습니다. 물의 픽셀 셰이더도 이 버퍼를 읽어 바닥에 잎의 그림자를 드리웁니다.'],
+        },
+        {
           title: '딱딱한 면에서는 어떻게 튀는가',
           formula: [tex`y_t > h(x, z) \ge y_t + v \, \Delta t`],
           symbols: [
@@ -228,6 +239,7 @@ export const ripplePondTech: TechPage = {
         TARGET,
       ],
       code: [
+        { source: DRIFT, from: 'let front = (d - age * 0.55) / 0.09;', to: 'var velocity = mix(water, motion.xy, keep)', note: '고리의 앞과 이웃한 잎, 테두리가 낙엽을 밀고, 물이 제 속도로 데려갑니다 (WGSL).' },
         { source: SPLASHES, fn: 'main', note: 'Compute Shader: 물에 닿은 파티클의 자리와 시각을 적습니다.' },
         { source: SPLASHES, from: 'let front = min(', to: 'used++;', note: 'Compute Shader: 이 칸에 닿은 물결만 추립니다.' },
         { source: BURST, from: 'let land = speed.y', to: 'let along =', note: 'Vertex Shader: 잔방울은 지난 시간만으로 포물선을 그립니다.' },
@@ -462,6 +474,9 @@ export const ripplePondTech: TechPage = {
     { title: 'Weathered Planks', url: 'https://polyhaven.com/a/weathered_planks', author: 'Dimitrios Savva, Dario Barresi', license: CC0 },
     { title: 'Roof End Tile (Korea, 8th–9th century)', url: 'https://www.metmuseum.org/art/collection/search/42264', author: 'The Metropolitan Museum of Art', license: CC0 },
     { title: 'Bark Willow 02', url: 'https://polyhaven.com/a/bark_willow_02', author: 'Charlotte Baglioni', license: CC0 },
+    { title: 'Leaf Set 027', url: 'https://ambientcg.com/a/LeafSet027', author: 'ambientCG', license: CC0 },
+    { title: 'Leaf Set 015', url: 'https://ambientcg.com/a/LeafSet015', author: 'ambientCG', license: CC0 },
+    { title: 'Leaf Set 007', url: 'https://ambientcg.com/a/LeafSet007', author: 'ambientCG', license: CC0 },
     { title: 'Leaf Set 024', url: 'https://ambientcg.com/a/LeafSet024', author: 'ambientCG', license: CC0 },
     { title: 'Leaf Set 017', url: 'https://ambientcg.com/a/LeafSet017', author: 'ambientCG', license: CC0 },
     { title: 'Anthurium Botany 01', url: 'https://polyhaven.com/a/anthurium_botany_01', author: 'Rob Tuytel, Rico Cilliers', license: CC0 },
