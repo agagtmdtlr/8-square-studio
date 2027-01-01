@@ -2,7 +2,7 @@
   "resources": {
     "bone matrices": {"kind":"buffer","usage":["storage"],"bytes":256,"count":1,"uploaded":0,"frameUpload":0},
     "frame uniforms": {"kind":"buffer","usage":["uniform"],"bytes":544,"count":1,"uploaded":544,"frameUpload":4},
-    "material square sea": {"kind":"buffer","usage":["uniform"],"bytes":208,"count":1,"uploaded":208,"frameUpload":44},
+    "material square sea": {"kind":"buffer","usage":["uniform"],"bytes":240,"count":1,"uploaded":240,"frameUpload":44},
     "no backdrop": {"kind":"texture","usage":["sampled"],"format":"rgba8unorm","sizes":["1×1"],"count":1,"uploaded":4,"frameUpload":0},
     "no shadow": {"kind":"texture","usage":["sampled","target"],"format":"depth32float","sizes":["1×1"],"count":1,"uploaded":0,"frameUpload":0},
     "no sky occlusion": {"kind":"texture","usage":["sampled","target"],"format":"depth32float","sizes":["1×1"],"count":1,"uploaded":0,"frameUpload":0},
@@ -16,6 +16,8 @@
     "sky occlusion uniforms (none)": {"kind":"buffer","usage":["uniform"],"bytes":1296,"count":1,"uploaded":1296,"frameUpload":0},
     "water blur *": {"kind":"buffer","usage":["storage"],"bytes":8478720,"count":2,"uploaded":0,"frameUpload":0},
     "water counts": {"kind":"buffer","usage":["storage"],"bytes":4239360,"count":1,"uploaded":0,"frameUpload":0},
+    "water duck": {"kind":"buffer","usage":["storage"],"bytes":96,"count":1,"uploaded":96,"frameUpload":0},
+    "water duck sums": {"kind":"buffer","usage":["storage"],"bytes":112,"count":1,"uploaded":0,"frameUpload":0},
     "water field": {"kind":"buffer","usage":["storage"],"bytes":16957440,"count":1,"uploaded":0,"frameUpload":0},
     "water floor light": {"kind":"buffer","usage":["storage"],"bytes":737280,"count":1,"uploaded":0,"frameUpload":0},
     "water grid": {"kind":"buffer","usage":["storage"],"bytes":2675200,"count":1,"uploaded":0,"frameUpload":0},
@@ -24,7 +26,7 @@
     "water uniforms": {"kind":"buffer","usage":["uniform"],"bytes":96,"count":1,"uploaded":96,"frameUpload":76}
   },
   "passes": [
-    {"label":"water steps","kind":"compute","when":"frame","passes":1,"calls":10,"writes":["water particles","water grid"]},
+    {"label":"water steps","kind":"compute","when":"frame","passes":1,"calls":27,"writes":["water particles","water grid","water duck","water duck sums"]},
     {"label":"water surface","kind":"compute","when":"frame","passes":1,"calls":6,"writes":["water counts","water blur *","water field"]},
     {"label":"water light","kind":"compute","when":"frame","passes":1,"calls":3,"writes":["water light","water floor light"]},
     {"label":"scene","kind":"render","when":"frame","passes":1,"calls":1,"writes":["scene msaa color","(캔버스)","scene depth"]}
