@@ -1,4 +1,4 @@
-"""Clay hand that holds the small planet from below (resource planet/hand, docs/content/planet/hand.md).
+"""Chubby clay hand that pinches the small planet from below with thumb and index finger, the other two folded (resource planet/hand, docs/content/planet/hand.md).
 Build: npm run assets:build -- planet/hand
 Direct: blender --background --factory-startup --python tools/blender/planetHand.py -- --out <path.glb>
 Shape: signed distance field (round cones along smooth curves, smooth union) -> level set mesh, so every joint is one continuous curved surface.
@@ -120,92 +120,42 @@ def lumps(x, y, z, amount):
     return amount * (np.sin(X * 7.1 + Y * 3.3 + 1.0) * np.sin(Y * 6.3 - Z * 4.1 + 2.0) + 0.6 * np.sin(Z * 11.0 + X * 5.0) * np.sin(Y * 10.0 + X * 4.0 + 0.7))
 
 
-def groove(t, width):
-    return np.exp(-(t / width) ** 2)
+# ---- hand: fat rolls of clay pressed together ----
+P = lambda *a: np.array(a, float)
+MARGIN = 0.42
+hand = Grid([-1.9, -3.1, -1.6], [2.0, 0.5, 1.0], VOXEL)
 
 
-# ---- joints ----
-WRIST = np.array([0.02, -2.42, -0.1])
-FINGERS = {}
-for name, f in SPEC['fingers'].items():
-    az, lat, r = f['azimuth'], f['latitude'], f['radius']
-    tip_r = r * 0.9
-    # the pad presses into the ground: the tip center sits `press` of its radius above it
-    tip = sphere_point(az, lat, 1 + f['ground'] + tip_r * SPEC['press'])
-    if name == 'thumb':
-        joints = [np.array([-0.2, -2.02, 0.02]), sphere_point(az, -58, 1.62), sphere_point(az, -33, 1.47), tip]
-        radii = [r * 1.35, r * 1.18, r * 1.06, tip_r]
-    else:
-        knuckle = sphere_point(az, -58, 1.60)
-        # the row of knuckles is an arch, closer together than the fingertips
-        pull = {'index': 9, 'middle': 3, 'ring': -5, 'little': -14}[name]
-        knuckle = sphere_point(az + pull, {'index': -57, 'middle': -55, 'ring': -56, 'little': -60}[name], 1.60)
-        joints = [knuckle, sphere_point(az + pull * 0.3, lat - 37, 1.56), sphere_point(az, lat - 15, 1.37), tip]
-        radii = [r * 1.2, r * 1.1, r * 1.0, tip_r]
-    FINGERS[name] = (joints, radii, r)
+def roll(points, radii, k):
+    """One roll of clay through the joints, pressed onto the rest with a valley of width k"""
+    where, _, d = hand.tube(*curve(points, radii, 16), MARGIN)
+    hand.blend(where, d, k)
 
-hand = Grid([-1.75, -3.05, -1.75], [1.85, 0.5, 1.75], VOXEL)
-MARGIN = 0.3
 
-# ---- palm: wrist -> knuckles, blended wide so it is one pad ----
-for name in ('little', 'ring', 'middle', 'index'):
-    joints, radii, r = FINGERS[name]
-    start = WRIST + {'index': [0.05, 0, 0.14], 'middle': [0.06, 0, 0.05], 'ring': [0.04, 0, -0.07], 'little': [0, 0, -0.16]}[name]
-    mid = (start + joints[0]) / 2 + np.array([0.0, -0.1, 0.0])
-    pts, rad = curve([start, mid, joints[0]], [0.27, 0.27, radii[0] * 1.12])
-    where, axes, d = hand.tube(pts, rad, MARGIN)
-    hand.blend(where, d, 0.26)
-# heel of the hand and the thumb's pad
-for pts, rad in (
-    (np.array([[-0.05, -2.2, 0.08], [-0.32, -1.95, 0.16]]), np.array([0.3, 0.27])),
-    (np.array([[0.1, -2.1, -0.25], [0.15, -1.85, -0.2]]), np.array([0.3, 0.24])),
-    (np.array([[0.0, -3.3, -0.06], [0.01, -2.85, -0.08], WRIST]), np.array([0.36, 0.34, 0.33])),
-):
-    where, axes, d = hand.tube(pts, rad, MARGIN)
-    hand.blend(where, d, 0.28)
+def pad(name):
+    """Fingertip center: the pad sinks a little into the ground"""
+    f = SPEC['fingers'][name]
+    return sphere_point(f['azimuth'], f['latitude'], 1 + f['ground'] + f['radius'] * SPEC['press']), f['azimuth'], f['radius']
 
-# ---- fingers ----
-for name, (joints, radii, r) in FINGERS.items():
-    pts, rad = curve(joints, radii)
-    # joints are a little fatter than the bones between them
-    n = len(pts) - 1
-    at = np.linspace(0, len(joints) - 1, n + 1)
-    rad = rad * (1 + 0.05 * np.cos(at * 2 * math.pi))
-    where, (x, y, z), d = hand.tube(pts, rad, MARGIN)
-    X, Y, Z = x[:, None, None], y[None, :, None], z[None, None, :]
-    tip, before = pts[-1], pts[-4]
-    along = (tip - before) / np.linalg.norm(tip - before)
-    out = tip / np.linalg.norm(tip)
-    out = out - along * (out @ along)
-    out /= np.linalg.norm(out)
-    side = np.cross(along, out)
-    lx, ly, lz = X - tip[0], Y - tip[1], Z - tip[2]
-    u = (lx * along[0] + ly * along[1] + lz * along[2]) / r
-    v = (lx * side[0] + ly * side[1] + lz * side[2]) / r
-    w = (lx * out[0] + ly * out[1] + lz * out[2]) / r
-    # nail: a rounded plate pressed into the clay with a groove around it
-    plate = (np.abs((u - 0.12) / 0.62) ** 2.6 + np.abs(v / 0.56) ** 2.6) ** (1 / 2.6)
-    upper = np.clip((w - 0.25) / 0.25, 0, 1)
-    d = d + r * upper * (0.14 * groove(plate - 1, 0.14) + 0.035 * np.clip((1 - plate) * 4, 0, 1))
-    # creases on the back of the two joints
-    for index in (1, 2):
-        i = int(round(index / (len(joints) - 1) * n))
-        axis = pts[min(i + 1, n)] - pts[i - 1]
-        axis /= np.linalg.norm(axis)
-        o = pts[i] / np.linalg.norm(pts[i])
-        o = o - axis * (o @ axis)
-        o /= np.linalg.norm(o)
-        px, py, pz = X - pts[i][0], Y - pts[i][1], Z - pts[i][2]
-        s = (px * axis[0] + py * axis[1] + pz * axis[2]) / r
-        h = (px * o[0] + py * o[1] + pz * o[2]) / r
-        b2 = np.maximum(0, (px * px + py * py + pz * pz) / (r * r) - s * s - h * h)
-        mask = np.clip((h - 0.35) / 0.4, 0, 1) * (np.abs(s) < 1)
-        bow = 0.1 * b2
-        d = d + r * 0.09 * mask * (groove(s - 0.2 + bow, 0.12) + groove(s + 0.2 - bow, 0.12))
-    hand.blend(where, d, 0.15)
 
-x, y, z = (hand.low[k] + np.arange(hand.size[k]) * VOXEL for k in range(3))
-hand.d += lumps(x.astype(np.float32), y.astype(np.float32), z.astype(np.float32), 0.011)
+wrist = P(0.06, -2.42, -0.14)
+roll([P(0.0, -3.5, -0.06), P(0.01, -2.85, -0.08), wrist], [0.4, 0.385, 0.38], 0.4)
+# palm: three rolls side by side from the wrist to each knuckle, and a web between thumb and index
+knuckles = [P(0.72, -1.62, 0.02), P(0.74, -1.62, -0.44), P(0.62, -1.7, -0.86)]
+for knuckle, z in zip(knuckles, (0.06, -0.18, -0.4)):
+    roll([wrist + P(0, 0.05, z * 0.5), P(0.3, -2.0, z * 1.25), knuckle], [0.34, 0.34, 0.29], 0.32)
+roll([P(-0.34, -1.86, 0.08), P(0.06, -1.84, -0.04), P(0.4, -1.8, -0.1)], [0.26, 0.28, 0.27], 0.34)
+# index and thumb: two arches up the sides of the planet, only the pads touch
+tip, az, r = pad('index')
+roll([knuckles[0], sphere_point(az, -33, 1.60), sphere_point(az, -13, 1.44), tip], [0.285, r * 1.12, r * 1.04, r], 0.2)
+tip, az, r = pad('thumb')
+roll([P(0.02, -2.2, 0.1), P(-0.5, -1.72, 0.14), sphere_point(az, -36, 1.52), tip], [0.36, 0.32, r * 1.12, r], 0.3)
+# the other two are folded into the palm under the planet
+for knuckle, (dy, z, r) in zip(knuckles[1:], ((0.0, -0.52, 0.235), (-0.09, -0.97, 0.215))):
+    roll([knuckle, P(0.95, -1.33 + dy, z), P(0.56, -1.24 + dy, z - 0.02), P(0.24, -1.45 + dy, z), P(0.4, -1.76 + dy, z + 0.02)], [0.27, r * 1.06, r * 1.04, r, r * 0.96], 0.05)
+
+x, y, z = ((hand.low[k] + np.arange(hand.size[k]) * VOXEL).astype(np.float32) for k in range(3))
+hand.d += lumps(x, y, z, 0.013)
 
 # ---- sleeve: rolled cuff and a long tube that leaves the picture ----
 sleeve = Grid([-0.95, -6.2, -1.05], [1.0, -2.3, 0.95], 0.02)

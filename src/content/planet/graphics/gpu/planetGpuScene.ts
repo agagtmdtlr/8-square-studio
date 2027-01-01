@@ -15,7 +15,7 @@ import { DataTexture } from '../../../../lib/texture';
 import { BoatFleet } from '../../boats';
 import { cloudBand, type Cloud } from '../../clouds';
 import { MAX_TREES, scatterForest, type Tree, type TreeKind } from '../../forest';
-import { CLOUDS_OVER_HAND, underFinger } from '../../hand';
+import { CLOUDS_OVER_HAND, HAND_SHADOW, underFinger } from '../../hand';
 import { PLANET_RADIUS } from '../../objects/terrain';
 import { KIND_SPECS, LAYOUT, type SizeShape } from '../../placement';
 import { TUNED } from '../../tuning';
@@ -312,8 +312,9 @@ export class PlanetGpuScene {
       .setSun(sunDirection, [l.sunColor[0] * l.sunStrength, l.sunColor[1] * l.sunStrength, l.sunColor[2] * l.sunStrength])
       .setAmbient([l.sky[0] * l.ambient, l.sky[1] * l.ambient, l.sky[2] * l.ambient], [l.ground[0] * l.ambient, l.ground[1] * l.ambient, l.ground[2] * l.ambient], sunDirection);
     const shadowNow = this.lights.sun.shadow;
+    const box = TUNED.hand.enabled ? HAND_SHADOW : { center: [0, 0, 0] as Vec3, half: SHADOW_HALF };
     const want = shadow.enabled
-      ? { center: [0, 0, 0] as Vec3, radius: SHADOW_HALF, distance: SHADOW_DISTANCE, range: SHADOW_RANGE, bias: shadow.bias, normalBias: shadow.normalBias, softness: shadow.softness * 1.5, direction: this.shadowSun }
+      ? { center: box.center, radius: box.half, distance: SHADOW_DISTANCE, range: SHADOW_RANGE, bias: shadow.bias, normalBias: shadow.normalBias, softness: (shadow.softness * 1.5 * SHADOW_HALF) / box.half, direction: this.shadowSun }
       : null;
     if (JSON.stringify(shadowNow) !== JSON.stringify(want)) this.lights.setShadow(want);
 

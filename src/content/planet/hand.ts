@@ -8,7 +8,7 @@ import spec from './hand.json';
  * 모델을 굽는 `tools/blender/planetHand.py`와 이 파일이 함께 읽는다. GPU와 DOM에 의존하지 않는다.
  */
 
-/** 손 모델을 행성 축(+Y) 둘레로 돌린 각 (라디안). 처음 카메라가 엄지와 검지 사이를 본다 */
+/** 손 모델을 행성 축(+Y) 둘레로 돌린 각 (라디안). 처음 카메라에서 접은 손가락이 앞에, 검지가 왼쪽, 엄지가 오른쪽에 온다 */
 export const HAND_YAW = (spec.yaw * Math.PI) / 180;
 
 /** 손가락 끝이 누르는 땅 한 곳 */
@@ -38,16 +38,8 @@ export function handInFront(origin: Vec3, direction: Vec3, meshes: Iterable<Mesh
   return (intersectMeshes(new Ray(origin, direction), meshes)?.distance ?? Infinity) < distance;
 }
 
-/** 카메라 구도 */
-const FAR_LOOK = -0.5;
-const CLOSE = 2.4;
-const WIDE = 5.6;
-
-/** 카메라가 보는 높이: 멀리서는 손까지 들어오게 행성 가운데보다 아래를, 다가가면 행성 가운데를 본다 */
-export function lookHeight(distance: number): number {
-  const t = Math.min(1, Math.max(0, (distance - CLOSE) / (WIDE - CLOSE)));
-  return FAR_LOOK * t * t * (3 - 2 * t);
-}
+/** 손까지 덮는 해 그림자 상자: 가운데와 반 너비 (행성만 덮으면 그림자가 손 위에서 각지게 잘린다) */
+export const HAND_SHADOW: { readonly center: Vec3; readonly half: number } = { center: [0, -0.6, 0], half: 2.05 };
 
 /** 너비가 높이보다 좁은 화면에서는 가로로 정사각 화면만큼 보이게 세로 시야각(도)을 넓힌다. 가로 화면은 그대로다 */
 export function fitFov(fovDegrees: number, aspect: number): number {

@@ -39,7 +39,7 @@ import { PlanetFocus } from './focus';
 import { SPACES } from './placement';
 import { sunAround } from './sun';
 import { landUnder } from './village';
-import { fitFov, handInFront, lookHeight } from './hand';
+import { fitFov, handInFront } from './hand';
 import { ClearHousesButton } from './clearButton';
 import { openVillageBook, type VillageBook } from './records';
 import { editableObjects, followTuning, type Kinds, type SpawnedObject } from '../../lib/sceneObjects';
@@ -112,7 +112,7 @@ class PlanetContent implements ContentInstance {
   private readonly canvas: HTMLCanvasElement;
   // 아래에는 손과 팔이 있어 조금만 올려다본다
   private readonly camera = new OrbitCamera({
-    target: [0, lookHeight(6.6), 0], distance: 6.6, minDistance: 1.8, maxDistance: 10, yaw: 0.5, pitch: 0.3, minPitch: -0.35, maxPitch: 1.45,
+    target: [0, 0, 0], distance: 5.2, minDistance: 1.8, maxDistance: 10, yaw: 0.5, pitch: 0.45, minPitch: -0.35, maxPitch: 1.45,
   });
   private readonly scene: PlanetGpuScene;
   private readonly field: SphereHeightField;
@@ -344,13 +344,12 @@ class PlanetContent implements ContentInstance {
     // 해도 행성 둘레를 돈다. 편집기에서는 튜닝의 해 방향 그대로 멈춘다 (값을 맞추기 쉽게)
     this.sunAngle = isEditorOpen() ? 0 : (this.sunAngle + TUNED.light.sunSpeed * seconds) % (Math.PI * 2);
     this.camera.update(seconds);
-    this.camera.settings.target = [0, TUNED.hand.enabled ? lookHeight(this.camera.distance) : 0, 0];
     this.aimFocus(seconds);
     // 수채화는 시각을 쓰지 않지만 필름 룩을 넣으면 그레인이 흐른다
     this.passes.tick({ clock: (performance.now() / 1000) % 1000, scene: seconds });
   }
 
-  /** 세로 시야각(도). 세로로 긴 화면에서는 손까지 들어오게 넓힌다 */
+  /** 세로 시야각(도). 세로로 긴 화면에서도 행성이 가로로 다 들어온다 */
   private fovDegrees(): number {
     const { clientWidth, clientHeight } = this.canvas;
     return fitFov(TUNED.camera.fovDegrees, clientWidth / Math.max(1, clientHeight));
