@@ -26,6 +26,8 @@ const PARAMS: readonly UniformField[] = [
   { name: 'stride', type: 'f32', default: 1 },
   /** 한 재질이 나눠 그리는 것: 땅은 0 = 숲 앞, 1 = 물로 뻗은 땅. 비는 0 = 빗줄기, 1 = 튀는 물방울 */
   { name: 'layer', type: 'f32', default: 0 },
+  /** 1이면 같은 숲을 물 건너 먼 자리(`FAR_AT`)에 한 번 더 그린다 */
+  { name: 'far', type: 'f32', default: 0 },
   { name: 'vines', type: 'f32', default: 1 },
   /** 날씨: 비의 양, 물에 퍼지는 물결의 세기, 물안개의 짙기와 흐르는 빠르기 */
   { name: 'rain', type: 'f32', default: 1 },
@@ -42,6 +44,12 @@ export const PERSON_AT = [-36.6, 0.33, -44.6] as const;
 export const CANOPY_AT = [PERSON_AT[0] + 0.1, PERSON_AT[1] + 1.5, PERSON_AT[2] + 0.1] as const;
 export const CANOPY_RADIUS = 1.05;
 
+/**
+ * 뒤쪽 우림을 옮겨 놓는 거리. 앞 숲의 배치를 그대로 쓰되 크게 옆으로 밀어, 처음 구도에서는 앞 숲의 오른쪽 부분이 보인다.
+ * 왼쪽 끝은 물로 낮아지고 오른쪽 끝은 앞 숲 뒤에 가린다
+ */
+export const FAR_AT = [-219, 0, -100] as const;
+
 /** 야자 한 그루의 잎 수 */
 export const FRONDS = 17;
 
@@ -54,6 +62,7 @@ const CORE = ${CORE};
 const SUN = vec3f(${SUN.join(', ')});
 const CANOPY = vec3f(${CANOPY_AT.join(', ')});
 const CANOPY_R = ${CANOPY_RADIUS};
+const FAR_AT = vec3f(${FAR_AT.join(', ')});
 const SEAT = vec2f(${PERSON_AT[0]}, ${PERSON_AT[2]});
 
 struct VOut {
@@ -82,7 +91,7 @@ fn rn(i: u32, s: u32) -> vec3f {
 
 // 물 밑 비침이면 y를 뒤집고, 물결로 가로를 일렁이게 한다
 fn finishWorld(w: vec3f) -> vec3f {
-  var p = w;
+  var p = w + FAR_AT * material.far;
   if (material.mirror > 0.5) {
     let wob = sin(w.y * 1.3 + material.clock * 1.3 + w.x * 0.11) * 0.16 + sin(w.y * 3.7 - material.clock * 2.1) * 0.05;
     // 물가에서는 흔들리지 않고 높이 비칠수록 크게 흔들린다. 그래야 땅과 비친 땅이 물 높이에서 벌어지지 않는다
@@ -92,10 +101,13 @@ fn finishWorld(w: vec3f) -> vec3f {
   return p;
 }
 
+// 숲의 좌표에서 본 카메라 자리 (먼 숲은 옮겨 그리므로 그만큼 되민다)
+fn eyeAt() -> vec3f { return frame.cameraPosition - FAR_AT * material.far; }
+
 // 이 자리에서 픽셀 하나의 크기 (미터, 세로 800픽셀 기준). 확대하면 작아진다
 fn pixelAt(w: vec3f) -> f32 {
   let m = frame.viewProjection;
-  return distance(w, frame.cameraPosition) / (400.0 * length(vec3f(m[0].y, m[1].y, m[2].y)));
+  return distance(w, eyeAt()) / (400.0 * length(vec3f(m[0].y, m[1].y, m[2].y)));
 }
 
 fn clipOf(w: vec3f) -> vec4f {
@@ -135,6 +147,8 @@ fn finish(color: vec3f, world: vec3f, light: vec2f) -> vec4f {
   let depth = clamp((-44.0 - world.z) / 20.0, 0.0, 1.0);
   let low = exp(-max(world.y, 0.0) / 9.0);
   c = mix(c, srgbToLinear(vec3f(0.60, 0.69, 0.70)), clamp((0.015 + 0.04 * material.mist + 0.10 * depth * (0.45 + 0.55 * low)) * material.haze, 0.0, 1.0));
+  // 물 건너 먼 숲은 공기를 두껍게 지나 옅고, 물가로 갈수록 안개에 잠긴다
+  c = mix(c, srgbToLinear(vec3f(0.58, 0.68, 0.70)), clamp(material.far * (0.34 + 0.34 * low) * material.haze, 0.0, 1.0));
   if (material.mirror > 0.5) { c = mix(c, srgbToLinear(vec3f(0.05, 0.13, 0.12)), 0.16) * 0.82; }
   return vec4f(outputFromLinear(c), 1.0);
 }
@@ -420,7 +434,7 @@ fn vs(v: VertexIn) -> VOut {
   let c2 = cardsBuffer[i * 3u + 2u];
   let pos = vec3f(c0.x, c0.y * material.tall, c0.z);
   let r = rn(i, 31u);
-  let toCam = normalize(frame.cameraPosition - pos);
+  let toCam = normalize(eyeAt() - pos);
   // 카드는 머리의 바깥쪽과 보는 쪽 사이를 향하고 제각각 기운다
   let nrm = normalize(toCam * 0.75 + c1.xyz * 0.55 + (r * 2.0 - 1.0) * 0.75);
   let right0 = normalize(cross(vec3f(0.0, 1.0, 0.0), nrm));
@@ -431,7 +445,7 @@ fn vs(v: VertexIn) -> VOut {
   let ax = right0 * cos(roll) + up0 * sin(roll);
   let ay = up0 * cos(roll) - right0 * sin(roll);
   let corner = v.position.xy;
-  let size = c0.w * mix(1.0, 1.25, step(1.5, material.stride));
+  let size = c0.w * (1.0 + 0.25 * min(material.stride - 1.0, 3.0));
   let sway = sin(material.clock * 1.25 + pos.x * 0.3 + pos.y * 0.2 + r.x * 6.0) * 0.07 * material.wind * size;
   let world = pos + (ax * corner.x + ay * corner.y) * size + vec3f(sway, 0.0, sway * 0.5) * (corner.y + 0.5);
   var out: VOut;
