@@ -4,7 +4,7 @@
 
 2027-01-01에 비와 물안개를 얹고, 다가가서 봤을 때의 디테일과 나무의 볼륨을 올린 앞뒤를 견준 기록이다 (2027-01-01 사용자 요청). 지금의 구조는 [../rainforest.md](../rainforest.md)에 있다. 형식은 [docs/README.md](../../README.md) "전후 비교 기록"을 따른다.
 
-- **전:** `9bd5d084`. **후:** PR_LINK.
+- **전:** `9bd5d084`. **후:** [PR 429](https://github.com/agagtmdtlr/8-square-studio/pull/429).
 
 ## 무엇이 달라졌나
 
