@@ -156,7 +156,6 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   through *= 1.0 - sheen;
 
   var inside = densityAt(p + d * 1e-3) > SURFACE;
-  if (VIEW_DENSITY) { inside = false; }
   if (inside) {
     d = refract(d, glass, 1.0 / material.refraction);
   }
@@ -249,7 +248,7 @@ export const SEA_MATERIAL: MaterialType = {
   ],
   buffers: ['field', 'floorLight'],
   /** 기술 페이지의 단계 보기 (`stages.ts`) */
-  defines: ['VIEW_NORMAL', 'VIEW_DENSITY'],
+  defines: ['VIEW_NORMAL'],
   vertex: ['position'],
   state: { cull: 'none', castShadow: false },
   shader: SHADER,

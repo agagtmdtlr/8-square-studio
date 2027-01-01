@@ -1,0 +1,32 @@
+{
+  "resources": {
+    "bone matrices": {"kind":"buffer","usage":["storage"],"bytes":256,"count":1,"uploaded":0,"frameUpload":0},
+    "frame uniforms": {"kind":"buffer","usage":["uniform"],"bytes":544,"count":1,"uploaded":544,"frameUpload":4},
+    "material square sea": {"kind":"buffer","usage":["uniform"],"bytes":208,"count":1,"uploaded":208,"frameUpload":44},
+    "no backdrop": {"kind":"texture","usage":["sampled"],"format":"rgba8unorm","sizes":["1×1"],"count":1,"uploaded":4,"frameUpload":0},
+    "no shadow": {"kind":"texture","usage":["sampled","target"],"format":"depth32float","sizes":["1×1"],"count":1,"uploaded":0,"frameUpload":0},
+    "no sky occlusion": {"kind":"texture","usage":["sampled","target"],"format":"depth32float","sizes":["1×1"],"count":1,"uploaded":0,"frameUpload":0},
+    "object uniforms": {"kind":"buffer","usage":["uniform"],"bytes":16384,"count":1,"uploaded":16384,"frameUpload":256},
+    "panel shadow uniforms (none)": {"kind":"buffer","usage":["uniform"],"bytes":336,"count":1,"uploaded":336,"frameUpload":0},
+    "pass uniforms (no shadow)": {"kind":"buffer","usage":["uniform"],"bytes":80,"count":1,"uploaded":80,"frameUpload":0},
+    "scene depth": {"kind":"texture","usage":["target"],"format":"depth24plus","sizes":["1600×900"],"samples":4,"count":1,"uploaded":0,"frameUpload":0},
+    "scene msaa color": {"kind":"texture","usage":["target"],"format":"bgra8unorm-srgb","sizes":["1600×900"],"samples":4,"count":1,"uploaded":0,"frameUpload":0},
+    "sea screen indices": {"kind":"buffer","usage":["index"],"bytes":16,"count":1,"uploaded":12,"frameUpload":0},
+    "sea screen vertices": {"kind":"buffer","usage":["vertex"],"bytes":48,"count":1,"uploaded":48,"frameUpload":0},
+    "sky occlusion uniforms (none)": {"kind":"buffer","usage":["uniform"],"bytes":1296,"count":1,"uploaded":1296,"frameUpload":0},
+    "water blur *": {"kind":"buffer","usage":["storage"],"bytes":8478720,"count":2,"uploaded":0,"frameUpload":0},
+    "water counts": {"kind":"buffer","usage":["storage"],"bytes":4239360,"count":1,"uploaded":0,"frameUpload":0},
+    "water field": {"kind":"buffer","usage":["storage"],"bytes":16957440,"count":1,"uploaded":0,"frameUpload":0},
+    "water floor light": {"kind":"buffer","usage":["storage"],"bytes":737280,"count":1,"uploaded":0,"frameUpload":0},
+    "water grid": {"kind":"buffer","usage":["storage"],"bytes":2675200,"count":1,"uploaded":0,"frameUpload":0},
+    "water light": {"kind":"buffer","usage":["storage"],"bytes":184320,"count":1,"uploaded":0,"frameUpload":0},
+    "water particles": {"kind":"buffer","usage":["storage"],"bytes":12700800,"count":1,"uploaded":12700800,"frameUpload":0},
+    "water uniforms": {"kind":"buffer","usage":["uniform"],"bytes":96,"count":1,"uploaded":96,"frameUpload":76}
+  },
+  "passes": [
+    {"label":"water steps","kind":"compute","when":"frame","passes":1,"calls":10,"writes":["water particles","water grid"]},
+    {"label":"water surface","kind":"compute","when":"frame","passes":1,"calls":6,"writes":["water counts","water blur *","water field"]},
+    {"label":"water light","kind":"compute","when":"frame","passes":1,"calls":3,"writes":["water light","water floor light"]},
+    {"label":"scene","kind":"render","when":"frame","passes":1,"calls":1,"writes":["scene msaa color","(캔버스)","scene depth"]}
+  ]
+}

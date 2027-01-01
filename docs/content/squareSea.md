@@ -50,6 +50,12 @@ MLS-MPM(입자가 물을 나르고 격자가 힘을 푼다). 단위는 칸과 �
 - `motion.rockSeconds`가 물이 혼자 오가는 주기(약 2.8초)에 가까우면 물결이 계속 커져 부서진다.
 - 입자를 늘리면 걸음의 시간이 거의 그대로 늘어난다.
 
+## 단계 보기와 미리 보기
+
+- 기술 페이지(`?tech=square-sea`, [tech.md](tech.md))의 그림은 모두 `--hold 3.6`으로 찍는다. 버퍼를 바꾸면 `tech/gpu.json`도 다시 기록한다.
+- 단계 `particles`는 `motion.smoothing`을 0.35로 낮춰 알갱이를 드러낸 것이다 (시뮬레이션은 그대로다).
+- 메인 페이지 미리 보기(`preview/square-sea`): 완성 단계를 `--hold 1.6`(첫 물결이 말려 넘어가는 때)으로 찍고 (230, 50)에서 1140 × 760을 잘라 900 × 600으로 줄인다.
+
 ## 잰 값
 
 RTX 2060 SUPER, 1920 × 1080 (2027-01-01, 입자 158,760개): 60FPS, GPU 6.5~8.7ms (`water steps` 4.6~5.9, 그리기 1.3~2.2, `water surface` 0.4~0.5, `water light` 0.2).
@@ -57,7 +63,7 @@ RTX 2060 SUPER, 1920 × 1080 (2027-01-01, 입자 158,760개): 60FPS, GPU 6.5~8.7
 ## 참고한 자료
 
 - Hu 외, [A Moving Least Squares Material Point Method…](https://yuanming.taichi.graphics/publication/2018-mlsmpm/) (SIGGRAPH 2018): 힘을 뿌리는 식
-- Jiang 외, [The Affine Particle-In-Cell Method](https://www.math.ucla.edu/~cffjiang/research/apic/paper.pdf) (SIGGRAPH 2015): 입자와 격자 사이를 오가는 식
+- Jiang 외, [The Affine Particle-In-Cell Method](https://disneyanimation.com/publications/the-affine-particle-in-cell-method/) (SIGGRAPH 2015): 입자와 격자 사이를 오가는 식
 - nialltl, [notes and examples for the material point method](https://nialltl.neocities.org/articles/mpm_guide): 물의 압력·끈끈함을 MLS-MPM에 넣는 법
 - matsuoka-601, [WebGPU Fluid Simulations](https://tympanus.net/codrops/2025/02/26/webgpu-fluid-simulations-high-performance-real-time-rendering/): WebGPU에서 고정 소수점 원자 더하기로 뿌리기
 - Evan Wallace, [Rendering Realtime Caustics in WebGL](https://medium.com/@evanwallace/rendering-realtime-caustics-in-webgl-2a99a29a0b2c): 수면에서 꺾인 빛으로 바닥 무늬 만들기 (여기서는 메시 대신 빛줄기를 센다)
