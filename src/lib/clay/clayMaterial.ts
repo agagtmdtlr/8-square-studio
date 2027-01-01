@@ -13,6 +13,10 @@ export const CLAY_MATERIAL = pbrCoatMaterial({
   params: [
     /** 자국 깊이 배율 */
     { name: 'prints', type: 'f32', default: 1 },
+    /** 물체 좌표 1이 월드에서 차지하는 길이. 작게 줄여 놓은 물체는 요철도 그만큼 얕아야 한다 */
+    { name: 'unit', type: 'f32', default: 1 },
+    /** 주무른 결(굴곡과 옅은 얼룩)의 세기. `SURFACE` 변형 대신 쓴다. 객체 행렬을 읽으므로 인스턴스로 그리는 물체에는 켜지 않는다 */
+    { name: 'kneaded', type: 'f32', default: 0 },
   ],
   coat: /* wgsl */ `#import hash, noise, surface
 const PRINT_CELL = 0.21;
@@ -38,9 +42,57 @@ fn thumbPrint(p: vec2f, salt: f32, footprint: f32) -> vec2f {
   return vec2f(-inside, sin(swirl / RIDGE_GAP * 6.2832) * smoothstep(0.1, 0.6, inside) * fine);
 }
 
+/// 주무른 결의 높이(0~1): 손바닥으로 눌러 생긴 굵은 굴곡과 손가락 굵기의 잔 굴곡
+fn kneadHeight(p: vec3f) -> f32 {
+  return valueNoise3(p * 7.0) * 0.68 + valueNoise3(p * 15.0 + vec3f(3.7, 1.9, 8.3)) * 0.32;
+}
+
+fn printHeight(print: vec2f) -> f32 {
+  return print.x * 0.8 + print.y * 0.13;
+}
+
+/// 손으로 주물러 빚은 둥근 덩이. 화면 미분은 깊은 골에서 부호가 뒤집혀 점이 튀므로, 높이의 기울기를 물체 좌표에서 직접 잰다
+fn kneadedClay(surface: CoatSurface, p: vec3f, normal: vec3f, footprint: f32) -> CoatSurface {
+  let knead = kneadHeight(p);
+  let step = 0.012;
+  var slope = vec3f(
+    kneadHeight(p + vec3f(step, 0.0, 0.0)) - knead,
+    kneadHeight(p + vec3f(0.0, step, 0.0)) - knead,
+    kneadHeight(p + vec3f(0.0, 0.0, step)) - knead,
+  ) / step * (0.03 * material.kneaded);
+
+  // 자국을 찍는 평면(surfacePlane)이 바뀌는 경계에서는 자국을 지운다
+  let a = abs(normal);
+  let top = max(a.x, max(a.y, a.z));
+  let second = a.x + a.y + a.z - top - min(a.x, min(a.y, a.z));
+  let mask = smoothstep(0.02, 0.16, top - second);
+  let q = surfacePlane(p, normal);
+  let fine = 0.0015;
+  let print = thumbPrint(q, 2.0, footprint);
+  let across = vec2f(
+    printHeight(thumbPrint(q + vec2f(fine, 0.0), 2.0, footprint)) - printHeight(print),
+    printHeight(thumbPrint(q + vec2f(0.0, fine), 2.0, footprint)) - printHeight(print),
+  ) / fine * (0.0042 * material.prints * mask);
+  slope += select(select(vec3f(across, 0.0), vec3f(0.0, across.y, across.x), a.x >= a.z), vec3f(across.x, 0.0, across.y), a.y >= a.x && a.y >= a.z);
+
+  slope -= normal * dot(slope, normal);
+  slope *= min(1.0, 0.7 / max(length(slope), 1e-4));
+  let turned = normalize(object.world[0].xyz) * slope.x + normalize(object.world[1].xyz) * slope.y + normalize(object.world[2].xyz) * slope.z;
+  // 눌린 자국과 골에는 손때가 옅게 낀다
+  let tone = 1.0 + ((knead - 0.5) * 0.08 + print.x * mask * 0.03) * material.kneaded;
+  return CoatSurface(surface.base * tone, surface.roughness, surface.metallic, normalize(surface.normal - turned));
+}
+
 fn pbrCoat(surface: CoatSurface, input: VertexOut, world: vec3f, normal: vec3f) -> CoatSurface {
-  let print = thumbPrint(surfacePlane(input.localPosition, normalize(input.localNormal)), 2.0, max(length(dpdx(world)), length(dpdy(world))));
-  let n = surfaceBump(surface.normal, world, print.x * 0.8 + print.y * 0.13, 0.0042 * material.prints);
+  // localPosition에는 물체 크기가 곱해져 있다: 작게 줄인 물체는 unit으로 나눠 자국이 물체에 견준 크기를 지키게 한다
+  let p = input.localPosition / material.unit;
+  let localNormal = normalize(input.localNormal);
+  let footprint = max(length(dpdx(world)), length(dpdy(world))) / material.unit;
+  let print = thumbPrint(surfacePlane(p, localNormal), 2.0, footprint);
+  let n = surfaceBump(surface.normal, world, printHeight(print), 0.0042 * material.prints * material.unit);
+  if (material.kneaded > 0.0) {
+    return kneadedClay(surface, p, localNormal, footprint);
+  }
   return CoatSurface(surface.base, surface.roughness, surface.metallic, n);
 }`,
 });

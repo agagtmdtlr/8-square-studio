@@ -58,7 +58,32 @@ const MELT = 0.03;
 function cloudDistance(puffs: readonly Puff[], [x, y, z]: Vec3): number {
   let sum = 0;
   for (const p of puffs) sum += Math.exp((p.radius - Math.hypot(x - p.x, (y - p.y) / FLAT, z - p.z)) / MELT);
-  return -MELT * Math.log(Math.max(sum, 1e-300));
+  return -MELT * Math.log(Math.max(sum, 1e-300)) + knead(x + puffs[0].radius * 40, y, z) + pressed(puffs, x, y, z);
+}
+
+/** 손으로 주물러 빚은 듯한 낮은 굴곡 (뭉게 단위) */
+function knead(x: number, y: number, z: number): number {
+  return 0.022 * Math.sin(x * 5.3 + y * 2.1) * Math.sin(z * 6.1 - y * 4.3 + 0.8) + 0.011 * Math.sin(x * 10.7 - z * 4.9) * Math.sin(y * 11.3 + z * 7.7 + 1.9);
+}
+
+/** 뭉게마다 손가락 끝으로 누른 자리 */
+const PRESSES = 3;
+const PRESS_DEPTH = 0.06;
+const PRESS_REACH = 0.19;
+
+/** 손가락 끝으로 눌러 오목한 만큼 (뭉게 단위). 누른 자리는 뭉게의 크기에서 정해져 구름마다 다르고, 늘 같다 */
+function pressed(puffs: readonly Puff[], x: number, y: number, z: number): number {
+  let depth = 0;
+  puffs.forEach((p, i) => {
+    for (let k = 0; k < PRESSES; k++) {
+      const turn = (p.radius * 97 + i * 1.7 + k) * 2.39996;
+      const up = Math.sin((p.radius * 61 + k * 2.1 + i) * 3.7) * 0.9;
+      const side = Math.sqrt(1 - up * up) * p.radius;
+      const away = (x - p.x - Math.cos(turn) * side) ** 2 + ((y - p.y) / FLAT - up * p.radius) ** 2 + (z - p.z - Math.sin(turn) * side) ** 2;
+      depth += PRESS_DEPTH * Math.exp(-away / PRESS_REACH ** 2);
+    }
+  });
+  return depth;
 }
 
 /** 구름 한 덩이의 매끈한 겉: 가운데에서 `direction`(단위)으로 나가 겉에 닿는 점과 그 법선 (뭉게 단위) */

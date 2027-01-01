@@ -1,6 +1,7 @@
 import { VORONOI_CHUNK } from '../../../../lib/shading/wgsl/voronoi';
 import { cylinderGeometry, icosahedronGeometry, mergeVertices, sphereGeometry, type Geometry } from '../../../../lib/geometry';
 import { surfaceAxes, surfaceDirection, surfaceLatLon } from '../../../../lib/editable';
+import { CLAY_MATERIAL } from '../../../../lib/clay';
 import { HeightData, SphereTerrainMesh, type SphereHeightField } from '../../../../lib/heightField';
 import { normalize, type Vec3 } from '../../../../lib/math/math';
 import { pickIndex, type PropKind } from '../../../../lib/props';
@@ -45,6 +46,8 @@ const FOREST_GROW_MS = 300;
 const SUN_JUMP = Math.cos(0.03);
 /** 배가 한 번에 나아가는 가장 긴 시간 (초, 탭을 떠났다 돌아왔을 때) */
 const BOAT_STEP = 0.1;
+/** 구름 도형의 단위 하나에 드는 뭉게 단위. 점토의 엄지 자국이 구름에 견주어 이만큼 커진다 */
+const CLOUD_CLAY = 4;
 
 /** 가만히 매달린 모습 */
 const REST = new Swing();
@@ -106,7 +109,7 @@ function cloudGeometry(cloud: Cloud): Geometry {
   const normals = new Float32Array(position.count * 3);
   for (let i = 0; i < position.count; i++) {
     const { point, normal } = cloudSurface(cloud.puffs, normalize([position.get(i, 0), position.get(i, 1), position.get(i, 2)]));
-    position.setXYZ(i, ...point);
+    position.setXYZ(i, point[0] / CLOUD_CLAY, point[1] / CLOUD_CLAY, point[2] / CLOUD_CLAY);
     normals.set(normal, i * 3);
   }
   return geometry.setAttribute('normal', normals, 3).markChanged();
@@ -143,6 +146,7 @@ export class PlanetGpuScene {
   private hangDirty = true;
   /** 행성 옆에 따로 매단 달 */
   private readonly moon = new MoonSet(this.cord.geometry, this.cordMaterial);
+  private readonly cloudMaterial = new Material(CLAY_MATERIAL.name, { roughness: 0.6 }, 'planet cloud');
   private readonly cloudNode = new Node('clouds');
   private clouds: { node: Mesh; cloud: Cloud; base: number[] }[] = [];
   private readonly fleet: BoatFleet;
@@ -164,7 +168,7 @@ export class PlanetGpuScene {
   ) {
     installShading(render);
     render.shaders.register(VORONOI_CHUNK);
-    for (const type of PLANET_TYPES) render.materials.register(type);
+    for (const type of [...PLANET_TYPES, CLAY_MATERIAL]) render.materials.register(type);
     render.lights = this.lights;
     render.enable(this.shadow);
     this.terrain = new SphereTerrainMesh(field, PLANET_RADIUS);
@@ -282,10 +286,14 @@ export class PlanetGpuScene {
   /** 구름 값을 바꿨다: 새로 짓는다 */
   rebuildClouds(): void {
     for (const { node } of this.clouds) this.cloudNode.remove(node);
-    const material = this.fixed(TUNED.clouds.color as unknown as Vec3, 1);
+    const material = this.cloudMaterial
+      .set('baseColor', TUNED.clouds.color)
+      .set('prints', TUNED.clouds.prints)
+      .set('kneaded', TUNED.clouds.kneaded)
+      .set('unit', TUNED.clouds.size * CLOUD_CLAY);
     this.clouds = cloudBand(TUNED.clouds).map((cloud) => {
       const { up, front, side } = surfaceAxes(cloud.latitude, cloud.longitude, cloud.heading);
-      const s = cloud.size;
+      const s = cloud.size * CLOUD_CLAY;
       const base = basis([side[0] * s, side[1] * s, side[2] * s], [up[0] * s, up[1] * s, up[2] * s], [-front[0] * s, -front[1] * s, -front[2] * s], [up[0] * cloud.orbit, up[1] * cloud.orbit, up[2] * cloud.orbit]);
       const node = new Mesh(cloudGeometry(cloud), material, 'planet-cloud');
       node.castShadow = node.receiveShadow = true;
