@@ -1,7 +1,7 @@
 import { VORONOI_CHUNK } from '../../../../lib/shading/wgsl/voronoi';
 import { cylinderGeometry, icosahedronGeometry, mergeVertices, sphereGeometry, type Geometry } from '../../../../lib/geometry';
 import { surfaceAxes, surfaceDirection, surfaceLatLon } from '../../../../lib/editable';
-import { CLAY_MATERIAL } from '../../../../lib/clay';
+import { KNEADED_CLAY_MATERIAL } from '../../../../lib/clay';
 import { HeightData, SphereTerrainMesh, type SphereHeightField } from '../../../../lib/heightField';
 import { normalize, type Vec3 } from '../../../../lib/math/math';
 import { pickIndex, type PropKind } from '../../../../lib/props';
@@ -146,7 +146,7 @@ export class PlanetGpuScene {
   private hangDirty = true;
   /** 행성 옆에 따로 매단 달 */
   private readonly moon = new MoonSet(this.cord.geometry, this.cordMaterial);
-  private readonly cloudMaterial = new Material(CLAY_MATERIAL.name, { roughness: 0.6 }, 'planet cloud');
+  private readonly cloudMaterial = new Material(KNEADED_CLAY_MATERIAL.name, { roughness: 0.6 }, 'planet cloud');
   private readonly cloudNode = new Node('clouds');
   private clouds: { node: Mesh; cloud: Cloud; base: number[] }[] = [];
   private readonly fleet: BoatFleet;
@@ -168,7 +168,7 @@ export class PlanetGpuScene {
   ) {
     installShading(render);
     render.shaders.register(VORONOI_CHUNK);
-    for (const type of [...PLANET_TYPES, CLAY_MATERIAL]) render.materials.register(type);
+    for (const type of [...PLANET_TYPES, KNEADED_CLAY_MATERIAL]) render.materials.register(type);
     render.lights = this.lights;
     render.enable(this.shadow);
     this.terrain = new SphereTerrainMesh(field, PLANET_RADIUS);
