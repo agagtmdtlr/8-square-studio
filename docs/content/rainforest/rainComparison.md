@@ -33,6 +33,10 @@
 
 ![우림 비 전후: 나무 머리](https://pub-07564ce795cf473887f32e5777e9ccee.r2.dev/3d3df54bc1d406a7d40c496679f8de2c3b9d66ba40e05f3cc48fa923834be315.jpg)
 
+물 건너에 우림을 한 겹 더했을 때 (PR_LINK). "전"은 [PR 429](https://github.com/agagtmdtlr/8-square-studio/pull/429)의 모습이다.
+
+![우림 전후: 물 건너 우림 한 겹](https://pub-07564ce795cf473887f32e5777e9ccee.r2.dev/641da5af0f37a2dbde554c38cd61023af143ac610e30099ef70e6bc99c446404.jpg)
+
 ## 잰 값
 
 같은 PC에서 이어서 쟀다 (RTX 2060 SUPER, 1280 × 800, 처음 구도).
@@ -43,6 +47,8 @@
 | 초당 프레임 | 60 | 60 |
 | 잎 카드 | 약 4만 3천 장 | 84,950장 |
 | 삼각형 (비침 포함) | 165만 | 376만 |
+
+물 건너 우림을 더한 뒤에는 GPU 한 프레임 약 5.6ms, 60fps, 삼각형 455만이다 (같은 PC와 구도).
 
 ## 다시 찍기
 

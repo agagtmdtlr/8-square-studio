@@ -39,7 +39,7 @@ const ROCKS = 110;
 const RAIN_STREAKS = 9000;
 const RAIN_SPLASHES = 2600;
 /** 물안개 판: 자리(z), 높이. 앞의 셋은 물 위, 뒤의 셋은 숲 앞과 나무 층 사이에 선다 */
-const MIST_SHEETS: readonly (readonly [number, number])[] = [[-14, 2.6], [-25, 4], [-36, 6], [-43.2, 9], [-50.4, 17], [-56, 27]];
+const MIST_SHEETS: readonly (readonly [number, number])[] = [[-128, 13], [-14, 2.6], [-25, 4], [-36, 6], [-43.2, 9], [-50.4, 17], [-56, 27]];
 
 /** 배치 배열을 저장 버퍼로 올리는 기능. 배치가 오면 한 번 올리고 그대로 둔다 */
 class ForestBuffers implements RenderFeature {
@@ -111,16 +111,20 @@ export class ForestGpuScene {
       first?: (data: ForestData) => number;
       /** 물 밑에서는 이만큼 건너뛰며 그린다 */
       mirrorStride?: number;
+      /** 물 위에서 건너뛰는 수 (먼 숲) */
+      stride?: number;
+      /** 물 건너 먼 자리에 그린다 */
+      far?: boolean;
       layer?: number;
       buffers?: readonly (keyof ForestBuffers['refs'])[];
       place?: (mesh: Mesh) => void;
     }
     /** 같은 모양을 물 위와 물 밑에 한 벌씩 올린다 */
-    const both = (name: string, geometry: Geometry, type: { name: string }, { count, first, mirrorStride = 1, layer = 0, buffers: reads = [], place }: Draw = {}): Material[] =>
+    const both = (name: string, geometry: Geometry, type: { name: string }, { count, first, stride: step = 1, mirrorStride = step, far = false, layer = 0, buffers: reads = [], place }: Draw = {}): Material[] =>
       [0, 1].map((mirror) => {
         const label = `${name}${mirror ? ' mirror' : ''}`;
-        const stride = mirror ? mirrorStride : 1;
-        const material = new Material(type.name, {}, label).set('mirror', mirror).set('layer', layer).set('stride', stride);
+        const stride = mirror ? mirrorStride : step;
+        const material = new Material(type.name, {}, label).set('mirror', mirror).set('layer', layer).set('stride', stride).set('far', far ? 1 : 0);
         for (const key of reads) material.setBuffer(key, buffers.refs[key]);
         const mesh = new Mesh(geometry, material, label);
         if (count || first)
@@ -143,6 +147,13 @@ export class ForestGpuScene {
     both('fronds', planeGeometry({ widthSegments: 4, heightSegments: 12 }), FROND_MATERIAL, { count: (d) => d.palmCount * FRONDS, buffers: ['plants'] });
     both('leaves', planeGeometry(), LEAF_MATERIAL, { count: (d) => d.cardCount, mirrorStride: 2, buffers: ['cards'] });
     both('vines', planeGeometry({ widthSegments: 1, heightSegments: 10 }), VINE_MATERIAL, { count: (d) => d.vineCount, buffers: ['vines'] });
+
+    // 물 건너 뒤쪽의 우림 한 겹. 앞 숲의 배치를 먼 자리에 다시 그린다. 작게 보이니 잎은 네 장에 한 장만 크게, 통은 성기게 나눈다
+    both('far cores', sphereGeometry({ widthSegments: 8, heightSegments: 5 }), CORE_MATERIAL, { far: true, count: (d) => d.lobeCount, buffers: ['lobes'] });
+    both('far trunks', cylinderGeometry({ radialSegments: 5, heightSegments: 6, openEnded: true }), TRUNK_MATERIAL, { far: true, count: (d) => d.plantCount, buffers: ['plants'] });
+    both('far fronds', planeGeometry({ widthSegments: 2, heightSegments: 5 }), FROND_MATERIAL, { far: true, count: (d) => d.palmCount * FRONDS, buffers: ['plants'] });
+    both('far leaves', planeGeometry(), LEAF_MATERIAL, { far: true, stride: 4, mirrorStride: 6, count: (d) => d.cardCount, buffers: ['cards'] });
+    both('far ground', planeGeometry({ widthSegments: 200, heightSegments: 6 }), GROUND_MATERIAL, { far: true });
 
     // 물가의 땅, 풀잎, 돌 (높이는 셰이더의 `groundAt` 하나를 함께 쓴다)
     both('ground', planeGeometry({ widthSegments: 620, heightSegments: 20 }), GROUND_MATERIAL);
@@ -186,11 +197,11 @@ export class ForestGpuScene {
     both('canopy', planeGeometry({ widthSegments: 16, heightSegments: 16 }), CANOPY_MATERIAL);
     for (const m of both('canopy stalk', capsuleGeometry({ radius: 0.02, height: 0.92 }), SOLID_MATERIAL, { place: (m) => m.setPosition(px + 0.16, py + 1.04, pz + 0.16).setRotation(0, 0, 0.1) })) m.set('solid', [0.3, 0.42, 0.16]);
 
-    // 물안개: 옆으로 흐르는 세로 판 여섯. 물 밑 비침을 먼저, 물 판 다음에 위쪽을 먼 것부터 그린다
+    // 물안개: 옆으로 흐르는 세로 판 일곱. 물 밑 비침을 먼저, 물 판 다음에 위쪽을 먼 것부터 그린다
     for (const [z, height] of MIST_SHEETS)
       both(`mist ${z}`, planeGeometry(), MIST_MATERIAL, {
         place: (m) => {
-          m.setPosition(40, height / 2, z).setScale(560, height, 1);
+          m.setPosition(-20, height / 2, z).setScale(760, height, 1);
           m.renderOrder = m.name.endsWith('mirror') ? -1 : 1;
         },
       });
