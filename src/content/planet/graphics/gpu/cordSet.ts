@@ -2,7 +2,7 @@ import { Geometry } from '../../../../lib/geometry';
 import type { Vec3 } from '../../../../lib/math/math';
 import { Material, Mesh, Node } from '../../../../lib/scene';
 import { pbrCoatMaterial } from '../../../../lib/shading/wgsl';
-import { buildCord, type CordShape } from '../../cord';
+import { buildCord, type CordRules, type CordShape } from '../../cord';
 import type { TUNED } from '../../tuning';
 
 /**
@@ -48,14 +48,14 @@ function geometry(shape: CordShape, label: string): Geometry {
     .setIndex(shape.index);
 }
 
-/** 행성을 매단 꼰 실과 보풀 */
+/** 매단 꼰 실과 보풀 (행성의 실, 달의 실) */
 export class CordSet {
   readonly node = new Node('planet-cord');
   private readonly twist = new Material(CORD_MATERIAL.name, { roughness: 0.95 }, 'planet cord');
   private readonly fuzz = new Material(CORD_MATERIAL.name, { roughness: 1, fiber: 0 }, 'planet cord fuzz');
 
   /** 굵기·보풀·땅이 바뀌었다: 새로 짓는다 */
-  rebuild(look: (typeof TUNED)['cord'], groundAt: (direction: Vec3) => number): void {
+  rebuild(look: CordRules, groundAt: (direction: Vec3) => number): void {
     for (const child of [...this.node.children]) this.node.remove(child);
     const shape = buildCord(look, groundAt);
     const twist = new Mesh(geometry(shape.twist, 'planet cord'), this.twist, 'planet-cord-twist');

@@ -22,6 +22,7 @@ import { TUNED } from '../../tuning';
 import { MAX_HOUSES, canStand, houseAt, popScale, type House } from '../../village';
 import { BoatSets } from './boatSets';
 import { CORD_MATERIAL, CordSet } from './cordSet';
+import { MoonSet } from './moonSet';
 import { PLANET_TYPES } from './planetTypes';
 
 /** 소품 한 칸의 월드 크기와 묻는 깊이 */
@@ -34,8 +35,8 @@ const HOUSE_SINK = 0.08;
 const SHADOW_SIZE = 4096;
 const SHADOW_HALF = 1.32;
 const SHADOW_DISTANCE = 4;
-/** 빛 카메라의 깊이 범위: 해 쪽으로 뻗은 실까지 덮는다 */
-const SHADOW_RANGE = [0.5, 5.4] as const;
+/** 빛 카메라의 깊이 범위: 해 쪽으로 뻗은 실과 달까지 덮는다 */
+const SHADOW_RANGE = [0.5, 6] as const;
 /** 칠하는 동안 높이 그림을 다시 굽는 가장 짧은 간격, 숲을 다시 뿌리는 가장 짧은 간격 (ms) */
 const HEIGHT_BAKE_MS = 300;
 const FOREST_GROW_MS = 300;
@@ -127,6 +128,8 @@ export class PlanetGpuScene {
   private readonly houses: { house: House; born: number; grown: boolean }[] = [];
   /** 행성을 위에서 매단 꼰 실 */
   private readonly cord = new CordSet();
+  /** 행성 옆에 따로 매단 달 */
+  private readonly moon = new MoonSet();
   private readonly cloudNode = new Node('clouds');
   private clouds: { node: Mesh; cloud: Cloud; base: number[] }[] = [];
   private readonly fleet: BoatFleet;
@@ -176,7 +179,8 @@ export class PlanetGpuScene {
     villageRoot.add(...this.houseSets);
     this.rebuildClouds();
     this.rebuildCord();
-    this.scene.add(groundMesh, this.seaMesh, propRoot, forestRoot, villageRoot, this.cloudNode, this.cord.node);
+    this.rebuildMoon();
+    this.scene.add(groundMesh, this.seaMesh, propRoot, forestRoot, villageRoot, this.cloudNode, this.cord.node, this.moon.node);
     this.growForest();
     render.addScene(this.scene);
   }
@@ -285,9 +289,16 @@ export class PlanetGpuScene {
     this.shadow.invalidate();
   }
 
+  /** 달의 크기·자리나 실을 바꿨다 */
+  rebuildMoon(): void {
+    this.moon.rebuild(TUNED.moon, TUNED.cord);
+    this.shadow.invalidate();
+  }
+
   /** 실 값을 바꿨다: 다시 짓고, 배·숲이 비켜 갈 자리도 바꾼다 */
   cordChanged(): void {
     this.rebuildCord();
+    this.rebuildMoon();
     this.launchBoats();
     this.markForest();
   }
@@ -303,8 +314,8 @@ export class PlanetGpuScene {
     this.forestDirty = true;
   }
 
-  /** 튜닝 값을 빛·재질·그림자에 쓰고, 구름을 돌리고 배를 움직인다. 그리기 전에 부른다. `now`는 구름·배·물결의 시각(밀리초)이다 */
-  sync(sunDirection: Vec3, now = performance.now()): void {
+  /** 튜닝 값을 빛·재질·그림자에 쓰고, 구름을 돌리고 배를 움직인다. 그리기 전에 부른다. `now`는 구름·배·물결의 시각(밀리초)이고, `moonShown`이 거짓이면 달을 감춘다 */
+  sync(sunDirection: Vec3, now = performance.now(), moonShown = true): void {
     const l = TUNED.light;
     const shadow = TUNED.shadow;
     // 움직이는 것(해·구름·배)의 그림자는 정한 횟수로만 다시 그린다 (매 프레임 4096²를 그리면 무겁다)
@@ -322,6 +333,7 @@ export class PlanetGpuScene {
     if (JSON.stringify(shadowNow) !== JSON.stringify(want)) this.lights.setShadow(want);
 
     this.cord.sync(TUNED.cord);
+    this.moon.sync(TUNED.moon, TUNED.cord, moonShown);
     const t = TUNED.terrain;
     this.ground
       .set('radius', PLANET_RADIUS)

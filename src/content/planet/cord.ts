@@ -32,8 +32,10 @@ const TOP = 13;
 /** 매듭 가운데의 높이와 가닥이 풀리기 시작하는 높이 (실 반지름의 배, 땅에서) */
 const KNOT_AT = 4.1;
 const UNLAY_AT = 0.95;
-/** 가닥 단면의 각 수 */
-const SIDES = 12;
+/** 묶인 데서 이 높이까지만 촘촘히 나누고 보풀을 다 둔다 */
+const FINE = 1.6;
+/** 가닥 단면의 각 수 (가는 실은 덜 나눈다) */
+const sidesFor = (r: number): number => (r < 0.03 ? 8 : 12);
 
 /** 삼각형 꼭짓점: `color`는 골의 그늘, `uv`는 (가닥 둘레 각, 가닥 굵기를 1로 잰 길이) */
 export interface CordShape {
@@ -73,7 +75,7 @@ export function cordPath(ground: number, r: number): Vec3[] {
   const knotted = (knot.points as unknown as Vec3[]).filter(([, y]) => y > UNLAY_AT - KNOT_AT).map(([x, y, z]): Vec3 => [x * r, ground + (y + KNOT_AT) * r, z * r]);
   const path = spaced(knotted, r * 0.3);
   for (let y = path[path.length - 1][1]; y < TOP; ) {
-    y += r * (y < 2.6 ? 0.45 : 0.9);
+    y += r * (y < ground + FINE ? 0.45 : 0.9);
     path.push([0, y, 0]);
   }
   return path;
@@ -81,7 +83,8 @@ export function cordPath(ground: number, r: number): Vec3[] {
 
 /** 가닥들: 풀린 끝에서 위로. `groundAt`은 그 방향의 땅이나 수면까지의 거리 */
 function plies(r: number, groundAt: (direction: Vec3) => number): PlyPoint[][] {
-  const path = cordPath(groundAt([0, 1, 0]), r);
+  const top = groundAt([0, 1, 0]);
+  const path = cordPath(top, r);
   const lines: PlyPoint[][] = Array.from({ length: PLIES }, () => []);
   let side: Vec3 = [1, 0, 0];
   let travelled = 0;
@@ -101,7 +104,7 @@ function plies(r: number, groundAt: (direction: Vec3) => number): PlyPoint[][] {
     const angle = Math.atan2(first.out[2], first.out[0]);
     const onGround = (reach: number, turn: number): Vec3 => {
       const a = angle - turn;
-      const direction = unit([Math.cos(a) * reach * r, 1, Math.sin(a) * reach * r]);
+      const direction = unit([Math.cos(a) * reach * r, top, Math.sin(a) * reach * r]);
       const h = groundAt(direction) + r * PLY * 0.62;
       return [direction[0] * h, direction[1] * h, direction[2] * h];
     };
@@ -155,10 +158,11 @@ class Mold {
   }
 }
 
-/** 꼰 실(`twist`)과 보풀(`fuzz`)을 만든다. 같은 규칙과 땅이면 늘 같다 */
+/** 꼰 실(`twist`)과 보풀(`fuzz`)을 만든다. `groundAt`은 매달린 것의 가운데에서 그 방향의 겉까지의 거리다. 같은 규칙과 땅이면 늘 같다 */
 export function buildCord(rules: CordRules, groundAt: (direction: Vec3) => number): { twist: CordShape; fuzz: CordShape } {
   const r = rules.thickness;
   const ply = r * PLY;
+  const top = groundAt([0, 1, 0]);
   const lines = plies(r, groundAt);
   const twist = new Mold();
   const fuzz = new Mold();
@@ -179,7 +183,7 @@ export function buildCord(rules: CordRules, groundAt: (direction: Vec3) => numbe
     const points = line.map(({ at }) => at);
     // 끝은 해져서 조금 퍼졌다가 오므라든다
     const radius = (i: number) => ply * (along[i] < 1.2 ? 0.35 + 0.65 * Math.sqrt(along[i] / 1.2) : 1);
-    twist.tube(points, SIDES, (i) => ({ radius: radius(i), out: line[i].out, along: along[i] }), (i, cosine) => {
+    twist.tube(points, sidesFor(r), (i) => ({ radius: radius(i), out: line[i].out, along: along[i] }), (i, cosine) => {
       const groove = 0.22 + 0.78 * smooth(-0.3, 0.8, cosine);
       const under = 0.45 + 0.55 * smooth(-0.7, 0.3, cosine);
       return under + (groove - under) * line[i].groove;
@@ -189,7 +193,7 @@ export function buildCord(rules: CordRules, groundAt: (direction: Vec3) => numbe
     for (let i = 2; i < line.length - 1; i++) {
       const { at, out } = line[i];
       const step = length(sub(line[i + 1].at, at));
-      const far = at[1] > 2.6 ? 0.3 : 1;
+      const far = at[1] > top + FINE ? 0.3 * Math.min(1, r / 0.045) : 1;
       const wanted = (step / r) * 11 * far * rules.fuzz;
       const count = Math.floor(wanted) + (random() < wanted % 1 ? 1 : 0);
       const tangent = unit(sub(line[i + 1].at, line[i - 1].at));

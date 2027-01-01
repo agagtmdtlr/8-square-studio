@@ -38,6 +38,7 @@ import { PlanetFocus } from './focus';
 import { SPACES } from './placement';
 import { sunAround } from './sun';
 import { landUnder } from './village';
+import { moonInFace, moonInFront } from './moon';
 import { fitFov } from './view';
 import { ClearHousesButton } from './clearButton';
 import { openVillageBook, type VillageBook } from './records';
@@ -143,6 +144,7 @@ class PlanetContent implements ContentInstance {
     ctx.own(PLANET_TUNING.onChange(() => scene.markForest(), 'forest'));
     ctx.own(PLANET_TUNING.onChange(() => scene.markForest(), 'sea', 'level'));
     ctx.own(PLANET_TUNING.onChange(({ key }) => key !== 'color' && key !== 'fiber' && scene.cordChanged(), 'cord'));
+    ctx.own(PLANET_TUNING.onChange(({ key }) => key !== 'color' && scene.rebuildMoon(), 'moon'));
     ctx.own(PLANET_TUNING.onChange(({ key }) => key !== 'speed' && key !== 'wake' && scene.launchBoats(), 'boats'));
     ctx.own(PLANET_TUNING.onChange(() => scene.launchBoats(), 'sea', 'level'));
     ctx.own(PLANET_TUNING.onChange(({ key }) => key !== 'speed' && key !== 'shadowRate' && scene.rebuildClouds(), 'clouds'));
@@ -296,7 +298,10 @@ class PlanetContent implements ContentInstance {
     const viewProjection = this.viewProjection();
     const ray = viewProjection && rayFromScreen(viewProjection, x, y);
     const land = ray && landUnder(this.field, PLANET_RADIUS, TUNED.sea.level, ray.origin, ray.direction);
-    if (land && this.scene.addHouse(land)) this.housesChanged();
+    if (!land || !ray) return;
+    const ground = Math.hypot(land[0] - ray.origin[0], land[1] - ray.origin[1], land[2] - ray.origin[2]);
+    if (TUNED.moon.enabled && moonInFront(ray.origin, ray.direction, TUNED.moon, ground)) return;
+    if (this.scene.addHouse(land)) this.housesChanged();
   }
 
   /** 지난번에 지은 집을 다시 세운다. 읽는 동안 새로 지은 집이 있으면 함께 남긴다 */
@@ -358,7 +363,7 @@ class PlanetContent implements ContentInstance {
   render(): FrameView {
     const l = TUNED.light;
     const sun = sunAround(normalize(l.sunDirection) as Vec3, this.sunAngle);
-    this.scene.sync(sun, this.stageClock ?? undefined);
+    this.scene.sync(sun, this.stageClock ?? undefined, !moonInFace(this.camera.position, TUNED.moon));
     return {
       camera: this.camera.view(this.fovDegrees(), NEAR, FAR),
       environment: {
