@@ -5,6 +5,7 @@
 유리 수조에 담긴 물이 출렁인다. 입자 약 16만 개를 GPU에서 굴리고, 그 밀도를 시선으로 따라가며 굴절·반사·바닥 빛무늬를 그린다. 물에는 고무 오리가 떠 있다.
 
 - **기준:** main `9bd5d084` 위 (2027-01-01 사용자 요청: "fluid simulation 새 씬", "출렁이는 3d 물")
+- **전후 비교:** [고무 오리](squareSea/duckComparison.md)
 - **규칙:** [rules.md](../rules.md)의 "컨셉", "구조"
 
 ## 놀이
@@ -82,7 +83,7 @@ MLS-MPM(입자가 물을 나르고 격자가 힘을 푼다). 단위는 칸과 �
 
 ## 단계 보기와 미리 보기
 
-- 기술 페이지(`?tech=square-sea`, [tech.md](tech.md))의 그림은 모두 `--hold 3.6`으로 찍는다. 버퍼를 바꾸면 `tech/gpu.json`도 다시 기록하고, 입자·격자·밀도 칸의 바이트 배치(`tech/index.ts`의 `layouts`)와 Workgroup 수를 고친다 (`square-sea.test.ts`가 견준다).
+- 기술 페이지(`?tech=square-sea`, [tech.md](tech.md))의 그림은 시뮬레이션 보기(`sim-*`)를 `--hold 3.6`, 나머지를 `--hold 10.5`(오리가 바로 서서 앞을 보는 때)로 찍는다. 버퍼를 바꾸면 `tech/gpu.json`도 다시 기록하고, 입자·격자·밀도 칸의 바이트 배치(`tech/index.ts`의 `layouts`)와 Workgroup 수를 고친다 (`square-sea.test.ts`가 견준다).
 - 단계 `particles`는 `motion.smoothing`을 0.35로 낮춰 알갱이를 드러낸 것이다 (시뮬레이션은 그대로다).
 - 메인 페이지 미리 보기(`preview/square-sea`): 완성 단계를 `--hold 1.6`(첫 물결이 말려 넘어가는 때)으로 찍고 (230, 50)에서 1140 × 760을 잘라 900 × 600으로 줄인다.
 

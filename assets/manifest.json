@@ -102,6 +102,11 @@
       "bytes": 1049586,
       "kind": "texture"
     },
+    "compare/square-sea-duck": {
+      "file": "58912da98ebeae7aa996ca56c9e7e46194acad49e447cbdd8e96657ee4e93b32.jpg",
+      "bytes": 183887,
+      "kind": "texture"
+    },
     "compare/tropical-shore-scene": {
       "file": "82446bf46540499e600e4a83f93a291fcfcb754b32d6c5dd095d09d01eca9af6.jpg",
       "bytes": 791561,
@@ -298,8 +303,8 @@
       "kind": "texture"
     },
     "preview/square-sea": {
-      "file": "f7cf1a1de1c66f8989a1ebdcc983b49bbb8eaa762563af4d02b299ea7496c457.jpg",
-      "bytes": 49515,
+      "file": "1f1bcff907728730259b1cbe1902213a72a058c4a0f4562bbff66af38c11cc0e.jpg",
+      "bytes": 45093,
       "kind": "texture"
     },
     "preview/tropical-shore": {
@@ -1213,68 +1218,68 @@
       "kind": "texture"
     },
     "tech/square-sea/caustics": {
-      "file": "76d751e5fd424d56f0f29d3260ffc42f47c1b43c60777ce43fa090edf41bc5fa.webp",
-      "bytes": 46872,
+      "file": "cef6845a97e77227125421626efdd438d9bda7e74d668508cdc1b0418918c111.webp",
+      "bytes": 42742,
       "kind": "texture"
     },
     "tech/square-sea/color": {
-      "file": "cd155e60980d184c21c1496df217e26577175989f49a4699e470eea7d2282651.webp",
-      "bytes": 36660,
+      "file": "4dd7e57c5e821c1b777577840b30d4e01fa7d2ab715168067fb5bd06077c560a.webp",
+      "bytes": 34964,
       "kind": "texture"
     },
     "tech/square-sea/final": {
-      "file": "dcb79a262e89c6f9be7b8ff09888bf3a47978f779edafbf307da2d7d3c482bbc.webp",
-      "bytes": 49418,
+      "file": "3713772d975a9231f4f99d35af9092b024a65617215e8f377a2bc33f901a353f.webp",
+      "bytes": 44072,
       "kind": "texture"
     },
     "tech/square-sea/particles": {
-      "file": "584e73b71481f87a82be8ac1ea719d267be7f7b4829f137b0cdaa2d0244dc3b3.webp",
-      "bytes": 81742,
+      "file": "cbd629ca9cf7d638228778e8059c7271de584a6c2ac9a671899553c586c2c5f5.webp",
+      "bytes": 75418,
       "kind": "texture"
     },
     "tech/square-sea/refraction": {
-      "file": "2d275c464dc9e2841a978bbd2baeadfcdf1eb381a72fb8605c2cd7631a0cb4ed.webp",
-      "bytes": 37102,
+      "file": "d493bf4168d5dbac7a015324359e7a8bc35d6c52536f5bf5236d96542ef24647.webp",
+      "bytes": 36124,
       "kind": "texture"
     },
     "tech/square-sea/sim-counts": {
-      "file": "fcfd191f58091b71df4f63cc9ad807c6aecf5bf372d6affadf7d9fd193713886.webp",
-      "bytes": 90620,
+      "file": "136ca097869450441bdcb799ef61e257d0f8a724f4d90dbf405141751c28bfc7.webp",
+      "bytes": 82524,
       "kind": "texture"
     },
     "tech/square-sea/sim-density": {
-      "file": "22b96448f3bf40dfbdfc15ad3422e9219f2910076f856ec4646aba726563d6c7.webp",
-      "bytes": 30896,
+      "file": "9b6deca2fdddb4112d9cbe11e8edb56f9f22627dffa447f002e6fdde396cf1c1.webp",
+      "bytes": 28308,
       "kind": "texture"
     },
     "tech/square-sea/sim-mass": {
-      "file": "92d7834cd12823c8e66b5d8201a665642cfc93b848018eab3f79991e6e11e58f.webp",
-      "bytes": 283258,
+      "file": "bb68f5d8dd828ae2aaab06aff6bda88ae656cb153adbd11243b2ee81e3e8c0d6.webp",
+      "bytes": 252932,
       "kind": "texture"
     },
     "tech/square-sea/sim-particles": {
-      "file": "abda018b7ba93ac086efb02f0a3d70f3318464fb3ca4ae6abb40f9e1aeaab8d8.webp",
-      "bytes": 148612,
+      "file": "b53aeb0441535b294042f9c21fdf78ef07851d231b242507a123999cede1ec5f.webp",
+      "bytes": 126082,
       "kind": "texture"
     },
     "tech/square-sea/sim-pressure": {
-      "file": "cece9426809522be74e8f56efef4a1cb39e4ca856fdcedfa9fe6acd6d7d54892.webp",
-      "bytes": 152390,
+      "file": "b34cbdda5b15f141e94125cd5424e8c2805083a12a5f9ecda1bb047d28a9dc50.webp",
+      "bytes": 133962,
       "kind": "texture"
     },
     "tech/square-sea/sim-spin": {
-      "file": "0d87d3218c1f4271da6ce171d57f7ad55006a94d5398e81b6d65fe338b4be9d6.webp",
-      "bytes": 150992,
+      "file": "2da4e4fed343b54fe3275e0112112c786bdf2365144d4827de1c29bc1060e982.webp",
+      "bytes": 130562,
       "kind": "texture"
     },
     "tech/square-sea/sim-velocity": {
-      "file": "eb2fcb880e50239463984bacb730b58a6c36365a65716d0e5f89e2cdb57bdfa1.webp",
-      "bytes": 136162,
+      "file": "0a60206d32d054fccc6f8632ce8aa98326be5eccf7363d8d67f66d3bf72d9086.webp",
+      "bytes": 123520,
       "kind": "texture"
     },
     "tech/square-sea/surface": {
-      "file": "6c21d878a7e0210bf8ea92f5a8c0ad2c53b1df349462d559f7a55604d1e62189.webp",
-      "bytes": 35394,
+      "file": "413f961da3e3391f7c25b97af627d646e242abb2f52a4b19c2bf82caf187c1e5.webp",
+      "bytes": 34072,
       "kind": "texture"
     },
     "tech/tropical-shore/base": {

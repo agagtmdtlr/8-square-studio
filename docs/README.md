@@ -126,6 +126,7 @@
 | 빗방울 못 전후 비교 | 전후 비교 기록, 안뜰, 물에 비친 실물, 잔물결, 카메라 범위, 빗방울 소리 | [content/ripplePond/courtyardComparison.md](content/ripplePond/courtyardComparison.md) |
 | 네모난 바다 씬 | `content/square-sea/`, `?content=square-sea`, 출렁이는 3D 물, 유체 시뮬레이션, MLS-MPM, 수조, 굴절, 코스틱, 고무 오리, 강체와 물 | [content/squareSea.md](content/squareSea.md) |
 | 작은 행성 전후 비교 | 전후 비교 기록, 얇은 흰 실, 매단 달, 가장자리 흐림 | [content/planet/hangingComparison.md](content/planet/hangingComparison.md) |
+| 네모난 바다 전후 비교 | 전후 비교 기록, 고무 오리, 물에 뜬 물체 | [content/squareSea/duckComparison.md](content/squareSea/duckComparison.md) |
 
 ## 결정 번호
 
