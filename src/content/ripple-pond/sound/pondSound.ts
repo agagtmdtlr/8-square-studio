@@ -4,12 +4,16 @@ import { TUNED } from '../tuning';
 
 const tuned = TUNED.sound;
 
-/** 물에 듣는 잔 방울: 빽빽하고 크기가 고르다 */
-const WATER_PATTER: DropTone = { low: 1100, spread: 2600, decay: [0.004, 0.012], chirp: 9, loud: { low: 0.05, spread: 0.05, even: true } };
-/** 물속에 갇힌 공기 방울이 우는 "퐁": 음이 빠르게 올라간다. 하나가 튀지 않게 크기가 고르다 */
-const WATER_PLOP: DropTone = { low: 480, spread: 900, decay: [0.02, 0.048], chirp: 12, loud: { low: 0.1, spread: 0.08, even: true } };
-/** 1초에 떨어지는 "퐁"의 수 (한 귀마다). 더 늘리면 뭉쳐서 낱낱이 들리지 않는다 */
-const PLOPS = 11;
+/**
+ * 방울의 음은 거의 올라가지 않게 둔다 (`chirp`). `rainPatter`의 음은 잦아드는 시간의 여섯 배까지 이어지며 1 + 2 × chirp × t배로 올라,
+ * 길고 크게 올리면 레이저 총처럼 들린다 (2027-01-01 사용자 의견).
+ */
+/** 물 표면을 두드리는 잔 방울: 아주 짧아 음이 아니라 결로 들린다 */
+const WATER_PATTER: DropTone = { low: 900, spread: 2400, decay: [0.0015, 0.004], chirp: 0, loud: { low: 0.05, spread: 0.05, even: true } };
+/** 물에 떨어지는 방울의 낮고 둥근 "톡": 짧고 고르며 촘촘해서 하나가 튀지 않는다 */
+const WATER_PLOP: DropTone = { low: 260, spread: 620, decay: [0.005, 0.013], chirp: 0.8, loud: { low: 0.07, spread: 0.06, even: true } };
+/** 1초에 떨어지는 낮은 방울의 수 (한 귀마다) */
+const PLOPS = 38;
 
 export interface PondSoundFrame {
   /** 눈높이 (월드 y). 물에 가까울수록 방울이 또렷하다 */
@@ -78,9 +82,9 @@ export class PondSound implements SwitchedSound<PondSoundFrame> {
       return gain;
     };
     this.layers = {
-      wash: loop(buffer(pinkNoise(rate * 6, 13), pinkNoise(rate * 6, 31)), [filter('highpass', 500), filter('lowpass', 5200)]),
-      patter: loop(buffer(rainPatter(rate, 7, 420, 37, WATER_PATTER), rainPatter(rate, 7, 420, 47, WATER_PATTER)), [filter('lowpass', 7000)]),
-      plops: loop(buffer(rainPatter(rate, 11, PLOPS, 53, WATER_PLOP), rainPatter(rate, 11, PLOPS, 59, WATER_PLOP)), []),
+      wash: loop(buffer(pinkNoise(rate * 6, 13), pinkNoise(rate * 6, 31)), [filter('highpass', 350), filter('lowpass', 4200)]),
+      patter: loop(buffer(rainPatter(rate, 7, 900, 37, WATER_PATTER), rainPatter(rate, 7, 900, 47, WATER_PATTER)), [filter('lowpass', 4500)]),
+      plops: loop(buffer(rainPatter(rate, 11, PLOPS, 53, WATER_PLOP), rainPatter(rate, 11, PLOPS, 59, WATER_PLOP)), [filter('lowpass', 1800)]),
     };
   }
 

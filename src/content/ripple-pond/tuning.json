@@ -43,9 +43,9 @@
   },
   "sound": {
     "master": 1.1,
-    "wash": 0.05,
+    "wash": 0.14,
     "patter": 0.35,
-    "plops": 0.8,
-    "hall": 0.3
+    "plops": 0.7,
+    "hall": 0.18
   }
 }
