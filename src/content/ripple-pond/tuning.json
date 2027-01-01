@@ -45,6 +45,7 @@
     "bump": 1,
     "leafBump": 1,
     "glow": 1,
+    "drops": 1,
     "wet": 1,
     "puddles": 0.5
   },

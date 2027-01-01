@@ -1,5 +1,7 @@
+import { parseGlb, readAccessor } from '../../../../lib/gltf';
 import { assetUrl, type AssetId } from '../../../../lib/assets/assetUrl';
 import { ImageTexture, createCanvas } from '../../../../lib/texture';
+import type { ScanModel } from '../../objects/scanPlants';
 
 /**
  * 안뜰의 스캔 재질 여섯 (Poly Haven, CC0, docs/content/ripplePond.md "재질"). 재질마다 그림이 둘이다:
@@ -66,4 +68,24 @@ export function loadSkins(): { readonly skins: Readonly<Record<SkinName, Skin>>;
     for (const r of results) if (r.status === 'rejected') console.warn('ripple-pond: 재질 그림을 받지 못했습니다', r.reason);
   });
   return { skins, leaves, loaded };
+}
+
+/** 스캔한 식물의 그림 (Poly Haven, CC0): 종마다 한 칸씩 여섯 칸. 색의 A는 잎 모양이고, 요철은 R·G 노멀과 B 그늘이다 */
+export function loadPlants(): { readonly skin: Skin; readonly models: Promise<readonly ScanModel[]> } {
+  const skin: Skin = { color: dot('rgb(70,86,36)', 'srgb', 'courtyard plants color'), surface: dot('rgb(128,128,255)', 'linear', 'courtyard plants surface') };
+  const images = Promise.all([fill(skin.color, 'courtyard/plants-color'), fill(skin.surface, 'courtyard/plants-surface')]);
+  const models = fetch(assetUrl('courtyard/plants')).then(async (response) => {
+    if (!response.ok) throw new Error(`식물 모형: ${response.status}`);
+    const doc = parseGlb(await response.arrayBuffer());
+    // 잎 모양은 그림이 오리므로 그림까지 와야 심는다
+    await images;
+    return (doc.json.nodes ?? []).flatMap((node) => {
+      const part = node.mesh === undefined ? undefined : doc.json.meshes?.[node.mesh].primitives[0];
+      if (!part || part.indices === undefined) return [];
+      const read = (index: number) => readAccessor(doc, index).array;
+      const { POSITION, NORMAL, TEXCOORD_0 } = part.attributes;
+      return [{ species: Number.parseInt(node.name ?? '', 10), position: read(POSITION), normal: read(NORMAL), uv: read(TEXCOORD_0), index: read(part.indices) }];
+    });
+  });
+  return { skin, models };
 }

@@ -5,6 +5,7 @@ import particles from '../../../lib/particles/particles.wgsl.ts?raw';
 import streak from '../../../lib/particles/streakMaterial.ts?raw';
 import scene from '../graphics/gpu/pondGpuScene.ts?raw';
 import courtyard from '../graphics/gpu/courtyardMaterial.ts?raw';
+import wetLeaf from '../graphics/gpu/wetLeaf.ts?raw';
 import ground from '../graphics/gpu/groundMaterial.ts?raw';
 import material from '../graphics/gpu/pondMaterial.ts?raw';
 import skins from '../graphics/gpu/skins.ts?raw';
@@ -20,6 +21,7 @@ const POND = source('src/content/ripple-pond/graphics/gpu/pondMaterial.ts', mate
 const SPLASHES = source('src/content/ripple-pond/graphics/gpu/rainSplashes.ts', splashes);
 const SCENE = source('src/content/ripple-pond/graphics/gpu/pondGpuScene.ts', scene);
 const COURTYARD = source('src/content/ripple-pond/graphics/gpu/courtyardMaterial.ts', courtyard);
+const WET_LEAF = source('src/content/ripple-pond/graphics/gpu/wetLeaf.ts', wetLeaf);
 const CLOUDS = source('src/content/ripple-pond/graphics/gpu/rainClouds.ts', clouds);
 const DRIP = source('src/content/ripple-pond/graphics/gpu/dripMaterial.ts', drip);
 const GROUND = source('src/content/ripple-pond/graphics/gpu/groundMaterial.ts', ground);
@@ -84,10 +86,10 @@ export const ripplePondTech: TechPage = {
       where: 'CPU → GPU',
       when: '한 번',
       text: [
-        '담, 바닥돌, 돌, 흙, 나무, 껍질은 실제 표면을 찍어 만든 Texture입니다. 재질마다 두 장을 씁니다. 하나는 색이고, 하나는 R·G에 Normal의 기울기, B에 높이를 담은 것입니다. 높이는 물이 어디부터 고이는지를 정하는 데 씁니다. 잎은 잎 사진 여러 장을 가지 모양으로 짜 맞춘 것이고, 같은 자리에 잎마다의 기울기와 잎맥, 위에 얹힌 잎의 그늘을 담은 한 장이 더 있습니다.',
+        '담, 바닥돌, 돌, 흙, 나무, 껍질은 실제 표면을 찍어 만든 Texture입니다. 재질마다 두 장을 씁니다. 하나는 색이고, 하나는 R·G에 Normal의 기울기, B에 높이를 담은 것입니다. 높이는 물이 어디부터 고이는지를 정하는 데 씁니다. 잎은 잎 사진 여러 장을 가지 모양으로 짜 맞춘 것이고, 같은 자리에 잎마다의 기울기와 잎맥, 위에 얹힌 잎의 그늘을 담은 한 장이 더 있습니다. 화단의 식물은 실제 식물을 스캔한 모형 여섯 종이고, 여섯 종의 Texture를 한 장에 모아 한 번의 Draw로 그립니다.',
         '거칠기 Texture는 쓰지 않습니다. 비에 젖은 표면은 돌의 거칠기보다 그 위의 물막이 윤기를 정하기 때문입니다.',
       ],
-      fills: ['courtyard paving color', 'courtyard paving surface', 'courtyard leaves color', 'courtyard leaves surface'],
+      fills: ['courtyard paving color', 'courtyard paving surface', 'courtyard leaves color', 'courtyard leaves surface', 'courtyard plants color', 'courtyard plants surface', 'scanned plants vertices'],
       code: [{ source: SKIN, from: 'export const SKINS = {', to: '} as const;', note: '재질마다 Texture 한 장이 덮는 크기와 평균색입니다 (TypeScript).' }],
     },
     {
@@ -324,7 +326,7 @@ export const ripplePondTech: TechPage = {
             { tex: tex`(\mathbf{v} \cdot \mathbf{h})^3`, code: 'toward', means: '빛을 마주 보는 만큼. 앞으로 흩어진 빛이 눈에 바로 든다' },
             { tex: 'E', code: 'seep', means: '잎 뒷면에 닿는 빛. 그림자 속에서도 겹친 잎을 지나 조금 스민다' },
           ],
-          text: ['Subsurface Scattering을 얇은 판으로 줄인 것입니다. 피부처럼 두꺼운 물체는 빛이 옆으로 번져 나오지만, 잎은 아주 얇아 들어간 자리의 바로 뒤로 나옵니다. 그래서 화면을 흐리는 단계 없이, 잎의 반대쪽 면이 받은 햇빛과 하늘빛에 두께만큼의 감쇠를 곱해 더합니다.'],
+          text: ['Subsurface Scattering을 얇은 판으로 줄인 것입니다. 피부처럼 두꺼운 물체는 빛이 옆으로 번져 나오지만, 잎은 아주 얇아 들어간 자리의 바로 뒤로 나옵니다. 그래서 화면을 흐리는 단계 없이, 잎의 반대쪽 면이 받은 햇빛과 하늘빛에 두께만큼의 감쇠를 곱해 더합니다.', '그 위에 물막 한 겹을 얹습니다. 물막은 잎맥의 골을 메워 잎보다 매끈하므로 따로 눅인 Normal로 하늘과 담을 비추고, 물방울은 볼록한 면의 기울기로 Normal을 바꿔 칸마다 그립니다.'],
         },
         {
           title: '담과 돌은 어떻게 평평한 면에서 튀어나와 보이나',
@@ -377,6 +379,7 @@ export const ripplePondTech: TechPage = {
         { source: POND, from: 'let refl = reflect(', to: 'let above =', note: '물결의 Normal로 시선을 튕깁니다.' },
         { source: CLOUDS, from: 'let dense = density(p, true);', to: 'through *= pass_;', note: 'Compute Shader: 구름 속을 한 걸음씩 나가며 빛을 쌓습니다.' },
         { source: COURTYARD, from: 'let thick = body', to: 'color += (base +', note: 'Fragment Shader: 잎의 두께와 보는 방향으로 잎을 지나온 빛을 구합니다.' },
+        { source: WET_LEAF, from: 'let life = fract(', to: 'return vec4f(d / radius', note: 'Fragment Shader: 잎에 맺힌 물방울 하나의 수명과 볼록한 면의 기울기입니다.' },
         { source: COURTYARD, from: 'let slide = -vec2f(', to: 'uv += slide * depth;', note: 'Fragment Shader: 시선이 스캔한 높이와 만나는 자리를 찾습니다.' },
         { source: GROUND, from: 'let down = refract(', to: 'let bed = vec3f(', note: 'Fragment Shader: 수면에서 꺾인 시선이 물속 바닥돌에 닿는 자리를 찾습니다.' },
       ],
@@ -438,5 +441,11 @@ export const ripplePondTech: TechPage = {
     { title: 'Bark Willow 02', url: 'https://polyhaven.com/a/bark_willow_02', author: 'Charlotte Baglioni', license: CC0 },
     { title: 'Leaf Set 024', url: 'https://ambientcg.com/a/LeafSet024', author: 'ambientCG', license: CC0 },
     { title: 'Leaf Set 017', url: 'https://ambientcg.com/a/LeafSet017', author: 'ambientCG', license: CC0 },
+    { title: 'Anthurium Botany 01', url: 'https://polyhaven.com/a/anthurium_botany_01', author: 'Rob Tuytel, Rico Cilliers', license: CC0 },
+    { title: 'Calathea Orbifolia 01', url: 'https://polyhaven.com/a/calathea_orbifolia_01', author: 'Rob Tuytel, Rico Cilliers', license: CC0 },
+    { title: 'Fern 02', url: 'https://polyhaven.com/a/fern_02', author: 'Rob Tuytel, Rico Cilliers', license: CC0 },
+    { title: 'Weed Plant 02', url: 'https://polyhaven.com/a/weed_plant_02', author: 'Rob Tuytel, Rico Cilliers', license: CC0 },
+    { title: 'Nettle Plant', url: 'https://polyhaven.com/a/nettle_plant', author: 'Rob Tuytel, Rico Cilliers', license: CC0 },
+    { title: 'Shrub Sorrel 01', url: 'https://polyhaven.com/a/shrub_sorrel_01', author: 'Rico Cilliers', license: CC0 },
   ],
 };

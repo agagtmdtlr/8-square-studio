@@ -7,6 +7,7 @@ import { floorRise, groundGeometry, puddleGeometry } from './objects/pavement';
 import { DRIP_RATE, dripGeometry, landing, YARD_SPOUTS } from './objects/eaves';
 import { outlandGeometry, outside } from './objects/outland';
 import { pondPlants } from './objects/plants';
+import { plantScans, SPECIES } from './objects/scanPlants';
 import { soilGeometry, soilHeight } from './objects/soil';
 import { pondMix, rainLoop } from './sound/pondSound';
 import { POND_TUNING, TUNED } from './tuning';
@@ -207,5 +208,23 @@ describe('빗방울 못', () => {
     // 마지막 값 바로 뒤의 원래 값(31초)으로 되풀이가 시작한다
     expect(loop[0]).toBeCloseTo(31, 1);
     expect(loop.at(-1)).toBeCloseTo(31, 1);
+  });
+
+  it('스캔한 식물을 화단과 화분에 심고, 모형의 종에 맞춰 한 지오메트리로 굳힌다', () => {
+    const { scans } = pondPlants();
+    expect(new Set(scans.map((s) => s.species)).size).toBe(Object.keys(SPECIES).length);
+    expect(scans.length).toBeGreaterThan(300);
+    expect(scans.length).toBeLessThan(1200);
+    const leaf = (species: number) => ({ species, position: [0, 0, 0, 0.1, 0.2, 0, 0, 0.2, 0.1], normal: [0, 1, 0, 0, 1, 0, 0, 1, 0], uv: [0, 0, 0.1, 0, 0, 0.1], index: [0, 1, 2] });
+    const two = scans.filter((s) => s.species === SPECIES.fern).slice(0, 2);
+    const geometry = plantScans([leaf(SPECIES.fern), leaf(SPECIES.dock)], [...two, ...scans.filter((s) => s.species === SPECIES.nettle).slice(0, 1)]);
+    // 모형이 없는 종은 건너뛴다
+    expect(geometry.vertexCount).toBe(6);
+    expect([...geometry.index!]).toEqual([0, 1, 2, 3, 4, 5]);
+    const at = geometry.attribute('position').array;
+    for (let k = 0; k < 3; k++) expect(at[9 + k]).toBeCloseTo(two[1].at[k], 4);
+    // 그림의 위아래를 엔진에 맞춰 뒤집는다
+    expect(geometry.attribute('uv').array[1]).toBe(1);
+    expect(geometry.attribute('color').array[1]).toBe(0);
   });
 });

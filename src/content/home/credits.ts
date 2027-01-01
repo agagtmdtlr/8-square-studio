@@ -147,6 +147,12 @@ export const CREDITS: readonly Credit[] = [
   { title: 'Bark Willow 02', url: 'https://polyhaven.com/a/bark_willow_02', author: 'Charlotte Baglioni', license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' }, usedAs: 'courtyard/bark-color' },
   { title: 'Leaf Set 024', url: 'https://ambientcg.com/a/LeafSet024', author: 'ambientCG', license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' }, usedAs: 'courtyard/leaves-color' },
   { title: 'Leaf Set 017', url: 'https://ambientcg.com/a/LeafSet017', author: 'ambientCG', license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' }, usedAs: 'courtyard/leaves-color' },
+  { title: 'Anthurium Botany 01', url: 'https://polyhaven.com/a/anthurium_botany_01', author: 'Rob Tuytel, Rico Cilliers', license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' }, usedAs: 'courtyard/plants' },
+  { title: 'Calathea Orbifolia 01', url: 'https://polyhaven.com/a/calathea_orbifolia_01', author: 'Rob Tuytel, Rico Cilliers', license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' }, usedAs: 'courtyard/plants' },
+  { title: 'Fern 02', url: 'https://polyhaven.com/a/fern_02', author: 'Rob Tuytel, Rico Cilliers', license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' }, usedAs: 'courtyard/plants' },
+  { title: 'Weed Plant 02', url: 'https://polyhaven.com/a/weed_plant_02', author: 'Rob Tuytel, Rico Cilliers', license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' }, usedAs: 'courtyard/plants' },
+  { title: 'Nettle Plant', url: 'https://polyhaven.com/a/nettle_plant', author: 'Rob Tuytel, Rico Cilliers', license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' }, usedAs: 'courtyard/plants' },
+  { title: 'Shrub Sorrel 01', url: 'https://polyhaven.com/a/shrub_sorrel_01', author: 'Rico Cilliers', license: { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' }, usedAs: 'courtyard/plants' },
 ];
 
 function link(text: string, href: string): HTMLAnchorElement {

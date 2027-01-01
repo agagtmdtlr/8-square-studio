@@ -92,6 +92,11 @@
       "bytes": 1393111,
       "kind": "texture"
     },
+    "compare/ripple-pond-scan": {
+      "file": "e8d95d159c27b10972b6d2db44dcbc7ef5cfa74669c9feda083d2696dc30703f.jpg",
+      "bytes": 1005411,
+      "kind": "texture"
+    },
     "compare/ripple-pond-sky": {
       "file": "088ad5120880bffbd60402c137fee0ae7f69fb052119bccd6a1166f859508659.jpg",
       "bytes": 1098584,
@@ -155,6 +160,21 @@
     "courtyard/paving-surface": {
       "file": "d6c9d1c7ecb28de2b469824c377cb34ce179d1bd93143757626ce5a4f4af8373.jpg",
       "bytes": 243396,
+      "kind": "texture"
+    },
+    "courtyard/plants": {
+      "file": "c35384e6f6fe11c192a6ce1e5532bb6e996a8f991907bedc48ef8189c02a6897.glb",
+      "bytes": 1570156,
+      "kind": "model"
+    },
+    "courtyard/plants-color": {
+      "file": "f6a89c68740365929942db7a4b3fe7abf0fbcd7dfe4f1f7b29ac45270f2b55b4.webp",
+      "bytes": 464294,
+      "kind": "texture"
+    },
+    "courtyard/plants-surface": {
+      "file": "28fa356c27b1f850dd5bfbacbd418cdde6b9218b255e8ab844e116b456bacef4.webp",
+      "bytes": 610004,
       "kind": "texture"
     },
     "courtyard/soil-color": {
@@ -368,8 +388,8 @@
       "kind": "texture"
     },
     "preview/ripple-pond": {
-      "file": "55d340fb20fe47ba0490a17780f7f610776341ff276469a96037437acc1a5a20.jpg",
-      "bytes": 188124,
+      "file": "d243042ffd4fbd4ad1710c2b45f1d8ad22867c350614684b39a67c6fe5c22b92.jpg",
+      "bytes": 181323,
       "kind": "texture"
     },
     "preview/sausage": {
@@ -1073,8 +1093,8 @@
       "kind": "texture"
     },
     "tech/ripple-pond/above": {
-      "file": "d696acb43fa0cc5678ca5eceafdaf8363a3c528ee7a4afddf35c8d9a23dc6f5e.webp",
-      "bytes": 467456,
+      "file": "a0b59765dfda48b04933ddfba1cc5db47d1b559a82ff1be99578914d84e23909.webp",
+      "bytes": 503272,
       "kind": "texture"
     },
     "tech/ripple-pond/below": {

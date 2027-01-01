@@ -4,6 +4,7 @@ import { KIND } from './courtyard';
 import { Heap, noise, ramp, type V3 } from './heap';
 import { BEDS, KEY, LAMP, TREES, WALL } from './layout';
 import { floorRise } from './pavement';
+import { SPECIES, SPECIES_SCALE, type ScanSpot, type Species } from './scanPlants';
 import { soilHeight } from './soil';
 
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
@@ -22,15 +23,16 @@ export class LeafPile extends Heap {
   }
 }
 
-/** 식물 둘: 잎 카드(`pond.leaf`)와 줄기·가지(`pond.solid`의 껍질) */
+/** 식물: 잎 카드(`pond.leaf`), 줄기·가지(`pond.solid`의 껍질), 스캔한 포기를 심을 자리(`pond.plant`) */
 export interface Plants {
   readonly leaves: Geometry;
   readonly limbs: Geometry;
   readonly cards: number;
+  readonly scans: readonly ScanSpot[];
 }
 
-/** 잎 모양 (셰이더 `uv.x`의 정수 몫): 갸름한 잎이 어긋난 가지, 좁고 긴 풀잎, 둥근 담쟁이, 사진 없이 모형으로 오린 넓은 잎 */
-export const LEAF_SHAPE = { sprig: 0, blade: 1, ivy: 2, broad: 3 } as const;
+/** 잎 모양 (셰이더 `uv.x`의 정수 몫): 갸름한 잎이 어긋난 가지, 좁고 긴 풀잎, 둥근 담쟁이 */
+export const LEAF_SHAPE = { sprig: 0, blade: 1, ivy: 2 } as const;
 
 /** 모양마다 [길이로 나눈 칸, 양옆을 드는 몫, 끝이 휘는 몫]. 평평한 네모로는 옆에서 종잇장으로 보인다 */
 const BEND: Readonly<Record<number, readonly [number, number, number]>> = { [LEAF_SHAPE.sprig]: [2, 0.16, 0.2], [LEAF_SHAPE.blade]: [4, 0.2, 0.34], [LEAF_SHAPE.ivy]: [2, 0.16, 0.16] };
@@ -266,80 +268,35 @@ export function pondPlants(seed = 7): Plants {
     card([x, heightAt(x, z) + 0.008, z], unit([Math.cos(a), 0.05 + random() * 0.2, Math.sin(a)]), unit([spread(0.25), 1, spread(0.25)]), size, size, LEAF_SHAPE.ivy, 0.85, tint);
   };
 
-  /** 넓은 잎이 밑동에서 돌려 난 풀 (비비추). 잎마다 오목하고 잎맥 사이가 부풀며 끝이 처진다 */
-  const hosta = (x: number, z: number, r: number, floor: number, hue: V3) => {
-    const count = 20 + Math.floor(random() * 10);
-    for (let i = 0; i < count; i++) {
-      const ring = i / count;
-      const a = i * 2.39996 + spread(0.25);
-      const out: V3 = [Math.cos(a), 0, Math.sin(a)];
-      const side: V3 = [-out[2], 0, out[0]];
-      const size = r * (0.75 + 0.35 * random()) * (0.75 + 0.35 * ring);
-      const wide = size * (0.3 + 0.06 * random());
-      const stalk = r * (0.35 + 0.55 * ring);
-      const rise = r * (1.05 - 0.75 * ring);
-      const from: V3 = [x + out[0] * 0.03, floor - 0.02, z + out[2] * 0.03];
-      const neck: V3 = [x + out[0] * stalk * 0.7, floor + rise, z + out[2] * stalk * 0.7];
-      limb(from, [from[0] + out[0] * 0.02, floor + rise * 0.7, from[2] + out[2] * 0.02], neck, 0.009, 0.006, 5, 4);
-      const climb = 0.55 - 0.6 * ring;
-      const fresh = 0.75 + random() * 0.4;
-      const base = leaves.count;
-      const first = leaves.index.length;
-      const rows = 10;
-      const cols = 8;
-      for (let j = 0; j <= rows; j++) {
-        const v = j / rows;
-        const w = wide * Math.sin(Math.PI * Math.min(1, v * 0.97 + 0.03) ** 0.62) ** 0.85 + 0.002;
-        for (let k = 0; k <= cols; k++) {
-          const u = (k / cols) * 2 - 1;
-          const y = climb * v - 0.75 * v * v;
-          const quilt = 0.022 * size * Math.abs(Math.sin(u * 6.5)) * (1 - v * 0.6) * (1 - Math.abs(u) ** 4);
-          const lift = Math.abs(u) ** 1.6 * w * 0.42 + quilt + 0.03 * size * Math.sin(v * 8 + i) * Math.abs(u) ** 3;
-          const reach = v * (1 - 0.18 * v);
-          leaves.position.push(neck[0] + out[0] * size * reach + side[0] * w * u, neck[1] + size * y + lift, neck[2] + out[2] * size * reach + side[2] * w * u);
-          leaves.normal.push(0, 1, 0);
-          leaves.uv.push(LEAF_SHAPE.broad * 4 + u + 1, v);
-          leaves.color.push(hue[0] * fresh * 0.55, hue[1] * fresh * 0.66, hue[2] * fresh * 0.85, 0.55 + 0.4 * ring);
-          if (j < rows && k < cols) {
-            const q = base + j * (cols + 1) + k;
-            leaves.index.push(q, q + 1, q + cols + 2, q, q + cols + 2, q + cols + 1);
-          }
-        }
-      }
-      leaves.smooth(base, first);
-      spots.push({ at: add(neck, out, size * 0.5), area: size * wide * 1.3, base, count: leaves.count - base });
-      cards++;
-    }
+  const scans: ScanSpot[] = [];
+  /** 스캔한 포기 하나 */
+  const scan = (species: Species, x: number, y: number, z: number, grow = 1) => {
+    const [small, large] = SPECIES_SCALE[species];
+    scans.push({ species, at: [x, y, z], scale: (small + (large - small) * random()) * grow, yaw: random() * Math.PI * 2, pick: random(), fresh: 0.8 + random() * 0.4 });
   };
-
-  /** 화단의 관목과 풀 한 무더기 */
-  const clump = (x: number, z: number, r: number, floor: number) => {
-    const hue = hues[Math.floor(random() * hues.length)];
+  /** 화단 한 자리: 담 쪽은 키 큰 쐐기풀, 앞은 잎이 넓은 포기와 고사리 */
+  const clump = (x: number, z: number) => {
+    const wall = Math.min(x - WALL.minX, WALL.maxX - x, z - WALL.minZ, WALL.maxZ - z);
     const sort = random();
-    if (sort < 0.28) {
-      hosta(x, z, r, floor, hue);
-      return;
-    }
-    if (sort < 0.72) {
-      puff([x, floor + r * 0.5, z], r, Math.floor(110 * r + 40), 0.27, hue, undefined, floor, 1);
-      return;
-    }
-    for (let i = 0; i < 46; i++) {
-      const a = random() * Math.PI * 2;
-      const lean = 0.25 + random() * 0.75;
-      const along = unit([Math.cos(a) * lean, 1, Math.sin(a) * lean]);
-      const fresh = 0.9 + random() * 0.5;
-      card([x + Math.cos(a) * 0.08, floor - 0.02, z + Math.sin(a) * 0.08], along, unit([along[0], 1, along[2]]), r * (0.9 + random() * 0.7), 0.1, LEAF_SHAPE.blade, 0.75, [hue[0] * fresh * 1.2, hue[1] * fresh, hue[2] * fresh], 1);
+    const { anthurium, calathea, fern, dock, nettle } = SPECIES;
+    const species = wall < 0.7 && sort < 0.5 ? nettle : sort < 0.3 ? anthurium : sort < 0.52 ? calathea : sort < 0.8 ? fern : dock;
+    const many = species === nettle ? 3 : species === dock ? 2 : 1;
+    for (let i = 0; i < many; i++) {
+      const [px, pz] = [x + (i ? spread(0.22) : 0), z + (i ? spread(0.22) : 0)];
+      scan(species, px, soilHeight(px, pz) - 0.01, pz);
     }
   };
   for (const { minX, maxX, minZ, maxZ } of BEDS) {
     const area = (maxX - minX) * (maxZ - minZ);
     const spot = (edge: number): [number, number] => [minX + edge + random() * (maxX - minX - edge * 2), minZ + edge + random() * (maxZ - minZ - edge * 2)];
-    for (let i = 0; i < Math.round(area * 2.3); i++) {
-      const [x, z] = spot(0.2);
-      clump(x, z, 0.26 + random() * 0.3, soilHeight(x, z));
+    for (let i = 0; i < Math.round(area * 5); i++) {
+      clump(...spot(0.24));
     }
-    // 흙을 덮는 것: 떨어져 누운 마른 잎과 짧은 풀
+    // 흙을 덮는 것: 괭이밥, 떨어져 누운 마른 잎과 짧은 풀
+    for (let i = 0; i < area * 4; i++) {
+      const [x, z] = spot(0.08);
+      scan(SPECIES.sorrel, x, soilHeight(x, z) - 0.005, z);
+    }
     for (let i = 0; i < area * 13; i++) fallen(...spot(0.04), soilHeight);
     for (let i = 0; i < area * 5; i++) {
       const [x, z] = spot(0.06);
@@ -357,8 +314,12 @@ export function pondPlants(seed = 7): Plants {
   }
   // 바닥에도 몇 잎 떨어져, 솟은 돌에는 붙어 있고 웅덩이에는 떠 있다
   for (let i = 0; i < 46; i++) fallen(random() < 0.5 ? -5.9 + spread(0.35) : spread(5), i % 3 ? 4.6 + random() * 2.2 : 4.6 + random(), (x, z) => Math.max(0.002, floorRise(x, z) + 0.01));
-  for (const s of [-1, 1]) puff([s * 1.75, 0.82, 6.45], 0.42, 130, 0.24, hues[2], undefined, 0.5, 1);
-  puff([LAMP[0] - 0.75, 0.3, LAMP[2] + 0.5], 0.36, 70, 0.24, hues[1], undefined, 0.08, 1);
+  // 문 양옆의 화분과 석등 뒤
+  for (const s of [-1, 1]) {
+    scan(s < 0 ? SPECIES.calathea : SPECIES.anthurium, s * 1.75, 0.5, 6.45, 1.05);
+    scan(SPECIES.fern, s * 1.75 + 0.05, 0.5, 6.42, 0.75);
+  }
+  scan(SPECIES.fern, LAMP[0] - 0.75, 0, LAMP[2] + 0.5);
 
   // 담쟁이: 갓돌에서 늘어지는 줄기마다 잎을 단다
   const ivy = (at: (s: number) => V3, inward: V3, length: number, strands: number) => {
@@ -383,5 +344,5 @@ export function pondPlants(seed = 7): Plants {
   ivy((s) => [-7.8 + s * 4.4, 0, WALL.maxZ], [0, 0, -1], 4.4, 56);
 
   shadeLeaves(leaves.uv, leaves.color, spots);
-  return { leaves: leaves.build('pond leaves'), limbs: limbs.geometry('pond limbs'), cards };
+  return { leaves: leaves.build('pond leaves'), limbs: limbs.geometry('pond limbs'), cards, scans };
 }

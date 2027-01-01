@@ -10,14 +10,16 @@ import { KEY, POOL, WALL, YARD_SHARE } from '../../objects/layout';
 import { groundGeometry, puddleGeometry } from '../../objects/pavement';
 import { outlandGeometry } from '../../objects/outland';
 import { pondPlants } from '../../objects/plants';
+import { plantScans } from '../../objects/scanPlants';
 import { TUNED } from '../../tuning';
 import { COURTYARD_MATERIALS, LEAF_MATERIAL, SKY_MATERIAL, SOLID_MATERIAL } from './courtyardMaterial';
 import { DRIP_MATERIAL } from './dripMaterial';
 import { GROUND_MATERIAL, PUDDLE_MATERIAL } from './groundMaterial';
+import { PLANT_MATERIAL } from './plantMaterial';
 import { POND_MATERIAL } from './pondMaterial';
 import { MAX_RAIN, RainSplashes } from './rainSplashes';
 import { RainClouds } from './rainClouds';
-import { loadSkins, SKINS, type SkinName } from './skins';
+import { loadPlants, loadSkins, SKINS, type SkinName } from './skins';
 
 /** 빗줄기가 내리는 상자: 안뜰 전체. 바닥(y = 0)이 물과 바닥돌의 높이다 */
 const RAIN_BOX = { min: [WALL.minX, 0, WALL.minZ], max: [WALL.maxX, 6.5, WALL.maxZ] } as const;
@@ -85,16 +87,14 @@ export class PondGpuScene {
     this.clouds = new RainClouds(render.buffers);
     render.enable(this.clouds);
     for (const type of COURTYARD_MATERIALS) render.materials.register(type);
+    render.materials.register(PLANT_MATERIAL);
     render.materials.register(GROUND_MATERIAL);
     render.materials.register(PUDDLE_MATERIAL);
     const { skins, leaves, loaded } = loadSkins();
     // 잎 사진이 와야 그림자에 잎 모양 구멍이 난다
-    this.loaded = loaded.then(() => {
-      this.shadow.invalidate();
-      this.occlusion.invalidate();
-    });
     this.water.setTexture('map', skins.stone.color);
     const wear = (material: Material, skin: SkinName) => material.setTexture('map', skins[skin].color).setTexture('surface', skins[skin].surface).set('scale', SKINS[skin].scale);
+    const scans = loadPlants();
     const add = (name: string, geometry: Geometry, type: { name: string }, mirror: number, skin?: SkinName, outland = 0) => {
       const material = new Material(type.name, {}, name).set('mirror', mirror).set('outland', outland);
       if (type === SKY_MATERIAL) material.setBuffer('clouds', this.clouds.map);
@@ -103,11 +103,12 @@ export class PondGpuScene {
         this.worn.push({ material, skin });
       }
       if (type === LEAF_MATERIAL) this.foliage.push(material.setTexture('map', leaves.color).setTexture('surface', leaves.surface));
+      if (type === PLANT_MATERIAL) this.foliage.push(material.setTexture('map', scans.skin.color).setTexture('surface', scans.skin.surface));
       const mesh = new Mesh(geometry, material, name);
       mesh.frustumCulled = false;
       mesh.receiveShadow = true;
       mesh.castShadow = mirror === 0 && !outland && type !== SKY_MATERIAL;
-      if (type === LEAF_MATERIAL) material.define('CUTOUT', true);
+      if (type === LEAF_MATERIAL || type === PLANT_MATERIAL) material.define('CUTOUT', true);
       // 안뜰에 가려지는 담 너머와 하늘은 나중에 그려 헛되이 칠하지 않는다
       mesh.renderOrder = type === SKY_MATERIAL ? 9 : outland;
       this.courtyard.push(material);
@@ -126,6 +127,17 @@ export class PondGpuScene {
       add(`outland leaves${label}`, beyond.leaves, LEAF_MATERIAL, mirror, undefined, 1);
       if (!mirror) add('outland woods', beyond.woods, LEAF_MATERIAL, 0, undefined, 1);
     }
+    const planted = scans.models.then(
+      (models) => {
+        const geometry = plantScans(models, plants.scans);
+        for (const mirror of [0, 1]) add(`scanned plants${mirror ? ' mirror' : ''}`, geometry, PLANT_MATERIAL, mirror);
+      },
+      (reason: unknown) => console.warn('ripple-pond: 식물을 받지 못했습니다', reason),
+    );
+    this.loaded = Promise.all([loaded, planted]).then(() => {
+      this.shadow.invalidate();
+      this.occlusion.invalidate();
+    });
     add('sky', sphereGeometry({ radius: 1, widthSegments: 32, heightSegments: 16 }), SKY_MATERIAL, 0);
 
     // 바닥돌은 못처럼 비친 안뜰을 읽어 웅덩이에 비춘다
@@ -207,7 +219,7 @@ export class PondGpuScene {
       material.set('clock', this.clock).set('sky', scenery.sky).set('wind', scenery.wind).set('sun', scenery.sun).set('lamp', scenery.lamp).set('wall', scenery.wall).set('leaf', scenery.leaf).set('wet', scenery.wet).set('haze', weather.haze);
     }
     for (const { material, skin } of this.worn) material.set('tint', skin === 'wall' ? scenery.wall : TINT[skin]).set('bump', BUMP[skin] * scenery.bump).set('relief', RELIEF[skin] * scenery.bump);
-    for (const material of this.foliage) material.set('leafBump', scenery.leafBump).set('glow', scenery.glow);
+    for (const material of this.foliage) material.set('leafBump', scenery.leafBump).set('glow', scenery.glow).set('drops', scenery.drops);
     for (const material of [this.ground, this.puddle]) material.set('bump', BUMP.paving * scenery.bump).set('relief', RELIEF.paving * scenery.bump).set('tint', TINT.paving).set('puddles', scenery.puddles);
     this.puddle.set('reach', rain.reach).set('chop', rain.chop);
   }

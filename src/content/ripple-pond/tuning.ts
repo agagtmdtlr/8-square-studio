@@ -49,6 +49,7 @@ export const POND_TUNING = defineTuning(
         bump: { type: 'number', default: 1, min: 0, max: 2, step: 0.01, label: '담·돌·나무의 요철', help: '스캔 높이만큼 파이는 깊이와 그늘. 0이면 평평하다' },
         leafBump: { type: 'number', default: 1, min: 0, max: 2, step: 0.01, label: '잎의 요철', help: '잎마다의 기울기와 접힌 골, 잎맥의 세기' },
         glow: { type: 'number', default: 1, min: 0, max: 3, step: 0.01, label: '잎에 비치는 빛', help: '얇은 잎을 지나 나오는 연둣빛. 빛을 마주 보고 올려다볼 때 가장 잘 보인다. 0이면 비치지 않는다' },
+        drops: { type: 'number', default: 1, min: 0, max: 1.6, step: 0.01, label: '잎의 물방울', help: '젖은 잎에 맺힌 물방울의 수. 가까이 가야 보인다. 0이면 물막만 남는다' },
         leaf: { type: 'color', default: [0.05, 0.16, 0.035], space: 'linear', label: '나뭇잎 색' },
         wind: { type: 'number', default: 1, min: 0, max: 4, step: 0.05, label: '잎이 흔들리는 정도' },
         lamp: { type: 'number', default: 1, min: 0, max: 3, step: 0.05, label: '석등 밝기' },
