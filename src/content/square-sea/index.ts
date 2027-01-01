@@ -2,11 +2,13 @@ import type { ContentDefinition, ContentInstance, RuntimeContext } from '../../r
 import type { FrameView } from '../../runtime/frame';
 import { PlayScreen, type PlayScreenText } from '../../runtime/ui/playScreen';
 import type { ControlHint } from '../../runtime/ui/screenCard';
-import { OrbitCamera } from '../../lib/camera/orbitCamera';
+import { OrbitCamera, type OrbitSettings } from '../../lib/camera/orbitCamera';
 import { clamp, type Vec3 } from '../../lib/math/math';
 import type { SeaGpuScene } from './graphics/gpu/seaGpuScene';
+import type { SimPanel } from './simPanel';
+import { stageName } from '../../lib/stageView';
 import { TankPointer } from './pointer';
-import { Tank, TANK_SIZE } from './tank';
+import { STEP_TIME, Tank, TANK_SIZE, TIME_PER_SECOND } from './tank';
 import { TUNED } from './tuning';
 
 const SCREEN_TEXT: PlayScreenText = {
@@ -26,6 +28,8 @@ const FAR = 60;
 
 /** 그림 코드 (`preload`가 받는다) */
 let gpuGraphics: typeof import('./graphics/gpu/seaGpuScene') | null = null;
+/** 시뮬레이션 보기와 그 판. 그 단계를 열 때만 받는다 (`graphics/gpu/simView.ts`) */
+let simView: (typeof import('./graphics/gpu/simView') & typeof import('./simPanel')) | null = null;
 
 /**
  * 네모난 바다 (docs/content/squareSea.md): 수조에 담긴 물 입자 십몇만 개를 GPU에서 MLS-MPM으로 굴리고, 그 밀도를 시선으로 따라가며
@@ -36,6 +40,10 @@ export const squareSeaContent: ContentDefinition = {
   stages: () => import('./stages').then((m) => m.STAGES),
   async preload() {
     gpuGraphics ??= await import('./graphics/gpu/seaGpuScene');
+    if (stageName()?.startsWith('sim-')) {
+      const [view, panel] = await Promise.all([import('./graphics/gpu/simView'), import('./simPanel')]);
+      simView = { ...view, ...panel };
+    }
   },
   create(ctx) {
     return new SquareSeaContent(ctx);
@@ -48,14 +56,15 @@ function filmed(c: number): number {
   return x <= 0.0031308 ? x * 12.92 : 1.055 * x ** (1 / 2.4) - 0.055;
 }
 
-export const startCamera = (): OrbitCamera =>
-  new OrbitCamera({ target: [0, TANK_SIZE[1] * 0.34, 0], distance: 5.8, minDistance: 3.2, maxDistance: 9, yaw: 0.5, pitch: 0.42, minPitch: 0.03, maxPitch: 1.35 });
+export const startCamera = (settings: Partial<OrbitSettings> = {}): OrbitCamera =>
+  new OrbitCamera({ target: [0, TANK_SIZE[1] * 0.34, 0], distance: 5.8, minDistance: 3.2, maxDistance: 9, yaw: 0.5, pitch: 0.42, minPitch: 0.03, maxPitch: 1.35, ...settings });
 
 class SquareSeaContent implements ContentInstance {
   private readonly pointer: TankPointer;
-  private readonly camera = startCamera();
+  private readonly camera: OrbitCamera;
   private readonly tank = new Tank();
   private readonly scene: SeaGpuScene;
+  private readonly panel: SimPanel | null;
   private shoveHeld = false;
   /** 왼쪽 단추로 무엇을 잡았나: 물이면 젓고, 수조 밖이면 카메라를 돌린다 */
   private grabbed: 'water' | 'view' | null = null;
@@ -66,7 +75,10 @@ class SquareSeaContent implements ContentInstance {
     this.pointer = ctx.own(new TankPointer(ctx));
     const render = ctx.graphics.renderContext;
     if (!gpuGraphics || !render) throw new Error('square-sea: gpu 길의 그림 코드를 먼저 받아야 한다 (preload)');
-    this.scene = new gpuGraphics.SeaGpuScene(render);
+    const info = simView?.SIM_VIEWS[stageName() ?? ''];
+    this.camera = startCamera(simView && info ? simView.simCamera(info) : {});
+    this.scene = new gpuGraphics.SeaGpuScene(render, simView && info ? { SimView: simView.SimView, info } : undefined);
+    this.panel = simView && this.scene.view ? ctx.own(new simView.SimPanel(this.scene.view)) : null;
     this.debug = { camera: this.camera, tank: this.tank, scene: this.scene };
   }
 
@@ -98,6 +110,11 @@ class SquareSeaContent implements ContentInstance {
     this.camera.zoom(wheel);
     this.camera.update(seconds);
     if (this.ctx.session.phase === 'paused') return;
+    if (this.panel?.paused) {
+      // 멈춘 채 한 걸음씩: 수조는 그대로 두고 물만 누른 만큼 돈다
+      this.scene.water.advance((this.panel.takeSteps() * STEP_TIME) / TIME_PER_SECOND);
+      return;
+    }
     this.tank.grip(this.grabbed === 'water' ? ray : null, seconds);
     const m = TUNED.motion;
     this.tank.step(seconds, { degrees: m.rockDegrees, seconds: m.rockSeconds, gravity: m.gravity });

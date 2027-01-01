@@ -6,6 +6,7 @@ import { installShading } from '../../../../lib/shading/wgsl';
 import { CELL, TANK_CELLS, type Tank } from '../../tank';
 import { TUNED } from '../../tuning';
 import { SEA_MATERIAL } from './seaMaterial';
+import type { SimView, SimViewInfo } from './simView';
 import { WaterSim } from './waterSim';
 import { PAD } from './waterSim.wgsl';
 
@@ -13,9 +14,11 @@ import { PAD } from './waterSim.wgsl';
 export class SeaGpuScene {
   readonly scene = new Scene('square-sea');
   readonly water: WaterSim;
+  /** 시뮬레이션 보기 (단계 보기에서만) */
+  readonly view: SimView | null;
   private readonly material: Material;
 
-  constructor(render: RenderContext) {
+  constructor(render: RenderContext, view?: { readonly SimView: typeof SimView; readonly info: SimViewInfo }) {
     installShading(render);
     render.materials.register(SEA_MATERIAL);
     this.water = new WaterSim(render.buffers);
@@ -26,6 +29,7 @@ export class SeaGpuScene {
     const mesh = new Mesh(plane, this.material, 'sea');
     mesh.frustumCulled = false;
     this.scene.add(mesh);
+    this.view = view ? new view.SimView(render, this.scene, this.water, view.info) : null;
     render.addScene(this.scene);
   }
 
@@ -47,6 +51,7 @@ export class SeaGpuScene {
     input.sun = tank.turnIn(sun);
     input.refraction = w.refraction;
     input.smoothing = m.smoothing;
+    this.view?.sync(tank);
     const [x, y, z] = tank.axes;
     this.material
       .set('axisX', x)
