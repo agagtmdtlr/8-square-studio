@@ -12,6 +12,7 @@ import { DRIP_TIP, EAVE } from './objects/gateEave';
 import { hardTops, TOPS, TOPS_COLUMNS, TOPS_MIN } from './objects/hardTops';
 import { pondPlants } from './objects/plants';
 import { plantScans, SPECIES } from './objects/scanPlants';
+import { gustAt, WIND_TOWARD } from './objects/rainWind';
 import { soilGeometry, soilHeight } from './objects/soil';
 import { pondMix, rainLoop } from './sound/pondSound';
 import { SEEP_CELL, SEEP_ROWS, SEEP_WIDTH, wallWater } from './objects/wallWater';
@@ -333,5 +334,18 @@ describe('빗방울 못', () => {
       for (let i = 1; i < blocks.length; i++) expect(blocks[i].from).toBe(blocks[i - 1].to);
       for (const b of blocks) expect(b.to).toBeGreaterThan(b.from);
     });
+  });
+
+  it('비를 미는 바람은 세졌다 약해지지만 거꾸로 불지 않고, 평균은 튜닝 값이다', () => {
+    expect(Math.hypot(...WIND_TOWARD)).toBeCloseTo(1, 2);
+    let sum = 0;
+    const count = 20000;
+    for (let i = 0; i < count; i++) {
+      const gust = gustAt(i * 0.05);
+      expect(gust).toBeGreaterThan(0.4);
+      expect(gust).toBeLessThan(1.6);
+      sum += gust;
+    }
+    expect(sum / count).toBeCloseTo(1, 1);
   });
 });

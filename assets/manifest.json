@@ -152,6 +152,11 @@
       "bytes": 1623811,
       "kind": "texture"
     },
+    "compare/ripple-pond-wind": {
+      "file": "06ba43a7e7c1562a0d35d87f58d4c524dc80ddba78221cbaf77f2a60c0255390.jpg",
+      "bytes": 972950,
+      "kind": "texture"
+    },
     "compare/spheres-burst": {
       "file": "857701311fa9d0a7577914f30dc6e7b53f03fa70cb54535377d8008c11bfadd9.jpg",
       "bytes": 185256,
@@ -458,8 +463,8 @@
       "kind": "texture"
     },
     "preview/ripple-pond": {
-      "file": "7b5a72638eb980fee9758e711882e38561cdd10dfdafccb304715c6afd77237f.jpg",
-      "bytes": 178847,
+      "file": "50506d1beef6953942b1c021420fcf13109fb04a9f1b7febaeacff1d100332f7.jpg",
+      "bytes": 167808,
       "kind": "texture"
     },
     "preview/sausage": {
@@ -1173,8 +1178,8 @@
       "kind": "texture"
     },
     "tech/ripple-pond/final": {
-      "file": "688ca3fd2179e0c76ae83a9c32ac98471c24fe41dd7cc73a27ad23e1fc366d2d.webp",
-      "bytes": 389688,
+      "file": "9f347e41d66cd4144834944c22e93ecf1c81e68db65397c9895b6ea3000731a3.webp",
+      "bytes": 416794,
       "kind": "texture"
     },
     "tech/ripple-pond/fresnel": {
@@ -1203,8 +1208,8 @@
       "kind": "texture"
     },
     "tech/ripple-pond/rain": {
-      "file": "c6276f3f008dde252bbdcb57d54edc48d0150cd31cebcd4d08b1cb3ea84b2f48.webp",
-      "bytes": 3458,
+      "file": "bef7fcd508f6f42e8508275be3ca433264647c402e92d456f7992d7cde6984e3.webp",
+      "bytes": 3608,
       "kind": "texture"
     },
     "tech/ripple-pond/still": {

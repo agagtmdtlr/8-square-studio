@@ -2,6 +2,7 @@ import { Geometry } from '../../../../lib/geometry';
 import type { MaterialType } from '../../../../lib/render';
 import { TOPS, TOPS_COLUMNS, TOPS_MIN, TOPS_ROWS } from '../../objects/hardTops';
 import { BED, WALL } from '../../objects/layout';
+import { GUST_WGSL, WIND_TOWARD } from '../../objects/rainWind';
 
 /** 튜닝 "채우는 빗줄기"가 1일 때의 수 */
 export const FINE_RAIN = 11000;
@@ -23,6 +24,8 @@ export const FINE_RAIN_MATERIAL: MaterialType = {
   params: [
     { name: 'clock', type: 'f32', default: 0 },
     { name: 'speed', type: 'f32', default: 8 },
+    /** 비를 미는 바람 (m/s) */
+    { name: 'wind', type: 'f32', default: 0 },
     { name: 'brightness', type: 'f32', default: 1 },
     { name: 'tint', type: 'vec3f', default: [0.9, 0.95, 1] },
   ],
@@ -42,6 +45,7 @@ fn hash3(p: vec3f) -> vec3f {
   return fract((q.xxy + q.yxx) * q.zyx);
 }
 
+${GUST_WGSL}
 fn landingAt(p: vec2f) -> f32 {
   let cell = vec2i(floor((p - vec2f(${TOPS_MIN.map((v) => v.toFixed(3)).join(', ')})) / ${TOPS.cell.toFixed(3)}));
   if (any(cell < vec2i(0)) || cell.x >= ${TOPS_COLUMNS} || cell.y >= ${TOPS_ROWS}) { return 0.0; }
@@ -65,17 +69,28 @@ fn vs(v: VertexIn) -> VertexOut {
   let head = ${BOX.top.toFixed(1)} - fract(turn) * (${BOX.top.toFixed(1)} + length_);
   // 머리가 면에 닿으면 거기서 멈추고 꼬리가 따라 들어간다
   let ground = landingAt(place);
-  var world = vec3f(place.x, max(head + (1.0 - v.position.y) * length_, ground), place.y);
+  let y = max(head + (1.0 - v.position.y) * length_, ground);
+  // 떠난 때의 바람만큼 기운 곧은 길. 느린 줄기일수록 더 기울고, 모두 \`place\`에 닿는다
+  let left = (floor(turn) - own.z) * (${BOX.top.toFixed(1)} + length_) / speed;
+  let lean = vec2f(${WIND_TOWARD.map((v) => v.toFixed(3)).join(', ')}) * material.wind * gustAt(left) / speed;
+  var world = vec3f(place - lean * (y - ground), y).xzy;
+  // 비스듬히 오는 길을 지붕이나 담이 막으면 그리지 않는다
+  var open = true;
+  for (var i = 1; i < 5; i++) {
+    let up = ground + f32(i) * 0.8;
+    open = open && landingAt(place - lean * (up - ground)) < up + 0.05;
+  }
   let eye = frame.cameraPosition - world;
   let distance = length(eye.xz);
   let pixel = 2.0 * length(eye) / (frame.projection[1][1] * frame.resolution.y);
   let thick = 0.004 + 0.003 * own.y;
-  let wide = max(thick, pixel);
-  world += normalize(vec3f(-eye.z, 0.0, eye.x) + vec3f(1e-6, 0.0, 0.0)) * v.position.x * wide * 0.5;
+  // 기운 선이 한 픽셀 폭이면 계단마다 끊겨 점선처럼 보인다. 두 픽셀에 걸치고 그만큼 옅게 한다
+  let wide = max(thick, pixel * 2.0);
+  world += normalize(cross(vec3f(lean.x, -1.0, lean.y), eye) + vec3f(1e-6, 0.0, 0.0)) * v.position.x * wide * 0.5;
   // 눈앞의 것은 굵은 선으로 보이므로 지운다
   out.shown = thick / wide * (0.5 + 0.5 * h.z) * smoothstep(0.7, 2.5, distance);
   out.at = v.position.xy;
-  out.clip = select(vec4f(0.0, 0.0, 2.0, 1.0), frame.viewProjection * vec4f(world, 1.0), head + length_ > ground);
+  out.clip = select(vec4f(0.0, 0.0, 2.0, 1.0), frame.viewProjection * vec4f(world, 1.0), open && head + length_ > ground);
   return out;
 }
 

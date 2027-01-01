@@ -6,6 +6,7 @@
     "count": 76,
     "fine": 1,
     "fallSpeed": 8,
+    "wind": 1.7,
     "eaves": 1,
     "seep": 1,
     "bounce": 1,

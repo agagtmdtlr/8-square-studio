@@ -7,7 +7,7 @@ const PLAIN = { mood: { strength: 0 } };
 
 /** 렌더링 단계 보기 (`?content=ripple-pond&stage=<이름>`, docs/content/tech.md) */
 export const STAGES = defineStages(POND_TUNING, {
-  rain: { only: [STREAKS] },
+  rain: { only: [STREAKS], tune: PLAIN },
   plain: { tune: PLAIN },
   height: { defines: ['VIEW_HEIGHT'], tune: PLAIN },
   normal: { defines: ['VIEW_NORMAL'], tune: PLAIN, hide: [STREAKS] },

@@ -11,6 +11,7 @@ import { dripGeometry } from '../../objects/eaves';
 import { hardTops } from '../../objects/hardTops';
 import { KEY, POOL, WALL, YARD_SHARE } from '../../objects/layout';
 import { groundGeometry, puddleGeometry } from '../../objects/pavement';
+import { gustAt, WIND_TOWARD } from '../../objects/rainWind';
 import { outlandGeometry } from '../../objects/outland';
 import { pondPlants } from '../../objects/plants';
 import { plantScans } from '../../objects/scanPlants';
@@ -51,7 +52,7 @@ const RELIEF: Readonly<Record<SkinName, number>> = { wall: 0.035, paving: 0.016,
 
 /**
  * 못의 장면: 물 판, 둘레의 안뜰(담·화단·나무·하늘), 빗줄기 파티클. 안뜰은 한 번 더 뒤집어 물 밑에 그리고 물 재질이 그 그림을 읽는다.
- * 파티클(`lib/particles`)은 아래로 향하는 균일한 벡터 필드를 타고 떨어지고,
+ * 파티클(`lib/particles`)은 바람만큼 기운 균일한 벡터 필드를 타고 떨어지고,
  * 물에 닿은 자리를 `RainSplashes`가 모아 재질이 그 자리에서 물결을 퍼뜨린다.
  */
 export class PondGpuScene {
@@ -67,6 +68,8 @@ export class PondGpuScene {
   private readonly courtyard: Material[] = [];
   private readonly foliage: Material[] = [];
   private readonly worn: { material: Material; skin: SkinName }[] = [];
+  /** 빗줄기가 타는 흐름. 바람이 바뀌면 다시 채운다 */
+  private readonly fall = new VectorField({ size: [2, 2, 2], min: [...RAIN_BOX.min], max: [...RAIN_BOX.max] }).fill(() => [0, -1, 0]);
   private readonly streaks: Mesh;
   private readonly fineRain: Mesh;
   private readonly drift: DriftLeaves;
@@ -173,9 +176,8 @@ export class PondGpuScene {
     }
     this.courtyard.push(this.ground, this.puddle);
 
-    const field = new VectorField({ size: [2, 2, 2], min: [...RAIN_BOX.min], max: [...RAIN_BOX.max] }).fill(() => [0, -1, 0]);
     this.particles = new FieldParticles(render.buffers, {
-      field,
+      field: this.fall,
       motion: { speed: TUNED.rain.fallSpeed, response: 0.05, life: [1000, 1000], spawn: RAIN_SPREAD },
       count: rainCount(),
       warmup: 40,
@@ -226,6 +228,8 @@ export class PondGpuScene {
     this.blown += seconds * TUNED.weather.drift;
     this.clouds.clock = this.blown;
     this.splashes.clock = this.clock;
+    const lean = (TUNED.rain.wind * gustAt(this.clock)) / TUNED.rain.fallSpeed;
+    this.fall.fill(() => [WIND_TOWARD[0] * lean, -1, WIND_TOWARD[1] * lean]);
     this.particles.advance(seconds);
     this.splashes.advance(seconds);
     this.drift.clock = this.clock;
@@ -244,7 +248,7 @@ export class PondGpuScene {
     for (const material of this.walls) material.set('seep', rain.seep);
     for (const [material, amount, bright] of [[this.drips, rain.eaves, 1], [this.falls, rain.seep, 1.5]] as const) material.set('clock', this.clock).set('amount', amount).set('brightness', rain.streakBrightness * bright).set('tint', rain.streakColor);
     this.fineRain.instanceCount = Math.max(1, Math.round(FINE_RAIN * rain.fine));
-    this.fineRain.material.set('clock', this.clock).set('speed', rain.fallSpeed).set('brightness', rain.fine > 0 ? rain.streakBrightness : 0).set('tint', rain.streakColor);
+    this.fineRain.material.set('clock', this.clock).set('speed', rain.fallSpeed).set('wind', rain.wind).set('brightness', rain.fine > 0 ? rain.streakBrightness : 0).set('tint', rain.streakColor);
     this.splashes.fine = rain.bounce;
     this.bursts.set('clock', this.clock).set('amount', rain.bounce).set('brightness', rain.streakBrightness).set('tint', rain.streakColor);
     this.particles.count = this.streaks.instanceCount = count;

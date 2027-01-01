@@ -70,10 +70,13 @@ export const ripplePondTech: TechPage = {
     {
       title: '파티클이 탈 흐름을 만든다',
       where: 'CPU → GPU',
-      when: '한 번',
-      text: ['빗방울은 Vector Field를 따라 움직이는 파티클입니다. 비는 어디서나 아래로 떨어지므로 2×2×2칸이면 충분하고, 모든 칸에 (0, −1, 0)을 넣습니다. 여덟 칸 × vec4f 16 B라 128 B입니다.'],
+      when: '매 프레임',
+      text: ['빗방울은 Vector Field를 따라 움직이는 파티클입니다. 비는 어디서나 같은 쪽으로 떨어지므로 2×2×2칸이면 충분하고, 모든 칸에 아래를 보는 벡터를 바람만큼 기울여 넣습니다. 바람이 세졌다 약해지므로 프레임마다 다시 채웁니다. 여덟 칸 × vec4f 16 B라 128 B입니다.'],
       fills: ['vector field'],
-      code: [{ source: SCENE, from: 'const field = new VectorField(', to: 'warmup: 40,', note: '비가 내리는 상자와 파티클의 설정입니다 (TypeScript).' }],
+      code: [
+        { source: SCENE, from: 'const lean = ', to: 'this.fall.fill(', note: '바람을 떨어지는 빠르기로 나눈 만큼 기울입니다 (TypeScript).' },
+        { source: SCENE, from: 'this.particles = new FieldParticles(', to: 'warmup: 40,', note: '비가 내리는 상자와 파티클의 설정입니다 (TypeScript).' },
+      ],
     },
     {
       title: 'GPU만 쓰는 버퍼는 빈 채로 만든다',
@@ -122,7 +125,7 @@ export const ripplePondTech: TechPage = {
       title: '시각과 카메라를 쓴다',
       where: 'CPU → GPU',
       when: '매 프레임',
-      text: ['CPU가 프레임마다 보내는 것은 흐른 시간과 물결의 시계, 카메라뿐입니다. 빗방울의 자리는 GPU에서 GPU로만 흐르고 CPU로 돌아오지 않습니다.'],
+      text: ['CPU가 프레임마다 보내는 것은 비의 방향과 흐른 시간, 물결의 시계, 카메라뿐입니다. 빗방울의 자리는 GPU에서 GPU로만 흐르고 CPU로 돌아오지 않습니다.'],
       fills: ['field particles step', 'rain splashes uniforms', 'drift leaves uniforms', 'material drift leaves', 'material pond water', 'rainMood params', 'post.depthResolve params', 'frame uniforms'],
     },
   ],
@@ -156,7 +159,7 @@ export const ripplePondTech: TechPage = {
         },
         {
           title: '빗줄기 사이는 무엇으로 채우는가',
-          text: ['파티클마다 물결을 일으키므로 파티클을 늘리면 물이 온통 물결로 뒤덮입니다. 그래서 물결 없는 가는 비를 따로 그립니다. 줄기마다 시계에 제 빠르기를 곱한 값의 소수 부분이 떨어진 거리이고, 정수 부분이 바뀔 때마다 새 자리를 뽑습니다. 저장하는 상태가 없어 수를 늘려도 Compute가 할 일이 없습니다.'],
+          text: ['파티클마다 물결을 일으키므로 파티클을 늘리면 물이 온통 물결로 뒤덮입니다. 그래서 물결 없는 가는 비를 따로 그립니다. 줄기마다 시계에 제 빠르기를 곱한 값의 소수 부분이 떨어진 거리이고, 정수 부분이 바뀔 때마다 새 자리를 뽑습니다. 저장하는 상태가 없어 수를 늘려도 Compute가 할 일이 없습니다.', '바람에 기우는 길은 닿을 자리에서 거꾸로 긋습니다. 떠난 때의 바람을 제 빠르기로 나눈 만큼 기운 직선이라, 느린 빗방울이 더 많이 기웁니다.'],
         },
         {
           title: '처마의 낙숫물은 왜 파티클이 아닌가',
