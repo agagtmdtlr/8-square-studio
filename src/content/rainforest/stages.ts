@@ -2,7 +2,9 @@ import { defineStages } from '../../lib/stageView';
 import { FOREST_TUNING } from './tuning';
 
 const MIRROR = ['* mirror', 'water'];
-const CLEAR = { forest: { haze: 0 } };
+/** 날씨를 얹기 전 */
+const DRY = { weather: { rain: 0, mist: 0 } };
+const CLEAR = { forest: { haze: 0 }, ...DRY };
 const GREENS = ['leaves', 'vines', 'fronds'];
 
 /** 렌더링 단계 보기 (`?content=rainforest&stage=<이름>`, docs/content/tech.md) */
@@ -14,7 +16,8 @@ export const STAGES = defineStages(FOREST_TUNING, {
   sun: { defines: ['VIEW_SUN'], tune: CLEAR, hide: [...MIRROR, 'sky'] },
   sky: { defines: ['VIEW_SKY'], tune: CLEAR, hide: [...MIRROR, 'sky'] },
   lit: { tune: CLEAR, hide: MIRROR },
-  haze: { hide: MIRROR },
-  mirror: { hide: ['water'] },
-  final: {},
+  haze: { tune: DRY, hide: MIRROR },
+  mirror: { tune: DRY, hide: ['water'] },
+  final: { tune: DRY },
+  weather: {},
 });

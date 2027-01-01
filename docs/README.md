@@ -121,6 +121,7 @@
 | 열대 해변 전후 비교 | 전후 비교 기록, 입체 야자숲, 파도, 사선 구도 | [content/tropicalShore/sceneComparison.md](content/tropicalShore/sceneComparison.md) |
 | 흐르는 빛 전후 비교 | 전후 비교 기록, 주전자·토끼·얼굴, 휠 전환, 조작 안내, 프레임 시간 | [content/flow-field/shapesComparison.md](content/flow-field/shapesComparison.md) |
 | 기술 페이지 | `?tech=<콘텐츠 id>`, `lib/techPage/`, 단계 `&stage=`, `lib/stageView/`, `?hold=`, `CHANNEL_VIEW`, `gpu.json`, `tools/tech/` | [content/tech.md](content/tech.md) |
+| 우림 비 전후 비교 | 전후 비교 기록, 비, 물안개, 잎 우산, 잎 뭉치, 물가의 틈 | [content/rainforest/rainComparison.md](content/rainforest/rainComparison.md) |
 
 ## 결정 번호
 
