@@ -1,4 +1,4 @@
-import { boxGeometry, cylinderGeometry, mergeGeometries, planeGeometry, sphereGeometry, type Geometry } from '../../../lib/geometry';
+import { boxGeometry, cylinderGeometry, mergeGeometries, planeGeometry, roundedBoxGeometry, sphereGeometry, type Geometry } from '../../../lib/geometry';
 import { BED, CURB, LAMP, POOL, WALL } from './layout';
 
 /** 재질 칸: 꼭짓점 색의 w로 넘어가 `pond.solid`가 무늬를 고른다 */
@@ -21,6 +21,9 @@ function paint(geometry: Geometry, kind: number, color: Color): Geometry {
   return geometry.setAttribute('color', data, 4);
 }
 
+/** 색인 없는 지오메트리를 다른 조각과 이을 수 있게 차례대로 색인을 단다 */
+const indexed = (geometry: Geometry): Geometry => geometry.setIndex(Array.from({ length: geometry.vertexCount }, (_, i) => i));
+
 /** 못 둘레의 바닥 (y = 0, 물 높이와 같다): 돌 테두리와 담 사이의 네모 넷. 비친 안뜰이 그 밑에 보이게 따로 그린다 (`groundMaterial.ts`) */
 export function groundGeometry(): Geometry {
   const outer = { minX: POOL.minX - CURB.width, maxX: POOL.maxX + CURB.width, minZ: POOL.minZ - CURB.width, maxZ: POOL.maxZ + CURB.width };
@@ -40,7 +43,11 @@ export function courtyardGeometry(): Record<CourtyardPart, Geometry> {
   const parts: Record<CourtyardPart, Geometry[]> = { wall: [], stone: [], soil: [], wood: [] };
   const pile = (kind: number) => parts[kind === KIND.wall ? 'wall' : kind === KIND.soil ? 'soil' : kind === KIND.wood ? 'wood' : 'stone'];
   const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, kind: number, color: Color) => {
-    pile(kind).push(paint(boxGeometry({ width: x1 - x0, height: y1 - y0, depth: z1 - z0 }).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), kind, color));
+    const size = { width: x1 - x0, height: y1 - y0, depth: z1 - z0 };
+    // 돌과 나무는 모서리가 닳아 둥글다 (칼 같은 모서리는 빛을 받지 못해 종이처럼 보인다)
+    const worn = kind === KIND.stone ? 0.022 : kind === KIND.wood ? 0.01 : 0;
+    const solid = worn > 0 ? indexed(roundedBoxGeometry({ ...size, segments: 2, radius: Math.min(worn, Math.min(size.width, size.height, size.depth) * 0.35) })) : boxGeometry(size);
+    pile(kind).push(paint(solid.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), kind, color));
   };
   const drum = (x: number, y0: number, y1: number, z: number, bottom: number, top: number, sides: number, color: Color, turn = 0, kind: number = KIND.stone) => {
     pile(kind).push(paint(cylinderGeometry({ radiusTop: top, radiusBottom: bottom, height: y1 - y0, radialSegments: sides }).rotateY(turn).translate(x, (y0 + y1) / 2, z), kind, color));

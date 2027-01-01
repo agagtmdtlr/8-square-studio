@@ -1,6 +1,6 @@
 import type { MaterialType } from '../../../../lib/render';
-import { POOL } from '../../objects/layout';
-import { SPLASH_SLOTS } from './rainSplashes';
+import { POOL, WALL } from '../../objects/layout';
+import { NEARBY_COLUMNS, NEARBY_ROWS, NEARBY_STRIDE } from './rainSplashes';
 
 /**
  * 빗방울 물결이 퍼지는 얕은 못 (docs/content/ripplePond.md). 못 크기의 판 하나를 이 재질로 그린다.
@@ -35,15 +35,14 @@ fn rwTrain(behind: f32, freq: f32, decay: f32) -> vec2f {
 // 점점 흐려진다. 기울기는 식을 그대로 미분한 값이다. 일렁임은 고리가 지나간 자리에 남은 기운으로, 잔물결(\`rwChop\`)의 세기가 된다
 fn rwSplashes(p: vec2f, fade: f32) -> vec4f {
   var out = vec4f(0.0);
-  let furthest = 1.5 * material.reach;
-  for (var i = 0u; i < ${SPLASH_SLOTS}u; i++) {
-    let s = splashesBuffer[i];
-    if (s.w < 0.5) { continue; }
-    let delta = p - s.xy;
-    // 가장 큰 고리도 닿지 못하는 먼 것은 일찍 거른다
-    if (dot(delta, delta) > furthest * furthest) { continue; }
+  // 제 1m 칸에 추려 둔 물결만 본다 (빈 자리를 만나면 끝)
+  let cell = clamp(vec2i(floor(p - vec2f(${WALL.minX.toFixed(1)}, ${WALL.minZ.toFixed(1)}))), vec2i(0), vec2i(${NEARBY_COLUMNS - 1}, ${NEARBY_ROWS - 1}));
+  let first = u32(cell.y * ${NEARBY_COLUMNS} + cell.x) * ${NEARBY_STRIDE}u;
+  for (var i = 0u; i < ${NEARBY_STRIDE}u; i++) {
+    let s = splashesBuffer[first + i];
+    if (s.w < 0.5) { break; }
     let age = material.clock - s.z;
-    if (age < 0.0) { continue; }
+    let delta = p - s.xy;
     // 물방울마다 크기가 조금씩 다르다
     let h = rwHash(s.xy);
     let size = 0.65 + 0.7 * h.x;

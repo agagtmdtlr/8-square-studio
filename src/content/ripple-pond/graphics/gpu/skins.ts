@@ -47,9 +47,10 @@ async function fill(texture: ImageTexture, id: AssetId): Promise<void> {
 
 /**
  * 여섯 재질과 잎 사진을 만들고 그림을 받기 시작한다. 못 받은 그림은 평균색으로 남는다.
- * 잎 사진(ambientCG `LeafSet024`·`LeafSet017`, CC0)은 가지 셋과 담쟁이 잎 하나를 네 칸에 짜 맞춘 한 장이다.
+ * 잎 사진(ambientCG `LeafSet024`·`LeafSet017`, CC0)은 가지 셋과 담쟁이 잎 하나를 네 칸에 짜 맞춘 한 장이고,
+ * `leaves-surface`는 같은 자리의 R·G 노멀(잎마다의 기울기, 접힌 골, 잎맥)과 B 위에 얹힌 잎의 그늘이다.
  */
-export function loadSkins(): { readonly skins: Readonly<Record<SkinName, Skin>>; readonly leaves: ImageTexture; readonly loaded: Promise<void> } {
+export function loadSkins(): { readonly skins: Readonly<Record<SkinName, Skin>>; readonly leaves: Skin; readonly loaded: Promise<void> } {
   const jobs: Promise<void>[] = [];
   const skins = Object.fromEntries(
     (Object.keys(SKINS) as SkinName[]).map((name) => {
@@ -59,8 +60,8 @@ export function loadSkins(): { readonly skins: Readonly<Record<SkinName, Skin>>;
       return [name, skin];
     }),
   ) as unknown as Record<SkinName, Skin>;
-  const leaves = dot('rgb(110,147,68)', 'srgb', 'courtyard leaves');
-  jobs.push(fill(leaves, 'courtyard/leaves-color'));
+  const leaves: Skin = { color: dot('rgb(110,147,68)', 'srgb', 'courtyard leaves color'), surface: dot('rgb(128,128,255)', 'linear', 'courtyard leaves surface') };
+  jobs.push(fill(leaves.color, 'courtyard/leaves-color'), fill(leaves.surface, 'courtyard/leaves-surface'));
   const loaded = Promise.allSettled(jobs).then((results) => {
     for (const r of results) if (r.status === 'rejected') console.warn('ripple-pond: 재질 그림을 받지 못했습니다', r.reason);
   });

@@ -44,6 +44,8 @@ export const POND_TUNING = defineTuning(
         wall: { type: 'color', default: [1.12, 1.12, 1.1], space: 'linear', label: '담의 색조', help: '스캔한 회벽 그림에 곱한다' },
         wet: { type: 'number', default: 1, min: 0, max: 1, step: 0.01, label: '젖은 정도', help: '0이면 마른 안뜰, 1이면 비를 흠뻑 맞은 안뜰' },
         puddles: { type: 'number', default: 0.5, min: 0, max: 1, step: 0.01, label: '바닥에 고인 물', help: '클수록 웅덩이가 넓고 깊다' },
+        bump: { type: 'number', default: 1, min: 0, max: 2, step: 0.01, label: '담·돌·나무의 요철', help: '스캔 높이만큼 파이는 깊이와 그늘. 0이면 평평하다' },
+        leafBump: { type: 'number', default: 1, min: 0, max: 2, step: 0.01, label: '잎의 요철', help: '잎마다의 기울기와 접힌 골, 잎맥의 세기' },
         leaf: { type: 'color', default: [0.05, 0.16, 0.035], space: 'linear', label: '나뭇잎 색' },
         wind: { type: 'number', default: 1, min: 0, max: 4, step: 0.05, label: '잎이 흔들리는 정도' },
         lamp: { type: 'number', default: 1, min: 0, max: 3, step: 0.05, label: '석등 밝기' },

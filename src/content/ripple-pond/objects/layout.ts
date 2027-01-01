@@ -13,6 +13,9 @@ export const BED = { depth: 1.65, soil: 0.3, rim: 0.37 } as const;
 /** 석등의 불이 있는 자리 */
 export const LAMP = [-5.95, 0.98, 4.9] as const;
 
+/** 구름 뒤의 해가 있는 쪽 (단위 벡터). 재질과 잎 사이 그늘이 함께 쓴다 */
+export const KEY = [0.47, 0.76, 0.45] as const;
+
 export interface TreeSpot {
   readonly x: number;
   readonly z: number;

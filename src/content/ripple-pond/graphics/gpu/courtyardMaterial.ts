@@ -1,6 +1,6 @@
 import type { MaterialType } from '../../../../lib/render';
 import { KIND } from '../../objects/courtyard';
-import { LAMP, POOL, TREES, WALL } from '../../objects/layout';
+import { KEY, LAMP, POOL, TREES, WALL } from '../../objects/layout';
 
 /**
  * 못을 두르는 안뜰의 재질 셋 (docs/content/ripplePond.md "안뜰"): 붙박이·줄기 `pond.solid`, 잎 카드 `pond.leaf`, 비 하늘 `pond.sky`.
@@ -25,6 +25,14 @@ fn overcast(n: vec3f) -> vec3f {
   return mix(vec3f(0.2, 0.25, 0.2), vec3f(0.95, 1.0, 1.0), 0.5 + 0.5 * n.y) * material.sky;
 }
 
+/// 구름 뒤의 해가 있는 쪽. 하늘이 고르게 희기만 하면 요철에 그늘이 지지 않아, 이쪽이 조금 더 밝다
+const KEY = vec3f(${KEY.map(f).join(', ')});
+/// 면이 받는 밝은 쪽: 해를 등진 담은 마주 본 담이 되비춘 빛을 비스듬히 받는다
+fn keyFor(geo: vec3f) -> vec3f {
+  let flat = vec3f(geo.x, 0.0, geo.z);
+  return normalize(KEY - 2.0 * min(dot(KEY, flat), 0.0) * flat);
+}
+
 /// 석등의 따뜻한 빛
 fn lantern(p: vec3f, n: vec3f) -> vec3f {
   let to = vec3f(${LAMP.map(f).join(', ')}) - p;
@@ -42,13 +50,22 @@ struct Scan {
   color: vec3f,
   normal: vec3f,
   height: f32,
+  /// 요철에 가려지지 않고 밝은 쪽 빛을 받는 몫
+  lit: f32,
 }
 
 /// 면이 보는 축에서 그림을 바로 펴 붙인다 (비스듬한 면은 세 축을 섞는다)
+/// 그림의 높이만큼 안으로 파인 면을 시선이 뚫고 들어가 만나는 자리를 읽고 (Parallax Occlusion Mapping), 거기서 빛 쪽으로 가려졌는지 본다
 fn scanAt(p: vec3f, n: vec3f, dx: vec3f, dy: vec3f) -> Scan {
   var w = pow(abs(n), vec3f(8.0));
   w /= w.x + w.y + w.z;
-  var out = Scan(vec3f(0.0), vec3f(0.0), 0.0);
+  var out = Scan(vec3f(0.0), vec3f(0.0), 0.0, 0.0);
+  let eye = eyeAt() - p;
+  let away = length(eye);
+  let v = eye / away;
+  let key = keyFor(n);
+  // 멀거나 물에 비친 것은 파인 티가 나지 않으니 셈하지 않는다
+  let carve = material.relief * (1.0 - smoothstep(6.0, 10.0, away)) * step(material.mirror, 0.5);
   let s = material.scale;
   for (var i = 0; i < 3; i++) {
     if (w[i] < 0.02) { continue; }
@@ -56,15 +73,43 @@ fn scanAt(p: vec3f, n: vec3f, dx: vec3f, dy: vec3f) -> Scan {
     var b = vec3f(0.0, 1.0, 0.0);
     if (i == 0) { t = vec3f(0.0, 0.0, 1.0); }
     if (i == 1) { b = vec3f(0.0, 0.0, 1.0); }
-    let uv = vec2f(dot(p, t), dot(p, b)) * s;
+    var uv = vec2f(dot(p, t), dot(p, b)) * s;
     let gx = vec2f(dot(dx, t), dot(dx, b)) * s;
     let gy = vec2f(dot(dy, t), dot(dy, b)) * s;
+    var lit = 1.0;
+    if (carve > 0.0005 && w[i] > 0.5) {
+      let lod = log2(max(max(length(gx), length(gy)) * 1024.0, 1.0));
+      let facing = max(abs(dot(v, n)), 0.22);
+      let slide = -vec2f(dot(v, t), dot(v, b)) / facing * carve * s;
+      let steps = mix(22.0, 9.0, facing);
+      var depth = 0.0;
+      var floorAt = 1.0 - textureSampleLevel(surfaceTexture, surfaceSampler, uv, lod).z;
+      var before = floorAt;
+      for (var k = 0; k < 22 && depth < floorAt; k++) {
+        depth += 1.0 / steps;
+        before = floorAt;
+        floorAt = 1.0 - textureSampleLevel(surfaceTexture, surfaceSampler, uv + slide * depth, lod).z;
+      }
+      let over = depth - floorAt;
+      let under = before - (depth - 1.0 / steps);
+      depth = clamp(depth - over / max(over + under, 1e-4) / steps, 0.0, 1.0);
+      uv += slide * depth;
+      // 파인 자리에서 밝은 쪽으로 나가며 솟은 데에 걸리는지 본다
+      let rise = vec2f(dot(key, t), dot(key, b)) / max(dot(key, n), 0.25) * carve * s;
+      var block = 0.0;
+      for (var k = 1; k <= 6; k++) {
+        let out = f32(k) / 6.0 * depth;
+        block = max(block, (depth - out) - (1.0 - textureSampleLevel(surfaceTexture, surfaceSampler, uv + rise * out, lod).z) - 0.03);
+      }
+      lit = 1.0 - 0.85 * smoothstep(0.0, 0.16, block);
+    }
     let c = textureSampleGrad(mapTexture, mapSampler, uv, gx, gy).rgb;
     let m = textureSampleGrad(surfaceTexture, surfaceSampler, uv, gx, gy).xyz;
     let slope = (m.xy * 2.0 - 1.0) * material.bump;
     out.color += c * w[i];
     out.normal += (n + t * slope.x + b * slope.y) * w[i];
     out.height += m.z * w[i];
+    out.lit += lit * w[i];
   }
   out.normal = normalize(out.normal);
   return out;
@@ -125,17 +170,19 @@ fn drizzle(p: vec2f, size: f32) -> vec2f {
   return d / max(r, 1e-3) * sin(x * 2.2) * exp(-x * x) * (1.0 - age);
 }
 
-/// 젖은 면의 빛: 스민 물에 어두워진 바탕 위에 물막의 프레넬 반사를 얹는다. film 1이면 물이 덮은 것이다
-fn wetLight(p: vec3f, base: vec3f, n: vec3f, geo: vec3f, wet: f32, film: f32, open: f32, reflected: vec3f) -> vec3f {
+/// 젖은 면의 빛: 스민 물에 어두워진 바탕 위에 물막의 프레넬 반사를 얹는다. film 1이면 물이 덮은 것이다.
+/// rough는 물막 아래 바탕의 요철 법선, lit은 요철에 가려지지 않은 몫
+fn wetLight(p: vec3f, base: vec3f, n: vec3f, rough: vec3f, key: vec3f, lit: f32, wet: f32, film: f32, open: f32, reflected: vec3f) -> vec3f {
   let dark = mix(base, base * (0.26 + 0.6 * base), wet);
-  let lit = dark * (overcast(n) * open * 1.5 + lantern(p, n));
+  let sun = vec3f(1.0, 0.98, 0.92) * material.sky * max(dot(rough, key), 0.0) * lit * smoothstep(0.1, 0.9, open) * 1.5;
+  let body = dark * (overcast(rough) * open * 0.85 + sun + lantern(p, rough));
   let v = normalize(p - eyeAt());
   let gloss = mix(0.45, 1.0, film) * wet;
   let fresnel = 0.04 + 0.94 * pow(1.0 - clamp(dot(n, -v), 0.0, 1.0), mix(3.0, 2.1, film));
   // 석등이 젖은 면에 길게 비친다
   let to = normalize(LAMP_AT - p);
   let hot = pow(max(dot(normalize(to - v), n), 0.0), mix(24.0, 220.0, film)) * material.lamp / (0.4 + dot(LAMP_AT - p, LAMP_AT - p));
-  return mix(lit, reflected, fresnel * gloss) + vec3f(1.0, 0.5, 0.18) * hot * gloss * mix(0.8, 3.0, film);
+  return mix(body, reflected, fresnel * gloss) + vec3f(1.0, 0.5, 0.18) * hot * gloss * mix(0.8, 3.0, film);
 }
 const LAMP_AT = vec3f(${LAMP.map(f).join(', ')});
 `;
@@ -181,7 +228,8 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
 
   // 비를 바로 맞는 윗면은 흠뻑, 옆면은 흘러내린 자국만큼 젖는다
   let side = select(vec2f(p.x, p.y), vec2f(p.z, p.y), abs(geo.x) > 0.5);
-  let run = smoothstep(0.42, 0.62, fbm3(vec3f(side.x * 3.2, side.y * 0.28, geo.x * 7.0 + geo.z * 3.0)));
+  // 물은 솟은 데를 비켜 파인 데로 흐르므로 자국의 가장자리가 요철을 따라 갈라진다
+  let run = smoothstep(0.4, 0.68, 0.6 * fbm3(vec3f(side.x * 3.2, side.y * 0.28, geo.x * 7.0 + geo.z * 3.0)) + 0.4 * fbm3(vec3f(side.x * 11.0, side.y * 0.7, geo.x * 5.0 + geo.z * 9.0)) + 0.5 * (0.5 - scan.height));
   let splash = smoothstep(0.7, 0.05, p.y + 0.25 * blotch);
   var wet = max(up, max(run * 0.95, splash)) * (1.0 - 0.8 * sheltered(p));
   wet = clamp(wet * material.wet, 0.0, 1.0);
@@ -191,7 +239,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
 
   if (kind == ${KIND.wall}) {
     // 갓돌에서 흘러내린 물때와 밑에서 올라온 이끼
-    base = mix(base, base * vec3f(0.5, 0.56, 0.47), run * smoothstep(0.4, 3.6, p.y) * 0.7);
+    base = mix(base, base * vec3f(0.5, 0.56, 0.47), run * smoothstep(0.4, 3.6, p.y) * 0.5);
     let green = smoothstep(0.45, 0.95, blotch + 0.7 - p.y * 0.5 + 0.3 * (0.5 - scan.height));
     base = mix(base, vec3f(0.1, 0.16, 0.045) * (0.45 + scan.height), green * 0.75);
     open *= 1.0 - 0.45 * smoothstep(3.1, 3.6, p.y);
@@ -207,6 +255,10 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
       let lengthwise = select(vec2f(0.0), vec2f(1.0), vec2<bool>(abs(geo.x) < 0.5, abs(geo.z) < 0.5)) * select(vec2f(1.0), runs(p), up > 0.5);
       let seam = max((1.0 - smoothstep(wide.x * 0.5, wide.x * 1.5, 0.48 - edge.x)) * lengthwise.x * min(1.0, 0.012 / wide.x), (1.0 - smoothstep(wide.y * 0.5, wide.y * 1.5, 0.48 - edge.y)) * lengthwise.y * min(1.0, 0.012 / wide.y));
       base *= 1.0 - 0.75 * seam;
+      // 이음매 쪽으로 모서리가 닳아 둥글다
+      let turn = (fract(along) - 0.5) * 0.96;
+      let worn = smoothstep(vec2f(0.44), vec2f(0.48), abs(turn)) * sign(turn) * lengthwise * 0.9;
+      n = normalize(n + vec3f(worn.x, 0.0, worn.y));
       let block = floor(along + 0.5) * lengthwise;
       base *= 0.82 + 0.36 * fract(sin(dot(block, vec2f(12.9898, 78.233))) * 43758.5453);
     }
@@ -215,7 +267,8 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
     open = mix(open, 0.45, smoothstep(2.4, 3.4, p.y));
   }
 
-  n = normalize(mix(n, geo, film * 0.7));
+  let bumpy = n;
+  n = normalize(mix(n, geo, film * 0.45));
   if (up > 0.5 && film > 0.05) {
     let ring = drizzle(p.xz, 0.11) * film * 0.35 * smoothstep(0.012, 0.004, length(dx) + length(dy));
     n = normalize(n - vec3f(ring.x, 0.0, ring.y));
@@ -223,7 +276,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   let v = normalize(p - eyeAt());
   let rough = mix(0.5, 0.06, film);
   let reflected = surroundings(p, reflect(v, n), rough) * mix(0.7, 1.0, open);
-  return vec4f(outputFromLinear(wetLight(p, base, n, geo, wet, film, open * (0.7 + 0.3 * scan.height), reflected)), 1.0);
+  return vec4f(outputFromLinear(wetLight(p, base, n, bumpy, keyFor(geo), scan.lit, wet, film, open * (0.5 + 0.6 * scan.height), reflected)), 1.0);
 }
 `;
 
@@ -235,6 +288,7 @@ struct VertexOut {
   @location(2) color: vec4f,
   @location(3) uv: vec2f,
   @location(4) @interpolate(flat) pick: f32,
+  @location(5) key: f32,
 }
 
 @vertex
@@ -244,11 +298,14 @@ fn vs(v: VertexIn) -> VertexOut {
   // 바람과 빗방울에 잎이 조금씩 흔들린다 (밑동보다 끝이 크게)
   let phase = dot(p, vec3f(0.9, 0.5, 0.7));
   let gust = sin(material.clock * 0.8 + phase) + 0.5 * sin(material.clock * 2.1 + phase * 2.3);
-  p += vec3f(gust, 0.35 * sin(material.clock * 3.1 + phase * 9.0), gust * 0.6) * material.wind * (0.012 + 0.02 * v.uv.y);
+  p += vec3f(gust, 0.35 * sin(material.clock * 3.1 + phase * 9.0), gust * 0.6) * material.wind * (0.012 + 0.02 * (v.uv.y - floor(v.uv.y * 0.5) * 2.0));
   out.world = p;
   out.normal = v.normal;
   out.color = v.color;
-  out.uv = v.uv;
+  // uv.y의 2로 나눈 몫은 해 쪽에서 오는 빛이 잎 사이로 들어오는 몫 (0~31)
+  let step = floor(v.uv.y * 0.5);
+  out.uv = vec2f(v.uv.x, v.uv.y - step * 2.0);
+  out.key = step / 31.0;
   out.pick = v.color.r + v.color.w;
   out.clip = mirrored(p);
   return out;
@@ -277,19 +334,38 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
     detail = vec3f(0.75 + 0.35 * smoothstep(0.0, 0.25, abs(q.x))) * (0.9 + 0.2 * step(0.5, fract(q.x * 5.0)));
   }
   if (inside <= 0.0) { discard; }
-  let n = normalize(input.normal + (fract(vec3f(3.1, 17.3, 41.9) * input.pick * 9.0) - 0.5) * 0.9);
-  let open = input.color.w;
+  // 카드의 두 축을 화면 미분에서 구해, 잎 하나하나의 기울기와 접힌 골·잎맥을 얹는다
+  let v = normalize(input.world - eyeAt());
+  let soft = normalize(input.normal);
+  var n = select(soft, -soft, dot(soft, v) > 0.0);
+  let px = dpdx(input.world);
+  let py = dpdy(input.world);
+  let qx = dpdx(q);
+  let qy = dpdy(q);
+  let turn = sign(qx.x * qy.y - qy.x * qx.y);
+  var across = (px * qy.y - py * qx.y) * turn;
+  var along = (py * qx.x - px * qy.x) * turn;
+  across = normalize(across - n * dot(across, n) + vec3f(1e-6));
+  along = normalize(along - n * dot(along, n) + vec3f(1e-6));
+  var relief = textureSample(surfaceTexture, surfaceSampler, uv).xyz;
+  if (shape > 0.5 && shape < 1.5) { relief = vec3f(0.5 - 0.3 * sign(q.x) * smoothstep(0.0, 0.12, abs(q.x)), 0.5, 1.0); }
+  let slope = (relief.xy * 2.0 - 1.0) * material.leafBump;
+  n = normalize(n + across * slope.x + along * slope.y);
+  let open = input.color.w * mix(1.0, relief.z, min(material.leafBump, 1.0));
   var base = material.leaf * input.color.rgb * detail;
   // 겉잎은 빛이 비쳐 밝고 노란 초록, 속잎은 짙다
   base = mix(base * vec3f(0.6, 0.72, 0.8), base * vec3f(1.6, 1.35, 1.1), smoothstep(0.35, 1.0, open));
   base *= mix(1.0, 0.8, material.wet);
-  var color = base * (overcast(normalize(input.normal)) * open * open * 1.9 + lantern(input.world, n));
+  // 밝은 쪽 빛: 겉에 받은 것과, 등지면 얇은 잎을 지나온 노란 초록
+  let sun = vec3f(1.0, 0.98, 0.9) * material.sky * input.key * relief.z;
+  let front = max(dot(n, KEY), 0.0);
+  let through = max(dot(-n, KEY), 0.0) * 0.55 + 0.16;
+  var color = base * (overcast(n) * open * (0.25 + 0.75 * open) * 1.35 + sun * front * 1.9 + lantern(input.world, n)) + base * vec3f(1.5, 1.25, 0.5) * sun * through;
   // 젖은 잎은 하늘을 번들거리며 비춘다
-  let v = normalize(input.world - eyeAt());
-  let facing = select(n, -n, dot(n, v) > 0.0);
-  let r = reflect(v, facing);
-  let shine = (0.03 + 0.55 * pow(1.0 - abs(dot(facing, v)), 4.0)) * mix(0.3, 1.0, material.wet);
+  let r = reflect(v, n);
+  let shine = (0.05 + 0.55 * pow(1.0 - abs(dot(n, v)), 4.0)) * mix(0.3, 1.0, material.wet);
   color += vec3f(0.7, 0.78, 0.76) * material.sky * smoothstep(-0.1, 0.7, r.y) * open * open * shine;
+  color += sun * pow(max(dot(r, KEY), 0.0), 18.0) * 0.3 * material.wet;
   return vec4f(outputFromLinear(color), 1.0);
 }
 `;
@@ -330,7 +406,8 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
 `;
 
 const SMOOTH = { wrap: 'repeat', filter: 'linear', mipmapFilter: 'linear', maxAnisotropy: 8 } as const;
-const LEAF_TEXTURES: MaterialType['textures'] = [{ name: 'map', sampler: SMOOTH }];
+/** 잎 그림 자리: 색과, 잎마다의 기울기·잎맥·서로의 그늘 */
+const LEAF_TEXTURES: MaterialType['textures'] = ['map', 'surface'].map((name) => ({ name, sampler: SMOOTH }));
 
 export const PARAMS: MaterialType['params'] = [
   /** 1이면 물 밑에 뒤집어 그린다 */
@@ -348,6 +425,8 @@ export const PARAMS: MaterialType['params'] = [
 export const SKIN_PARAMS: MaterialType['params'] = [
   { name: 'scale', type: 'f32', default: 1 },
   { name: 'bump', type: 'f32', default: 1 },
+  /** 그림의 높이 0에서 1까지의 깊이 (m). 0이면 파지 않는다 */
+  { name: 'relief', type: 'f32', default: 0 },
   { name: 'tint', type: 'vec3f', default: [1, 1, 1] },
   { name: 'vary', type: 'f32', default: 0 },
 ];
@@ -355,6 +434,6 @@ export const SKIN_PARAMS: MaterialType['params'] = [
 export const SKIN_TEXTURES: MaterialType['textures'] = ['map', 'surface'].map((name) => ({ name, sampler: SMOOTH }));
 
 export const SOLID_MATERIAL: MaterialType = { name: 'pond.solid', params: [...PARAMS, ...SKIN_PARAMS], textures: SKIN_TEXTURES, vertex: ['position', 'normal', 'color'], shader: SOLID, state: { cull: 'none' } };
-export const LEAF_MATERIAL: MaterialType = { name: 'pond.leaf', params: PARAMS, textures: LEAF_TEXTURES, vertex: ['position', 'normal', 'uv', 'color'], shader: LEAF, state: { bucket: 'cutout', cull: 'none' } };
+export const LEAF_MATERIAL: MaterialType = { name: 'pond.leaf', params: [...PARAMS, { name: 'leafBump', type: 'f32', default: 1 }], textures: LEAF_TEXTURES, vertex: ['position', 'normal', 'uv', 'color'], shader: LEAF, state: { bucket: 'cutout', cull: 'none' } };
 export const SKY_MATERIAL: MaterialType = { name: 'pond.sky', params: PARAMS, vertex: ['position'], shader: SKY, state: { cull: 'none', castShadow: false } };
 export const COURTYARD_MATERIALS: readonly MaterialType[] = [SOLID_MATERIAL, LEAF_MATERIAL, SKY_MATERIAL];

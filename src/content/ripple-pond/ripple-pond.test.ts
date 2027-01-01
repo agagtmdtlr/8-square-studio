@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { POND_MATERIAL } from './graphics/gpu/pondMaterial';
-import { MAX_RAIN } from './graphics/gpu/rainSplashes';
+import { MAX_RAIN, NEARBY_COLUMNS, NEARBY_ROWS } from './graphics/gpu/rainSplashes';
 import { courtyardGeometry, groundGeometry } from './objects/courtyard';
 import { CAMERA_BOX, CURB, insideCourtyard, POOL, TREES, WALL, YARD_SHARE } from './objects/layout';
 import { pondPlants } from './objects/plants';
@@ -64,7 +64,26 @@ describe('빗방울 못', () => {
     const color = leaves.attribute('color').array;
     let darkest = 1;
     for (let i = 3; i < color.length; i += 4) darkest = Math.min(darkest, color[i]);
-    expect(darkest).toBeGreaterThanOrEqual(0.239);
+    expect(darkest).toBeGreaterThanOrEqual(0.299);
+  });
+
+  it('잎 카드마다 해 쪽 그늘을 32단계로 적고, 길이 칸(0~1)과 섞이지 않는다', () => {
+    const uv = pondPlants().leaves.attribute('uv').array;
+    const steps = new Set<number>();
+    let farthest = 0;
+    for (let i = 1; i < uv.length; i += 2) {
+      const step = Math.floor(uv[i] / 2);
+      farthest = Math.max(farthest, uv[i] - step * 2);
+      steps.add(step);
+    }
+    expect(farthest).toBeLessThanOrEqual(1);
+    expect(Math.max(...steps)).toBeLessThanOrEqual(31);
+    expect(steps.size).toBeGreaterThan(16);
+  });
+
+  it('물결을 추리는 1m 칸이 안뜰을 모두 덮는다', () => {
+    expect(NEARBY_COLUMNS).toBeGreaterThanOrEqual(WALL.maxX - WALL.minX);
+    expect(NEARBY_ROWS).toBeGreaterThanOrEqual(WALL.maxZ - WALL.minZ);
   });
 
   it('물에 가까울수록 빗소리가 크고 또렷하며, 비가 없으면 조용하다', () => {

@@ -40,6 +40,8 @@
     ],
     "wind": 1,
     "lamp": 1,
+    "bump": 1,
+    "leafBump": 1,
     "wet": 1,
     "puddles": 0.5
   },
