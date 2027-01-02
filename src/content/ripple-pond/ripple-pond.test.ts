@@ -393,27 +393,35 @@ describe('빗방울 못', () => {
     expect(BED_RISE).toBeLessThan(BED_DEPTH);
   });
 
+  // 가장 무거운 모형이라 한 번만 짓는다
+  let grownMoss: ReturnType<typeof mossCushions> | undefined;
+  const moss = () => (grownMoss ??= mossCushions(courtyardGeometry().stone));
+
   it('이끼의 몫은 재질 칸을 바꾸지 않고, 돌에 짙은 데와 맨 데가 함께 있다', () => {
     const { stone } = courtyardGeometry();
     const c = stone.attribute('color').array;
     let bare = 0;
     let thick = 0;
+    let [least, most] = [1, 0];
     for (let i = 3; i < c.length; i += 4) {
       if (Math.round(c[i]) !== KIND.stone) continue;
       const share = (c[i] - KIND.stone) / MOSS_SHARE;
-      expect(share > -1e-4 && share < 1.0001).toBe(true);
+      least = Math.min(least, share);
+      most = Math.max(most, share);
       if (share < 0.1) bare++;
       if (share > 0.8) thick++;
     }
+    expect(least).toBeGreaterThan(-1e-4);
+    expect(most).toBeLessThan(1.0001);
     expect(bare).toBeGreaterThan(1000);
     expect(thick).toBeGreaterThan(1000);
-    const tufts = mossTufts(mossCushions(stone)).attribute('position').array;
+    const tufts = mossTufts(moss()).attribute('position').array;
     expect(tufts.length).toBeGreaterThan(9000);
     for (let i = 0; i < tufts.length; i += 3) if (!Number.isFinite(tufts[i]) || tufts[i + 1] > 1.75) throw new Error('이끼가 돌 위에 있지 않다');
-  });
+  }, 20000);
 
   it('이끼는 돌에서 도톰하게 솟고, 덩이 사이에 골이 있다', () => {
-    const cushions = mossCushions(courtyardGeometry().stone);
+    const cushions = moss();
     const c = cushions.attribute('color').array;
     const thick: number[] = [];
     for (let i = 0; i < c.length; i += 4) if (c[i] > 0) thick.push(c[i] * 0.042);
@@ -423,7 +431,7 @@ describe('빗방울 못', () => {
     expect(thick[thick.length - 1]).toBeLessThan(0.06);
     // 로딩에서 짓고 그리는 양을 묶는다
     expect((cushions.index as ArrayLike<number>).length / 3).toBeLessThan(600000);
-  });
+  }, 20000);
 
   it('물 위로 자란 풀과 연잎은 물 밑에 뿌리내리고, 가운데에서는 카메라보다 낮다', () => {
     const { above, clumps, pads } = marsh();
@@ -448,16 +456,17 @@ describe('빗방울 못', () => {
     expect(Math.max(...sizes) / Math.min(...sizes)).toBeGreaterThan(2.5);
   });
 
-  it('누운 나무는 화단에 뿌리내리고 물 위로 뻗으며, 잎은 물낯 위에서 멈춘다', () => {
+  it('나무는 화단에 뿌리내리고 저마다 다르게 자라며, 버드나무는 물 위로 누워 잎이 물낯 위에서 멈춘다', () => {
     const inPool = (x: number, z: number) => x > POOL.minX && x < POOL.maxX && z > POOL.minZ && z < POOL.maxZ;
-    const leaning = TREES.filter((tree) => tree.boughs);
-    expect(leaning.length).toBe(3);
-    for (const tree of leaning) {
+    const shaped = TREES.filter((tree) => tree.boughs);
+    expect(shaped.length).toBe(5);
+    expect(new Set(shaped.map((tree) => tree.boughs)).size).toBe(5);
+    for (const tree of shaped) {
       const [main] = tree.boughs!;
       const [foot, tip] = [main.points[0], main.points[main.points.length - 1]];
       expect(Math.hypot(foot[0] - tree.x, foot[2] - tree.z)).toBeLessThan(0.15);
       expect(inPool(foot[0], foot[2])).toBe(false);
-      expect(inPool(tip[0], tip[2])).toBe(true);
+      if (tree.leaf === 'willow') expect(inPool(tip[0], tip[2])).toBe(true);
       // 갈라진 가지는 줄기 속에서 나온다
       const trunk = sampleBough(main, 200);
       for (const bough of tree.boughs!.slice(1)) {

@@ -6,7 +6,7 @@ import { BEDS, KEY, LAMP, TREES, WALL } from './layout';
 import { floorRise } from './pavement';
 import { SPECIES, SPECIES_SCALE, type ScanSpot, type Species } from './scanPlants';
 import { soilHeight } from './soil';
-import { growWillow } from './willow';
+import { growTree } from './treeForms';
 
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const unit = (a: V3): V3 => {
@@ -220,11 +220,11 @@ export function pondPlants(seed = 7): Plants {
   };
 
   /** 잎 뭉치: 공 모양 속까지 채운다. `heart`는 큰 덩이(머리)의 가운데와 반지름으로, 덩이 안쪽일수록 어둡다 */
-  const puff = (at: V3, r: number, count: number, size: number, hue: V3, heart?: { at: V3; r: V3 }, floor = -Infinity, fine = 0) => {
+  const puff = (at: V3, r: number, count: number, size: number, hue: V3, heart?: { at: V3; r: V3 }, floor = -Infinity, fine = 0, flat = 0.78) => {
     for (let i = 0; i < count; i++) {
       const out = ball();
       const k = random() ** 0.5;
-      const p = add(at, [out[0] * r * k, out[1] * r * 0.78 * k, out[2] * r * k]);
+      const p = add(at, [out[0] * r * k, out[1] * r * flat * k, out[2] * r * k]);
       if (p[1] < floor) p[1] = floor + random() * 0.1;
       let facing = unit(add(out, [0, 0.35, 0]));
       let depth = k;
@@ -245,7 +245,9 @@ export function pondPlants(seed = 7): Plants {
   const narrow = (at: V3, along: V3, facing: V3, size: number, width: number, open: number, tint: V3) => card(at, along, facing, size, width, LEAF_SHAPE.blade, open, tint, 0, 2);
   TREES.forEach((tree, n) => {
     if (tree.boughs) {
-      growWillow({ limbs, random, narrow }, tree.boughs, n, [1.3, 1.25, 0.75]);
+      const hue = tree.leaf === 'willow' ? ([1.3, 1.25, 0.75] as V3) : add([0, 0, 0], hues[n % hues.length], 1.35);
+      const cluster = (at: V3, r: number, count: number, size: number, flat: number) => puff(at, r, count, size, hue, undefined, -Infinity, 0, flat);
+      growTree({ limbs, random, narrow, cluster }, tree.boughs, tree.leaf ?? 'loose', n, hue);
       return;
     }
     const foot: V3 = [tree.x, soilHeight(tree.x, tree.z) - 0.06, tree.z];

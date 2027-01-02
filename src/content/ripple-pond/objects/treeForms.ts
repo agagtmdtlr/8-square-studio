@@ -3,7 +3,7 @@ import { type Heap, noise, ramp, type V3 } from './heap';
 import { barkTilt, KIND } from './kinds';
 import { soilHeight } from './soil';
 
-/** 물가로 누운 나무의 모형 (docs/content/ripplePond.md "물가로 누운 나무"). GPU와 DOM에 의존하지 않는다 */
+/** 손으로 잡은 뼈대에서 짓는 나무의 모형 (docs/content/ripplePond.md "나무의 자란 모양"). GPU와 DOM에 의존하지 않는다 */
 
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -14,18 +14,20 @@ const unit = (a: V3): V3 => {
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
 /** 나무를 쌓는 데 쓰는 것. 잎은 `plants.ts`의 카드로 단다 */
-export interface WillowTools {
+export interface TreeTools {
   readonly limbs: Heap;
   readonly random: () => number;
   /** 좁고 긴 잎 한 장 */
   narrow(at: V3, along: V3, facing: V3, size: number, width: number, open: number, tint: V3): void;
+  /** 넓은 잎의 뭉치. `flat`이 작을수록 납작하다 */
+  cluster(at: V3, r: number, count: number, size: number, flat: number): void;
 }
 
 /** 물 위로 늘어진 가지가 멈추는 높이 */
 const LOWEST = 0.5;
 
 /** 휘어 누운 굵은 가지. 둘레의 그물을 줄기의 쪽에 맞춰 돌리고, 밑동이면 뿌리가 벌어져 흙에 묻힌다 */
-function barkTube({ limbs, random }: WillowTools, bough: Bough, seed: number, rooted: boolean): void {
+function barkTube({ limbs, random }: TreeTools, bough: Bough, seed: number, rooted: boolean): void {
   const rings = rooted ? 110 : 44;
   const sides = rooted ? 44 : 18;
   const path = sampleBough(bough, rings);
@@ -41,7 +43,7 @@ function barkTube({ limbs, random }: WillowTools, bough: Bough, seed: number, ro
     side = unit(add(side, along, -dot(side, along)));
     return { side, other: cross(along, side), tilt: barkTilt(Math.atan2(along[bough.toward === 'x' ? 0 : 2], along[1])) };
   });
-  const roots = Array.from({ length: 7 }, (_, i) => ({ a: (i / 7) * Math.PI * 2 + (random() - 0.5) * 0.6, long: 0.3 + random() * 0.4 }));
+  const roots = Array.from({ length: 7 }, (_, i) => ({ a: (i / 7) * Math.PI * 2 + (random() - 0.5) * 0.6, long: (0.3 + random() * 0.4) * Math.min(1, bough.thick[0] / 0.25) }));
   const knots = Array.from({ length: rooted ? 9 : 3 }, () => ({ a: random() * Math.PI * 2, t: 0.1 + random() * 0.75, r: 0.09 + random() * 0.1 }));
   const length = path.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.at[0] - path[i].at[0], p.at[1] - path[i].at[1], p.at[2] - path[i].at[2]), 0);
   limbs.net(sides, rings, true, (u, v) => {
@@ -79,7 +81,7 @@ function barkTube({ limbs, random }: WillowTools, bough: Bough, seed: number, ro
 }
 
 /** 가는 가지: 자리들을 잇는 관 */
-function twig({ limbs }: WillowTools, path: readonly V3[], r0: number, r1: number, sides: number): void {
+function twig({ limbs }: TreeTools, path: readonly V3[], r0: number, r1: number, sides: number): void {
   const last = path.length - 1;
   limbs.net(sides, last, true, (u, v) => {
     const i = Math.round(v * last);
@@ -94,7 +96,7 @@ function twig({ limbs }: WillowTools, path: readonly V3[], r0: number, r1: numbe
 }
 
 /** 늘어진 잎가지 하나: 밖으로 조금 나갔다가 제 무게로 처지고, 좁은 잎이 어긋나게 달린다 */
-function strand(tools: WillowTools, from: V3, out: V3, length: number, hue: V3): void {
+function strand(tools: TreeTools, from: V3, out: V3, length: number, hue: V3): void {
   const { random, narrow } = tools;
   const step = 0.095;
   const path: V3[] = [from];
@@ -124,11 +126,10 @@ function strand(tools: WillowTools, from: V3, out: V3, length: number, hue: V3):
   }
 }
 
-/** 물가로 누운 나무 한 그루: 굵은 줄기와 가지, 거기서 사방으로 뻗은 잔가지, 물 위로 늘어진 잎가지의 발 */
-export function growWillow(tools: WillowTools, boughs: readonly Bough[], seed: number, hue: V3): void {
+/** 버드나무의 잎: 사방으로 뻗은 잔가지에서 물 위로 발처럼 늘어진다 */
+function weep(tools: TreeTools, boughs: readonly Bough[], hue: V3): void {
   const { random } = tools;
   boughs.forEach((bough, n) => {
-    barkTube(tools, bough, seed * 3 + n, n === 0);
     const count = 120;
     const path: BoughSample[] = sampleBough(bough, count);
     // 줄기는 갈라진 뒤부터, 가지는 거의 처음부터 잔가지를 낸다
@@ -162,4 +163,38 @@ export function growWillow(tools: WillowTools, boughs: readonly Bough[], seed: n
       }
     }
   });
+}
+
+/** 넓은 잎: 가지의 바깥쪽에서 잔가지가 나와 그 끝마다 뭉치가 달린다. `layer`는 가지를 따라 납작하게 눕고, `loose`는 성기고 둥글다 */
+function spray(tools: TreeTools, boughs: readonly Bough[], layer: boolean): void {
+  const { random, cluster } = tools;
+  boughs.forEach((bough, n) => {
+    const count = 60;
+    const path = sampleBough(bough, count);
+    // 한 뿌리에서 난 가는 줄기들은 아랫도리를 비워 부챗살이 보이게 한다
+    const slim = boughs[0].thick[0] < 0.15;
+    const first = n === 0 || slim ? 0.62 : layer ? 0.38 : 0.42;
+    const sites = slim ? 8 : layer ? (n === 0 ? 10 : 11) : n === 0 ? 15 : 12;
+    for (let k = 0; k < sites; k++) {
+      const t = first + (1 - first) * ((k + 1) / sites);
+      const i = Math.min(count, Math.round(t * count));
+      const { at, radius } = path[i];
+      const back = path[i - 1].at;
+      const a = Math.atan2(at[2] - back[2], at[0] - back[0]) + (k % 2 ? 1 : -1) * (0.5 + random() * 1.0);
+      const tipped = k === sites - 1;
+      const reach = tipped ? 0.08 : layer ? 0.3 + random() * 0.35 : 0.3 + random() * 0.45;
+      const rise = layer ? 0.08 + random() * 0.08 : 0.05 + random() * 0.4;
+      const tip: V3 = [at[0] + Math.cos(a) * reach, at[1] + rise, at[2] + Math.sin(a) * reach];
+      twig(tools, [0, 0.35, 0.7, 1].map((s): V3 => [at[0] + (tip[0] - at[0]) * s, at[1] + rise * Math.sin(s * 1.57), at[2] + (tip[2] - at[2]) * s]), Math.min(0.02, radius * 0.6), 0.006, 5);
+      if (layer) cluster(tip, 0.36 + random() * 0.14, 84, 0.21, 0.3);
+      else cluster(tip, 0.3 + random() * 0.16, 62, 0.24, 0.72);
+    }
+  });
+}
+
+/** 나무 한 그루: 뼈대를 따라 껍질을 두르고, 자란 모양에 맞는 잎을 단다 */
+export function growTree(tools: TreeTools, boughs: readonly Bough[], leaf: 'willow' | 'layer' | 'loose', seed: number, hue: V3): void {
+  boughs.forEach((bough, n) => barkTube(tools, bough, seed * 3 + n, n === 0));
+  if (leaf === 'willow') weep(tools, boughs, hue);
+  else spray(tools, boughs, leaf === 'layer');
 }
