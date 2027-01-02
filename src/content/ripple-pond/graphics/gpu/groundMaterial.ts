@@ -1,3 +1,4 @@
+import { GRIT, GRIT_TEXTURE } from './grit';
 import type { MaterialType } from '../../../../lib/render';
 import { WALL } from '../../objects/layout';
 import { COMMON, PARAMS, SKIN_PARAMS, SKIN_TEXTURES, WET_SURFACE } from './courtyardMaterial';
@@ -27,8 +28,14 @@ fn mirrorAt(p: vec3f, d: vec3f, rough: f32) -> vec3f {
 }
 
 /// 바닥돌의 색: 돌마다 낀 이끼까지
+${GRIT}
 fn floorBase(p: vec3f, scan: Scan, blotch: f32) -> vec3f {
-  return mix(scan.color * material.tint, vec3f(0.07, 0.12, 0.035) * (0.5 + scan.height), smoothstep(0.5, 0.75, blotch) * 0.55);
+  let stone = mix(scan.color * material.tint, vec3f(0.07, 0.12, 0.035) * (0.5 + scan.height), smoothstep(0.5, 0.75, blotch) * 0.55);
+  // 이음매와 파인 데에는 이끼가 차 있고, 물에 잠긴 데일수록 넓게 번진다
+  let fuzz = grit(p * 120.0);
+  let sunk = smoothstep(0.004, -0.02, p.y);
+  let moss = smoothstep(0.5, 0.68, 0.62 * blotch + 0.3 * gritFbm(p * 9.0) + 0.55 * (0.5 - scan.height) + 0.13 * sunk + 0.05 * fuzz + 0.3 * (material.moss - 1.0)) * smoothstep(0.0, 0.3, material.moss);
+  return mix(stone, vec3f(0.06, 0.115, 0.022) * (0.4 + 0.9 * fuzz), moss * 0.88);
 }
 `;
 
@@ -161,17 +168,18 @@ const FLOOR_PARAMS: MaterialType['params'] = [
   ...SKIN_PARAMS,
   /** 고인 물의 양 (0이면 웅덩이가 없다) */
   { name: 'puddles', type: 'f32', default: 0.5 },
+  { name: 'moss', type: 'f32', default: 1 },
 ];
 const FLOOR_STATE: MaterialType['state'] = { bucket: 'transparent', blend: 'opaque', depthWrite: true, castShadow: false, readsScene: true };
 
 /** 바닥돌 재질 타입 (이름 `pond.ground`) */
-export const GROUND_MATERIAL: MaterialType = { name: 'pond.ground', params: FLOOR_PARAMS, textures: SKIN_TEXTURES, vertex: ['position', 'normal'], state: { ...FLOOR_STATE, cull: 'none' }, shader: SHADER };
+export const GROUND_MATERIAL: MaterialType = { name: 'pond.ground', params: FLOOR_PARAMS, textures: [...(SKIN_TEXTURES ?? []), GRIT_TEXTURE], vertex: ['position', 'normal'], state: { ...FLOOR_STATE, cull: 'none' }, shader: SHADER };
 
 /** 웅덩이 재질 타입 (이름 `pond.puddle`) */
 export const PUDDLE_MATERIAL: MaterialType = {
   name: 'pond.puddle',
   params: [...FLOOR_PARAMS, { name: 'reach', type: 'f32', default: 1 }, { name: 'chop', type: 'f32', default: 1 }],
-  textures: SKIN_TEXTURES,
+  textures: [...(SKIN_TEXTURES ?? []), GRIT_TEXTURE],
   buffers: ['splashes'],
   vertex: ['position', 'uv'],
   state: { ...FLOOR_STATE, cull: 'none' },

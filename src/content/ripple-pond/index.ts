@@ -21,7 +21,7 @@ const RAIN_COUNT = 76;
 /** 그림 코드 (`preload`가 받는다) */
 let gpuGraphics: { scene: typeof import('./graphics/gpu/pondGpuScene'); mood: typeof import('./graphics/gpu/rainMood') } | null = null;
 
-/** 비 오는 날 얕은 못 (docs/content/ripplePond.md): 빗줄기 파티클이 물에 닿은 자리마다 물결이 퍼지고, 셰이더가 그 물결로 밑바닥 타일과 둘레의 안뜰을 비춘다 */
+/** 비 오는 날 얕은 못 (docs/content/ripplePond.md): 빗줄기 파티클이 물에 닿은 자리마다 물결이 퍼지고, 셰이더가 그 물결로 못 바닥의 자갈·수초와 둘레의 안뜰을 비춘다 */
 export const ripplePondContent: ContentDefinition = {
   id: 'ripple-pond',
   stages: () => import('./stages').then((m) => m.STAGES),

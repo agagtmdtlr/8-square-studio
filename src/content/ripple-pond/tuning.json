@@ -8,6 +8,7 @@
     "fallSpeed": 8,
     "wind": 1.7,
     "eaves": 1,
+    "leafDrips": 1,
     "seep": 1,
     "bounce": 1,
     "streakColor": [
@@ -21,16 +22,19 @@
     "strength": 1
   },
   "water": {
-    "depth": 0.35,
-    "tileSize": 0.45,
+    "depth": 0.95,
+    "silt": 1,
+    "algae": 1,
+    "plants": 1,
+    "weed": 1,
     "brightness": 0.62,
     "reflection": 1,
     "leaves": 48,
     "flow": 1,
     "moss": [
-      0.06,
-      0.25,
-      0.055
+      0.08,
+      0.135,
+      0.022
     ]
   },
   "scenery": {
@@ -53,7 +57,9 @@
     "glow": 1,
     "drops": 1,
     "wet": 1,
-    "puddles": 0.5
+    "puddles": 0.5,
+    "moss": 1,
+    "cracks": 1
   },
   "mood": {
     "strength": 1,

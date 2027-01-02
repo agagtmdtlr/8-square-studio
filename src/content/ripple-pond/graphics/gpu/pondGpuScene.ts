@@ -11,10 +11,16 @@ import { dripGeometry } from '../../objects/eaves';
 import { hardTops } from '../../objects/hardTops';
 import { KEY, POOL, WALL, YARD_SHARE } from '../../objects/layout';
 import { groundGeometry, puddleGeometry } from '../../objects/pavement';
+import { WEED_COLUMNS, WEED_ROWS, weedMap } from '../../objects/duckweed';
+import { BED_COLUMNS, BED_ROWS, bedMap } from '../../objects/pondBed';
 import { gustAt, WIND_TOWARD } from '../../objects/rainWind';
 import { outlandGeometry } from '../../objects/outland';
+import { leafDripGeometry } from '../../objects/leafDrips';
 import { pondPlants } from '../../objects/plants';
 import { plantScans } from '../../objects/scanPlants';
+import { marsh } from '../../objects/marsh';
+import { mossCushions, mossTufts } from '../../objects/stoneMoss';
+import { waterPlants } from '../../objects/waterPlants';
 import { SEEP_ROWS, SEEP_WIDTH, wallWater } from '../../objects/wallWater';
 import { TUNED } from '../../tuning';
 import { COURTYARD_MATERIALS, LEAF_MATERIAL, SKY_MATERIAL, SOLID_MATERIAL } from './courtyardMaterial';
@@ -22,11 +28,16 @@ import { DRIFT_MATERIAL, DriftLeaves } from './driftLeaves';
 import { DRIP_MATERIAL } from './dripMaterial';
 import { FINE_RAIN, FINE_RAIN_MATERIAL, fineRainGeometry } from './fineRainMaterial';
 import { GROUND_MATERIAL, PUDDLE_MATERIAL } from './groundMaterial';
+import { gritTexture } from './grit';
+import { LEAF_DRIP_MATERIAL } from './leafDripMaterial';
+import { MARSH_MATERIAL } from './marshMaterial';
+import { CUSHION_MATERIAL, MOSS_MATERIAL } from './mossMaterial';
 import { PLANT_MATERIAL } from './plantMaterial';
 import { POND_MATERIAL } from './pondMaterial';
 import { HIT_SLOTS, MAX_RAIN, RainSplashes } from './rainSplashes';
 import { RainClouds } from './rainClouds';
 import { BURST_MATERIAL, splashGeometry } from './splashMaterial';
+import { Underwater } from './underwater';
 import { loadPlants, loadSkins, SKINS, type SkinName } from './skins';
 
 /** 빗줄기가 내리는 상자: 안뜰 전체. 바닥(y = 0)이 물과 바닥돌의 높이다 */
@@ -45,10 +56,10 @@ const SKY_DIRECTIONS = Array.from({ length: 9 }, (_, i): [number, number, number
 });
 
 /** 스캔 그림의 색조와 노멀의 세기 */
-const TINT: Readonly<Record<SkinName, readonly [number, number, number]>> = { wall: [1, 1, 1], paving: [1.25, 1.6, 2.2], stone: [0.75, 0.82, 0.85], soil: [1, 1, 1], wood: [1.9, 1.75, 1.6], bark: [1, 1, 1], cap: [1, 1, 1] };
-const BUMP: Readonly<Record<SkinName, number>> = { wall: 2.1, paving: 2.2, stone: 1.7, soil: 1.8, wood: 1.9, bark: 1.8, cap: 1.3 };
+const TINT: Readonly<Record<SkinName, readonly [number, number, number]>> = { wall: [1, 1, 1], paving: [1.25, 1.6, 2.2], stone: [0.75, 0.82, 0.85], soil: [1, 1, 1], pebble: [1, 1, 1], wood: [1.9, 1.75, 1.6], bark: [1, 1, 1], cap: [1, 1, 1] };
+const BUMP: Readonly<Record<SkinName, number>> = { wall: 2.1, paving: 2.2, stone: 1.7, soil: 1.8, pebble: 1.5, wood: 1.9, bark: 1.8, cap: 1.3 };
 /** 그림의 높이만큼 실제로 파이는 깊이 (m) */
-const RELIEF: Readonly<Record<SkinName, number>> = { wall: 0.035, paving: 0.016, stone: 0.02, soil: 0.03, wood: 0.02, bark: 0.04, cap: 0.006 };
+const RELIEF: Readonly<Record<SkinName, number>> = { wall: 0.035, paving: 0.016, stone: 0.02, soil: 0.03, pebble: 0.04, wood: 0.02, bark: 0.04, cap: 0.006 };
 
 /**
  * 못의 장면: 물 판, 둘레의 안뜰(담·화단·나무·하늘), 빗줄기 파티클. 안뜰은 한 번 더 뒤집어 물 밑에 그리고 물 재질이 그 그림을 읽는다.
@@ -65,6 +76,8 @@ export class PondGpuScene {
   private readonly water: Material;
   private readonly ground: Material;
   private readonly puddle: Material;
+  private readonly moss: readonly Material[];
+  private readonly marsh: Mesh[] = [];
   private readonly courtyard: Material[] = [];
   private readonly foliage: Material[] = [];
   private readonly worn: { material: Material; skin: SkinName }[] = [];
@@ -74,9 +87,11 @@ export class PondGpuScene {
   private readonly fineRain: Mesh;
   private readonly drift: DriftLeaves;
   private readonly afloat: Mesh;
+  private readonly underwater: Underwater;
   private readonly walls: Material[] = [];
   private readonly drips: Material;
   private readonly falls: Material;
+  private readonly leafDrips: Material;
   private readonly bursts: Material;
   /** 안뜰은 움직이지 않으니 그림자와 하늘 가림의 깊이 그림은 처음 한 번만 그린다 */
   private readonly shadow = new ShadowFeature({ size: 2048, redraw: 'changed', cull: 'none' });
@@ -110,8 +125,18 @@ export class PondGpuScene {
     render.materials.register(PUDDLE_MATERIAL);
     const { skins, leaves, drift, loaded } = loadSkins();
     // 잎 사진이 와야 그림자에 잎 모양 구멍이 난다
-    this.water.setTexture('map', skins.stone.color).setTexture('surface', skins.stone.surface).setTexture('leaf', drift.color);
-    const wear = (material: Material, skin: SkinName) => material.setTexture('map', skins[skin].color).setTexture('surface', skins[skin].surface).set('scale', SKINS[skin].scale);
+    const grit = gritTexture();
+    this.water.setTexture('map', skins.stone.color).setTexture('grit', grit).setTexture('surface', skins.stone.surface).setTexture('leaf', drift.color);
+    this.underwater = new Underwater(render.textures);
+    render.enable(this.underwater);
+    this.water
+      .setTexture('pebble', skins.pebble.color)
+      .setTexture('pebbleRelief', skins.pebble.surface)
+      .setTexture('soil', skins.soil.color)
+      .setTexture('bed', new DataTexture(bedMap(waterPlants().clumps), BED_COLUMNS, BED_ROWS, 'rgba8unorm', { label: 'pond bed' }))
+      .setTexture('plants', this.underwater.picture)
+      .setTexture('weed', new DataTexture(weedMap(), WEED_COLUMNS, WEED_ROWS, 'rgba8unorm', { label: 'pond duckweed' }));
+    const wear = (material: Material, skin: SkinName) => material.setTexture('map', skins[skin].color).setTexture('surface', skins[skin].surface).setTexture('grit', grit).set('scale', SKINS[skin].scale);
     const scans = loadPlants();
     const add = (name: string, geometry: Geometry, type: { name: string }, mirror: number, skin?: SkinName, outland = 0) => {
       const material = new Material(type.name, {}, name).set('mirror', mirror).set('outland', outland);
@@ -161,6 +186,31 @@ export class PondGpuScene {
     });
     add('sky', sphereGeometry({ radius: 1, widthSegments: 32, heightSegments: 16 }), SKY_MATERIAL, 0);
 
+    render.materials.register(MOSS_MATERIAL);
+    render.materials.register(CUSHION_MATERIAL);
+    const cushions = mossCushions(fixed.stone);
+    this.moss = ([[cushions, new Material(CUSHION_MATERIAL.name, {}, 'moss cushions').setTexture('grit', grit)], [mossTufts(cushions), new Material(MOSS_MATERIAL.name, {}, 'moss tufts')]] as const).map(([geometry, material]) => {
+      const mesh = new Mesh(geometry, material, material.label);
+      mesh.frustumCulled = false;
+      mesh.receiveShadow = true;
+      mesh.castShadow = false;
+      this.scene.add(mesh);
+      return material;
+    });
+    this.courtyard.push(...this.moss);
+
+    render.materials.register(MARSH_MATERIAL);
+    for (const mirror of [0, 1]) {
+      const material = new Material(MARSH_MATERIAL.name, {}, `marsh${mirror ? ' mirror' : ''}`).set('mirror', mirror).setTexture('grit', grit);
+      const mesh = new Mesh(marsh().above, material, material.label);
+      mesh.frustumCulled = false;
+      mesh.receiveShadow = true;
+      mesh.castShadow = mirror === 0;
+      this.marsh.push(mesh);
+      this.scene.add(mesh);
+      this.courtyard.push(material);
+    }
+
     // 바닥돌은 못처럼 비친 안뜰을 읽어 웅덩이에 비춘다
     this.ground = wear(new Material(GROUND_MATERIAL.name, {}, 'courtyard ground'), 'paving');
     this.puddle = wear(new Material(PUDDLE_MATERIAL.name, {}, 'courtyard puddle').setBuffer('splashes', null), 'paving');
@@ -182,7 +232,7 @@ export class PondGpuScene {
       count: rainCount(),
       warmup: 40,
     });
-    this.splashes = new RainSplashes(render.buffers, this.particles, hardTops([fixed.stone, fixed.wood, fixed.cap], [fixed.soil]));
+    this.splashes = new RainSplashes(render.buffers, this.particles, hardTops([fixed.stone, fixed.wood, fixed.cap, marsh().above], [fixed.soil]));
     // 물결을 모으는 기능이 파티클 걸음보다 먼저 돈다
     render.enable(this.splashes);
     render.enable(this.particles);
@@ -213,6 +263,11 @@ export class PondGpuScene {
     const falls = new Mesh(dripGeometry(seep.spouts, 'wall falls'), this.falls, 'wall falls');
     falls.frustumCulled = false;
     this.scene.add(falls);
+    render.materials.register(LEAF_DRIP_MATERIAL);
+    this.leafDrips = new Material(LEAF_DRIP_MATERIAL.name, {}, 'leaf drips');
+    const beads = new Mesh(leafDripGeometry(), this.leafDrips, 'leaf drips');
+    beads.frustumCulled = false;
+    this.scene.add(beads);
     render.materials.register(BURST_MATERIAL);
     this.bursts = new Material(BURST_MATERIAL.name, {}, 'rain bursts').setBuffer('hits', this.splashes.hits);
     const bursts = new Mesh(splashGeometry(), this.bursts, 'rain bursts');
@@ -245,6 +300,8 @@ export class PondGpuScene {
     this.splashes.reach = rain.reach;
     this.splashes.drips = rain.eaves;
     this.splashes.leaks = rain.seep;
+    this.splashes.foliage = rain.leafDrips;
+    this.leafDrips.set('clock', this.clock).set('amount', rain.leafDrips).set('wind', scenery.wind).set('brightness', rain.streakBrightness).set('tint', rain.streakColor);
     for (const material of this.walls) material.set('seep', rain.seep);
     for (const [material, amount, bright] of [[this.drips, rain.eaves, 1], [this.falls, rain.seep, 1.5]] as const) material.set('clock', this.clock).set('amount', amount).set('brightness', rain.streakBrightness * bright).set('tint', rain.streakColor);
     this.fineRain.instanceCount = Math.max(1, Math.round(FINE_RAIN * rain.fine));
@@ -273,7 +330,11 @@ export class PondGpuScene {
       .set('strength', rain.strength)
       .set('chop', rain.chop)
       .set('depth', water.depth)
-      .set('tileSize', water.tileSize)
+      .set('silt', water.silt)
+      .set('algae', water.algae)
+      .set('plants', Math.min(water.plants, 1))
+      .set('weed', water.weed)
+      .set('cracks', scenery.cracks)
       .set('brightness', water.brightness)
       .set('reflection', water.reflection)
       .set('moss', water.moss)
@@ -282,12 +343,24 @@ export class PondGpuScene {
       .set('stoneTint', TINT.stone)
       .set('sky', scenery.sky)
       .set('sun', scenery.sun);
+    this.underwater.clock = this.clock;
+    this.underwater.depth = water.depth;
+    this.underwater.plants = water.plants;
+    this.underwater.moss = water.moss;
+    this.underwater.sky = scenery.sky;
+    this.underwater.sun = scenery.sun;
     for (const material of this.courtyard) {
       material.set('clock', this.clock).set('sky', scenery.sky).set('wind', scenery.wind).set('sun', scenery.sun).set('lamp', scenery.lamp).set('wall', scenery.wall).set('leaf', scenery.leaf).set('wet', scenery.wet).set('haze', weather.haze);
     }
+    for (const material of this.moss) material.set('moss', scenery.moss);
+    for (const mesh of this.marsh) {
+      mesh.visible = water.plants > 0;
+      mesh.material.set('glow', scenery.glow).set('drops', scenery.drops);
+    }
+    for (const { material } of this.worn) material.set('moss', scenery.moss).set('cracks', scenery.cracks);
     for (const { material, skin } of this.worn) material.set('tint', skin === 'wall' ? scenery.wall : TINT[skin]).set('bump', BUMP[skin] * scenery.bump).set('relief', RELIEF[skin] * scenery.bump);
     for (const material of this.foliage) material.set('leafBump', scenery.leafBump).set('glow', scenery.glow).set('drops', scenery.drops);
-    for (const material of [this.ground, this.puddle]) material.set('bump', BUMP.paving * scenery.bump).set('relief', RELIEF.paving * scenery.bump).set('tint', TINT.paving).set('puddles', scenery.puddles);
+    for (const material of [this.ground, this.puddle]) material.set('bump', BUMP.paving * scenery.bump).set('relief', RELIEF.paving * scenery.bump).set('tint', TINT.paving).set('puddles', scenery.puddles).set('moss', scenery.moss);
     this.puddle.set('reach', rain.reach).set('chop', rain.chop);
   }
 }

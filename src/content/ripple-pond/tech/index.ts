@@ -16,7 +16,13 @@ import fineRain from '../graphics/gpu/fineRainMaterial.ts?raw';
 import burst from '../graphics/gpu/splashMaterial.ts?raw';
 import driftLeaves from '../graphics/gpu/driftLeaves.ts?raw';
 import rainMood from '../graphics/gpu/rainMood.ts?raw';
+import treeForms from '../objects/treeForms.ts?raw';
 import wallWater from '../objects/wallWater.ts?raw';
+import leafDrip from '../graphics/gpu/leafDripMaterial.ts?raw';
+import grit from '../graphics/gpu/grit.ts?raw';
+import stoneMoss from '../objects/stoneMoss.ts?raw';
+import underwater from '../graphics/gpu/underwater.ts?raw';
+import duckweed from '../graphics/gpu/duckweed.ts?raw';
 import plants from '../objects/plants.ts?raw';
 import type { STAGES } from '../stages';
 import gpu from './gpu.json';
@@ -35,8 +41,14 @@ const GROUND = source('src/content/ripple-pond/graphics/gpu/groundMaterial.ts', 
 const SKIN = source('src/content/ripple-pond/graphics/gpu/skins.ts', skins);
 const DRIFT = source('src/content/ripple-pond/graphics/gpu/driftLeaves.ts', driftLeaves);
 const MOOD = source('src/content/ripple-pond/graphics/gpu/rainMood.ts', rainMood);
+const TREE_FORMS = source('src/content/ripple-pond/objects/treeForms.ts', treeForms);
 const WALL_WATER = source('src/content/ripple-pond/objects/wallWater.ts', wallWater);
+const DUCKWEED = source('src/content/ripple-pond/graphics/gpu/duckweed.ts', duckweed);
 const PLANTS = source('src/content/ripple-pond/objects/plants.ts', plants);
+const LEAF_DRIP = source('src/content/ripple-pond/graphics/gpu/leafDripMaterial.ts', leafDrip);
+const GRIT = source('src/content/ripple-pond/graphics/gpu/grit.ts', grit);
+const STONE_MOSS = source('src/content/ripple-pond/objects/stoneMoss.ts', stoneMoss);
+const UNDERWATER = source('src/content/ripple-pond/graphics/gpu/underwater.ts', underwater);
 const PARTICLES = source('src/lib/particles/particles.wgsl.ts', particles);
 const STREAK = source('src/lib/particles/streakMaterial.ts', streak);
 const CC0 = { name: 'CC0 1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' } as const;
@@ -52,7 +64,7 @@ const mixed = shot('mixed', 'Fresnel로 섞기');
 const plain = shot('plain', '색을 입히기 전');
 const final = shot('final', '완성 화면');
 
-const MATERIAL = { label: 'material pond water', use: 'read', holds: '물 깊이, 타일 크기, 색, 잔물결 세기, 물결의 시계' } as const;
+const MATERIAL = { label: 'material pond water', use: 'read', holds: '물 깊이, 진흙과 이끼의 양, 색, 잔물결 세기, 물결의 시계' } as const;
 const TARGET = { label: 'scene msaa color', use: 'write', holds: '픽셀마다 표본 네 개. 끝나면 평균해 scene color에 쓴다 (Resolve)' } as const;
 const BACKDROP = { label: 'scene backdrop', use: 'read', holds: '물을 그리기 전까지의 화면과 밉. 물 밑에 뒤집어 그린 안뜰이 들어 있다' } as const;
 const SPLASH_READ = { label: 'rain splashes nearby', use: 'read', holds: '1m 칸마다 추린, 그 칸에 닿은 물결의 자리와 시각. 픽셀은 제 칸만 읽는다' } as const;
@@ -61,7 +73,7 @@ export const ripplePondTech: TechPage = {
   content: 'ripple-pond',
   title: '번지는 빗방울',
   intro: [
-    '물은 정점 네 개짜리 판 하나입니다. 물결과 바닥 타일의 무늬는 Fragment Shader의 식으로 만들고, 물에 비친 모습은 둘레의 안뜰을 뒤집어 그린 그림에서 읽습니다.',
+    '물은 정점 네 개짜리 판 하나입니다. 물결은 Fragment Shader의 식으로 만들고, 바닥의 자갈은 같은 Shader가 시선을 따라 걸어 찾고, 물에 비친 모습은 둘레의 안뜰을 뒤집어 그린 그림에서 읽습니다.',
     '빗방울만 진짜로 떨어집니다. GPU 파티클이 물에 닿은 자리를 버퍼에 남기면, 물의 셰이더가 그 자리마다 물결을 펼칩니다.',
   ],
   cover: final,
@@ -91,19 +103,19 @@ export const ripplePondTech: TechPage = {
       title: '안뜰을 짓는다',
       where: 'CPU → GPU',
       when: '한 번',
-      text: ['담은 4.5cm 간격의 그물을 밀어 회벽의 굴곡과 그 밑에 드러난 속돌을 만들고, 돌 테두리는 이가 빠진 덩이를 하나씩 놓은 것입니다. 나무는 가지 끝마다 잎 카드를 공 모양 속까지 흩뿌리고, 카드마다 머리 겉에서 얼마나 깊은지를 재어 하늘이 보이는 몫으로 적어 둡니다. 카드는 가운데가 골이 되게 접히고 끝이 뒤로 휩니다.', '그다음 안뜰을 16cm 칸으로 나눠 칸마다 잎의 빽빽함을 쌓고, 카드마다 해 쪽과 하늘 여러 쪽으로 걸으며 막힌 만큼 빛을 줄입니다. 그래서 Shadow Map 없이도 잎이 잎에 그늘을 드리웁니다.'],
+      text: ['담은 4.5cm 간격의 그물을 밀어 회벽의 굴곡과 그 밑에 드러난 속돌을 만들고, 돌 테두리는 이가 빠진 덩이를 하나씩 놓은 것입니다. 저마다 다르게 자란 나무 다섯 그루는 손으로 적은 몇 점을 Catmull-Rom 곡선으로 잇고, 곡선을 따라 둘레의 그물을 돌려 줄기를 만듭니다. 고리마다 앞 고리의 축을 새 방향에 맞춰 눕혀 이어받으므로 그물이 비틀리지 않습니다. 곧게 선 두 그루는 가지 끝마다 잎 카드를 공 모양 속까지 흩뿌리고, 카드마다 머리 겉에서 얼마나 깊은지를 재어 하늘이 보이는 몫으로 적어 둡니다. 카드는 가운데가 골이 되게 접히고 끝이 뒤로 휩니다.', '그다음 안뜰을 16cm 칸으로 나눠 칸마다 잎의 빽빽함을 쌓고, 카드마다 해 쪽과 하늘 여러 쪽으로 걸으며 막힌 만큼 빛을 줄입니다. 그래서 Shadow Map 없이도 잎이 잎에 그늘을 드리웁니다.'],
       fills: ['courtyard wall vertices', 'courtyard stone vertices', 'courtyard ground vertices', 'courtyard puddle vertices', 'outland roofs vertices', 'outland leaves vertices', 'pond limbs vertices', 'pond leaves vertices'],
-      code: [{ source: PLANTS, from: 'let depth = k;', to: 'const open = Math.min(', note: '머리 안쪽일수록 하늘이 덜 보이게 합니다 (TypeScript).' }, { source: PLANTS, from: 'const through = (at: V3, d: V3): number => {', to: 'return Math.exp(', note: '빛 쪽으로 걸으며 잎의 빽빽함을 더합니다 (TypeScript).' }],
+      code: [{ source: PLANTS, from: 'let depth = k;', to: 'const open = Math.min(', note: '머리 안쪽일수록 하늘이 덜 보이게 합니다 (TypeScript).' }, { source: TREE_FORMS, from: 'side = unit(add(side, along', to: 'return { side', note: '앞 고리의 축에서 새 방향의 몫을 빼, 줄기에 수직인 축을 이어 갑니다 (TypeScript).' }, { source: PLANTS, from: 'const through = (at: V3, d: V3): number => {', to: 'return Math.exp(', note: '빛 쪽으로 걸으며 잎의 빽빽함을 더합니다 (TypeScript).' }],
     },
     {
       title: '스캔한 재질을 올린다',
       where: 'CPU → GPU',
       when: '한 번',
       text: [
-        '담, 바닥돌, 돌, 흙, 나무, 껍질은 실제 표면을 찍어 만든 Texture입니다. 재질마다 두 장을 씁니다. 하나는 색이고, 하나는 R·G에 Normal의 기울기, B에 높이를 담은 것입니다. 높이는 물이 어디부터 고이는지를 정하는 데 씁니다. 잎은 잎 사진 여러 장을 가지 모양으로 짜 맞춘 것이고, 같은 자리에 잎마다의 기울기와 잎맥, 위에 얹힌 잎의 그늘을 담은 한 장이 더 있습니다. 기와 끝의 연꽃무늬는 미술관이 공개한 한국 막새의 사진에서 왔습니다. 솟은 곳은 닳아 회색이고 파인 곳은 흙이 끼어 갈색이라, 그 빛깔의 차이로 높이를 뽑았습니다. 화단의 식물은 실제 식물을 스캔한 모형 여섯 종이고, 여섯 종의 Texture를 한 장에 모아 한 번의 Draw로 그립니다.',
+        '담, 바닥돌, 돌, 흙, 나무, 껍질, 못 바닥의 강자갈은 실제 표면을 찍어 만든 Texture입니다. 재질마다 두 장을 씁니다. 하나는 색이고, 하나는 R·G에 Normal의 기울기, B에 높이를 담은 것입니다. 높이는 물이 어디부터 고이는지를 정하는 데 씁니다. 잎은 잎 사진 여러 장을 가지 모양으로 짜 맞춘 것이고, 같은 자리에 잎마다의 기울기와 잎맥, 위에 얹힌 잎의 그늘을 담은 한 장이 더 있습니다. 기와 끝의 연꽃무늬는 미술관이 공개한 한국 막새의 사진에서 왔습니다. 솟은 곳은 닳아 회색이고 파인 곳은 흙이 끼어 갈색이라, 그 빛깔의 차이로 높이를 뽑았습니다. 화단의 식물은 실제 식물을 스캔한 모형 여섯 종이고, 여섯 종의 Texture를 한 장에 모아 한 번의 Draw로 그립니다.',
         '거칠기 Texture는 쓰지 않습니다. 비에 젖은 표면은 돌의 거칠기보다 그 위의 물막이 윤기를 정하기 때문입니다.',
       ],
-      fills: ['courtyard paving color', 'courtyard paving surface', 'courtyard leaves color', 'courtyard leaves surface', 'courtyard plants color', 'courtyard plants surface', 'scanned plants vertices', 'drift leaves color', 'drift leaves surface'],
+      fills: ['courtyard paving color', 'courtyard paving surface', 'courtyard pebble color', 'courtyard pebble surface', 'courtyard leaves color', 'courtyard leaves surface', 'courtyard plants color', 'courtyard plants surface', 'scanned plants vertices', 'drift leaves color', 'drift leaves surface'],
       code: [{ source: SKIN, from: 'export const SKINS = {', to: '} as const;', note: '재질마다 Texture 한 장이 덮는 크기와 평균색입니다 (TypeScript).' }],
     },
     {
@@ -115,18 +127,26 @@ export const ripplePondTech: TechPage = {
       code: [{ source: WALL_WATER, from: 'const ahead = y - 0.03;', to: 's += slide * STEP;', note: '물 한 줄기의 한 걸음입니다 (TypeScript).' }],
     },
     {
+      title: '못의 바닥과 이끼를 정한다',
+      where: 'CPU → GPU',
+      when: '한 번',
+      text: ['못 바닥은 5cm 칸의 그림 한 장이 정합니다. 칸마다 진흙의 깊이, 이끼의 양, 수초가 드리운 그늘, 솟은 높이를 네 채널에 담습니다. 수초와 연잎, 물속의 돌은 진짜 모형입니다.', '돌의 이끼는 꼭짓점마다 몫을 적은 뒤, 몫이 짙은 면을 떼어 3cm쯤으로 나누고 둥근 덩이 모양으로 밀어 올립니다. 긴 모서리만 반으로 나누고 나눌지를 모서리의 길이만으로 정하므로, 이웃한 삼각형과 틈이 벌어지지 않습니다. 그 위에 삼각형 하나짜리 잔 잎을 심습니다.', '이끼와 금의 무늬에는 Noise가 픽셀마다 수십 번 필요합니다. 매번 셈하는 대신 고르지 않은 수를 256×256 Texture에 한 번 구워 두고 읽습니다.'],
+      fills: ['pond bed', 'pond duckweed', 'pond grit', 'water plants position', 'water plants normal', 'water plants color', 'water plants uv', 'water plants index', 'moss cushions vertices', 'moss cushions indices', 'moss tufts vertices', 'moss tufts indices', 'marsh vertices', 'marsh indices'],
+      code: [{ source: STONE_MOSS, from: 'if (cuts === 0)', to: 'else next.push(a, x, d, x, y, d, x, b, y);', note: '나뉜 모서리의 수에 따라 삼각형을 하나에서 넷으로 나눕니다 (TypeScript).' }, { source: GRIT, from: 'export function gritMap', to: 'return out;', note: 'G에 같은 수를 (37, 17)칸 밀어 담습니다 (TypeScript).' }],
+    },
+    {
       title: '판과 띠를 올린다',
       where: 'CPU → GPU',
       when: '한 번',
       text: ['물이 될 못 크기의 판(정점 4개)과 빗줄기 하나를 그릴 사각형(정점 6개)입니다. 빗줄기마다 정점을 만들지 않고 같은 사각형을 파티클 수만큼 Instancing합니다. 물에 뜬 낙엽도 잎 하나의 그물을 잎 수만큼 Instancing하고, 처음 자리만 CPU가 정해 올립니다.'],
-      fills: ['pond plane vertices', 'pond plane indices', 'streak quad vertices', 'eave drips vertices', 'drift leaves vertices', 'drift leaves indices', 'drift leaves'],
+      fills: ['pond plane vertices', 'pond plane indices', 'streak quad vertices', 'eave drips vertices', 'leaf drips vertices', 'leaf drips indices', 'drift leaves vertices', 'drift leaves indices', 'drift leaves'],
     },
     {
       title: '시각과 카메라를 쓴다',
       where: 'CPU → GPU',
       when: '매 프레임',
       text: ['CPU가 프레임마다 보내는 것은 비의 방향과 흐른 시간, 물결의 시계, 카메라뿐입니다. 빗방울의 자리는 GPU에서 GPU로만 흐르고 CPU로 돌아오지 않습니다.'],
-      fills: ['field particles step', 'rain splashes uniforms', 'drift leaves uniforms', 'material drift leaves', 'material pond water', 'rainMood params', 'post.depthResolve params', 'frame uniforms'],
+      fills: ['pond underwater uniforms', 'field particles step', 'rain splashes uniforms', 'drift leaves uniforms', 'material drift leaves', 'material pond water', 'rainMood params', 'post.depthResolve params', 'frame uniforms'],
     },
   ],
   stages: [
@@ -162,6 +182,10 @@ export const ripplePondTech: TechPage = {
           text: ['파티클마다 물결을 일으키므로 파티클을 늘리면 물이 온통 물결로 뒤덮입니다. 그래서 물결 없는 가는 비를 따로 그립니다. 줄기마다 시계에 제 빠르기를 곱한 값의 소수 부분이 떨어진 거리이고, 정수 부분이 바뀔 때마다 새 자리를 뽑습니다. 저장하는 상태가 없어 수를 늘려도 Compute가 할 일이 없습니다.', '바람에 기우는 길은 닿을 자리에서 거꾸로 긋습니다. 떠난 때의 바람을 제 빠르기로 나눈 만큼 기운 직선이라, 느린 빗방울이 더 많이 기웁니다.'],
         },
         {
+          title: '잎 끝의 물방울은 언제 떨어지나',
+          text: ['나무와 담쟁이를 지을 때 아래로 처진 잎의 끝을 모아 두고, 위에서 본 칸마다 가장 낮은 끝을 골라 군데군데 물방울을 답니다. 방울마다 제 박자가 있어, 시계에 박자를 곱한 값의 소수 부분이 커지는 동안 부풀고 정수가 바뀌는 순간 떨어집니다. Vertex Shader가 잎을 흔드는 식을 똑같이 계산하므로 방울은 흔들리는 잎 끝에 붙어 있습니다.'],
+        },
+        {
           title: '처마의 낙숫물은 왜 파티클이 아닌가',
           formula: [tex`y(\tau) = y_0 - \frac{1}{2} g \tau^2 , \quad s = t - \tau`],
           symbols: [
@@ -182,6 +206,7 @@ export const ripplePondTech: TechPage = {
       ],
       code: [
         { source: FINE_RAIN, from: 'let turn = material.clock', to: 'let head =', note: 'Vertex Shader: 시계만으로 가는 비의 자리와 높이를 정합니다.' },
+        { source: LEAF_DRIP, from: 'let full = fract(beat);', to: 'world = swayed(', note: 'Vertex Shader: 맺힌 방울이 부풀다 길게 처집니다.' },
         { source: DRIP, from: 'let tau = input.at.y;', to: 'light = edge * max(whole', note: 'Fragment Shader: 처마를 떠난 때로 물줄기와 방울을 가릅니다.' },
         { source: PARTICLES, from: 'let middle = p.position', to: 'p.age = age;', note: 'Compute Shader: 파티클 한 걸음입니다.' },
         { source: STREAK, from: 'let pixel = 2.0', to: 'let world = head.xyz', note: 'Vertex Shader: 지나온 쪽으로 늘인 띠를 카메라 쪽으로 세웁니다.' },
@@ -308,8 +333,8 @@ export const ripplePondTech: TechPage = {
     },
     {
       id: 'below',
-      title: 'Refraction: 물 밑의 타일과 돌벽',
-      text: ['시선을 물에서 꺾어 35cm 아래 바닥에 닿는 자리를 구하고, 그 자리의 타일을 그립니다.', '물결이 있으면 꺾이는 방향이 픽셀마다 달라 곧은 줄눈이 구불구불해집니다. 바닥보다 못의 옆면에 먼저 닿는 시선은 테두리 돌이 물속으로 이어진 벽을 그립니다.'],
+      title: 'Refraction: 물 밑의 자갈과 수초',
+      text: ['시선을 물에서 꺾어 바닥까지 내려 보내고, 먼저 닿는 자갈이나 진흙을 그립니다.', '물결이 있으면 꺾이는 방향이 픽셀마다 달라 자갈과 수초가 일그러집니다. 바닥보다 못의 옆면에 먼저 닿는 시선은 테두리 돌이 물속으로 이어진 벽을 그립니다.'],
       before: still,
       after: below,
       why: [
@@ -318,27 +343,34 @@ export const ripplePondTech: TechPage = {
           formula: [tex`\eta_1 \sin \theta_1 = \eta_2 \sin \theta_2 , \quad \mathbf{q} = \mathbf{p} + \mathbf{r} \, \frac{D}{-r_y}`],
           symbols: [
             { tex: tex`\mathbf{r}`, code: 'refr', means: '물속으로 꺾인 시선. 0.75는 공기와 물의 굴절률 비 1/1.33이다' },
-            { tex: 'D', code: 'material.depth', means: '물 깊이' },
+            { tex: 'D', code: 'material.depth', means: '그 자리의 물 깊이. 얕은 여울은 12cm, 가장 깊은 골은 95cm' },
             { tex: tex`\mathbf{q}`, code: 'hit', means: '바닥에 닿는 자리' },
           ],
-          text: ['Snell의 법칙으로 꺾은 시선을 깊이 D만큼 내려가도록 늘입니다. 바닥이 평평해서 교점이 나눗셈 한 번으로 나오고, 화면을 따로 그려 둘 필요가 없습니다. Normal이 조금만 기울어도 닿는 자리가 깊이에 비례해 밀려, 물이 깊을수록 더 일렁입니다.'],
+          text: ['Snell의 법칙으로 꺾은 시선을 깊이 D만큼 내려가도록 늘입니다. 바닥이 평평하면 이 나눗셈 한 번으로 끝나지만 바닥은 여울에서 골로 비스듬히 내려가고 자갈도 솟아 있습니다. 그래서 먼저 자갈을 덮은 매끈한 면까지 Sphere Tracing처럼 남은 높이에 맞춰 나아갑니다. 비탈이 45도보다 완만해 이 걸음은 면을 지나치지 않습니다. 거기서 자갈의 켜를 아홉 걸음으로 나눠 내려가며 높이를 견주고, 처음 파묻힌 걸음과 그 앞 걸음을 이은 직선에서 닿은 자리를 구합니다. Normal이 조금만 기울어도 닿는 자리가 깊이에 비례해 밀려, 물이 깊을수록 더 일렁입니다.'],
         },
         {
-          title: '타일은 어떻게 나오나',
-          text: ['바닥 좌표를 타일 크기로 나눠, 정수 부분은 타일의 번호로, 소수 부분은 타일 안의 자리로 씁니다. 번호를 Hash에 넣으면 타일마다 다른 색이 나오고, 가장자리에 가까우면 어두운 줄눈이 됩니다. 이끼의 얼룩은 크기가 다른 Noise를 겹친 fBm이고, 잔자갈의 결은 스캔한 돌의 밝기를 곱한 것입니다.'],
+          title: '자갈과 진흙은 어떻게 섞이나',
+          text: ['색을 반씩 섞으면 반투명한 진흙이 됩니다. 대신 진흙의 높이와 스캔한 자갈의 높이를 견줘 더 높은 쪽을 그립니다. 진흙이 깊어지면 작은 자갈부터 묻히고 큰 자갈의 등만 남습니다. 낙엽은 바닥을 칸으로 나눠 칸마다 Hash로 있고 없음과 방향을 정하고, 이끼는 크기가 다른 Noise를 겹친 fBm으로 번지게 합니다.'],
+        },
+        {
+          title: '수초는 왜 따로 그리나',
+          text: ['수초는 가는 잎이 겹쳐 있어 시선을 따라 걷는 방법으로는 그릴 수 없습니다. 그래서 삼각형으로 짓고 Texture 한 장에 먼저 그립니다. 물이 잔잔하면 물속의 한 점이 수면의 어디로 보이는지 Snell의 법칙으로 정해지므로, Vertex Shader가 점마다 그 자리를 찾아 옮깁니다. 물의 Fragment Shader는 물결 때문에 시선이 더 밀린 만큼만 비켜서 이 Texture를 읽습니다.', '물 위로 자란 풀과 연잎은 같은 모형을 두 번 그립니다. 물 밑의 몫은 이 Texture에 꺾어 그리고, 물 위의 몫은 안뜰과 함께 그립니다. 물낯에 가까울수록 꺾여 밀리는 거리가 0이 되므로 둘은 물낯에서 만납니다.'],
         },
         {
           title: '물속 벽은 어떻게 위의 돌과 이어지나',
           text: ['테두리 돌과 같은 Texture를 같은 World 좌표로 읽으므로 물 높이에서 무늬가 끊기지 않습니다. 돌 사이의 이음매와 돌마다의 밝기도, 테두리를 쌓을 때 쓴 값을 Shader의 상수로 옮겨 그대로 씁니다. 물은 붉은 빛을 먼저 흡수하므로, 깊이에 지수로 줄어드는 세 색의 값을 곱합니다.'],
         },
       ],
-      resources: [MATERIAL, SPLASH_READ, { label: 'pond plane vertices', use: 'read', holds: '물 판의 네 꼭짓점' }, TARGET],
+      resources: [MATERIAL, SPLASH_READ, { label: 'pond bed', use: 'read', holds: '5cm 칸마다 진흙, 이끼, 수초의 그늘, 바닥의 높이' }, { label: 'pond duckweed', use: 'read', holds: '10cm 칸마다 개구리밥이 덮은 몫' }, { label: 'courtyard pebble surface', use: 'read', holds: '강자갈의 Normal 기울기와 높이' }, { label: 'pond underwater', use: 'read', holds: '꺾여 보이는 자리에 미리 그린 수초와 돌. A는 덮은 몫' }, { label: 'pond plane vertices', use: 'read', holds: '물 판의 네 꼭짓점' }, TARGET],
       code: [
         { source: POND, from: 'let refr = refract(', to: 'let below =', note: '시선을 물속으로 꺾습니다.' },
         { source: POND, fn: 'rwBelow', note: '꺾인 시선이 바닥이나 옆면에 닿는 자리를 구합니다.' },
-        { source: POND, fn: 'rwFloor', note: '타일 바닥입니다.' },
+        { source: POND, fn: 'rwFloor', note: '자갈, 진흙, 낙엽, 이끼를 겹칩니다.' },
+        { source: POND, fn: 'bedHeight', note: '자갈과 진흙 가운데 높은 쪽이 바닥의 높이입니다.' },
+        { source: POND, fn: 'rwPlants', note: '미리 그린 수초를 물결만큼 비켜 읽습니다.' },
+        { source: UNDERWATER, fn: 'vs', note: 'Vertex Shader: 물속의 점이 수면의 어디로 보이는지 찾습니다.' },
         { source: POND, fn: 'rwSide', note: '테두리 돌과 이어지는 물속 벽입니다.' },
-        { source: POND, fn: 'rwHash', note: '타일 번호를 고르지 않은 수 세 개로 바꿉니다.' },
+        { source: POND, fn: 'rwHash', note: '낙엽이 놓일 칸의 번호를 고르지 않은 수 세 개로 바꿉니다.' },
       ],
       related: [IQ_FBM, JARZYNSKI],
     },
@@ -463,8 +495,8 @@ export const ripplePondTech: TechPage = {
     },
     {
       id: 'final',
-      title: 'Glint와 빗줄기',
-      text: ['물결의 비탈이 하늘의 밝은 쪽을 비추는 자리에 흰 반짝임을 더하고, 빗줄기를 더하기로 겹칩니다. 고리의 테두리가 또렷해집니다.'],
+      title: '개구리밥, Glint와 빗줄기',
+      text: ['물결의 비탈이 하늘의 밝은 쪽을 비추는 자리에 흰 반짝임을 더하고, 빗줄기를 더하기로 겹칩니다. 고리의 테두리가 또렷해집니다.', '벽 쪽과 연잎 둘레에는 개구리밥이 물빛을 덮습니다. 물결의 기울기만큼 밀리고, 빗방울이 막 지나간 자리는 잠깐 벌어집니다.'],
       before: mixed,
       after: final,
       why: [
@@ -477,6 +509,10 @@ export const ripplePondTech: TechPage = {
           ],
           text: ['앞의 거듭제곱은 튕긴 시선이 밝은 쪽을 향할수록 급하게 커지는 Phong Specular입니다. 그것만 쓰면 잔잔한 물에도 넓은 얼룩이 생깁니다. 비 오는 흐린 하늘에는 해가 없으니, 기울기를 곱해 물결의 마루에만 남깁니다. 물리가 아니라 고리를 읽히게 하려는 연출입니다.'],
         },
+        {
+          title: '왜 개구리밥을 Mesh로 만들지 않았나',
+          text: ['잎 하나가 1cm도 안 되고 못에 수십만 장이 떠 있습니다. Mesh나 Instance로 두면 대부분이 픽셀보다 작아 지글거립니다. 대신 물의 Fragment Shader가 1.7cm 칸마다 둥근 잎 두셋을 식으로 놓고, 둘레 아홉 칸에서 가장 위의 잎을 고릅니다. 칸이 픽셀보다 작아지는 먼 곳은 평균색과 덮은 비율로 바꿉니다.'],
+        },
       ],
       resources: [
         MATERIAL,
@@ -484,7 +520,10 @@ export const ripplePondTech: TechPage = {
         { label: 'scene depth', use: 'both', holds: '빗줄기가 물 아래로 비치지 않게 하는 Depth Test' },
         TARGET,
       ],
-      code: [{ source: POND, from: 'let sun = normalize(', to: 'color += vec3f(', note: '물결 마루의 반짝임입니다.' }],
+      code: [
+        { source: POND, from: 'let sun = normalize(', to: 'color += vec3f(', note: '물결 마루의 반짝임입니다.' },
+        { source: DUCKWEED, from: 'for (var k = 0; k < lobes; k++)', to: 'out.cover = ', note: '한 포기의 둥근 잎 가운데 맨 위의 것을 고릅니다.' },
+      ],
     },
     {
       id: 'mood',
@@ -515,6 +554,7 @@ export const ripplePondTech: TechPage = {
     { title: 'Worn Mossy Plasterwall', url: 'https://polyhaven.com/a/worn_mossy_plasterwall', author: 'Amal Kumar', license: CC0 },
     { title: 'Precast Stone Paving', url: 'https://polyhaven.com/a/precast_stone_paving', author: 'Dimitrios Savva', license: CC0 },
     { title: 'Gravel Embedded Concrete', url: 'https://polyhaven.com/a/gravel_embedded_concrete', author: 'Charlotte Baglioni', license: CC0 },
+    { title: 'Ganges River Pebbles', url: 'https://polyhaven.com/a/ganges_river_pebbles', author: 'Amal Kumar', license: CC0 },
     { title: 'Brown Mud 02', url: 'https://polyhaven.com/a/brown_mud_02', author: 'Rob Tuytel', license: CC0 },
     { title: 'Weathered Planks', url: 'https://polyhaven.com/a/weathered_planks', author: 'Dimitrios Savva, Dario Barresi', license: CC0 },
     { title: 'Roof End Tile (Korea, 8th–9th century)', url: 'https://www.metmuseum.org/art/collection/search/42264', author: 'The Metropolitan Museum of Art', license: CC0 },

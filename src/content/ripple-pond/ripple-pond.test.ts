@@ -16,6 +16,14 @@ import { gustAt, WIND_TOWARD } from './objects/rainWind';
 import { soilGeometry, soilHeight } from './objects/soil';
 import { pondMix, rainLoop } from './sound/pondSound';
 import { SEEP_CELL, SEEP_ROWS, SEEP_WIDTH, wallWater } from './objects/wallWater';
+import { KIND } from './objects/kinds';
+import { WEED_COLUMNS, WEED_ROWS, weedMap, weedShare } from './objects/duckweed';
+import { sampleBough } from './objects/boughs';
+import { marsh } from './objects/marsh';
+import { leafDrips } from './objects/leafDrips';
+import { BED_COLUMNS, BED_DEPTH, BED_RISE, BED_ROWS, bedMap, bedRise, toSide } from './objects/pondBed';
+import { MOSS_SHARE, mossCushions, mossTufts } from './objects/stoneMoss';
+import { waterPlants } from './objects/waterPlants';
 import { POND_TUNING, TUNED } from './tuning';
 import { startCamera } from './index';
 
@@ -86,7 +94,7 @@ describe('빗방울 못', () => {
   it('나뭇잎이 머리 속까지 차고 어느 잎도 검게 두지 않는다', () => {
     const { leaves, cards } = pondPlants();
     expect(cards).toBeGreaterThan(20000);
-    expect(cards).toBeLessThan(60000);
+    expect(cards).toBeLessThan(75000);
     const color = leaves.attribute('color').array;
     let darkest = 1;
     for (let i = 3; i < color.length; i += 4) darkest = Math.min(darkest, color[i]);
@@ -347,5 +355,170 @@ describe('빗방울 못', () => {
       sum += gust;
     }
     expect(sum / count).toBeCloseTo(1, 1);
+  });
+
+  it('못의 바닥은 물 밑에서만 굽이치고, 수초와 돌은 못 안의 물속에 머문다', () => {
+    const { geometry, clumps, rocks, stems } = waterPlants();
+    const own = geometry.attribute('position').array.length - marsh().above.attribute('position').array.length;
+    const map = bedMap(clumps);
+    expect(map.length).toBe(BED_COLUMNS * BED_ROWS * 4);
+    for (let x = POOL.minX; x <= POOL.maxX; x += 0.5) {
+      for (let z = POOL.minZ; z <= POOL.maxZ; z += 0.5) {
+        expect(bedRise(x, z)).toBeGreaterThanOrEqual(0);
+        expect(bedRise(x, z)).toBeLessThanOrEqual(BED_RISE);
+      }
+    }
+    // 깊은 골과 얕은 여울이 함께 있고, 셰이더가 면을 뚫지 않을 만큼만 가파르다 (`rwBelow`)
+    const depths: number[] = [];
+    let steep = 0;
+    for (let x = POOL.minX + 0.1; x < POOL.maxX; x += 0.1) {
+      for (let z = POOL.minZ + 0.1; z < POOL.maxZ; z += 0.1) {
+        if (toSide(x, z) > 0.3) depths.push(BED_DEPTH - bedRise(x, z));
+        steep = Math.max(steep, Math.hypot(bedRise(x + 0.05, z) - bedRise(x, z), bedRise(x, z + 0.05) - bedRise(x, z)) / 0.05);
+      }
+    }
+    expect(depths.filter((d) => d < 0.25).length / depths.length).toBeGreaterThan(0.2);
+    expect(depths.filter((d) => d > 0.7).length / depths.length).toBeGreaterThan(0.1);
+    expect(steep).toBeLessThan(1);
+    const p = geometry.attribute('position').array;
+    let high = -Infinity;
+    let out = 0;
+    for (let i = 0; i < own; i += 3) {
+      high = Math.max(high, p[i + 1]);
+      if (p[i] < POOL.minX || p[i] > POOL.maxX || p[i + 2] < POOL.minZ || p[i + 2] > POOL.maxZ) out++;
+    }
+    expect(high).toBeLessThan(0);
+    expect(out).toBe(0);
+    expect(rocks).toBeGreaterThan(0);
+    expect((geometry.index as ArrayLike<number>).length).toBeGreaterThan(rocks + stems);
+    expect(BED_RISE).toBeLessThan(BED_DEPTH);
+  });
+
+  // 가장 무거운 모형이라 한 번만 짓는다
+  let grownMoss: ReturnType<typeof mossCushions> | undefined;
+  const moss = () => (grownMoss ??= mossCushions(courtyardGeometry().stone));
+
+  it('이끼의 몫은 재질 칸을 바꾸지 않고, 돌에 짙은 데와 맨 데가 함께 있다', () => {
+    const { stone } = courtyardGeometry();
+    const c = stone.attribute('color').array;
+    let bare = 0;
+    let thick = 0;
+    let [least, most] = [1, 0];
+    for (let i = 3; i < c.length; i += 4) {
+      if (Math.round(c[i]) !== KIND.stone) continue;
+      const share = (c[i] - KIND.stone) / MOSS_SHARE;
+      least = Math.min(least, share);
+      most = Math.max(most, share);
+      if (share < 0.1) bare++;
+      if (share > 0.8) thick++;
+    }
+    expect(least).toBeGreaterThan(-1e-4);
+    expect(most).toBeLessThan(1.0001);
+    expect(bare).toBeGreaterThan(1000);
+    expect(thick).toBeGreaterThan(1000);
+    const tufts = mossTufts(moss()).attribute('position').array;
+    expect(tufts.length).toBeGreaterThan(9000);
+    for (let i = 0; i < tufts.length; i += 3) if (!Number.isFinite(tufts[i]) || tufts[i + 1] > 1.75) throw new Error('이끼가 돌 위에 있지 않다');
+  }, 20000);
+
+  it('이끼는 돌에서 도톰하게 솟고, 덩이 사이에 골이 있다', () => {
+    const cushions = moss();
+    const c = cushions.attribute('color').array;
+    const thick: number[] = [];
+    for (let i = 0; i < c.length; i += 4) if (c[i] > 0) thick.push(c[i] * 0.042);
+    thick.sort((a, b) => a - b);
+    expect(thick[Math.floor(thick.length / 2)]).toBeGreaterThan(0.006);
+    expect(thick[thick.length - 1]).toBeGreaterThan(0.025);
+    expect(thick[thick.length - 1]).toBeLessThan(0.06);
+    // 로딩에서 짓고 그리는 양을 묶는다
+    expect((cushions.index as ArrayLike<number>).length / 3).toBeLessThan(600000);
+  }, 20000);
+
+  it('물 위로 자란 풀과 연잎은 물 밑에 뿌리내리고, 가운데에서는 카메라보다 낮다', () => {
+    const { above, clumps, pads } = marsh();
+    const p = above.attribute('position').array;
+    let high = 0;
+    let low = 0;
+    let middle = 0;
+    for (let i = 0; i < p.length; i += 3) {
+      if (!Number.isFinite(p[i] + p[i + 1] + p[i + 2])) throw new Error('자리가 수가 아니다');
+      high = Math.max(high, p[i + 1]);
+      low = Math.min(low, p[i + 1]);
+      if (toSide(p[i], p[i + 2]) > 1.6) middle = Math.max(middle, p[i + 1]);
+    }
+    expect(high).toBeGreaterThan(0.6);
+    expect(high).toBeLessThan(1.4);
+    expect(low).toBeLessThan(-0.2);
+    expect(low).toBeGreaterThan(-BED_DEPTH - 0.05);
+    expect(middle).toBeLessThan(0.45);
+    expect(pads.length).toBeGreaterThan(50);
+    expect(clumps.length).toBeGreaterThan(100);
+    const sizes = pads.map((d) => d.radius);
+    expect(Math.max(...sizes) / Math.min(...sizes)).toBeGreaterThan(2.5);
+  });
+
+  it('나무는 화단에 뿌리내리고 저마다 다르게 자라며, 버드나무는 물 위로 누워 잎이 물낯 위에서 멈춘다', () => {
+    const inPool = (x: number, z: number) => x > POOL.minX && x < POOL.maxX && z > POOL.minZ && z < POOL.maxZ;
+    const shaped = TREES.filter((tree) => tree.boughs);
+    expect(shaped.length).toBe(5);
+    expect(new Set(shaped.map((tree) => tree.boughs)).size).toBe(5);
+    for (const tree of shaped) {
+      const [main] = tree.boughs!;
+      const [foot, tip] = [main.points[0], main.points[main.points.length - 1]];
+      expect(Math.hypot(foot[0] - tree.x, foot[2] - tree.z)).toBeLessThan(0.15);
+      expect(inPool(foot[0], foot[2])).toBe(false);
+      if (tree.leaf === 'willow') expect(inPool(tip[0], tip[2])).toBe(true);
+      // 갈라진 가지는 줄기 속에서 나온다
+      const trunk = sampleBough(main, 200);
+      for (const bough of tree.boughs!.slice(1)) {
+        const [x, y, z] = bough.points[0];
+        expect(Math.min(...trunk.map(({ at, radius }) => Math.hypot(at[0] - x, at[1] - y, at[2] - z) - radius))).toBeLessThan(0);
+      }
+    }
+    const p = pondPlants().leaves.attribute('position').array;
+    let low = Infinity;
+    for (let i = 0; i < p.length; i += 3) if (inPool(p[i], p[i + 2])) low = Math.min(low, p[i + 1]);
+    expect(low).toBeGreaterThan(0.25);
+  });
+
+  it('카메라는 누운 줄기에 파묻히지 않고, 그 밑으로 지나갈 수 있다', () => {
+    const wood = TREES.flatMap((tree) => (tree.boughs ?? []).flatMap((bough) => sampleBough(bough, 60)));
+    let lowered = 0;
+    let lowest = Infinity;
+    let gap = Infinity;
+    for (let x = -4.4; x <= 4.4; x += 0.2) for (let z = -8.3; z <= 4.6; z += 0.2) {
+      const at = insideCourtyard([x, 9, z]);
+      if (at[1] < CAMERA_BOX.max[1]) lowered++;
+      lowest = Math.min(lowest, at[1]);
+      for (const { at: q, radius } of wood) gap = Math.min(gap, Math.hypot(at[0] - q[0], at[1] - q[1], at[2] - q[2]) - radius);
+    }
+    expect(lowest).toBeGreaterThan(1.2);
+    expect(gap).toBeGreaterThan(0.15);
+    expect(lowered).toBeGreaterThan(20);
+  });
+
+  it('개구리밥은 못의 일부만 덮고, 시작 시점이 보는 가운데 물은 비워 둔다', () => {
+    const map = weedMap();
+    expect(map.length).toBe(WEED_COLUMNS * WEED_ROWS * 4);
+    let covered = 0;
+    for (let i = 0; i < map.length; i += 4) if (map[i] > 128) covered++;
+    const share = covered / (WEED_COLUMNS * WEED_ROWS);
+    expect(share).toBeGreaterThan(0.1);
+    expect(share).toBeLessThan(0.4);
+    for (const [x, z] of [[-0.3, -1.1], [0.3, -1.6], [-0.9, -0.6]]) expect(weedShare(x, z)).toBeLessThan(0.05);
+  });
+
+  it('잎 끝의 물방울은 나무와 담쟁이에 군데군데 맺히고, 다음 방울이 맺히기 전에 바닥에 닿는다', () => {
+    const drips = leafDrips();
+    expect(drips.length).toBeGreaterThan(200);
+    expect(drips.length).toBeLessThan(pondPlants().tips.length * 0.2);
+    for (const d of drips) {
+      expect(d.at[1]).toBeGreaterThan(0.85);
+      expect(d.fall).toBeGreaterThan(0.1);
+      expect(d.fall).toBeLessThan(1 / d.rate);
+    }
+    const wet = drips.filter((d) => d.onto === 'water');
+    expect(wet.length).toBeLessThanOrEqual(8);
+    for (const d of wet) expect(d.rate).toBe(DRIP_RATE);
   });
 });

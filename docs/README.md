@@ -130,6 +130,7 @@
 | 작은 행성 흔들림 전후 비교 | 전후 비교 기록, 줄 건드리기, 흔들림, 프레임 시간 | [content/planet/swingComparison.md](content/planet/swingComparison.md) |
 | 빗방울 못 젖은 재질 전후 비교 | 전후 비교 기록, 스캔 재질, 젖은 표면, 웅덩이, 잎 사진, 요철(POM), 프레임 시간 | [content/ripplePond/wetComparison.md](content/ripplePond/wetComparison.md) |
 | 웹 작품 제목 숨기기 전후 비교 | 전후 비교 기록, studio Web Works 타일, 작품 이름, 기술 문서 링크 | [content/home/studioTitlesComparison.md](content/home/studioTitlesComparison.md) |
+| 빗방울 못 바닥과 이끼 전후 비교 | 전후 비교 기록, 강자갈, 수초, 이끼, 크랙, 프레임 시간 | [content/ripplePond/bedComparison.md](content/ripplePond/bedComparison.md) |
 
 ## 결정 번호
 

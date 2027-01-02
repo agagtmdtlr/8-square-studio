@@ -1,5 +1,7 @@
 import { Heap, noise, pick, ramp } from './heap';
+import { KIND } from './kinds';
 import { WALL } from './layout';
+import { SEAM_HINT } from './stoneMoss';
 
 /** 돌일과 나무일: 깨지고 닳은 돌 덩이, 회벽이 떨어져 속돌이 드러난 담 (docs/content/ripplePond.md "메쉬") */
 
@@ -71,7 +73,9 @@ export function block(heap: Heap, x: Span, y: Span, z: Span, wear: Wear, color: 
     const at = heap.count;
     heap.position.push(cx + nx * out, Math.max(py, Math.min(0, y[0])), cz + nz * out);
     heap.normal.push(nx, ny, nz);
-    heap.color.push(color[0] * fresh, color[1] * fresh, color[2] * fresh, color[3]);
+    // 덩이의 옆 모서리와 밑동: 이끼가 앉을 이음매다 (`growMoss`가 읽는다)
+    const seam = color[3] === KIND.stone ? SEAM_HINT * Math.max(ramp(0.07, 0, Math.min(ex, ez)) * ramp(0.02, 0.06, Math.max(ex, ez)), ramp(0.09, 0, qy - y[0])) : 0;
+    heap.color.push(color[0] * fresh, color[1] * fresh, color[2] * fresh, color[3] + seam);
     known[key] = at;
     return at;
   };
