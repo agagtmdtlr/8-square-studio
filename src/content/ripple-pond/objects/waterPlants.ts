@@ -1,14 +1,15 @@
 import { Geometry } from '../../../lib/geometry';
 import { noise, pick, ramp, type V3 } from './heap';
+import { marsh } from './marsh';
+import { PLANT_KIND, PlantHeap, SKIN, unit } from './plantHeap';
 import { POOL } from './layout';
 import { BED_DEPTH, bedRise, toSide } from './pondBed';
 
 /**
  * 물속에서 자라는 것들 (docs/content/ripplePond.md "수초"): 이끼 앉은 돌, 긴 잎(나사말), 넓은 잎(크립토코리네), 깃잎(붕어마름), 바닥의 이끼 다발.
- * 모두 물 밑의 제자리에 선 모형이고 높이는 물 깊이 `BED_DEPTH`를 기준으로 한다. GPU와 DOM에 의존하지 않는다.
+ * 물 위로 자란 풀과 연잎(`marsh.ts`)은 잠긴 줄기만 여기에 든다. 모두 물 밑의 제자리에 선 모형이고 높이는 물 깊이 `BED_DEPTH`를 기준으로 한다. GPU와 DOM에 의존하지 않는다.
  * 꼭짓점 색의 A는 흔들리는 몫(뿌리 0, 끝 1), `uv`는 (잎을 가로지른 -1~1, 갈래 × 2 + 잎을 따라간 0~1).
  */
-export const PLANT_KIND = { leaf: 0, rock: 1, tuft: 2 } as const;
 
 export interface Clump {
   readonly x: number;
@@ -18,72 +19,21 @@ export interface Clump {
 export interface WaterPlants {
   readonly geometry: Geometry;
   readonly clumps: readonly Clump[];
-  /** 앞쪽의 돌을 그리는 인덱스 수. 그 뒤는 포기들이 뒤섞인 차례라 앞에서부터 그리는 만큼 고르게 성겨진다 */
+  /** 앞쪽의 돌을 그리는 인덱스 수. 바로 뒤는 물 위로 자란 것들의 잠긴 줄기(`stems`)이고, 그 뒤는 포기들이 뒤섞인 차례라 앞에서부터 그리는 만큼 고르게 성겨진다 */
   readonly rocks: number;
+  readonly stems: number;
 }
 
 /** 못 가운데의 무리: 시작하는 자리에서 내려다보이는 곳에도 수초가 선다 */
 const GROVES = [[-1.7, -0.9], [1.9, -1.9], [-0.5, -4.3], [0.9, 0.3], [3.0, 1.0], [-3.1, -3.2]] as const;
 
-/** 물 밑 이만큼까지만 자란다 (m) */
-const SKIN = 0.025;
-const unit = (v: V3): V3 => {
-  const l = Math.hypot(...v) || 1;
-  return [v[0] / l, v[1] / l, v[2] / l];
-};
-
-class Bed {
-  readonly position: number[] = [];
-  readonly normal: number[] = [];
-  readonly color: number[] = [];
-  readonly uv: number[] = [];
-  /** 포기마다의 인덱스 */
-  readonly parts: number[][] = [];
-  private part: number[] = [];
-
-  next(): void {
-    this.part = [];
-    this.parts.push(this.part);
-  }
-  vertex(p: V3, n: V3, tint: V3, sway: number, across: number, kind: number, along: number): number {
-    this.position.push(Math.min(POOL.maxX, Math.max(POOL.minX, p[0])), Math.min(p[1], -SKIN), Math.min(POOL.maxZ, Math.max(POOL.minZ, p[2])));
-    this.normal.push(...n);
-    this.color.push(tint[0], tint[1], tint[2], sway);
-    this.uv.push(across, kind * 2 + Math.min(0.999, along));
-    return this.position.length / 3 - 1;
-  }
-  triangle(...i: number[]): void {
-    this.part.push(...i);
-  }
-
-  /** 길을 따라 폭이 변하는 잎 한 장. `path(t)`는 가운데 줄, `width(t)`는 반폭, `cup`은 가장자리가 들린 몫 */
-  leaf(path: (t: number) => V3, width: (t: number) => number, side: V3, rows: number, tint: V3, rootSway: number, cup = 0.25, wave = 0): void {
-    let before: number[] = [];
-    for (let j = 0; j <= rows; j++) {
-      const t = j / rows;
-      const at = path(t);
-      const e = 0.02;
-      const [a, b] = [path(Math.max(0, t - e)), path(Math.min(1, t + e))];
-      const along = unit([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
-      const s = side;
-      const n = unit([along[1] * s[2] - along[2] * s[1], along[2] * s[0] - along[0] * s[2], along[0] * s[1] - along[1] * s[0]]);
-      const w = width(t);
-      const row = [-1, 0, 1].map((u) => {
-        const lift = w * (cup * Math.abs(u) + wave * u * Math.sin(t * 19 + u));
-        const tilt = unit([n[0] - s[0] * u * cup * 1.6, n[1] - s[1] * u * cup * 1.6, n[2] - s[2] * u * cup * 1.6]);
-        return this.vertex([at[0] + s[0] * w * u + n[0] * lift, at[1] + s[1] * w * u + n[1] * lift, at[2] + s[2] * w * u + n[2] * lift], tilt, tint, rootSway + (1 - rootSway) * t, u, PLANT_KIND.leaf, t);
-      });
-      if (before.length) for (const k of [0, 1]) this.triangle(before[k], before[k + 1], row[k], before[k + 1], row[k + 1], row[k]);
-      before = row;
-    }
-  }
-}
-
 let built: WaterPlants | null = null;
 export function waterPlants(): WaterPlants {
   if (built) return built;
-  const bed = new Bed();
-  const clumps: Clump[] = [];
+  const bed = new PlantHeap();
+  const tall = marsh();
+  /** 자리 잡은 포기. 키 큰 풀의 밑동은 비워 둔다 */
+  const clumps: Clump[] = [...tall.clumps];
   let seed = 0;
   const random = () => pick(++seed * 0.37, 71.3, 5.1);
   const between = (a: number, b: number) => a + (b - a) * random();
@@ -147,9 +97,9 @@ export function waterPlants(): WaterPlants {
   };
 
   // 긴 잎: 물낯 바로 밑까지 자라 물이 흐르는 쪽으로 눕는다
-  settle(74, [0.09, 0.19], 15, (x, z, r) => {
+  settle(118, [0.06, 0.24], 15, (x, z, r) => {
     const flow = noise(x * 0.3 + 5, z * 0.3 + 5, 2) * 9;
-    const count = Math.round(between(14, 30));
+    const count = Math.round(between(10, 24) * (0.5 + r * 5));
     for (let k = 0; k < count; k++) {
       if (k % 10 === 0) bed.next();
       const a = random() * 6.28;
@@ -157,7 +107,7 @@ export function waterPlants(): WaterPlants {
       const root: V3 = [inside(x + Math.cos(a) * d, 'X', 0.03), 0, inside(z + Math.sin(a) * d, 'Z', 0.03)];
       root[1] = ground(root[0], root[2]) - 0.01;
       // 깊은 데의 잎일수록 빛을 찾아 길게 자란다
-      const length = between(0.2, 0.52) + Math.max(0, -root[1] - 0.35) * between(0.5, 1.15);
+      const length = between(0.12, 0.34) + r * 1.1 * random() + Math.max(0, -root[1] - 0.35) * between(0.5, 1.15);
       const lean = flow + between(-0.9, 0.9);
       const way: V3 = [Math.cos(lean), 0, Math.sin(lean)];
       const top = Math.min(-SKIN - 0.01 - 0.05 * random() - root[1], length * between(0.62, 0.9));
@@ -165,7 +115,7 @@ export function waterPlants(): WaterPlants {
       const fresh = between(0.65, 1.2);
       const old = random() < 0.16 ? 1 : 0;
       const tint: V3 = [(0.095 + 0.1 * old) * fresh, (0.18 - 0.04 * old) * fresh, 0.025 * fresh];
-      const w = between(0.0035, 0.0062);
+      const w = between(0.003, 0.0045) + r * 0.014;
       const turn = lean + 1.57 + between(-0.7, 0.7);
       bed.leaf(
         (t) => [inside(root[0] + way[0] * reach * t ** 2.1, 'X', 0.01), root[1] + top * (1 - (1 - t) ** 1.9), inside(root[2] + way[2] * reach * t ** 2.1, 'Z', 0.01)],
@@ -175,7 +125,7 @@ export function waterPlants(): WaterPlants {
     }
   });
   // 넓은 잎: 밑동에서 사방으로 벌어진다
-  settle(84, [0.09, 0.17], 44, (x, z, r) => {
+  settle(125, [0.05, 0.24], 44, (x, z, r) => {
     const red = random() < 0.4 ? 1 : 0;
     const count = Math.round(between(8, 16));
     bed.next();
@@ -195,15 +145,15 @@ export function waterPlants(): WaterPlants {
     }
   });
   // 깃잎: 줄기 마디마다 바늘잎이 돌려난다
-  settle(52, [0.08, 0.15], 77, (x, z, r) => {
-    const count = Math.round(between(6, 12));
+  settle(92, [0.05, 0.22], 77, (x, z, r) => {
+    const count = Math.round(between(4, 9) * (0.6 + r * 5));
     for (let k = 0; k < count; k++) {
       bed.next();
       const a = random() * 6.28;
       const d = Math.sqrt(random()) * r * 0.8;
       const [rx, rz] = [inside(x + Math.cos(a) * d, 'X', 0.04), inside(z + Math.sin(a) * d, 'Z', 0.04)];
       const base = ground(rx, rz);
-      const tall = Math.min(-SKIN - 0.015 - base, between(0.12, 0.32) * (1 + Math.max(0, -base - 0.35)));
+      const tall = Math.min(-SKIN - 0.015 - base, between(0.05, 0.2 + r * 0.9) * (1 + Math.max(0, -base - 0.35)));
       const lean: V3 = [between(-0.3, 0.3), 1, between(-0.3, 0.3)];
       const fresh = between(0.75, 1.25);
       const stem = (t: number): V3 => [inside(rx + lean[0] * tall * t * t, 'X', 0.02), base + tall * t, inside(rz + lean[2] * tall * t * t, 'Z', 0.02)];
@@ -254,18 +204,27 @@ export function waterPlants(): WaterPlants {
 
   const rest = bed.parts.slice(1).map((part, i) => ({ part, at: pick(i, 3.3, 8.8) }));
   rest.sort((a, b) => a.at - b.at);
+  const first = bed.position.length / 3;
+  const join = (own: readonly number[], name: string) => {
+    const more = tall.above.attribute(name).array;
+    const all = new Float32Array(own.length + more.length);
+    all.set(own);
+    all.set(more, own.length);
+    return all;
+  };
   const geometry = new Geometry('water plants')
-    .setAttribute('position', new Float32Array(bed.position), 3)
-    .setAttribute('normal', new Float32Array(bed.normal), 3)
-    .setAttribute('color', new Float32Array(bed.color), 4)
-    .setAttribute('uv', new Float32Array(bed.uv), 2);
-  const index = new Uint32Array(bed.parts.reduce((n, p) => n + p.length, 0));
+    .setAttribute('position', join(bed.position, 'position'), 3)
+    .setAttribute('normal', join(bed.normal, 'normal'), 3)
+    .setAttribute('color', join(bed.color, 'color'), 4)
+    .setAttribute('uv', join(bed.uv, 'uv'), 2);
+  const index = new Uint32Array(bed.parts.reduce((n, p) => n + p.length, tall.index.length));
   index.set(bed.parts[0]);
-  let n = rocks;
+  tall.index.forEach((i, k) => (index[rocks + k] = first + i));
+  let n = rocks + tall.index.length;
   for (const { part } of rest) {
     index.set(part, n);
     n += part.length;
   }
   geometry.index = index;
-  return (built = { geometry, clumps, rocks });
+  return (built = { geometry, clumps: [...clumps, ...tall.pads], rocks, stems: tall.index.length });
 }

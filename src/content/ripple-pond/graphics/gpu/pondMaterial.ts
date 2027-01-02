@@ -133,7 +133,7 @@ fn rwSide(hit: vec3f, side: i32) -> vec3f {
   let n = normalize(inward + along * slope.x + vec3f(0.0, slope.y, 0.0));
   let tone = vec3f(${PALE.map((v) => (v * 3).toFixed(3)).join(', ')}) * stone.z * vec3f(1.0 + stone.w, 1.0, 1.0 - stone.w);
   var base = textureSampleLevel(mapTexture, mapSampler, uv, mip).rgb * material.stoneTint * tone;
-  let gash = crackAt(hit, 0.38, 0.0044 * material.cracks, 0.72, 0.0015).w * step(0.001, material.cracks);
+  let gash = crackAt(hit, 0.38, 0.0036 * material.cracks, 0.26, 0.0015).w * step(0.001, material.cracks);
   base *= 1.0 - 0.85 * gash;
   // 물에 잠긴 돌에는 물때와 이끼가 더 짙게 앉는다. 이음매와 바닥 쪽이 먼저다
   let fuzz = grit(hit * 110.0);

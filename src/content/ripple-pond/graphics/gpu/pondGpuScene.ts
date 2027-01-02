@@ -17,7 +17,8 @@ import { outlandGeometry } from '../../objects/outland';
 import { leafDripGeometry } from '../../objects/leafDrips';
 import { pondPlants } from '../../objects/plants';
 import { plantScans } from '../../objects/scanPlants';
-import { mossTufts } from '../../objects/stoneMoss';
+import { marsh } from '../../objects/marsh';
+import { mossCushions, mossTufts } from '../../objects/stoneMoss';
 import { waterPlants } from '../../objects/waterPlants';
 import { SEEP_ROWS, SEEP_WIDTH, wallWater } from '../../objects/wallWater';
 import { TUNED } from '../../tuning';
@@ -28,7 +29,8 @@ import { FINE_RAIN, FINE_RAIN_MATERIAL, fineRainGeometry } from './fineRainMater
 import { GROUND_MATERIAL, PUDDLE_MATERIAL } from './groundMaterial';
 import { gritTexture } from './grit';
 import { LEAF_DRIP_MATERIAL } from './leafDripMaterial';
-import { MOSS_MATERIAL } from './mossMaterial';
+import { MARSH_MATERIAL } from './marshMaterial';
+import { CUSHION_MATERIAL, MOSS_MATERIAL } from './mossMaterial';
 import { PLANT_MATERIAL } from './plantMaterial';
 import { POND_MATERIAL } from './pondMaterial';
 import { HIT_SLOTS, MAX_RAIN, RainSplashes } from './rainSplashes';
@@ -73,7 +75,8 @@ export class PondGpuScene {
   private readonly water: Material;
   private readonly ground: Material;
   private readonly puddle: Material;
-  private readonly moss: Material;
+  private readonly moss: readonly Material[];
+  private readonly marsh: Mesh[] = [];
   private readonly courtyard: Material[] = [];
   private readonly foliage: Material[] = [];
   private readonly worn: { material: Material; skin: SkinName }[] = [];
@@ -182,13 +185,29 @@ export class PondGpuScene {
     add('sky', sphereGeometry({ radius: 1, widthSegments: 32, heightSegments: 16 }), SKY_MATERIAL, 0);
 
     render.materials.register(MOSS_MATERIAL);
-    this.moss = new Material(MOSS_MATERIAL.name, {}, 'moss tufts');
-    const tufts = new Mesh(mossTufts(fixed.stone), this.moss, 'moss tufts');
-    tufts.frustumCulled = false;
-    tufts.receiveShadow = true;
-    tufts.castShadow = false;
-    this.scene.add(tufts);
-    this.courtyard.push(this.moss);
+    render.materials.register(CUSHION_MATERIAL);
+    const cushions = mossCushions(fixed.stone);
+    this.moss = ([[cushions, new Material(CUSHION_MATERIAL.name, {}, 'moss cushions').setTexture('grit', grit)], [mossTufts(cushions), new Material(MOSS_MATERIAL.name, {}, 'moss tufts')]] as const).map(([geometry, material]) => {
+      const mesh = new Mesh(geometry, material, material.label);
+      mesh.frustumCulled = false;
+      mesh.receiveShadow = true;
+      mesh.castShadow = false;
+      this.scene.add(mesh);
+      return material;
+    });
+    this.courtyard.push(...this.moss);
+
+    render.materials.register(MARSH_MATERIAL);
+    for (const mirror of [0, 1]) {
+      const material = new Material(MARSH_MATERIAL.name, {}, `marsh${mirror ? ' mirror' : ''}`).set('mirror', mirror).setTexture('grit', grit);
+      const mesh = new Mesh(marsh().above, material, material.label);
+      mesh.frustumCulled = false;
+      mesh.receiveShadow = true;
+      mesh.castShadow = mirror === 0;
+      this.marsh.push(mesh);
+      this.scene.add(mesh);
+      this.courtyard.push(material);
+    }
 
     // 바닥돌은 못처럼 비친 안뜰을 읽어 웅덩이에 비춘다
     this.ground = wear(new Material(GROUND_MATERIAL.name, {}, 'courtyard ground'), 'paving');
@@ -211,7 +230,7 @@ export class PondGpuScene {
       count: rainCount(),
       warmup: 40,
     });
-    this.splashes = new RainSplashes(render.buffers, this.particles, hardTops([fixed.stone, fixed.wood, fixed.cap], [fixed.soil]));
+    this.splashes = new RainSplashes(render.buffers, this.particles, hardTops([fixed.stone, fixed.wood, fixed.cap, marsh().above], [fixed.soil]));
     // 물결을 모으는 기능이 파티클 걸음보다 먼저 돈다
     render.enable(this.splashes);
     render.enable(this.particles);
@@ -330,7 +349,11 @@ export class PondGpuScene {
     for (const material of this.courtyard) {
       material.set('clock', this.clock).set('sky', scenery.sky).set('wind', scenery.wind).set('sun', scenery.sun).set('lamp', scenery.lamp).set('wall', scenery.wall).set('leaf', scenery.leaf).set('wet', scenery.wet).set('haze', weather.haze);
     }
-    this.moss.set('moss', scenery.moss);
+    for (const material of this.moss) material.set('moss', scenery.moss);
+    for (const mesh of this.marsh) {
+      mesh.visible = water.plants > 0;
+      mesh.material.set('glow', scenery.glow).set('drops', scenery.drops);
+    }
     for (const { material } of this.worn) material.set('moss', scenery.moss).set('cracks', scenery.cracks);
     for (const { material, skin } of this.worn) material.set('tint', skin === 'wall' ? scenery.wall : TINT[skin]).set('bump', BUMP[skin] * scenery.bump).set('relief', RELIEF[skin] * scenery.bump);
     for (const material of this.foliage) material.set('leafBump', scenery.leafBump).set('glow', scenery.glow).set('drops', scenery.drops);

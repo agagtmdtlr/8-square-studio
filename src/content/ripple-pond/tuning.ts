@@ -33,12 +33,12 @@ export const POND_TUNING = defineTuning(
     },
     water: {
       label: '물과 바닥',
-      files: ['./graphics/gpu/pondMaterial.ts', './graphics/gpu/underwater.ts', './graphics/gpu/driftLeaves.ts', './objects/waterPlants.ts', './objects/pondBed.ts'],
+      files: ['./graphics/gpu/pondMaterial.ts', './graphics/gpu/underwater.ts', './graphics/gpu/driftLeaves.ts', './graphics/gpu/marshMaterial.ts', './objects/marsh.ts', './objects/waterPlants.ts', './objects/pondBed.ts'],
       params: {
         depth: { type: 'number', default: 0.95, min: 0.05, max: 2, step: 0.01, label: '가장 깊은 곳의 물 깊이', help: '얕은 여울도 같은 비로 함께 깊어진다(m)' },
         silt: { type: 'number', default: 1, min: 0, max: 2, step: 0.01, label: '바닥의 진흙', help: '자갈 사이를 메운 진흙의 양. 0이면 자갈만 남는다' },
         algae: { type: 'number', default: 1, min: 0, max: 2, step: 0.01, label: '바닥의 이끼', help: '자갈과 진흙에 앉은 이끼의 넓이. 색은 이끼 색이 정한다' },
-        plants: { type: 'number', default: 1, min: 0, max: 1, step: 0.01, label: '수초', help: '물속에서 자라는 풀의 양. 0이면 이끼 앉은 돌만 남는다' },
+        plants: { type: 'number', default: 1, min: 0, max: 1, step: 0.01, label: '수초', help: '물속에서 자라는 풀의 양. 0이면 물 위의 풀과 연잎까지 없어지고 이끼 앉은 돌만 남는다' },
         brightness: { type: 'number', default: 0.62, min: 0.2, max: 2.5, step: 0.01, label: '바닥 밝기' },
         reflection: { type: 'number', default: 1, min: 0, max: 1.5, step: 0.01, label: '비침의 세기' },
         leaves: { type: 'int', default: 48, min: 0, max: 64, label: '물 위의 낙엽', help: '물결에 밀리며 떠다니는 잎의 수' },
@@ -55,7 +55,7 @@ export const POND_TUNING = defineTuning(
         wall: { type: 'color', default: [1.12, 1.12, 1.1], space: 'linear', label: '담의 색조', help: '스캔한 회벽 그림에 곱한다' },
         wet: { type: 'number', default: 1, min: 0, max: 1, step: 0.01, label: '젖은 정도', help: '0이면 마른 안뜰, 1이면 비를 흠뻑 맞은 안뜰' },
         puddles: { type: 'number', default: 0.5, min: 0, max: 1, step: 0.01, label: '바닥에 고인 물', help: '클수록 웅덩이가 넓고 깊다' },
-        moss: { type: 'number', default: 1, min: 0, max: 2, step: 0.01, label: '돌의 이끼', help: '돌 테두리와 바닥돌에 앉은 이끼의 넓이. 0이면 없다' },
+        moss: { type: 'number', default: 1, min: 0, max: 2, step: 0.01, label: '돌의 이끼', help: '돌 테두리와 바닥돌에 앉은 이끼의 넓이. 1보다 작으면 두께도 얇아진다. 0이면 없다' },
         cracks: { type: 'number', default: 1, min: 0, max: 3, step: 0.01, label: '돌의 금', help: '금이 벌어진 폭. 0이면 성한 돌' },
         bump: { type: 'number', default: 1, min: 0, max: 2, step: 0.01, label: '담·돌·나무의 요철', help: '스캔 높이만큼 파이는 깊이와 그늘. 0이면 평평하다' },
         leafBump: { type: 'number', default: 1, min: 0, max: 2, step: 0.01, label: '잎의 요철', help: '잎마다의 기울기와 접힌 골, 잎맥의 세기' },

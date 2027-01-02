@@ -59,6 +59,7 @@ fn vs(@location(0) position: vec3f, @location(1) normal: vec3f, @location(4) col
   let phase = dot(p.xz, vec2f(2.3, 1.7));
   let t = under.clock;
   p += vec3f(sin(t * 0.7 + phase) + 0.4 * sin(t * 1.9 + phase * 2.7), 0.0, cos(t * 0.6 + phase * 1.3) + 0.4 * sin(t * 1.6 + phase * 3.1)) * 0.011 * bend;
+  let real = vec3f(p.x, select(position.y, p.y, p.y < 0.0), p.z);
   p.y = min(p.y, -0.006);
   // 눈에서 물낯의 한 점까지, 거기서 p까지의 꺾임이 스넬의 법칙에 맞는 점을 찾는다
   let flat = p.xz - under.eye.xz;
@@ -82,7 +83,7 @@ fn vs(@location(0) position: vec3f, @location(1) normal: vec3f, @location(4) col
   out.clip = under.viewProjection * vec4f(seen.x, 0.0, seen.y, 1.0);
   // 앞뒤는 눈에서의 실제 거리로 가린다
   out.clip.z = clamp(length(p - under.eye) / 40.0, 0.0, 1.0) * out.clip.w;
-  out.world = p;
+  out.world = real;
   out.normal = normal;
   out.color = color;
   out.uv = uv;
@@ -94,6 +95,8 @@ const KEY = vec3f(${KEY.map((v) => v.toFixed(3)).join(', ')});
 @fragment
 fn fs(input: Out) -> @location(0) vec4f {
   let p = input.world;
+  // 물 위로 나온 몫은 marshMaterial.ts가 그린다
+  if (p.y > -0.001) { discard; }
   let kind = floor(input.uv.y * 0.5);
   let along = input.uv.y - kind * 2.0;
   let down = normalize(p - vec3f(under.eye.x, under.eye.y * 1.6, under.eye.z));
@@ -209,8 +212,9 @@ export class Underwater implements RenderFeature {
     this.block.flush(uniforms);
     this.group ??= gpu.device.createBindGroup({ label: 'pond underwater', layout: gpu.bindGroupLayouts.get(GROUP), entries: [{ binding: 0, resource: { buffer: uniforms.gpu } }] });
     const group = this.group;
-    const { rocks, geometry } = waterPlants();
-    const count = rocks + Math.floor((((geometry.index as Uint32Array).length - rocks) * Math.min(1, Math.max(0, this.plants))) / 3) * 3;
+    const { rocks, stems, geometry } = waterPlants();
+    const fixed = this.plants > 0 ? rocks + stems : rocks;
+    const count = fixed + Math.floor((((geometry.index as Uint32Array).length - rocks - stems) * Math.min(1, Math.max(0, this.plants))) / 3) * 3;
     const handle = frame.graph.importTexture(target, 'pond underwater');
     frame.scenePass.read(handle);
     const size = { width: target.width, height: target.height };

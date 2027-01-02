@@ -19,6 +19,7 @@ import rainMood from '../graphics/gpu/rainMood.ts?raw';
 import wallWater from '../objects/wallWater.ts?raw';
 import leafDrip from '../graphics/gpu/leafDripMaterial.ts?raw';
 import grit from '../graphics/gpu/grit.ts?raw';
+import stoneMoss from '../objects/stoneMoss.ts?raw';
 import underwater from '../graphics/gpu/underwater.ts?raw';
 import plants from '../objects/plants.ts?raw';
 import type { STAGES } from '../stages';
@@ -42,6 +43,7 @@ const WALL_WATER = source('src/content/ripple-pond/objects/wallWater.ts', wallWa
 const PLANTS = source('src/content/ripple-pond/objects/plants.ts', plants);
 const LEAF_DRIP = source('src/content/ripple-pond/graphics/gpu/leafDripMaterial.ts', leafDrip);
 const GRIT = source('src/content/ripple-pond/graphics/gpu/grit.ts', grit);
+const STONE_MOSS = source('src/content/ripple-pond/objects/stoneMoss.ts', stoneMoss);
 const UNDERWATER = source('src/content/ripple-pond/graphics/gpu/underwater.ts', underwater);
 const PARTICLES = source('src/lib/particles/particles.wgsl.ts', particles);
 const STREAK = source('src/lib/particles/streakMaterial.ts', streak);
@@ -124,9 +126,9 @@ export const ripplePondTech: TechPage = {
       title: '못의 바닥과 이끼를 정한다',
       where: 'CPU → GPU',
       when: '한 번',
-      text: ['못 바닥은 5cm 칸의 그림 한 장이 정합니다. 칸마다 진흙의 깊이, 이끼의 양, 수초가 드리운 그늘, 솟은 높이를 네 채널에 담습니다. 수초와 물속의 돌은 진짜 모형이고, 돌 테두리의 이끼는 꼭짓점마다 몫을 적은 뒤 짙은 곳에 삼각형 하나짜리 잎을 심습니다.', '이끼와 금의 무늬에는 Noise가 픽셀마다 수십 번 필요합니다. 매번 셈하는 대신 고르지 않은 수를 256×256 Texture에 한 번 구워 두고 읽습니다.'],
-      fills: ['pond bed', 'pond grit', 'water plants position', 'water plants normal', 'water plants color', 'water plants uv', 'water plants index', 'moss tufts vertices', 'moss tufts indices'],
-      code: [{ source: GRIT, from: 'export function gritMap', to: 'return out;', note: 'G에 같은 수를 (37, 17)칸 밀어 담습니다 (TypeScript).' }],
+      text: ['못 바닥은 5cm 칸의 그림 한 장이 정합니다. 칸마다 진흙의 깊이, 이끼의 양, 수초가 드리운 그늘, 솟은 높이를 네 채널에 담습니다. 수초와 연잎, 물속의 돌은 진짜 모형입니다.', '돌의 이끼는 꼭짓점마다 몫을 적은 뒤, 몫이 짙은 면을 떼어 3cm쯤으로 나누고 둥근 덩이 모양으로 밀어 올립니다. 긴 모서리만 반으로 나누고 나눌지를 모서리의 길이만으로 정하므로, 이웃한 삼각형과 틈이 벌어지지 않습니다. 그 위에 삼각형 하나짜리 잔 잎을 심습니다.', '이끼와 금의 무늬에는 Noise가 픽셀마다 수십 번 필요합니다. 매번 셈하는 대신 고르지 않은 수를 256×256 Texture에 한 번 구워 두고 읽습니다.'],
+      fills: ['pond bed', 'pond grit', 'water plants position', 'water plants normal', 'water plants color', 'water plants uv', 'water plants index', 'moss cushions vertices', 'moss cushions indices', 'moss tufts vertices', 'moss tufts indices', 'marsh vertices', 'marsh indices'],
+      code: [{ source: STONE_MOSS, from: 'if (cuts === 0)', to: 'else next.push(a, x, d, x, y, d, x, b, y);', note: '나뉜 모서리의 수에 따라 삼각형을 하나에서 넷으로 나눕니다 (TypeScript).' }, { source: GRIT, from: 'export function gritMap', to: 'return out;', note: 'G에 같은 수를 (37, 17)칸 밀어 담습니다 (TypeScript).' }],
     },
     {
       title: '판과 띠를 올린다',
@@ -348,7 +350,7 @@ export const ripplePondTech: TechPage = {
         },
         {
           title: '수초는 왜 따로 그리나',
-          text: ['수초는 가는 잎이 겹쳐 있어 시선을 따라 걷는 방법으로는 그릴 수 없습니다. 그래서 삼각형으로 짓고 Texture 한 장에 먼저 그립니다. 물이 잔잔하면 물속의 한 점이 수면의 어디로 보이는지 Snell의 법칙으로 정해지므로, Vertex Shader가 점마다 그 자리를 찾아 옮깁니다. 물의 Fragment Shader는 물결 때문에 시선이 더 밀린 만큼만 비켜서 이 Texture를 읽습니다.'],
+          text: ['수초는 가는 잎이 겹쳐 있어 시선을 따라 걷는 방법으로는 그릴 수 없습니다. 그래서 삼각형으로 짓고 Texture 한 장에 먼저 그립니다. 물이 잔잔하면 물속의 한 점이 수면의 어디로 보이는지 Snell의 법칙으로 정해지므로, Vertex Shader가 점마다 그 자리를 찾아 옮깁니다. 물의 Fragment Shader는 물결 때문에 시선이 더 밀린 만큼만 비켜서 이 Texture를 읽습니다.', '물 위로 자란 풀과 연잎은 같은 모형을 두 번 그립니다. 물 밑의 몫은 이 Texture에 꺾어 그리고, 물 위의 몫은 안뜰과 함께 그립니다. 물낯에 가까울수록 꺾여 밀리는 거리가 0이 되므로 둘은 물낯에서 만납니다.'],
         },
         {
           title: '물속 벽은 어떻게 위의 돌과 이어지나',

@@ -398,8 +398,8 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
     let ragged = 0.75 * (gritFbm(p * 16.0) - 0.5) + 0.34 * (lumps - 0.5) + 0.2 * (fuzz - 0.5) + 0.5 * (0.5 - scan.height);
     let moss = smoothstep(0.46, 0.7, share + ragged + 0.6 * (material.moss - 1.0)) * smoothstep(0.0, 0.3, material.moss);
     if (close > 0.0 && material.cracks > 0.0 && moss < 0.95) {
-      let big = crackAt(p, 0.38, 0.0044 * material.cracks, 0.72, texel);
-      let hair = crackAt(p + 7.7, 0.16, 0.0016 * material.cracks, 0.42, texel);
+      let big = crackAt(p, 0.38, 0.0036 * material.cracks, 0.26, texel);
+      let hair = crackAt(p + 7.7, 0.16, 0.0013 * material.cracks, 0.12, texel);
       let gash = max(big.w, 0.75 * hair.w) * close * (1.0 - 0.8 * moss);
       n = normalize(n + (big.xyz * 0.9 + hair.xyz * 0.5) * close * (1.0 - 0.8 * moss));
       // 금 속은 그늘지고 흙때가 끼었다
@@ -407,8 +407,8 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
       open *= 1.0 - 0.75 * gash;
       dull = gash;
     }
-    let deep = vec3f(0.075, 0.125, 0.02) * (0.15 + 1.0 * lumps + 0.75 * fuzz);
-    let gold = vec3f(0.2, 0.205, 0.03) * (0.2 + 0.6 * lumps + 0.7 * fuzz);
+    let deep = vec3f(0.05, 0.092, 0.015) * (0.15 + 1.0 * lumps + 0.75 * fuzz);
+    let gold = vec3f(0.125, 0.14, 0.021) * (0.2 + 0.6 * lumps + 0.7 * fuzz);
     base = mix(base, mix(deep, gold, smoothstep(0.4, 0.68, gritFbm(p * 5.0 + 9.0))), moss * 0.93);
     if (close > 0.0 && moss > 0.0) {
       // 방석처럼 부푼 겉: 가까이에서만 기울기를 셈한다
