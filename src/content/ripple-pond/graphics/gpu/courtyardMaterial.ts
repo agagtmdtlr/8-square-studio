@@ -2,6 +2,8 @@ import type { MaterialType } from '../../../../lib/render';
 import { KIND } from '../../objects/courtyard';
 import { WET_LEAF } from './wetLeaf';
 import { CLOUD_LOOKUP } from './rainClouds';
+import { GRIT, GRIT_TEXTURE } from './grit';
+import { MOSS_SHARE } from '../../objects/stoneMoss';
 import { KEY, LAMP, TREES, WALL } from '../../objects/layout';
 import { SEEP_CELL, SEEP_ROWS, SEEP_WIDTH } from '../../objects/wallWater';
 
@@ -277,7 +279,47 @@ fn seepAt(p: vec3f, height: f32, texel: f32) -> Seep {
 }
 `;
 
-const SOLID = /* wgsl */ `${COMMON}${WET_SURFACE}${SEEP}
+/** 돌의 금 (붙박이의 `KIND.stone`과 못의 물속 벽) */
+export const CRACKS = /* wgsl */ `${GRIT}
+/// 돌의 금: 돌을 여러 조각으로 나눈 경계 가운데 몇 줄만 벌어져 있다. (경계 쪽으로 기운 몫 xyz, 벌어진 몫 w)
+fn crackAt(p: vec3f, size: f32, wide: f32, often: f32, texel: f32) -> vec4f {
+  // 금이 끊긴 데는 더 셈하지 않는다
+  let run = smoothstep(0.26, 0.56, grit(p * 4.3 + 11.0));
+  if (run <= 0.0) { return vec4f(0.0); }
+  // 경계가 자로 그은 듯하지 않게 크고 잘게 비튼다
+  let bent = p + (vec3f(grit(p * 5.0), grit(p * 5.0 + 31.0), grit(p * 5.0 + 67.0)) - 0.5) * 0.16
+    + (vec3f(grit(p * 34.0), grit(p * 34.0 + 31.0), grit(p * 34.0 + 67.0)) - 0.5) * 0.02;
+  let q = bent / size;
+  // 조각의 씨는 칸 가운데에서 많이 벗어나지 않아, 금이 날 만큼 가까운 둘은 늘 둘레 여덟 칸 안에 있다
+  let home = floor(q - 0.5);
+  var near = vec3f(9.0);
+  var next = vec3f(9.0);
+  var a = 0.0;
+  var b = 0.0;
+  var one = 81.0;
+  var two = 81.0;
+  for (var k = 0; k < 8; k++) {
+    let o = vec3f(f32(k & 1), f32((k >> 1) & 1), f32(k >> 2));
+    let id = home + o;
+    let h = fract(sin(vec3f(dot(id, vec3f(127.1, 311.7, 74.7)), dot(id, vec3f(269.5, 183.3, 246.1)), dot(id, vec3f(113.5, 271.9, 124.6)))) * 43758.5453);
+    let d = id + 0.25 + 0.5 * h - q;
+    let m = dot(d, d);
+    if (m < one) { two = one; next = near; b = a; one = m; near = d; a = h.x; }
+    else if (m < two) { two = m; next = d; b = h.x; }
+  }
+  // 같은 두 조각 사이는 어디서나 같은 수라, 금이 처음부터 끝까지 이어진다
+  if (fract((a + b) * 17.0) > often) { return vec4f(0.0); }
+  let way = next - near;
+  let far = (two - one) * 0.5 / max(length(way), 1e-3) * size;
+  // 금은 가다가 가늘어지고 끊긴다
+  // 조각의 끝만 스친 데는 동그란 고리로 보이므로 금을 내지 않는다
+  let width = wide * smoothstep(0.46, 0.28, one) * run * (0.55 + 0.9 * grit(p * 23.0));
+  let open = smoothstep(width + texel, width * 0.3, far) * min(width / (texel * 0.7 + 1e-5), 1.0);
+  return vec4f(normalize(way) * smoothstep(width * 3.5 + texel, width * 0.5, far) * min(width / (texel + 1e-5), 1.0), open);
+}
+`;
+
+const SOLID = /* wgsl */ `${COMMON}${WET_SURFACE}${SEEP}${CRACKS}
 struct VertexOut {
   @builtin(position) clip: vec4f,
   @location(0) world: vec3f,
@@ -309,19 +351,20 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   let scan = scanAt(p, geo, dx, dy);
   var base = scan.color * material.tint * mix(vec3f(1.0), input.color.rgb * 3.0, material.vary);
   var n = scan.normal;
-  let blotch = fbm3(p * 1.3);
+  let blotch = gritFbm(p * 1.3);
   var open = openness(p, geo);
   let up = smoothstep(0.35, 0.85, geo.y);
 
   // 비를 바로 맞는 윗면은 흠뻑, 옆면은 흘러내린 자국만큼 젖는다
   let side = select(vec2f(p.x, p.y), vec2f(p.z, p.y), abs(geo.x) > 0.5);
+  var dull = 0.0;
   // 물은 솟은 데를 비켜 파인 데로 흐르므로 자국의 가장자리가 요철을 따라 갈라진다
-  let run = smoothstep(0.4, 0.68, 0.6 * fbm3(vec3f(side.x * 3.2, side.y * 0.28, geo.x * 7.0 + geo.z * 3.0)) + 0.4 * fbm3(vec3f(side.x * 11.0, side.y * 0.7, geo.x * 5.0 + geo.z * 9.0)) + 0.5 * (0.5 - scan.height));
+  let run = smoothstep(0.4, 0.68, 0.6 * gritFbm(vec3f(side.x * 3.2, side.y * 0.28, geo.x * 7.0 + geo.z * 3.0)) + 0.4 * gritFbm(vec3f(side.x * 11.0, side.y * 0.7, geo.x * 5.0 + geo.z * 9.0)) + 0.5 * (0.5 - scan.height));
   let splash = smoothstep(0.7, 0.05, p.y + 0.25 * blotch);
   var wet = max(up, max(run * 0.95, splash)) * (1.0 - 0.8 * sheltered(p));
   wet = clamp(wet * material.wet, 0.0, 1.0);
   // 물막: 윗면은 낮은 곳부터 고이고, 옆면은 젖은 자국을 따라 얇게 흐른다
-  let trickle = smoothstep(0.45, 0.7, valueNoise3(vec3f(side.x * 24.0, side.y * 2.2 + material.clock * 1.1, geo.x * 5.0)));
+  let trickle = smoothstep(0.45, 0.7, grit(vec3f(side.x * 24.0, side.y * 2.2 + material.clock * 1.1, geo.x * 5.0)));
   var film = wet * mix(run * (0.25 + 0.5 * trickle), smoothstep(0.8, 0.45, 0.45 * scan.height + 1.6 * (blotch - 0.5) + 0.3), up);
 
   if (kind == ${KIND.soil}) {
@@ -330,7 +373,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
     film = wet * 0.75 * hollow * smoothstep(0.62, 0.35, scan.height);
     wet *= mix(0.55, 1.0, hollow);
     base = mix(base * vec3f(1.3, 1.22, 1.12), base * vec3f(0.8, 0.72, 0.66), hollow);
-    base = mix(base, vec3f(0.07, 0.115, 0.025) * (0.4 + scan.height), smoothstep(0.54, 0.7, fbm3(p * 2.1 + 7.0) + 0.12 * (scan.height - 0.5)) * 0.65);
+    base = mix(base, vec3f(0.07, 0.115, 0.025) * (0.4 + scan.height), smoothstep(0.54, 0.7, gritFbm(p * 2.1 + 7.0) + 0.12 * (scan.height - 0.5)) * 0.65);
   } else if (kind == ${KIND.pebble}) {
     film *= 0.7;
   } else if (kind == ${KIND.wall}) {
@@ -339,11 +382,41 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
     let green = smoothstep(0.45, 0.95, blotch + 0.7 - p.y * 0.5 + 0.3 * (0.5 - scan.height));
     base = mix(base, vec3f(0.1, 0.16, 0.045) * (0.45 + scan.height), green * 0.75);
   } else if (kind == ${KIND.tile}) {
-    let moss = smoothstep(0.52, 0.74, blotch * 0.8 + fbm3(p * 9.0) * 0.3 - 0.16 * (1.0 - up) + 0.1 * (0.5 - scan.height));
+    let moss = smoothstep(0.52, 0.74, blotch * 0.8 + gritFbm(p * 9.0) * 0.3 - 0.16 * (1.0 - up) + 0.1 * (0.5 - scan.height));
     base = mix(base, vec3f(0.08, 0.13, 0.035) * (0.4 + scan.height), moss * 0.6);
   } else if (kind == ${KIND.stone}) {
-    let moss = smoothstep(0.5, 0.72, blotch * 0.75 + fbm3(p * 7.0) * 0.3 + 0.12 * (1.0 - up));
-    base = mix(base, vec3f(0.08, 0.13, 0.035) * (0.4 + scan.height), moss * 0.75);
+    let texel = max(length(dx), length(dy));
+    let close = (1.0 - smoothstep(5.0, 9.0, length(p - eyeAt()))) * step(material.mirror, 0.5) * step(material.outland, 0.5);
+    // 비바람에 바랜 얼룩과 잿빛 지의류
+    base *= 0.72 + 0.6 * smoothstep(0.3, 0.7, gritFbm(p * 3.1 + 40.0));
+    let crust = smoothstep(0.6, 0.66, grit(p * 13.0 + 5.0) * 0.7 + grit(p * 41.0) * 0.3 + 0.18 * (blotch - 0.5)) * (1.0 - 0.5 * scan.height);
+    base = mix(base, vec3f(0.2, 0.23, 0.18) * (0.55 + 0.6 * scan.height), crust * 0.55);
+    // 이끼: 꼭짓점에 적어 둔 몫(stoneMoss.ts)의 가장자리를 돌의 요철과 잔 무늬로 흩는다
+    let share = clamp(fract(input.color.w + 0.25) - 0.25, 0.0, ${f(MOSS_SHARE)}) / ${f(MOSS_SHARE)};
+    let lumps = grit(p * 62.0);
+    let fuzz = grit(p * 190.0);
+    let ragged = 0.75 * (gritFbm(p * 16.0) - 0.5) + 0.34 * (lumps - 0.5) + 0.2 * (fuzz - 0.5) + 0.5 * (0.5 - scan.height);
+    let moss = smoothstep(0.46, 0.7, share + ragged + 0.6 * (material.moss - 1.0)) * smoothstep(0.0, 0.3, material.moss);
+    if (close > 0.0 && material.cracks > 0.0 && moss < 0.95) {
+      let big = crackAt(p, 0.38, 0.0044 * material.cracks, 0.72, texel);
+      let hair = crackAt(p + 7.7, 0.16, 0.0016 * material.cracks, 0.42, texel);
+      let gash = max(big.w, 0.75 * hair.w) * close * (1.0 - 0.8 * moss);
+      n = normalize(n + (big.xyz * 0.9 + hair.xyz * 0.5) * close * (1.0 - 0.8 * moss));
+      // 금 속은 그늘지고 흙때가 끼었다
+      base = mix(base, base * vec3f(0.1, 0.1, 0.09), gash);
+      open *= 1.0 - 0.75 * gash;
+      dull = gash;
+    }
+    let deep = vec3f(0.075, 0.125, 0.02) * (0.15 + 1.0 * lumps + 0.75 * fuzz);
+    let gold = vec3f(0.2, 0.205, 0.03) * (0.2 + 0.6 * lumps + 0.7 * fuzz);
+    base = mix(base, mix(deep, gold, smoothstep(0.4, 0.68, gritFbm(p * 5.0 + 9.0))), moss * 0.93);
+    if (close > 0.0 && moss > 0.0) {
+      // 방석처럼 부푼 겉: 가까이에서만 기울기를 셈한다
+      let e = 0.004;
+      let puff = vec3f(grit((p + vec3f(e, 0.0, 0.0)) * 62.0), grit((p + vec3f(0.0, e, 0.0)) * 62.0), grit((p + vec3f(0.0, 0.0, e)) * 62.0)) - lumps;
+      n = normalize(mix(n, geo, moss * 0.6) - puff * 4.2 * moss * close);
+    }
+    dull = max(dull, moss * 0.82);
   } else if (kind == ${KIND.bark}) {
     base = mix(base, vec3f(0.08, 0.14, 0.035) * (0.4 + scan.height), smoothstep(0.4, 0.7, blotch + 0.25 - p.y * 0.1) * 0.6);
   }
@@ -354,6 +427,8 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
     wet = max(wet, max(min(stream.damp * 1.6, 1.0), stream.cover));
     film = max(film, stream.cover);
   }
+  // 이끼와 금은 물막을 머금어 번들거리지 않는다
+  film *= 1.0 - dull;
   let bumpy = n;
   n = normalize(mix(n, geo, film * 0.45));
   if (stream.cover > 0.0) {
@@ -556,7 +631,7 @@ export const SKIN_PARAMS: MaterialType['params'] = [
 /** 스캔 그림 자리 (`skins.ts`) */
 export const SKIN_TEXTURES: MaterialType['textures'] = ['map', 'surface'].map((name) => ({ name, sampler: SMOOTH }));
 
-export const SOLID_MATERIAL: MaterialType = { name: 'pond.solid', params: [...PARAMS, ...SKIN_PARAMS, { name: 'seep', type: 'f32', default: 0 }], textures: [...(SKIN_TEXTURES ?? []), { name: 'seep', sampler: { wrap: 'clamp-to-edge', filter: 'linear', mipmapFilter: 'linear' } }], vertex: ['position', 'normal', 'color'], shader: SOLID, state: { cull: 'none' } };
+export const SOLID_MATERIAL: MaterialType = { name: 'pond.solid', params: [...PARAMS, ...SKIN_PARAMS, { name: 'seep', type: 'f32', default: 0 }, /* 돌의 이끼와 금 */ { name: 'moss', type: 'f32', default: 1 }, { name: 'cracks', type: 'f32', default: 1 }], textures: [...(SKIN_TEXTURES ?? []), GRIT_TEXTURE, { name: 'seep', sampler: { wrap: 'clamp-to-edge', filter: 'linear', mipmapFilter: 'linear' } }], vertex: ['position', 'normal', 'color'], shader: SOLID, state: { cull: 'none' } };
 export const LEAF_MATERIAL: MaterialType = { name: 'pond.leaf', params: [...PARAMS, { name: 'leafBump', type: 'f32', default: 1 }, { name: 'glow', type: 'f32', default: 1 }, { name: 'drops', type: 'f32', default: 1 }], textures: LEAF_TEXTURES, vertex: ['position', 'normal', 'uv', 'color'], shader: LEAF + LEAF_DEPTH, defines: ['CUTOUT'], depthFragment: { entry: 'fsDepth', when: 'CUTOUT' }, state: { bucket: 'cutout', cull: 'none' } };
 export const SKY_MATERIAL: MaterialType = { name: 'pond.sky', params: PARAMS, buffers: ['clouds'], vertex: ['position'], shader: SKY, state: { cull: 'none', castShadow: false } };
 export const COURTYARD_MATERIALS: readonly MaterialType[] = [SOLID_MATERIAL, LEAF_MATERIAL, SKY_MATERIAL];

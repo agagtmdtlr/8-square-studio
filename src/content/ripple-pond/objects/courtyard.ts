@@ -4,6 +4,7 @@ import { gateEave } from './gateEave';
 import { KIND } from './kinds';
 import { Heap, lathe, noise } from './heap';
 import { block, course, courseBlocks, wallFaces, type CourseBlock } from './masonry';
+import { growMoss } from './stoneMoss';
 import { soilGeometry } from './soil';
 
 export { KIND };
@@ -172,7 +173,7 @@ export function courtyardGeometry(): Record<CourtyardPart, Geometry> {
     Object.entries(parts).map(([name, list]) => {
       const merged = mergeGeometries(list);
       merged.label = `courtyard ${name}`;
-      return [name, merged];
+      return [name, name === 'stone' ? growMoss(merged) : merged];
     }),
   ) as Record<CourtyardPart, Geometry>;
 }

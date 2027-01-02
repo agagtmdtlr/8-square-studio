@@ -16,6 +16,10 @@ import { gustAt, WIND_TOWARD } from './objects/rainWind';
 import { soilGeometry, soilHeight } from './objects/soil';
 import { pondMix, rainLoop } from './sound/pondSound';
 import { SEEP_CELL, SEEP_ROWS, SEEP_WIDTH, wallWater } from './objects/wallWater';
+import { KIND } from './objects/kinds';
+import { BED_COLUMNS, BED_DEPTH, BED_RISE, BED_ROWS, bedMap, bedRise } from './objects/pondBed';
+import { MOSS_SHARE, mossTufts } from './objects/stoneMoss';
+import { waterPlants } from './objects/waterPlants';
 import { POND_TUNING, TUNED } from './tuning';
 import { startCamera } from './index';
 
@@ -347,5 +351,48 @@ describe('빗방울 못', () => {
       sum += gust;
     }
     expect(sum / count).toBeCloseTo(1, 1);
+  });
+
+  it('못의 바닥은 물 밑에서만 굽이치고, 수초와 돌은 못 안의 물속에 머문다', () => {
+    const { geometry, clumps, rocks } = waterPlants();
+    const map = bedMap(clumps);
+    expect(map.length).toBe(BED_COLUMNS * BED_ROWS * 4);
+    for (let x = POOL.minX; x <= POOL.maxX; x += 0.5) {
+      for (let z = POOL.minZ; z <= POOL.maxZ; z += 0.5) {
+        expect(bedRise(x, z)).toBeGreaterThanOrEqual(0);
+        expect(bedRise(x, z)).toBeLessThanOrEqual(BED_RISE);
+      }
+    }
+    const p = geometry.attribute('position').array;
+    let high = -Infinity;
+    let out = 0;
+    for (let i = 0; i < p.length; i += 3) {
+      high = Math.max(high, p[i + 1]);
+      if (p[i] < POOL.minX || p[i] > POOL.maxX || p[i + 2] < POOL.minZ || p[i + 2] > POOL.maxZ) out++;
+    }
+    expect(high).toBeLessThan(0);
+    expect(out).toBe(0);
+    expect(rocks).toBeGreaterThan(0);
+    expect((geometry.index as ArrayLike<number>).length).toBeGreaterThan(rocks);
+    expect(BED_RISE).toBeLessThan(BED_DEPTH);
+  });
+
+  it('이끼의 몫은 재질 칸을 바꾸지 않고, 돌에 짙은 데와 맨 데가 함께 있다', () => {
+    const { stone } = courtyardGeometry();
+    const c = stone.attribute('color').array;
+    let bare = 0;
+    let thick = 0;
+    for (let i = 3; i < c.length; i += 4) {
+      if (Math.round(c[i]) !== KIND.stone) continue;
+      const share = (c[i] - KIND.stone) / MOSS_SHARE;
+      expect(share > -1e-4 && share < 1.0001).toBe(true);
+      if (share < 0.1) bare++;
+      if (share > 0.8) thick++;
+    }
+    expect(bare).toBeGreaterThan(1000);
+    expect(thick).toBeGreaterThan(1000);
+    const tufts = mossTufts(stone).attribute('position').array;
+    expect(tufts.length).toBeGreaterThan(9000);
+    for (let i = 0; i < tufts.length; i += 3) if (!Number.isFinite(tufts[i]) || tufts[i + 1] > 1.75) throw new Error('이끼가 돌 위에 있지 않다');
   });
 });
