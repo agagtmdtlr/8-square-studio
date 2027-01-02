@@ -1,4 +1,5 @@
 import { createRandom } from '../../lib/math/random';
+import { wrapAngle } from './game';
 import { add, clamp, dot, scale, sub, type Vec3 } from '../../lib/math/math';
 
 /**
@@ -46,6 +47,8 @@ const JUMP_SPEED = 2.2;
 const CROUCH_SECONDS = 0.16;
 /** 춤의 박자 (초당) */
 const BEATS = 2.1;
+/** 겨누는 쪽으로 의자가 도는 빠르기 (1/초) */
+const AIM_FOLLOW = 24;
 
 type Targets = { bones: Partial<Record<BoneName, Vec3>>; morphs: Partial<Record<MorphName, number>>; yaw: number; squash: number };
 
@@ -94,6 +97,10 @@ export class SausageActor {
   stretch = 1;
   /** 몸 전체가 도는 각 (라디안) */
   yaw = 0;
+  /** 겨누는 각 (라디안). `null`이면 겨누지 않고 앞을 본다 */
+  aim: number | null = null;
+  /** 몸집만 한 총을 두 팔로 안고 있다 */
+  armed = false;
   action: ActionName | null = null;
   private actionTime = 0;
   private time = 0;
@@ -160,7 +167,8 @@ export class SausageActor {
       const goal = targets.bones[bone] ?? [0, 0, 0];
       this.bones[bone] = [now[0] + (goal[0] - now[0]) * follow, now[1] + (goal[1] - now[1]) * follow, now[2] + (goal[2] - now[2]) * follow];
     }
-    this.yaw += (targets.yaw - this.yaw) * follow;
+    if (this.aim === null) this.yaw += (targets.yaw - this.yaw) * follow;
+    else this.yaw += wrapAngle(this.aim - this.yaw) * (1 - Math.exp(-AIM_FOLLOW * dt));
     this.stretch = clamp(1 + targets.squash + this.squash.value, 0.6, 1.35);
 
     const face = 1 - Math.exp(-22 * dt);
@@ -293,6 +301,13 @@ export class SausageActor {
       morphs.Smile_Eyes = 1;
     }
 
+    if (this.armed) {
+      // 팔을 앞으로 모아 총을 안는다. 몸짓은 몸통과 표정만 한다
+      bones['UpperArm.L'] = [0.4, -1.5, 0];
+      bones['UpperArm.R'] = [0.4, 1.5, 0];
+      bones['LowerArm.L'] = bones['LowerArm.R'] = [0, 0, 0];
+      bones['Hand.L'] = bones['Hand.R'] = [0, 0, 0];
+    }
     if (this.giggle > 0) morphs.Smile_Eyes = 1;
     if (this.vowel) {
       for (const key of MORPHS) if (key.startsWith('Mouth_')) morphs[key] = 0;

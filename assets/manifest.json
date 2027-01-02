@@ -157,6 +157,16 @@
       "bytes": 972950,
       "kind": "texture"
     },
+    "compare/sausage-shooter": {
+      "file": "1a34988a732b66e173e5d3318896ae36c50910e30751f9fca0e2abf79d5bd9a1.jpg",
+      "bytes": 123124,
+      "kind": "texture"
+    },
+    "compare/sausage-shooter-play": {
+      "file": "cef7add700b94d566f2d43fd9b062f95a45e1918184cd0c34cf35527590767ed.webm",
+      "bytes": 4811673,
+      "kind": "video"
+    },
     "compare/spheres-burst": {
       "file": "857701311fa9d0a7577914f30dc6e7b53f03fa70cb54535377d8008c11bfadd9.jpg",
       "bytes": 185256,
@@ -473,8 +483,8 @@
       "kind": "texture"
     },
     "preview/sausage": {
-      "file": "b786759a0d6e5881830b24568a6018f0a07f6742afe363ef7cd90c0e2ac70af2.jpg",
-      "bytes": 35591,
+      "file": "3db2278c3ac706bcf1b60203f4e08924baced2bef316e6736b9ac7436e0e6c39.jpg",
+      "bytes": 60795,
       "kind": "texture"
     },
     "preview/spheres": {

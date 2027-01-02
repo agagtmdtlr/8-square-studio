@@ -29,6 +29,8 @@ interface BoneRest {
 /** 튜닝 색 이름 (`TUNED.<묶음>.<이름>`) */
 type Paint = readonly [group: 'look' | 'chair' | 'stage', name: string];
 
+const ORIGIN = { x: 0, z: 0 };
+
 const conjugate = (q: Quat): Quat => [-q[0], -q[1], -q[2], q[3]];
 
 /**
@@ -40,6 +42,10 @@ export class SausageGpuScene {
   readonly scene = new Scene('sausage');
   readonly ready: Promise<void>;
   private readonly figure = new Node('figure');
+  /** 접시 (게임판이 되면 커진다)와 주인공 밑의 그늘 */
+  private readonly plate = new Node('plate group');
+  private readonly spot = new Node('spot');
+  private chair: Node | null = null;
   private swivel: Node | null = null;
   private readonly bones: BoneRest[] = [];
   private readonly morphed: { part: GltfMeshPart; index: readonly (number | undefined)[]; weights: number[] }[] = [];
@@ -67,11 +73,13 @@ export class SausageGpuScene {
   }
 
   /** 지금 자세와 표정을 뼈와 셰이프 키에 옮긴다 */
-  sync(actor: SausageActor): void {
+  sync(actor: SausageActor, place: { readonly x: number; readonly z: number } = ORIGIN): void {
     const wide = 1 / Math.sqrt(actor.stretch);
     const [x, y, z] = seatOrigin(actor.yaw);
     // 좌판에 닿은 자리를 붙박아 두고 늘어난다
-    this.figure.setPosition(x, y + actor.lift + FLOOR_GAP + SEAT_CONTACT * (1 - actor.stretch), z);
+    this.figure.setPosition(x + place.x, y + actor.lift + FLOOR_GAP + SEAT_CONTACT * (1 - actor.stretch), z + place.z);
+    this.chair?.setPosition(place.x, FLOOR_GAP, place.z);
+    this.spot.setPosition(place.x, 0, place.z);
     const turn = quatFromEuler(0, actor.yaw, 0);
     this.swivel?.setQuaternion(turn);
     this.figure.setQuaternion(turn).setScale(wide, actor.stretch, wide);
@@ -88,9 +96,19 @@ export class SausageGpuScene {
     }
   }
 
-  /** 프레임 값: 외곽선 굵기(캐릭터가 선 거리의 미터), 튜닝 색. `height`는 그리는 캔버스 높이 (픽셀) */
-  update(view: FrameView, height: number): void {
-    const thickness = inkPixels(TUNED.look.inkWidth, height, view.camera);
+  /** 주인공의 몸에 붙여 함께 움직일 것 (총) */
+  hold(item: Node): void {
+    this.figure.add(item);
+  }
+
+  /** 접시를 가로 `wide`배, 높이 `high`배로 */
+  setPlate(wide: number, high: number): void {
+    this.plate.setScale(wide, high, wide);
+  }
+
+  /** 프레임 값: 외곽선 굵기(캐릭터가 선 거리의 미터), 튜닝 색. `height`는 그리는 캔버스 높이 (픽셀), `leastInk`는 가장 가는 선 (픽셀) */
+  update(view: FrameView, height: number, leastInk = 0): void {
+    const thickness = Math.max(leastInk, inkPixels(TUNED.look.inkWidth, height, view.camera));
     for (const outline of this.outlines) outline.set('thickness', thickness);
     const look = TUNED.look;
     for (const { material, key } of this.painted) if (key === 'body') material.set('highlightSize', look.highlightSize).set('shadeEdge', look.shadeEdge);
@@ -138,10 +156,11 @@ export class SausageGpuScene {
     table.setScale(0.93).setPosition(0.03, TABLE_Y, 0.03);
     const shadow = new Mesh(disc, this.flat(['stage', 'plateShadow']), 'plate shadow');
     shadow.setPosition(0, 0.002, 0);
-    const spot = new Node('spot').add(shadow).setScale(0.53, 1, 0.5);
+    this.spot.add(shadow).setScale(0.53, 1, 0.5);
     const ring = new Mesh(rim, this.flat(['stage', 'rim']), 'rim');
     const ink = this.outline(['look', 'ink']);
-    this.scene.add(table, new Mesh(plate, this.shaded(['stage', 'plate']), 'plate'), new Mesh(plate, ink, 'plate ink'), ring, spot);
+    this.plate.add(table, new Mesh(plate, this.shaded(['stage', 'plate']), 'plate'), new Mesh(plate, ink, 'plate ink'), ring);
+    this.scene.add(this.plate, this.spot);
   }
 
   // ---------- 의자 ----------
@@ -169,7 +188,7 @@ export class SausageGpuScene {
     model.root.traverse((node) => {
       if (node.name === CHAIR_SWIVEL) this.swivel = node;
     });
-    model.root.setPosition(0, FLOOR_GAP, 0);
+    this.chair = model.root.setPosition(0, FLOOR_GAP, 0);
     this.scene.add(model.root);
   }
 

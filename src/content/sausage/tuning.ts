@@ -49,6 +49,28 @@ export const SAUSAGE_TUNING = defineTuning(
         tableShadow: { type: 'color', default: [0.9, 0.69, 0.34], space: 'srgb', label: '식탁 그림자' },
       },
     },
+    game: {
+      label: '게임',
+      params: {
+        gun: { type: 'color', default: [0.2, 0.6, 0.66], space: 'srgb', label: '총' },
+        gunDark: { type: 'color', default: [0.15, 0.24, 0.3], space: 'srgb', label: '총의 어두운 부품' },
+        gunLight: { type: 'color', default: [0.97, 0.95, 0.9], space: 'srgb', label: '총의 밝은 부품' },
+        sauce: { type: 'color', default: [0.9, 0.16, 0.13], space: 'srgb', label: '케첩 (총알, 통)' },
+        flare: { type: 'color', default: [1, 0.84, 0.3], space: 'srgb', label: '총구 불꽃' },
+        pea: { type: 'color', default: [0.52, 0.78, 0.3], space: 'srgb', label: '완두콩' },
+        fork: { type: 'color', default: [0.74, 0.79, 0.84], space: 'srgb', label: '포크' },
+        tomato: { type: 'color', default: [0.95, 0.33, 0.22], space: 'srgb', label: '토마토' },
+        leaf: { type: 'color', default: [0.29, 0.58, 0.25], space: 'srgb', label: '토마토 꼭지' },
+        foeEye: { type: 'color', default: [0.16, 0.1, 0.1], space: 'srgb', label: '적의 눈' },
+        drop: { type: 'color', default: [1, 0.76, 0.12], space: 'srgb', label: '경험치 (머스터드)' },
+        heart: { type: 'color', default: [0.93, 0.22, 0.3], space: 'srgb', label: '체력' },
+        empty: { type: 'color', default: [0.83, 0.78, 0.71], space: 'srgb', label: '빈 눈금' },
+        pattern: { type: 'color', default: [0.72, 0.83, 0.84], space: 'srgb', label: '접시 무늬' },
+        cameraPitch: { type: 'number', default: 58, min: 35, max: 80, step: 1, label: '내려다보는 각(도)' },
+        cameraDistance: { type: 'number', default: 20, min: 8, max: 26, step: 0.5, label: '카메라 거리(m)' },
+        ink: { type: 'number', default: 1.6, min: 0, max: 5, step: 0.1, label: '가장 가는 외곽선(픽셀)' },
+      },
+    },
     environment: {
       label: '배경과 카메라',
       params: {
