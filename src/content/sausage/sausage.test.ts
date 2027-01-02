@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { BODY, BONES, hitBody, MORPHS, SausageActor, SEAT, seatOrigin } from './actor';
+import { OrbitCamera } from '../../lib/camera/orbitCamera';
+import { gunAt, MAX_HEALTH, ROAM_RADIUS, SausageGame, wrapAngle, type Enemy } from './game';
+import { plateHeight } from './look';
+import { pointOnPlane, TopCamera } from './topCamera';
 import { SAUSAGE_TUNING } from './tuning';
 
 const DT = 1 / 120;
@@ -104,5 +108,105 @@ describe('앉은 자리', () => {
       expect(actor.bones['UpperLeg.L'][0]).toBeLessThan(-1.5);
       expect(actor.bones['UpperLeg.R'][0]).toBeLessThan(-1.5);
     }
+  });
+});
+
+describe('슈팅', () => {
+  /** `steer`가 정한 쪽으로 움직이며 가장 가까운 적을 겨눈다 */
+  const play = (seconds: number, steer: (game: SausageGame) => readonly [number, number], seed?: number, each?: (game: SausageGame) => void) => {
+    const game = new SausageGame(seed);
+    for (let i = 0; i < seconds * 60 && !game.over; i++) {
+      const { hero } = game;
+      const near = game.enemies.reduce<Enemy | null>((best, e) => (!best || Math.hypot(e.x - hero.x, e.z - hero.z) < Math.hypot(best.x - hero.x, best.z - hero.z) ? e : best), null);
+      if (near) game.aim = Math.atan2(near.x - hero.x, near.z - hero.z);
+      game.step(1 / 60, ...steer(game));
+      each?.(game);
+    }
+    return game;
+  };
+  const stay = () => [0, 0] as const;
+  /** 가까운 적들에게서 물러나되 접시 가운데와 방울 쪽으로 끌린다 */
+  const flee = (game: SausageGame): readonly [number, number] => {
+    const { hero, enemies } = game;
+    let x = -hero.x * 0.06;
+    let z = -hero.z * 0.06;
+    for (const e of enemies) {
+      const far = Math.hypot(hero.x - e.x, hero.z - e.z);
+      if (far < 4) {
+        x += (hero.x - e.x) / far ** 3;
+        z += (hero.z - e.z) / far ** 3;
+      }
+    }
+    const drop = game.drops.find((d) => Math.hypot(d.x - hero.x, d.z - hero.z) < 5);
+    if (drop) {
+      x += (drop.x - hero.x) * 0.04;
+      z += (drop.z - hero.z) * 0.04;
+    }
+    return [x * 4, z * 4];
+  };
+
+  it('겨눈 쪽의 적을 잡고, 떨어진 방울을 모으면 총이 세진다', () => {
+    const game = play(40, flee);
+    expect(game.kills).toBeGreaterThan(20);
+    expect(game.level).toBeGreaterThan(1);
+  });
+
+  it('레벨이 오를수록 총이 약해지지 않고 네 레벨마다 네 가지가 모두 오른다', () => {
+    for (let level = 1; level < 30; level++) {
+      const [a, b] = [gunAt(level), gunAt(level + 1)];
+      expect(b.interval).toBeLessThanOrEqual(a.interval);
+      for (const key of ['streams', 'pierce', 'damage'] as const) expect(b[key]).toBeGreaterThanOrEqual(a[key]);
+    }
+    expect(gunAt(5)).toEqual({ interval: 0.27 * 0.82, streams: 2, pierce: 1, damage: 2 });
+  });
+
+  it('가만히 있으면 결국 지고, 피하며 쏘면 더 오래 버틴다', () => {
+    const seeds = [1, 2, 3];
+    const lasted = (steer: typeof flee) => seeds.map((seed) => play(150, steer, seed).seconds);
+    const still = lasted(stay);
+    const moving = lasted(flee);
+    for (const seconds of still) expect(seconds).toBeLessThan(150);
+    expect(Math.min(...moving)).toBeGreaterThan(30);
+    expect(moving.reduce((a, b) => a + b)).toBeGreaterThan(still.reduce((a, b) => a + b));
+  });
+
+  it('주인공은 접시를 벗어나지 않고 모든 자리는 유한하다', () => {
+    play(60, () => [1, 0.3], 4, (game) => {
+      expect(Math.hypot(game.hero.x, game.hero.z)).toBeLessThanOrEqual(ROAM_RADIUS + 1e-6);
+      for (const { x, z } of game.enemies) expect(Number.isFinite(x + z)).toBe(true);
+      for (const { x, z, pull } of game.drops) if (pull === 0) expect(Math.hypot(x, z)).toBeLessThan(ROAM_RADIUS + 1);
+    });
+  });
+
+  it('맞으면 잠깐 다시 맞지 않고, 새 판은 처음부터다', () => {
+    const game = play(150, stay, 5);
+    expect(game.over).toBe(true);
+    expect(game.drain().filter((e) => e.type === 'hurt')).toHaveLength(MAX_HEALTH);
+    game.reset();
+    expect([game.health, game.level, game.seconds, game.enemies.length]).toEqual([MAX_HEALTH, 1, 0, 0]);
+  });
+
+  it('의자는 겨누는 쪽으로 가까운 길로 돈다', () => {
+    const actor = new SausageActor();
+    actor.yaw = 3;
+    actor.aim = -3;
+    run(actor, 0.5, () => expect(actor.yaw).toBeGreaterThan(2.9));
+    expect(wrapAngle(actor.yaw + 3)).toBeCloseTo(0, 2);
+  });
+
+  it('화면 가운데는 카메라가 보는 자리를 가리킨다', () => {
+    const top = new TopCamera(new OrbitCamera());
+    for (let i = 0; i < 200; i++) top.update(1 / 60, true, { x: 2, z: -3 });
+    const view = top.view({ pitchDegrees: 58, distance: 17 }, 30, 0.05, 80);
+    const [x, y, z] = pointOnPlane(view, 0, 0, 1.6, view.target[1])!;
+    expect([x, y, z].map((v) => Math.round(v * 100) / 100)).toEqual([2, 0.5, -3]);
+    expect(pointOnPlane(view, 0.5, 0, 1.6, 0.5)![0]).toBeGreaterThan(2);
+    expect(pointOnPlane(view, 0, 0.5, 1.6, 0.5)![2]).toBeLessThan(-3);
+  });
+
+  it('접시 높이는 단면을 따른다', () => {
+    expect(plateHeight(0.3)).toBe(0);
+    expect(plateHeight(0.92)).toBeCloseTo(0.075);
+    expect(plateHeight(2)).toBeCloseTo(0.075);
   });
 });

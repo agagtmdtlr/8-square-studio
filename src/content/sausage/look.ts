@@ -27,3 +27,14 @@ export function inkPixels(widthMeters: number, height: number, view: { position:
   const distance = Math.hypot(position[0] - target[0], position[1] - target[1], position[2] - target[2]);
   return (widthMeters * height) / (2 * Math.tan(fovY / 2) * distance);
 }
+
+/** 접시 위 `radius`(단면의 단위)에서 밟는 면의 높이. 접시 밖은 가장 높은 테의 높이다 */
+export function plateHeight(radius: number): number {
+  for (let i = 1; i < PLATE_PROFILE.length; i++) {
+    const [r0, y0] = PLATE_PROFILE[i - 1];
+    const [r1, y1] = PLATE_PROFILE[i];
+    if (y1 < y0) return y0;
+    if (radius <= r1) return y0 + ((y1 - y0) * (radius - r0)) / (r1 - r0);
+  }
+  return 0;
+}
