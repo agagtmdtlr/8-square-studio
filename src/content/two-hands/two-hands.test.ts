@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import type { Vec3 } from '../../lib/math/math';
 import { SKIN_MATERIAL } from '../../lib/arms/skinMaterial';
 import { assembleShader, MaterialRegistry, ShaderLibrary } from '../../lib/render';
 import { lintWgsl } from '../../lib/render/testing/wgslLint';
 import { SHARED_CHUNKS } from '../../lib/shading/wgsl/install';
-import { ButtonState, CAP, inSight, pickTarget } from './button';
+import { BUTTON, ButtonState, CAP, inSight, pickTarget } from './button';
 import { DIAL_STEP, DialState } from './dial';
 import { WheelNotches } from './grabControls';
 import { BUTTON_MATERIAL, ButtonModel } from './graphics/gpu/buttonModel';
@@ -12,6 +13,7 @@ import { FLOOR_MATERIAL } from './graphics/gpu/floorMaterial';
 import { leverGrip, LeverState } from './lever';
 import { pullGrip, PullState } from './pull';
 import { HANDS_TUNING } from './tuning';
+import { canReach, keepInSight, REACH, standing, WALK, Walker } from './walk';
 
 const STREAM = {
   stride: 32,
@@ -65,6 +67,45 @@ describe('두 손', () => {
     // 밀면 멀어지고 당기면 가까워진다
     expect(leverGrip(1)[2]).toBeLessThan(leverGrip(0)[2]);
     expect(leverGrip(-1)[2]).toBeGreaterThan(leverGrip(0)[2]);
+  });
+
+  it('보는 쪽으로 걷고, 조작판에 박히지 않고, 너무 멀리 가지 않는다', () => {
+    const walk = (seconds: number, yaw: number, forward: number, strafe = 0, walker = new Walker()) => {
+      for (let t = 0; t < seconds; t += 1 / 60) walker.step(1 / 60, yaw, forward, strafe, false, []);
+      return walker.eye;
+    };
+    expect(walk(1, 0, -1)[2]).toBeGreaterThan(1);
+    expect(walk(1, 0, 0, 1)[0]).toBeGreaterThan(1);
+    expect(walk(1, Math.PI / 2, 1)[0]).toBeLessThan(-1);
+    const front = walk(5, 0, 1);
+    expect(front[2] + 0.58 - 0.08 * Math.cos(0.5)).toBeCloseTo(WALK.clear, 2);
+    expect(Math.hypot(walk(9, 0, -1)[0], walk(9, 0, -1)[2] + 0.58)).toBeCloseTo(WALK.room, 2);
+  });
+
+  it('잡은 동안은 손이 닿는 데까지만 걷고, 조금 멀면 다가선다', () => {
+    const walker = new Walker();
+    const run = (seconds: number, forward: number, strafe: number, held = true) => {
+      for (let t = 0; t < seconds; t += 1 / 60) walker.step(1 / 60, 0, forward, strafe, false, held ? [BUTTON.at] : []);
+      return standing(walker.eye, BUTTON.at);
+    };
+    expect(run(3, -1, 0).distance).toBeLessThan(REACH.near + 0.01);
+    expect(Math.abs(run(3, 0, 1).side)).toBeLessThan(REACH.side + 0.02);
+    walker.eye = [-0.11, 1.62, 0.45];
+    expect(canReach(walker.eye, BUTTON.at)).toBe(true);
+    expect(run(0.6, 0, 0).distance).toBeLessThan(REACH.near + 0.01);
+    run(1, -1, 0, false);
+    expect(canReach(walker.eye, BUTTON.at)).toBe(false);
+    expect(canReach([0, 1.62, -1.2], BUTTON.at)).toBe(false);
+  });
+
+  it('잡은 것에서 시선이 크게 벗어나지 않고, 가까이 볼 때는 그대로 둔다', () => {
+    const eye: Vec3 = [0, 1.62, 0];
+    expect(keepInSight(0.2, -0.3, eye, BUTTON.at)).toEqual({ yaw: expect.closeTo(0.2), pitch: -0.3 });
+    const away = keepInSight(-2, 1, eye, BUTTON.at);
+    expect(away.yaw).toBeGreaterThan(-0.7);
+    expect(away.pitch).toBeLessThan(0.2);
+    // 여러 바퀴 돈 뒤에도 가까운 쪽으로 막는다
+    expect(keepInSight(2 * Math.PI, -0.3, eye, BUTTON.at).yaw).toBeCloseTo(2 * Math.PI);
   });
 
   it('당기는 레버는 쥔 동안 당겨지고, 놓으면 제자리로 돌아가며, 돌아가는 중에 다시 쥐면 거기서 이어진다', () => {

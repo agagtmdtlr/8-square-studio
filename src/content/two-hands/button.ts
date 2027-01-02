@@ -1,5 +1,5 @@
 import type { ArmSide, PressTarget } from '../../lib/arms';
-import { add, cross, normalize, scale, type Vec3 } from '../../lib/math/math';
+import { add, clamp, cross, normalize, scale, type Vec3 } from '../../lib/math/math';
 
 /** 빨간 버튼의 자리와 손이 누르는 법 (docs/content/twoHands.md "버튼"). 미터, 월드. GPU와 DOM에 의존하지 않는다 */
 
@@ -37,6 +37,15 @@ export function pickTarget<T extends string>(side: ArmSide, spots: readonly { re
   const middle = nearest.reduce((sum, spot) => sum + spot.at[0], 0) / Math.max(1, nearest.length);
   const cost = (at: Vec3) => away(at) - ((at[0] - middle) * s > 0 ? OWN_SIDE : 0);
   return seen.length ? seen.reduce((best, spot) => (cost(spot.at) < cost(best.at) ? spot : best)).name : null;
+}
+
+/** 몸이 정면에서 이보다(라디안) 비껴 서면 손도 그만큼 돌아서 온다 */
+const SQUARE = 0.35;
+
+/** 정면에서 `side`만큼 비껴 선 몸에 맞춰 `v`를 세로축으로 돌린다. `limit`까지만 돈다 */
+export function faceFrom(v: Vec3, side: number, limit: number = Infinity): Vec3 {
+  const a = clamp(Math.sign(side) * Math.max(0, Math.abs(side) - SQUARE), -limit, limit);
+  return [v[0] * Math.cos(a) + v[2] * Math.sin(a), v[1], v[2] * Math.cos(a) - v[0] * Math.sin(a)];
 }
 
 /** 누르는 손이 향하는 쪽과 손바닥이 보는 쪽 (월드): 제 어깨 쪽에서 비스듬히 내려온다 */

@@ -28,7 +28,7 @@ const ARRIVED = 0.97;
 
 /** 팔 길이의 이 몫까지만 펴고, 모자란 만큼 어깨를 내민다 (한도, 미터) */
 const COMFORT = 0.93;
-const MAX_LEAN = 0.32;
+const MAX_LEAN = 0.37;
 
 /** 손목이 `wrist`에 닿기에 팔이 모자라면 몸을 기울이듯 어깨를 내민다. `share`는 그 가운데 지금의 몫, `limit`은 한도 (미터) */
 export function leanToward(rest: ArmRest, shoulder: Vec3, wrist: Vec3, share: number, limit = MAX_LEAN): Vec3 {

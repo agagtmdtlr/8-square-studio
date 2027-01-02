@@ -7,13 +7,14 @@ import { WalkFlyControls } from '../../runtime/controls/walkFlyControls';
 import type { FrameView } from '../../runtime/frame';
 import { PlayScreen, type PlayScreenText } from '../../runtime/ui/playScreen';
 import type { ControlHint } from '../../runtime/ui/screenCard';
-import { BUTTON, ButtonState, CAP, inSight, pickTarget, pressHand } from './button';
+import { BUTTON, ButtonState, CAP, faceFrom, inSight, pickTarget, pressHand } from './button';
 import { DIAL_AT, DIAL_MIDDLE, DialState } from './dial';
 import { GrabControls } from './grabControls';
 import type { HandsGpuScene } from './graphics/gpu/handsGpuScene';
 import { gripHand, leverGrip, LeverState } from './lever';
 import { PULL_OUTWARD, pullGrip, PullState } from './pull';
 import { TUNED } from './tuning';
+import { canReach, EYE_HEIGHT, keepInSight, REACH, standing, Walker } from './walk';
 
 const SCREEN_TEXT: PlayScreenText = {
   ready: ['두 손', '빨간 버튼을 누르고, 레버를 움직이고, 다이얼을 돌려 보세요.', '시작하기'],
@@ -22,16 +23,14 @@ const SCREEN_TEXT: PlayScreenText = {
 };
 const CONTROLS: readonly ControlHint[] = [
   [['마우스 이동'], '둘러보기'],
+  [['W', 'A', 'S', 'D'], '걷기'],
   [['마우스 왼쪽'], '왼손으로 누르기·쥐기'],
   [['마우스 오른쪽'], '오른손으로 누르기·쥐기'],
   [['레버를 쥔 채 앞뒤로'], '밀기·당기기'],
   [['다이얼을 쥔 채 휠'], '돌리기'],
-  [['노란 레버를 쥔 채 뒤로'], '당기기'],
   [['Esc'], '일시 정지'],
 ];
 
-/** 서 있는 눈높이 (미터) */
-const EYE: Vec3 = [0, 1.62, 0];
 const START_PITCH = -0.16;
 const MAX_PITCH = 1.15;
 
@@ -61,13 +60,21 @@ function makeWay(idle: ArmGoal, side: ArmSide, other: number, at: Vec3): ArmGoal
 const otherOf = (side: ArmSide): ArmSide => (side === 'left' ? 'right' : 'left');
 
 /** 누른 손이 맡은 일. 누르는 순간 정하고 뗄 때까지 바꾸지 않는다 */
-type Task = 'button' | 'lever' | 'dial' | 'pull' | 'fist' | null;
+type Thing = 'button' | 'lever' | 'dial' | 'pull';
+type Task = Thing | 'fist' | null;
+
+/** 몸이 다가설 자리와 시선이 머물 자리. 레버는 움직여도 몸이 흔들리지 않게 가운데 자리로 둔다 */
+const ANCHOR: Readonly<Record<Thing, Vec3>> = { button: BUTTON.at, lever: leverGrip(0), dial: DIAL_AT, pull: pullGrip(0.4) };
+/** 레버를 쥔 손은 손잡이에서 이만큼만 비스듬해진다 (라디안) */
+const GRIP_SLANT = 0.3;
 
 class TwoHandsContent implements ContentInstance {
   private readonly look: WalkFlyControls;
   private readonly grab: GrabControls;
-  private readonly camera = new FlyCamera(EYE, { near: 0.03, maxPitch: MAX_PITCH, lookSensitivity: 0.0021 });
+  private readonly camera = new FlyCamera([0, EYE_HEIGHT, 0], { near: 0.03, maxPitch: MAX_PITCH, lookSensitivity: 0.0021 });
   private readonly motion = new ArmsMotion();
+  private readonly walker = new Walker();
+  private steps = { forward: 0, strafe: 0, fast: false };
   private readonly press: Readonly<Record<ArmSide, PressMotion>> = { left: new PressMotion(), right: new PressMotion() };
   private readonly grip: Readonly<Record<ArmSide, GripMotion>> = { left: new GripMotion(), right: new GripMotion() };
   private readonly turning: Readonly<Record<ArmSide, TurnMotion>> = { left: new TurnMotion(), right: new TurnMotion() };
@@ -89,7 +96,7 @@ class TwoHandsContent implements ContentInstance {
   private lastYaw = 0;
   private lastPitch = START_PITCH;
   /** 확인용: 팔은 그대로 두고 다른 데서 본다 (개발 서버의 `__content.inspect`) */
-  private readonly inspect: { from: Vec3 | null; at: Vec3; fov: number } = { from: null, at: EYE, fov: 30 };
+  private readonly inspect: { from: Vec3 | null; at: Vec3; fov: number } = { from: null, at: [0, EYE_HEIGHT, 0], fov: 30 };
   readonly loaded: Promise<void>;
   readonly debug: Readonly<Record<string, unknown>>;
 
@@ -103,34 +110,41 @@ class TwoHandsContent implements ContentInstance {
     this.scene = scene;
     this.loaded = scene.ready;
     ctx.own({ dispose: () => scene.dispose() });
-    this.debug = { camera: this.camera, motion: this.motion, button: this.button, lever: this.lever, dial: this.dial, pull: this.pull, haul: this.haul, turning: this.turning, task: this.task, scene, inspect: this.inspect };
+    this.debug = { camera: this.camera, walker: this.walker, motion: this.motion, button: this.button, lever: this.lever, dial: this.dial, pull: this.pull, haul: this.haul, turning: this.turning, task: this.task, scene, inspect: this.inspect };
   }
 
-  beforeStep(): void {
-    const { lookX, lookY } = this.look.read();
+  beforeStep(seconds: number): void {
+    const { lookX, lookY, forward, strafe, fast } = this.look.read();
+    this.steps = { forward, strafe, fast };
     this.pressed = this.grab.read();
     this.choose();
     const notches = this.grab.notches();
-    // 레버들은 마우스로 밀고 당기고 다이얼은 휠로 돌린다. 잡는 동안 시점은 멈춘다
+    // 레버들은 마우스로 밀고 당기고 다이얼은 휠로 돌린다. 레버를 쥔 동안 마우스의 앞뒤는 레버가 쓰고 좌우는 시점이 쓴다
     const [lever, dial, pull] = [this.sideOf('lever'), this.sideOf('dial'), this.sideOf('pull')];
     if (lever) this.push -= lookY * TUNED.lever.pull;
     if (dial) this.spin += notches;
     if (pull) this.drawn += lookY * TUNED.pull.pull;
-    if (!lever && !dial && !pull) this.camera.applyLook(lookX, lookY);
+    this.camera.applyLook(lookX, lever || pull ? 0 : lookY);
+    const back = 1 - Math.exp(-seconds * 14);
+    for (const at of this.heldAt()) Object.assign(this.camera, keepInSight(this.camera.yaw, this.camera.pitch, this.walker.eye, at, back));
   }
 
   update(seconds: number): void {
     if (this.ctx.session.phase === 'paused') return;
     const { yaw, pitch } = this.camera;
     const dt = Math.min(seconds, 0.1);
+    const { forward, strafe, fast } = this.steps;
+    this.walker.step(dt, yaw, forward, strafe, fast, this.heldAt());
     const sees = inSight(this.target().at);
+    // 멀리서 잡으면 다가선 다음에 손이 닿는다
+    const close = (thing: Thing) => standing(this.walker.eye, ANCHOR[thing]).distance < REACH.near + 0.03;
     for (const side of ARM_SIDES) {
       const [press, grip, turning, haul, task] = [this.press[side], this.grip[side], this.turning[side], this.haul[side], this.task[side]];
       // 하던 일에서 손이 돌아온 다음에 다른 일로 간다
-      press.step(dt, task === 'button' && sees && grip.amount + turning.amount + haul.amount < 0.05);
-      grip.step(dt, task === 'lever' && press.amount + turning.amount + haul.amount < 0.05);
-      turning.step(dt, task === 'dial' && press.amount + grip.amount + haul.amount < 0.05);
-      haul.step(dt, task === 'pull' && press.amount + grip.amount + turning.amount < 0.05);
+      press.step(dt, task === 'button' && sees && close(task) && grip.amount + turning.amount + haul.amount < 0.05);
+      grip.step(dt, task === 'lever' && close(task) && press.amount + turning.amount + haul.amount < 0.05);
+      turning.step(dt, task === 'dial' && close(task) && press.amount + grip.amount + haul.amount < 0.05);
+      haul.step(dt, task === 'pull' && close(task) && press.amount + grip.amount + turning.amount < 0.05);
     }
     const holder = this.sideOf('lever');
     this.lever.step(dt, holder !== undefined && this.grip[holder].holding, this.push);
@@ -146,19 +160,21 @@ class TwoHandsContent implements ContentInstance {
     this.button.step(dt, this.pushed());
   }
 
-  /** 막 누른 손의 일을 정한다: 보이는 것 가운데 다른 손이 쓰지 않는 것, 아무것도 안 보이면 주먹 */
+  /** 막 누른 손의 일을 정한다: 보이고 닿는 것 가운데 다른 손이 쓰지 않는 것, 없으면 주먹 */
   private choose(): void {
     for (const side of ARM_SIDES) {
-      if (!this.pressed[side]) this.task[side] = null;
+      // 멀리서 짧게 눌러도 다가가서 한 번은 누른다
+      const coming = this.task[side] === 'button' && !this.press[side].active && inSight(this.target().at);
+      if (!this.pressed[side]) this.task[side] = coming ? 'button' : null;
       else if (!this.task[side]) {
         const other = otherOf(side);
         const spots = ([
           { name: 'button', at: this.target().at, busy: this.press[other].amount },
           { name: 'lever', at: this.bar(), busy: this.grip[other].amount },
-          { name: 'dial', at: this.toEye(sub(DIAL_MIDDLE, EYE)), busy: this.turning[other].amount },
+          { name: 'dial', at: this.seen(DIAL_MIDDLE), busy: this.turning[other].amount },
           { name: 'pull', at: this.handle(), busy: this.haul[other].amount },
         ] as const)
-          .filter((spot) => spot.busy < 0.3 && this.task[other] !== spot.name);
+          .filter((spot) => spot.busy < 0.3 && this.task[other] !== spot.name && canReach(this.walker.eye, ANCHOR[spot.name]));
         this.task[side] = pickTarget(side, spots) ?? 'fist';
       }
     }
@@ -169,10 +185,24 @@ class TwoHandsContent implements ContentInstance {
     return ARM_SIDES.find((side) => this.task[side] === task);
   }
 
+  /** 두 손이 잡고 있거나 잡으러 가는 것들의 자리 */
+  private heldAt(): Vec3[] {
+    return ARM_SIDES.flatMap((side) => {
+      const task = this.task[side];
+      return task && task !== 'fist' ? [ANCHOR[task]] : [];
+    });
+  }
+
   private turn(): Quat {
     return quatMultiply(quatFromEuler(0, this.camera.yaw, 0), quatFromEuler(this.camera.pitch, 0, 0));
   }
 
+  /** 월드의 자리를 눈 기준으로 */
+  private seen(at: Vec3): Vec3 {
+    return this.toEye(sub(at, this.walker.eye));
+  }
+
+  /** 월드의 방향을 눈 기준으로 */
   private toEye(v: Vec3): Vec3 {
     const [x, y, z, w] = this.turn();
     return quatRotateVec3([-x, -y, -z, w], v);
@@ -180,17 +210,17 @@ class TwoHandsContent implements ContentInstance {
 
   /** 눈 기준의 버튼 */
   private target(): PressTarget {
-    return { at: this.toEye(sub(BUTTON.at, EYE)), normal: this.toEye(BUTTON.normal), travel: BUTTON.travel };
+    return { at: this.seen(BUTTON.at), normal: this.toEye(BUTTON.normal), travel: BUTTON.travel };
   }
 
   /** 눈 기준의 레버 손잡이 */
   private bar(): Vec3 {
-    return this.toEye(sub(leverGrip(this.lever.at), EYE));
+    return this.seen(leverGrip(this.lever.at));
   }
 
   /** 눈 기준의 당기는 레버 손잡이 */
   private handle(): Vec3 {
-    return this.toEye(sub(pullGrip(this.pull.at), EYE));
+    return this.seen(pullGrip(this.pull.at));
   }
 
   /** 지금 팔의 목표와 눈 기준의 버튼 */
@@ -198,7 +228,8 @@ class TwoHandsContent implements ContentInstance {
     const target = this.target();
     const bar = this.bar();
     const handle = this.handle();
-    const knob = this.toEye(sub(DIAL_AT, EYE));
+    const knob = this.seen(DIAL_AT);
+    const from = (thing: Thing) => standing(this.walker.eye, ANCHOR[thing]).side;
     const goal = (side: ArmSide): ArmGoal => {
       const other = otherOf(side);
       let goal = makeWay(this.motion.goal(side, TUNED.arms), side, this.press[other].amount, target.at);
@@ -209,9 +240,9 @@ class TwoHandsContent implements ContentInstance {
       if (!rest) return goal;
       const press = pressHand(side);
       const grip = gripHand(side);
-      goal = this.press[side].goal(rest, goal, target, this.toEye(press.forward), this.toEye(press.palm));
-      goal = this.grip[side].goal(rest, goal, bar, this.toEye(grip.forward), this.toEye(grip.palm));
-      goal = this.haul[side].goal(rest, goal, handle, this.toEye(grip.forward), this.toEye(grip.palm), PULL_OUTWARD);
+      goal = this.press[side].goal(rest, goal, target, this.toEye(faceFrom(press.forward, from('button'))), this.toEye(faceFrom(press.palm, from('button'))));
+      goal = this.grip[side].goal(rest, goal, bar, this.toEye(faceFrom(grip.forward, from('lever'), GRIP_SLANT)), this.toEye(faceFrom(grip.palm, from('lever'), GRIP_SLANT)));
+      goal = this.haul[side].goal(rest, goal, handle, this.toEye(faceFrom(grip.forward, from('pull'), GRIP_SLANT)), this.toEye(faceFrom(grip.palm, from('pull'), GRIP_SLANT)), PULL_OUTWARD);
       return this.turning[side].goal(rest, goal, knob, target.normal);
     };
     return { arms: { left: goal('left'), right: goal('right') }, target };
@@ -227,8 +258,10 @@ class TwoHandsContent implements ContentInstance {
 
   render(alpha: number): FrameView {
     const { light, camera } = TUNED;
-    this.scene.sync(EYE, this.turn(), this.goals().arms, this.button, this.lever.at, this.dial.angle, this.pull.at);
-    const view = this.camera.view(alpha, camera.fovDegrees, 60);
+    this.scene.sync(this.walker.eye, this.turn(), this.goals().arms, this.button, this.lever.at, this.dial.angle, this.pull.at);
+    // 팔은 눈에 붙어 있으니 카메라도 보간하지 않고 걷는 이의 눈에 둔다
+    const eye = this.walker.eye;
+    const view = { ...this.camera.view(alpha, camera.fovDegrees, 60), position: eye, target: add(eye, this.camera.look) };
     const { from, at, fov } = this.inspect;
     return {
       camera: from ? { ...view, position: from, target: at, up: [0, 1, 0], fovY: (fov * Math.PI) / 180 } : view,

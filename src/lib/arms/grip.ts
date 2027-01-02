@@ -15,7 +15,7 @@ export const GRASP = shape({ thumb: [2, 14, 30, 0], index: [54, 46, 31, 4], midd
 export const GRASP_AT = { ahead: 0.088, below: 0.03, outward: 0.01 } as const;
 
 /** 먼 막대를 쥘 때 몸을 내미는 한도 (미터) */
-const MAX_LEAN = 0.37;
+const MAX_LEAN = 0.41;
 /** 다가가기가 이만큼 되면 손바닥이 막대에 닿아 있다 */
 const ARRIVED = 0.97;
 
