@@ -2,7 +2,7 @@
 
 <!-- 색인: 방 씬·콘텐츠 목록 | `content/home/`, `contents.json`, 미리 보기, 게임기·CRT·책상 소품, 콘텐츠 틀, 링크 지도, 배경 음악 -->
 
-방 씬 `home`(`src/content/home/`, `?content=home`)과, 모든 콘텐츠 작업이 함께 쓰는 콘텐츠 목록·미리 보기 절차를 다룬다. 방 씬은 2026-12-30까지 사이트 첫 화면이었고, 지금 첫 화면은 8 Square Studio 홈([home/studio.md](home/studio.md))이다.
+방 씬 `home`(`src/content/home/`, `?content=home`)과, 모든 콘텐츠 작업이 함께 쓰는 콘텐츠 목록·미리 보기 절차를 다룬다. 방 씬은 2026-12-30까지 사이트 첫 화면이었고, 지금 첫 화면은 8 Square Studio 홈([home/studio.md](home/studio.md), [작품 제목 숨기기 전후 비교](home/studioTitlesComparison.md))이다.
 
 - **기준:** main `bf595aa` (2026-12-13)
 - **규칙:** [rules.md](../rules.md)의 "컨셉"(첫 화면), "구조"(가져오기·콘텐츠 틀), "완료 조건"(미리 보기 최신화)
@@ -58,7 +58,7 @@
 
 | 키 | 값 |
 |---|---|
-| `title` | 사람에게 보이는 작품 이름 (Web Works 타일, 스크린 리더). 화면에 보이는 장면을 부르는 짧은 한국어로 짓고, 작품 시작 화면(`ready`)의 제목도 같이 고친다. 문서와 코드 주석은 처음 붙인 작업 이름을 그대로 쓴다 |
+| `title` | 사람에게 보이는 작품 이름 (작품 시작 화면, 스크린 리더. Web Works 타일에는 그림만 보인다). 화면에 보이는 장면을 부르는 짧은 한국어로 짓고, 작품 시작 화면(`ready`)의 제목도 같이 고친다. 문서와 코드 주석은 처음 붙인 작업 이름을 그대로 쓴다 |
 | `added` | 더한 날 `YYYY-MM-DD` |
 | `updated` | 마지막 최신화 `YYYY-MM-DDTHH:mm`(한국 시각). **놓이는 순서**: 최근 것이 맨 앞, 같으면 `added`가 늦은 것, 그다음 목록 뒤의 것 |
 | `preview` | 하나만: `image`·`video`(리소스 `preview/<콘텐츠>`), `youtube`(영상 id → 썸네일), `draw`(그린 미리 보기) |

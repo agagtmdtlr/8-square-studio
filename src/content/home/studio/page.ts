@@ -81,9 +81,11 @@ function tile(work: Work): HTMLElement {
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
   }
-  a.append(previewOf(work), el('b', undefined, work.title));
+  // 작품 이름은 화면에 쓰지 않고 읽어 주는 도구에만 남긴다 (2027-01-02 사용자 요청)
+  a.setAttribute('aria-label', work.title);
+  a.append(previewOf(work));
   if (work.tech === null) return a;
-  // 작품을 여는 링크 안에 링크를 또 넣을 수 없어 나란히 두고, 제목 줄 오른쪽에 겹쳐 놓는다
+  // 작품을 여는 링크 안에 링크를 또 넣을 수 없어 나란히 두고, 그림 아래 오른쪽에 놓는다
   const cell = el('div', 'st-cell');
   const tech = el('a', 'st-tech', '기술 문서');
   tech.href = work.tech;

@@ -28,7 +28,7 @@
 - **자료구조 (2027-01-01 사용자 요청):** 계산이 중심인 단계에는 버퍼 원소의 바이트 배치(`layouts`), Dispatch 표(`tables`), 만져 보는 그림(`figure`)을 붙일 수 있다. 배치의 크기 × 수는 `gpu.json`과 같아야 한다 (`techPages.test.ts`). 예: 네모난 바다.
 - **참고 자료:** 코드 주석·문서·커밋에 참고한 기록이 있으면 `used`("참고한 자료"), 같은 기법을 다뤘을 뿐이면 `related`("관련 자료")에 둔다. 링크는 열어서 제목과 내용을 확인하고 적는다.
 
-- **들어가는 길:** 작품 화면 아래 "메인으로" 옆의 "기술 문서" 단추 (`lib/contentFrame/homeButton.ts` `showTechLink`, `main.ts`가 등록부에 있는 작품에만 띄운다). 메인 페이지의 Web Works 목록에서는 작품 제목 옆 "기술 문서" 링크로 바로 간다. 목록 자리를 잃지 않게 새 탭으로 연다 (`content/home/studio/works.ts`, 2027-01-01 사용자 요청).
+- **들어가는 길:** 작품 화면 아래 "메인으로" 옆의 "기술 문서" 단추 (`lib/contentFrame/homeButton.ts` `showTechLink`, `main.ts`가 등록부에 있는 작품에만 띄운다). 메인 페이지의 Web Works 목록에서는 작품 그림 아래 "기술 문서" 링크로 바로 간다. 목록 자리를 잃지 않게 새 탭으로 연다 (`content/home/studio/works.ts`, 2027-01-01 사용자 요청).
 
 ## 단계 보기
 
