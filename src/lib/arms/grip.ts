@@ -14,6 +14,8 @@ export const GRASP = shape({ thumb: [2, 14, 30, 0], index: [54, 46, 31, 4], midd
 /** 손목에서 막대 가운데까지: 손이 향하는 쪽, 손바닥이 보는 쪽, 새끼 쪽 (미터). 막대를 받치는 대가 중지와 약지 사이로 지난다 */
 export const GRASP_AT = { ahead: 0.088, below: 0.03, outward: 0.01 } as const;
 
+/** 먼 막대를 쥘 때 몸을 내미는 한도 (미터) */
+const MAX_LEAN = 0.37;
 /** 다가가기가 이만큼 되면 손바닥이 막대에 닿아 있다 */
 const ARRIVED = 0.97;
 
@@ -38,19 +40,19 @@ export class GripMotion {
     this.close.step(held && this.near.value > 0.9 ? 1 : 0, dt);
   }
 
-  /** 평소의 목표 `idle`을 막대 가운데 `bar`를 쥐는 자세 쪽으로 옮긴다 */
-  goal(rest: ArmRest, idle: ArmGoal, bar: Vec3, forward: Vec3, palm: Vec3): ArmGoal {
+  /** 평소의 목표 `idle`을 막대 가운데 `bar`를 쥐는 자세 쪽으로 옮긴다. `outward`는 손을 막대 가운데에서 엄지 쪽으로 비키는 거리 */
+  goal(rest: ArmRest, idle: ArmGoal, bar: Vec3, forward: Vec3, palm: Vec3, outward: number = GRASP_AT.outward): ArmGoal {
     const w = this.amount;
     if (w <= 0) return idle;
     const down = normalize(sub(palm, scale(forward, dot(palm, forward))));
     const wide = cross(down, forward);
     const toPinky = dot(cross(rest.palm, sub(rest.fingers.middle[0], rest.wrist)), sub(rest.fingers.pinky[0], rest.fingers.index[0])) > 0 ? 1 : -1;
-    const wrist = sub(bar, add(add(scale(forward, GRASP_AT.ahead), scale(down, GRASP_AT.below)), scale(wide, toPinky * GRASP_AT.outward)));
+    const wrist = sub(bar, add(add(scale(forward, GRASP_AT.ahead), scale(down, GRASP_AT.below)), scale(wide, toPinky * outward)));
     // 막대를 옆에서 뚫고 들어오지 않게 손등 쪽으로 둥글게 내려앉는다
     const arc = scale(down, -0.05 * Math.sin(Math.PI * w));
     return {
       ...idle,
-      shoulder: leanToward(rest, idle.shoulder, wrist, w),
+      shoulder: leanToward(rest, idle.shoulder, wrist, w, MAX_LEAN),
       wrist: add(lerp(idle.wrist, wrist, w), arc),
       forward: normalize(lerp(idle.forward, forward, w)),
       palm: normalize(lerp(idle.palm, palm, w)),

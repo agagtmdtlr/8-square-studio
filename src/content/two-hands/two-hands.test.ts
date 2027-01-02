@@ -6,10 +6,11 @@ import { SHARED_CHUNKS } from '../../lib/shading/wgsl/install';
 import { ButtonState, CAP, inSight, pickTarget } from './button';
 import { DIAL_STEP, DialState } from './dial';
 import { WheelNotches } from './grabControls';
-import { BUTTON_MATERIAL } from './graphics/gpu/buttonModel';
+import { BUTTON_MATERIAL, ButtonModel } from './graphics/gpu/buttonModel';
 import { knobGeometry } from './graphics/gpu/dialModel';
 import { FLOOR_MATERIAL } from './graphics/gpu/floorMaterial';
 import { leverGrip, LeverState } from './lever';
+import { pullGrip, PullState } from './pull';
 import { HANDS_TUNING } from './tuning';
 
 const STREAM = {
@@ -66,6 +67,24 @@ describe('두 손', () => {
     expect(leverGrip(-1)[2]).toBeGreaterThan(leverGrip(0)[2]);
   });
 
+  it('당기는 레버는 쥔 동안 당겨지고, 놓으면 제자리로 돌아가며, 돌아가는 중에 다시 쥐면 거기서 이어진다', () => {
+    const pull = new PullState();
+    const run = (held: boolean, by = 0, steps = 180) => {
+      for (let i = 0; i < steps; i++) pull.step(1 / 120, held, i ? 0 : by);
+      return pull.at;
+    };
+    expect(run(false, 1)).toBe(0);
+    expect(run(true, 0.6)).toBeCloseTo(0.6, 2);
+    expect(run(true, 9)).toBeCloseTo(1, 2);
+    const half = run(false, 0, 12);
+    expect(half).toBeLessThan(0.95);
+    expect(Math.abs(run(true) - half)).toBeLessThan(0.05);
+    expect(run(false)).toBeCloseTo(0, 2);
+    // 당기면 몸 쪽으로 내려온다
+    expect(pullGrip(1)[2]).toBeGreaterThan(pullGrip(0)[2] + 0.08);
+    expect(pullGrip(1)[1]).toBeLessThan(pullGrip(0)[1]);
+  });
+
   it('다이얼은 쥔 채 굴린 휠 한 칸에 눈금 하나씩 돌고, 끝에서 서고, 놓으면 그 자리에 선다', () => {
     const dial = new DialState();
     const run = (held: boolean, notches: number, carry = (by: number) => by, steps = 120) => {
@@ -95,6 +114,12 @@ describe('두 손', () => {
     expect(roll(...Array<number>(11).fill(-20))).toBe(2);
     wheel.add(3, 1);
     expect(wheel.take()).toBe(-1);
+  });
+
+  it('조작판 모델이 지어지고 움직인다', () => {
+    const model = new ButtonModel();
+    model.sync(1, 1, 1, 0, 0, [1, 0, 0], 1);
+    expect(model.root.children.length).toBe(2);
   });
 
   it('꼭지의 법선은 바깥을 보고 면의 도는 방향과 맞는다', () => {

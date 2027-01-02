@@ -60,6 +60,14 @@ export const HANDS_TUNING = defineTuning(
         knob: { type: 'color', default: [0.03, 0.031, 0.034], space: 'linear', label: '꼭지 색' },
       },
     },
+    pull: {
+      label: '당기는 레버',
+      files: ['./pull.ts', './graphics/gpu/pullModel.ts'],
+      params: {
+        grip: { type: 'color', default: [0.62, 0.25, 0.012], space: 'linear', label: '손잡이 색' },
+        pull: { type: 'number', default: 0.0045, min: 0.001, max: 0.015, step: 0.0005, label: '마우스에 따라오는 정도', help: '마우스 1픽셀에 움직이는 몫' },
+      },
+    },
     light: {
       label: '빛과 둘레',
       files: ['./graphics/gpu/handsGpuScene.ts'],

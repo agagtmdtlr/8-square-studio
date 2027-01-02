@@ -128,7 +128,7 @@
 | 네모난 바다 씬 | `content/square-sea/`, `?content=square-sea`, 출렁이는 3D 물, 유체 시뮬레이션, MLS-MPM, 수조, 굴절, 코스틱, 고무 오리, 강체와 물 | [content/squareSea.md](content/squareSea.md) |
 | 작은 행성 전후 비교 | 전후 비교 기록, 얇은 흰 실, 매단 달, 가장자리 흐림 | [content/planet/hangingComparison.md](content/planet/hangingComparison.md) |
 | 네모난 바다 전후 비교 | 전후 비교 기록, 고무 오리, 물에 뜬 물체 | [content/squareSea/duckComparison.md](content/squareSea/duckComparison.md) |
-| 두 손 씬 | `content/two-hands/`, `?content=two-hands`, 1인칭 두 팔, 손, 쥐기, 빨간 버튼, 레버, 다이얼 | [content/twoHands.md](content/twoHands.md) |
+| 두 손 씬 | `content/two-hands/`, `?content=two-hands`, 1인칭 두 팔, 손, 쥐기, 빨간 버튼, 레버, 다이얼, 당기는 레버 | [content/twoHands.md](content/twoHands.md) |
 
 ## 결정 번호
 

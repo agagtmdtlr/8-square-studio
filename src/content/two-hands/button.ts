@@ -3,7 +3,7 @@ import { add, cross, normalize, scale, type Vec3 } from '../../lib/math/math';
 
 /** 빨간 버튼의 자리와 손이 누르는 법 (docs/content/twoHands.md "버튼"). 미터, 월드. GPU와 DOM에 의존하지 않는다 */
 
-/** 상판의 기준 자리. 왼쪽에 버튼, 오른쪽에 레버, 그 옆에 다이얼이 있다 */
+/** 상판의 기준 자리. 왼쪽부터 당기는 레버, 버튼, 레버, 다이얼이 있다 */
 export const PANEL_AT: Vec3 = [0, 1.385, -0.58];
 /** 상판이 보는 사람 쪽으로 기운 각 */
 export const PANEL_TILT = 0.5;

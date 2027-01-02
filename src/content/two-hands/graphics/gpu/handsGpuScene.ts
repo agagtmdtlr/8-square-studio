@@ -49,13 +49,14 @@ export class HandsGpuScene {
       .catch(onError);
   }
 
-  /** 눈의 자리와 방향에 팔을 놓고 버튼과 레버와 다이얼을 움직인다 */
-  sync(eye: Vec3, turn: Quat, goals: Readonly<Record<ArmSide, ArmGoal>>, pressed: ButtonState, lever: number, dial: number): void {
-    const { light, skin, button, lever: leverLook, dial: dialLook } = TUNED;
-    this.button.sync(lever, dial, pressed.depth, pressed.glow, button.color, button.glow);
+  /** 눈의 자리와 방향에 팔을 놓고 조작판의 것들을 움직인다 */
+  sync(eye: Vec3, turn: Quat, goals: Readonly<Record<ArmSide, ArmGoal>>, pressed: ButtonState, lever: number, dial: number, pull: number): void {
+    const { light, skin, button, lever: leverLook, dial: dialLook, pull: pullLook } = TUNED;
+    this.button.sync(lever, dial, pull, pressed.depth, pressed.glow, button.color, button.glow);
     this.button.body.set('baseColor', button.body);
     this.button.grip.set('baseColor', leverLook.grip);
     this.button.knob.set('baseColor', dialLook.knob);
+    this.button.handle.set('baseColor', pullLook.grip);
     this.lights
       .setSun(normalize(light.sunDirection as Vec3), scale(light.sunColor as Vec3, light.sunStrength))
       .setAmbient(light.sky, light.ground)

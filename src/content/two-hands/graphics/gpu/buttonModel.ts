@@ -4,7 +4,9 @@ import { pbrCoatMaterial } from '../../../../lib/shading/wgsl';
 import { BUTTON_X, CAP, PANEL_AT, PANEL_TILT } from '../../button';
 import { DIAL } from '../../dial';
 import { LEVER } from '../../lever';
+import { PULL, pullLean } from '../../pull';
 import { discGeometry, knobGeometry, marksGeometry, pointerGeometry } from './dialModel';
+import { armsGeometry, framesGeometry, gripGeometry, headsGeometry, slotsGeometry } from './pullModel';
 
 /** 버튼 받침과 머리 `hands.button`: 공용 PBR에 도장의 오돌토돌한 결과 얼룩을 물체 좌표로 입힌다 */
 export const BUTTON_MATERIAL = pbrCoatMaterial({
@@ -29,12 +31,12 @@ fn pbrCoat(surface: CoatSurface, input: VertexOut, world: vec3f, normal: vec3f) 
 
 const HALF = 0.078;
 /** 상판의 왼쪽 끝과 오른쪽 끝 */
-const LEFT = -0.2;
+const LEFT = -0.36;
 const RIGHT = 0.345;
 const MIDDLE = (LEFT + RIGHT) / 2;
 const THICK = 0.05;
 
-/** 바닥에 선 기둥 위의 기운 상판, 빨간 머리와 레버와 다이얼 */
+/** 바닥에 선 기둥 위의 기운 상판, 당기는 레버, 빨간 머리, 레버, 다이얼 */
 export class ButtonModel {
   readonly root = new Node('control panel');
   readonly cap = new Material(BUTTON_MATERIAL.name, { roughness: 0.3, grain: 0.00003, grainScale: 500 }, 'button cap');
@@ -44,7 +46,9 @@ export class ButtonModel {
   private readonly dark = new Material(BUTTON_MATERIAL.name, { baseColor: [0.006, 0.006, 0.007], roughness: 0.9 }, 'lever slot');
   readonly knob = new Material(BUTTON_MATERIAL.name, { roughness: 0.48, grain: 0.00006, grainScale: 900 }, 'dial knob');
   private readonly paint = new Material(BUTTON_MATERIAL.name, { baseColor: [0.82, 0.81, 0.78], roughness: 0.6 }, 'dial pointer');
+  readonly handle = new Material(BUTTON_MATERIAL.name, { roughness: 0.5, grain: 0.0001, grainScale: 700 }, 'pull grip');
   private readonly head: Mesh;
+  private readonly pull = new Node('pull lever').setPosition(PULL.x, -PULL.sunk, 0);
   private readonly dial = new Node('dial').setPosition(DIAL.x, 0, 0);
   private readonly lever = new Node('lever').setPosition(LEVER.x, -LEVER.sunk, 0);
 
@@ -73,6 +77,9 @@ export class ButtonModel {
     this.dial.add(this.mesh(knobGeometry(), this.knob, 'dial knob'), this.mesh(discGeometry(), this.metal, 'dial disc'), this.mesh(pointerGeometry(), this.paint, 'dial pointer'));
     panel.add(this.mesh(marksGeometry().translate(DIAL.x, 0, 0), this.dark, 'dial marks'), this.dial);
 
+    this.pull.add(this.mesh(armsGeometry(), this.metal, 'pull arms'), this.mesh(headsGeometry(), this.metal, 'pull heads'), this.mesh(gripGeometry(), this.handle, 'pull grip'));
+    panel.add(this.mesh(framesGeometry().translate(PULL.x, 0, 0), this.metal, 'pull frames'), this.mesh(slotsGeometry().translate(PULL.x, 0, 0), this.dark, 'pull slots'), this.pull);
+
     const top = PANEL_AT[1] - 0.03;
     const post = cylinderGeometry({ radiusTop: 0.021, radiusBottom: 0.021, height: top, radialSegments: 48 }).translate(0, top / 2, 0);
     const foot = latheGeometry({ segments: 72, points: [[0.15, 0], [0.15, 0.008], [0.146, 0.012], [0.05, 0.018], [0.03, 0.024], [0.021, 0.04]] });
@@ -80,10 +87,11 @@ export class ButtonModel {
     this.root.add(panel, stand);
   }
 
-  /** 머리를 `depth`(미터)만큼 누르고 불을 켜고, 레버를 `lever`(-1 당김 ~ 1 밂)로 기울이고, 다이얼을 `dial`(라디안, +가 시계 방향)로 돌린다 */
-  sync(lever: number, dial: number, depth: number, glow: number, color: readonly number[], light: number): void {
+  /** 머리를 `depth`(미터)만큼 누르고 불을 켜고, 레버를 `lever`(-1 당김 ~ 1 밂)로 기울이고, 다이얼을 `dial`(라디안, +가 시계 방향)로 돌리고, 당기는 레버를 `pull`(0 쉼 ~ 1 당김)로 눕힌다 */
+  sync(lever: number, dial: number, pull: number, depth: number, glow: number, color: readonly number[], light: number): void {
     this.lever.setRotation(-lever * LEVER.swing, 0, 0);
     this.dial.setRotation(0, -dial, 0);
+    this.pull.setRotation(pullLean(pull), 0, 0);
     this.head.setPosition(BUTTON_X, -depth, 0);
     this.cap.set('baseColor', color).set('emissive', [color[0] * light * glow, color[1] * light * glow, color[2] * light * glow]);
   }
