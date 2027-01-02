@@ -4,7 +4,7 @@
 
 캐릭터를 돌려 보던 씬을 탑뷰 슈팅으로 바꾼 앞뒤를 견준 기록이다 (2027-01-02 사용자 요청). 지금의 구조는 [../sausage.md](../sausage.md)에 있다. 형식은 [docs/README.md](../../README.md) "전후 비교 기록"을 따른다.
 
-- **전:** `e4d5b787`. **후:** PR_LINK.
+- **전:** `e4d5b787`. **후:** [PR 442](https://github.com/agagtmdtlr/8-square-studio/pull/442).
 
 ## 무엇이 달라졌나
 
