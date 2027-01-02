@@ -23,12 +23,19 @@ export class LeafPile extends Heap {
   }
 }
 
+/** 아래를 보는 잎의 끝 (월드 자리) */
+export type LeafTip = readonly [number, number, number];
+/** 잎 그림에서 끝이 있는 자리 (가로 -1~1, 길이의 몫) */
+const TIP: Readonly<Record<number, readonly [number, number]>> = { 0: [-0.05, 0.95], 2: [-0.09, 0.86] };
+
 /** 식물: 잎 카드(`pond.leaf`), 줄기·가지(`pond.solid`의 껍질), 스캔한 포기를 심을 자리(`pond.plant`) */
 export interface Plants {
   readonly leaves: Geometry;
   readonly limbs: Geometry;
   readonly cards: number;
   readonly scans: readonly ScanSpot[];
+  /** 물방울이 맺힐 수 있는 처진 잎의 끝 */
+  readonly tips: readonly LeafTip[];
 }
 
 /** 잎 모양 (셰이더 `uv.x`의 정수 몫): 갸름한 잎이 어긋난 가지, 좁고 긴 풀잎, 둥근 담쟁이 */
@@ -86,11 +93,16 @@ function shadeLeaves(uv: number[], color: number[], spots: readonly LeafSpot[]):
   }
 }
 
+/** 한 번 지은 식물. 장면과 물방울의 자리가 함께 쓴다 */
+const grown = new Map<number, Plants>();
+
 /**
  * 안뜰의 식물. 나무 머리는 가지 끝마다 달린 잎 뭉치 여럿이고, 뭉치는 겉뿐 아니라 속까지 카드로 채운다 (속이 검게 비지 않게).
  * 카드마다 하늘이 보이는 몫(`color.w`)을 겉에서의 깊이로 미리 구한다.
  */
 export function pondPlants(seed = 7): Plants {
+  const kept = grown.get(seed);
+  if (kept) return kept;
   const random = createRandom(seed);
   const spread = (k: number) => (random() * 2 - 1) * k;
   const ball = (): V3 => {
@@ -103,6 +115,7 @@ export function pondPlants(seed = 7): Plants {
   const limbs = new Heap();
   let cards = 0;
   const spots: LeafSpot[] = [];
+  const tips: LeafTip[] = [];
 
   /** 밑동 `at`에서 `along`으로 자라는 카드. `facing`은 명암을 정하는 부드러운 법선, `open`은 하늘이 보이는 몫 */
   const card = (at: V3, along: V3, facing: V3, size: number, width: number, shape: number, open: number, tint: V3, fine = 0) => {
@@ -142,6 +155,11 @@ export function pondPlants(seed = 7): Plants {
         const a = base + i * row + j;
         leaves.index.push(a, a + 1, a + row + 1, a, a + row + 1, a + row);
       }
+    }
+    const tip = TIP[shape];
+    if (tip && along[1] < -0.12) {
+      const [u, v] = tip;
+      tips.push(add(add(add(at, side, u * width * 0.5), along, v * size), out, Math.abs(u) * cup * width - droop * size * v * v));
     }
     spots.push({ at: add(at, along, size * 0.5), area: size * width, base, count: leaves.count - base });
     cards++;
@@ -344,5 +362,7 @@ export function pondPlants(seed = 7): Plants {
   ivy((s) => [-7.8 + s * 4.4, 0, WALL.maxZ], [0, 0, -1], 4.4, 56);
 
   shadeLeaves(leaves.uv, leaves.color, spots);
-  return { leaves: leaves.build('pond leaves'), limbs: limbs.geometry('pond limbs'), cards, scans };
+  const plants = { leaves: leaves.build('pond leaves'), limbs: limbs.geometry('pond limbs'), cards, scans, tips };
+  grown.set(seed, plants);
+  return plants;
 }

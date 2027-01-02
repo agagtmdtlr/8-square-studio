@@ -14,6 +14,7 @@ import { groundGeometry, puddleGeometry } from '../../objects/pavement';
 import { BED_COLUMNS, BED_ROWS, bedMap } from '../../objects/pondBed';
 import { gustAt, WIND_TOWARD } from '../../objects/rainWind';
 import { outlandGeometry } from '../../objects/outland';
+import { leafDripGeometry } from '../../objects/leafDrips';
 import { pondPlants } from '../../objects/plants';
 import { plantScans } from '../../objects/scanPlants';
 import { mossTufts } from '../../objects/stoneMoss';
@@ -26,6 +27,7 @@ import { DRIP_MATERIAL } from './dripMaterial';
 import { FINE_RAIN, FINE_RAIN_MATERIAL, fineRainGeometry } from './fineRainMaterial';
 import { GROUND_MATERIAL, PUDDLE_MATERIAL } from './groundMaterial';
 import { gritTexture } from './grit';
+import { LEAF_DRIP_MATERIAL } from './leafDripMaterial';
 import { MOSS_MATERIAL } from './mossMaterial';
 import { PLANT_MATERIAL } from './plantMaterial';
 import { POND_MATERIAL } from './pondMaterial';
@@ -85,6 +87,7 @@ export class PondGpuScene {
   private readonly walls: Material[] = [];
   private readonly drips: Material;
   private readonly falls: Material;
+  private readonly leafDrips: Material;
   private readonly bursts: Material;
   /** 안뜰은 움직이지 않으니 그림자와 하늘 가림의 깊이 그림은 처음 한 번만 그린다 */
   private readonly shadow = new ShadowFeature({ size: 2048, redraw: 'changed', cull: 'none' });
@@ -239,6 +242,11 @@ export class PondGpuScene {
     const falls = new Mesh(dripGeometry(seep.spouts, 'wall falls'), this.falls, 'wall falls');
     falls.frustumCulled = false;
     this.scene.add(falls);
+    render.materials.register(LEAF_DRIP_MATERIAL);
+    this.leafDrips = new Material(LEAF_DRIP_MATERIAL.name, {}, 'leaf drips');
+    const beads = new Mesh(leafDripGeometry(), this.leafDrips, 'leaf drips');
+    beads.frustumCulled = false;
+    this.scene.add(beads);
     render.materials.register(BURST_MATERIAL);
     this.bursts = new Material(BURST_MATERIAL.name, {}, 'rain bursts').setBuffer('hits', this.splashes.hits);
     const bursts = new Mesh(splashGeometry(), this.bursts, 'rain bursts');
@@ -271,6 +279,8 @@ export class PondGpuScene {
     this.splashes.reach = rain.reach;
     this.splashes.drips = rain.eaves;
     this.splashes.leaks = rain.seep;
+    this.splashes.foliage = rain.leafDrips;
+    this.leafDrips.set('clock', this.clock).set('amount', rain.leafDrips).set('wind', scenery.wind).set('brightness', rain.streakBrightness).set('tint', rain.streakColor);
     for (const material of this.walls) material.set('seep', rain.seep);
     for (const [material, amount, bright] of [[this.drips, rain.eaves, 1], [this.falls, rain.seep, 1.5]] as const) material.set('clock', this.clock).set('amount', amount).set('brightness', rain.streakBrightness * bright).set('tint', rain.streakColor);
     this.fineRain.instanceCount = Math.max(1, Math.round(FINE_RAIN * rain.fine));

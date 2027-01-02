@@ -482,7 +482,8 @@ fn vs(v: VertexIn) -> VertexOut {
 
 @fragment
 fn fs(input: VertexOut) -> @location(0) vec4f {
-  let shape = floor(input.uv.x / 4.0);
+  // 카드의 왼쪽 가장자리(4의 배수)에서 반올림으로 앞 칸을 읽으면 둘레에 검은 점선이 생기므로 1을 더해 나눈다
+  let shape = floor((input.uv.x + 1.0) / 4.0);
   let q = vec2f(input.uv.x - shape * 4.0 - 1.0, input.uv.y);
   // 그림 한 장의 네 칸: 가지 셋과 담쟁이 잎 하나. 카드마다 다른 가지를 고른다
   let pick = floor(fract(input.pick * 91.7) * 3.0);
@@ -550,7 +551,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
 const LEAF_DEPTH = /* wgsl */ `
 @fragment
 fn fsDepth(input: VertexOut) {
-  let shape = floor(input.uv.x / 4.0);
+  let shape = floor((input.uv.x + 1.0) / 4.0);
   let q = vec2f(input.uv.x - shape * 4.0 - 1.0, input.uv.y);
   let pick = floor(fract(input.pick * 91.7) * 3.0);
   let cell = select(vec2f(pick - 2.0 * floor(pick * 0.5), select(1.0, 0.0, pick > 1.5)), vec2f(1.0, 0.0), shape > 1.5);

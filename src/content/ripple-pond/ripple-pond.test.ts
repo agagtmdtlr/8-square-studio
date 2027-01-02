@@ -17,6 +17,7 @@ import { soilGeometry, soilHeight } from './objects/soil';
 import { pondMix, rainLoop } from './sound/pondSound';
 import { SEEP_CELL, SEEP_ROWS, SEEP_WIDTH, wallWater } from './objects/wallWater';
 import { KIND } from './objects/kinds';
+import { leafDrips } from './objects/leafDrips';
 import { BED_COLUMNS, BED_DEPTH, BED_RISE, BED_ROWS, bedMap, bedRise } from './objects/pondBed';
 import { MOSS_SHARE, mossTufts } from './objects/stoneMoss';
 import { waterPlants } from './objects/waterPlants';
@@ -394,5 +395,19 @@ describe('빗방울 못', () => {
     const tufts = mossTufts(stone).attribute('position').array;
     expect(tufts.length).toBeGreaterThan(9000);
     for (let i = 0; i < tufts.length; i += 3) if (!Number.isFinite(tufts[i]) || tufts[i + 1] > 1.75) throw new Error('이끼가 돌 위에 있지 않다');
+  });
+
+  it('잎 끝의 물방울은 나무와 담쟁이에 군데군데 맺히고, 다음 방울이 맺히기 전에 바닥에 닿는다', () => {
+    const drips = leafDrips();
+    expect(drips.length).toBeGreaterThan(200);
+    expect(drips.length).toBeLessThan(pondPlants().tips.length * 0.2);
+    for (const d of drips) {
+      expect(d.at[1]).toBeGreaterThan(0.85);
+      expect(d.fall).toBeGreaterThan(0.1);
+      expect(d.fall).toBeLessThan(1 / d.rate);
+    }
+    const wet = drips.filter((d) => d.onto === 'water');
+    expect(wet.length).toBeLessThanOrEqual(8);
+    for (const d of wet) expect(d.rate).toBe(DRIP_RATE);
   });
 });

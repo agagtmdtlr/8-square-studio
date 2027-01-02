@@ -17,6 +17,7 @@ import burst from '../graphics/gpu/splashMaterial.ts?raw';
 import driftLeaves from '../graphics/gpu/driftLeaves.ts?raw';
 import rainMood from '../graphics/gpu/rainMood.ts?raw';
 import wallWater from '../objects/wallWater.ts?raw';
+import leafDrip from '../graphics/gpu/leafDripMaterial.ts?raw';
 import grit from '../graphics/gpu/grit.ts?raw';
 import underwater from '../graphics/gpu/underwater.ts?raw';
 import plants from '../objects/plants.ts?raw';
@@ -39,6 +40,7 @@ const DRIFT = source('src/content/ripple-pond/graphics/gpu/driftLeaves.ts', drif
 const MOOD = source('src/content/ripple-pond/graphics/gpu/rainMood.ts', rainMood);
 const WALL_WATER = source('src/content/ripple-pond/objects/wallWater.ts', wallWater);
 const PLANTS = source('src/content/ripple-pond/objects/plants.ts', plants);
+const LEAF_DRIP = source('src/content/ripple-pond/graphics/gpu/leafDripMaterial.ts', leafDrip);
 const GRIT = source('src/content/ripple-pond/graphics/gpu/grit.ts', grit);
 const UNDERWATER = source('src/content/ripple-pond/graphics/gpu/underwater.ts', underwater);
 const PARTICLES = source('src/lib/particles/particles.wgsl.ts', particles);
@@ -131,7 +133,7 @@ export const ripplePondTech: TechPage = {
       where: 'CPU → GPU',
       when: '한 번',
       text: ['물이 될 못 크기의 판(정점 4개)과 빗줄기 하나를 그릴 사각형(정점 6개)입니다. 빗줄기마다 정점을 만들지 않고 같은 사각형을 파티클 수만큼 Instancing합니다. 물에 뜬 낙엽도 잎 하나의 그물을 잎 수만큼 Instancing하고, 처음 자리만 CPU가 정해 올립니다.'],
-      fills: ['pond plane vertices', 'pond plane indices', 'streak quad vertices', 'eave drips vertices', 'drift leaves vertices', 'drift leaves indices', 'drift leaves'],
+      fills: ['pond plane vertices', 'pond plane indices', 'streak quad vertices', 'eave drips vertices', 'leaf drips vertices', 'leaf drips indices', 'drift leaves vertices', 'drift leaves indices', 'drift leaves'],
     },
     {
       title: '시각과 카메라를 쓴다',
@@ -174,6 +176,10 @@ export const ripplePondTech: TechPage = {
           text: ['파티클마다 물결을 일으키므로 파티클을 늘리면 물이 온통 물결로 뒤덮입니다. 그래서 물결 없는 가는 비를 따로 그립니다. 줄기마다 시계에 제 빠르기를 곱한 값의 소수 부분이 떨어진 거리이고, 정수 부분이 바뀔 때마다 새 자리를 뽑습니다. 저장하는 상태가 없어 수를 늘려도 Compute가 할 일이 없습니다.', '바람에 기우는 길은 닿을 자리에서 거꾸로 긋습니다. 떠난 때의 바람을 제 빠르기로 나눈 만큼 기운 직선이라, 느린 빗방울이 더 많이 기웁니다.'],
         },
         {
+          title: '잎 끝의 물방울은 언제 떨어지나',
+          text: ['나무와 담쟁이를 지을 때 아래로 처진 잎의 끝을 모아 두고, 위에서 본 칸마다 가장 낮은 끝을 골라 군데군데 물방울을 답니다. 방울마다 제 박자가 있어, 시계에 박자를 곱한 값의 소수 부분이 커지는 동안 부풀고 정수가 바뀌는 순간 떨어집니다. Vertex Shader가 잎을 흔드는 식을 똑같이 계산하므로 방울은 흔들리는 잎 끝에 붙어 있습니다.'],
+        },
+        {
           title: '처마의 낙숫물은 왜 파티클이 아닌가',
           formula: [tex`y(\tau) = y_0 - \frac{1}{2} g \tau^2 , \quad s = t - \tau`],
           symbols: [
@@ -194,6 +200,7 @@ export const ripplePondTech: TechPage = {
       ],
       code: [
         { source: FINE_RAIN, from: 'let turn = material.clock', to: 'let head =', note: 'Vertex Shader: 시계만으로 가는 비의 자리와 높이를 정합니다.' },
+        { source: LEAF_DRIP, from: 'let full = fract(beat);', to: 'world = swayed(', note: 'Vertex Shader: 맺힌 방울이 부풀다 길게 처집니다.' },
         { source: DRIP, from: 'let tau = input.at.y;', to: 'light = edge * max(whole', note: 'Fragment Shader: 처마를 떠난 때로 물줄기와 방울을 가릅니다.' },
         { source: PARTICLES, from: 'let middle = p.position', to: 'p.age = age;', note: 'Compute Shader: 파티클 한 걸음입니다.' },
         { source: STREAK, from: 'let pixel = 2.0', to: 'let world = head.xyz', note: 'Vertex Shader: 지나온 쪽으로 늘인 띠를 카메라 쪽으로 세웁니다.' },

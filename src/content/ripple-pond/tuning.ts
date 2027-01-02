@@ -21,6 +21,7 @@ export const POND_TUNING = defineTuning(
         fallSpeed: { type: 'number', default: 8, min: 2, max: 20, step: 0.1, label: '떨어지는 빠르기(m/s)' },
         wind: { type: 'number', default: 1.7, min: 0, max: 8, step: 0.05, label: '비를 미는 바람(m/s)', help: '빗줄기가 기우는 정도. 떨어지는 빠르기와의 비가 기울기이고, 세졌다 약해진다. 0이면 곧게 내린다' },
         eaves: { type: 'number', default: 1, min: 0, max: 2, step: 0.01, label: '처마의 낙숫물', help: '대문과 석등의 처마 끝에서 떨어지는 물의 양. 크면 물줄기가 길게 이어진다' },
+        leafDrips: { type: 'number', default: 1, min: 0, max: 2, step: 0.01, label: '잎 끝의 물방울', help: '나무와 담쟁이의 처진 잎 끝에 맺혀 떨어지는 물방울의 수. 0이면 없다' },
         seep: { type: 'number', default: 1, min: 0, max: 2, step: 0.01, label: '담의 물', help: '담을 타고 흐르는 물과, 돌 틈과 돌 끝에서 떨어지는 물줄기의 양. 0이면 없다' },
         bounce: { type: 'number', default: 1, min: 0, max: 2, step: 0.01, label: '튀는 빗물', help: '돌, 나무, 기와에 부서져 튀는 물방울의 밝기와 수. 1보다 크면 밝기만 는다' },
         streakColor: { type: 'color', default: [0.9, 0.95, 1], space: 'linear', label: '빗줄기 색' },

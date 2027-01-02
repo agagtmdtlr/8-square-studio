@@ -5,6 +5,7 @@ import { BufferRef } from '../../../../lib/scene';
 import { DRIP_RATE, landing, YARD_SPOUTS, type Spout } from '../../objects/eaves';
 import { DRY, TOPS, TOPS_COLUMNS, TOPS_MIN, TOPS_ROWS } from '../../objects/hardTops';
 import { WALL } from '../../objects/layout';
+import { leafDrips } from '../../objects/leafDrips';
 import { wallWater } from '../../objects/wallWater';
 
 /** 빗줄기 파티클 수의 위쪽 한계 (슬롯 배치의 한 줄) */
@@ -33,8 +34,10 @@ export const FINE_HITS = 1792;
 /** 튐 저장 버퍼의 칸 수 (칸마다 `vec4f`: 자리 x, y, z, 닿은 시각). 앞은 빗줄기, 뒤는 가는 비 */
 export const HIT_SLOTS = RAIN_HITS + FINE_HITS;
 
-/** 물결을 일으키는 물줄기: 처마의 것 뒤에 담에서 떨어져 바닥에 닿는 것 */
-export const RIPPLING: readonly Spout[] = [...YARD_SPOUTS, ...wallWater().rippling];
+/** 물결을 일으키는 물줄기: 처마의 것, 담에서 떨어져 바닥에 닿는 것, 잎 끝에서 물에 떨어지는 것 차례 */
+const WALL_SPOUTS: readonly Spout[] = wallWater().rippling;
+const LEAF_SPOUTS: readonly Spout[] = leafDrips().filter((d) => d.onto === 'water').map((d) => ({ at: d.at, out: [0, 0], fall: d.fall, flow: 0, phase: d.phase }));
+export const RIPPLING: readonly Spout[] = [...YARD_SPOUTS, ...WALL_SPOUTS, ...LEAF_SPOUTS];
 
 const LAYOUT = new UniformLayout('Splash', [
   { name: 'count', type: 'f32' },
@@ -44,6 +47,8 @@ const LAYOUT = new UniformLayout('Splash', [
   { name: 'drips', type: 'f32' },
   /** 담에서 떨어지는 물의 양 */
   { name: 'leaks', type: 'f32' },
+  /** 잎 끝에서 떨어지는 물방울의 양 */
+  { name: 'foliage', type: 'f32' },
   /** 이번 걸음의 시간 (초) */
   { name: 'dt', type: 'f32' },
   /** 가는 비가 튀는 몫 0~1 */
@@ -150,7 +155,7 @@ fn sortNearby(@builtin(global_invocation_id) id: vec3u) {
   }
   // 처마의 낙숫물은 시계로 정해진 때에 떨어지므로 저장하지 않고 여기서 셈한다
   for (var i = 0u; i < ${RIPPLING.length}u; i++) {
-    if (select(splashData.drips, splashData.leaks, i >= ${YARD_SPOUTS.length}u) <= 0.0) { continue; }
+    if (select(select(splashData.drips, splashData.leaks, i >= ${YARD_SPOUTS.length}u), splashData.foliage, i >= ${YARD_SPOUTS.length + WALL_SPOUTS.length}u) <= 0.0) { continue; }
     let spout = SPOUTS[i];
     let beat = floor((splashData.clock - spout.z) * ${DRIP_RATE.toFixed(2)} + spout.w);
     for (var k = 0u; k < ${DRIPS_ALIVE}u && used < ${NEARBY_STRIDE - 1}u; k++) {
@@ -195,6 +200,8 @@ export class RainSplashes implements RenderFeature {
   drips = 1;
   /** 담에서 떨어지는 물의 양 */
   leaks = 1;
+  /** 잎 끝의 물방울의 양 (0이면 그 물결도 없다) */
+  foliage = 1;
   /** 물 높이 (월드 y) */
   surface = 0;
   private gpu: GpuContext | null = null;
@@ -257,6 +264,7 @@ export class RainSplashes implements RenderFeature {
     this.block.set('reach', this.reach);
     this.block.set('drips', this.drips);
     this.block.set('leaks', this.leaks);
+    this.block.set('foliage', this.foliage);
     this.block.set('dt', dt);
     this.block.set('fine', Math.min(this.fine, 1));
     this.block.flush(uniforms);
