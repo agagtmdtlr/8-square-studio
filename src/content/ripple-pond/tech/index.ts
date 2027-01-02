@@ -22,6 +22,7 @@ import leafDrip from '../graphics/gpu/leafDripMaterial.ts?raw';
 import grit from '../graphics/gpu/grit.ts?raw';
 import stoneMoss from '../objects/stoneMoss.ts?raw';
 import underwater from '../graphics/gpu/underwater.ts?raw';
+import duckweed from '../graphics/gpu/duckweed.ts?raw';
 import plants from '../objects/plants.ts?raw';
 import type { STAGES } from '../stages';
 import gpu from './gpu.json';
@@ -42,6 +43,7 @@ const DRIFT = source('src/content/ripple-pond/graphics/gpu/driftLeaves.ts', drif
 const MOOD = source('src/content/ripple-pond/graphics/gpu/rainMood.ts', rainMood);
 const TREE_FORMS = source('src/content/ripple-pond/objects/treeForms.ts', treeForms);
 const WALL_WATER = source('src/content/ripple-pond/objects/wallWater.ts', wallWater);
+const DUCKWEED = source('src/content/ripple-pond/graphics/gpu/duckweed.ts', duckweed);
 const PLANTS = source('src/content/ripple-pond/objects/plants.ts', plants);
 const LEAF_DRIP = source('src/content/ripple-pond/graphics/gpu/leafDripMaterial.ts', leafDrip);
 const GRIT = source('src/content/ripple-pond/graphics/gpu/grit.ts', grit);
@@ -129,7 +131,7 @@ export const ripplePondTech: TechPage = {
       where: 'CPU → GPU',
       when: '한 번',
       text: ['못 바닥은 5cm 칸의 그림 한 장이 정합니다. 칸마다 진흙의 깊이, 이끼의 양, 수초가 드리운 그늘, 솟은 높이를 네 채널에 담습니다. 수초와 연잎, 물속의 돌은 진짜 모형입니다.', '돌의 이끼는 꼭짓점마다 몫을 적은 뒤, 몫이 짙은 면을 떼어 3cm쯤으로 나누고 둥근 덩이 모양으로 밀어 올립니다. 긴 모서리만 반으로 나누고 나눌지를 모서리의 길이만으로 정하므로, 이웃한 삼각형과 틈이 벌어지지 않습니다. 그 위에 삼각형 하나짜리 잔 잎을 심습니다.', '이끼와 금의 무늬에는 Noise가 픽셀마다 수십 번 필요합니다. 매번 셈하는 대신 고르지 않은 수를 256×256 Texture에 한 번 구워 두고 읽습니다.'],
-      fills: ['pond bed', 'pond grit', 'water plants position', 'water plants normal', 'water plants color', 'water plants uv', 'water plants index', 'moss cushions vertices', 'moss cushions indices', 'moss tufts vertices', 'moss tufts indices', 'marsh vertices', 'marsh indices'],
+      fills: ['pond bed', 'pond duckweed', 'pond grit', 'water plants position', 'water plants normal', 'water plants color', 'water plants uv', 'water plants index', 'moss cushions vertices', 'moss cushions indices', 'moss tufts vertices', 'moss tufts indices', 'marsh vertices', 'marsh indices'],
       code: [{ source: STONE_MOSS, from: 'if (cuts === 0)', to: 'else next.push(a, x, d, x, y, d, x, b, y);', note: '나뉜 모서리의 수에 따라 삼각형을 하나에서 넷으로 나눕니다 (TypeScript).' }, { source: GRIT, from: 'export function gritMap', to: 'return out;', note: 'G에 같은 수를 (37, 17)칸 밀어 담습니다 (TypeScript).' }],
     },
     {
@@ -359,7 +361,7 @@ export const ripplePondTech: TechPage = {
           text: ['테두리 돌과 같은 Texture를 같은 World 좌표로 읽으므로 물 높이에서 무늬가 끊기지 않습니다. 돌 사이의 이음매와 돌마다의 밝기도, 테두리를 쌓을 때 쓴 값을 Shader의 상수로 옮겨 그대로 씁니다. 물은 붉은 빛을 먼저 흡수하므로, 깊이에 지수로 줄어드는 세 색의 값을 곱합니다.'],
         },
       ],
-      resources: [MATERIAL, SPLASH_READ, { label: 'pond bed', use: 'read', holds: '5cm 칸마다 진흙, 이끼, 수초의 그늘, 바닥의 높이' }, { label: 'courtyard pebble surface', use: 'read', holds: '강자갈의 Normal 기울기와 높이' }, { label: 'pond underwater', use: 'read', holds: '꺾여 보이는 자리에 미리 그린 수초와 돌. A는 덮은 몫' }, { label: 'pond plane vertices', use: 'read', holds: '물 판의 네 꼭짓점' }, TARGET],
+      resources: [MATERIAL, SPLASH_READ, { label: 'pond bed', use: 'read', holds: '5cm 칸마다 진흙, 이끼, 수초의 그늘, 바닥의 높이' }, { label: 'pond duckweed', use: 'read', holds: '10cm 칸마다 개구리밥이 덮은 몫' }, { label: 'courtyard pebble surface', use: 'read', holds: '강자갈의 Normal 기울기와 높이' }, { label: 'pond underwater', use: 'read', holds: '꺾여 보이는 자리에 미리 그린 수초와 돌. A는 덮은 몫' }, { label: 'pond plane vertices', use: 'read', holds: '물 판의 네 꼭짓점' }, TARGET],
       code: [
         { source: POND, from: 'let refr = refract(', to: 'let below =', note: '시선을 물속으로 꺾습니다.' },
         { source: POND, fn: 'rwBelow', note: '꺾인 시선이 바닥이나 옆면에 닿는 자리를 구합니다.' },
@@ -493,8 +495,8 @@ export const ripplePondTech: TechPage = {
     },
     {
       id: 'final',
-      title: 'Glint와 빗줄기',
-      text: ['물결의 비탈이 하늘의 밝은 쪽을 비추는 자리에 흰 반짝임을 더하고, 빗줄기를 더하기로 겹칩니다. 고리의 테두리가 또렷해집니다.'],
+      title: '개구리밥, Glint와 빗줄기',
+      text: ['물결의 비탈이 하늘의 밝은 쪽을 비추는 자리에 흰 반짝임을 더하고, 빗줄기를 더하기로 겹칩니다. 고리의 테두리가 또렷해집니다.', '벽 쪽과 연잎 둘레에는 개구리밥이 물빛을 덮습니다. 물결의 기울기만큼 밀리고, 빗방울이 막 지나간 자리는 잠깐 벌어집니다.'],
       before: mixed,
       after: final,
       why: [
@@ -507,6 +509,10 @@ export const ripplePondTech: TechPage = {
           ],
           text: ['앞의 거듭제곱은 튕긴 시선이 밝은 쪽을 향할수록 급하게 커지는 Phong Specular입니다. 그것만 쓰면 잔잔한 물에도 넓은 얼룩이 생깁니다. 비 오는 흐린 하늘에는 해가 없으니, 기울기를 곱해 물결의 마루에만 남깁니다. 물리가 아니라 고리를 읽히게 하려는 연출입니다.'],
         },
+        {
+          title: '왜 개구리밥을 Mesh로 만들지 않았나',
+          text: ['잎 하나가 1cm도 안 되고 못에 수십만 장이 떠 있습니다. Mesh나 Instance로 두면 대부분이 픽셀보다 작아 지글거립니다. 대신 물의 Fragment Shader가 1.7cm 칸마다 둥근 잎 두셋을 식으로 놓고, 둘레 아홉 칸에서 가장 위의 잎을 고릅니다. 칸이 픽셀보다 작아지는 먼 곳은 평균색과 덮은 비율로 바꿉니다.'],
+        },
       ],
       resources: [
         MATERIAL,
@@ -514,7 +520,10 @@ export const ripplePondTech: TechPage = {
         { label: 'scene depth', use: 'both', holds: '빗줄기가 물 아래로 비치지 않게 하는 Depth Test' },
         TARGET,
       ],
-      code: [{ source: POND, from: 'let sun = normalize(', to: 'color += vec3f(', note: '물결 마루의 반짝임입니다.' }],
+      code: [
+        { source: POND, from: 'let sun = normalize(', to: 'color += vec3f(', note: '물결 마루의 반짝임입니다.' },
+        { source: DUCKWEED, from: 'for (var k = 0; k < lobes; k++)', to: 'out.cover = ', note: '한 포기의 둥근 잎 가운데 맨 위의 것을 고릅니다.' },
+      ],
     },
     {
       id: 'mood',

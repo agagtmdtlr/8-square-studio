@@ -17,6 +17,7 @@ import { soilGeometry, soilHeight } from './objects/soil';
 import { pondMix, rainLoop } from './sound/pondSound';
 import { SEEP_CELL, SEEP_ROWS, SEEP_WIDTH, wallWater } from './objects/wallWater';
 import { KIND } from './objects/kinds';
+import { WEED_COLUMNS, WEED_ROWS, weedMap, weedShare } from './objects/duckweed';
 import { sampleBough } from './objects/boughs';
 import { marsh } from './objects/marsh';
 import { leafDrips } from './objects/leafDrips';
@@ -494,6 +495,17 @@ describe('빗방울 못', () => {
     expect(lowest).toBeGreaterThan(1.2);
     expect(gap).toBeGreaterThan(0.15);
     expect(lowered).toBeGreaterThan(20);
+  });
+
+  it('개구리밥은 못의 일부만 덮고, 시작 시점이 보는 가운데 물은 비워 둔다', () => {
+    const map = weedMap();
+    expect(map.length).toBe(WEED_COLUMNS * WEED_ROWS * 4);
+    let covered = 0;
+    for (let i = 0; i < map.length; i += 4) if (map[i] > 128) covered++;
+    const share = covered / (WEED_COLUMNS * WEED_ROWS);
+    expect(share).toBeGreaterThan(0.1);
+    expect(share).toBeLessThan(0.4);
+    for (const [x, z] of [[-0.3, -1.1], [0.3, -1.6], [-0.9, -0.6]]) expect(weedShare(x, z)).toBeLessThan(0.05);
   });
 
   it('잎 끝의 물방울은 나무와 담쟁이에 군데군데 맺히고, 다음 방울이 맺히기 전에 바닥에 닿는다', () => {

@@ -33,12 +33,13 @@ export const POND_TUNING = defineTuning(
     },
     water: {
       label: '물과 바닥',
-      files: ['./graphics/gpu/pondMaterial.ts', './graphics/gpu/underwater.ts', './graphics/gpu/driftLeaves.ts', './graphics/gpu/marshMaterial.ts', './objects/marsh.ts', './objects/waterPlants.ts', './objects/pondBed.ts'],
+      files: ['./graphics/gpu/pondMaterial.ts', './graphics/gpu/underwater.ts', './graphics/gpu/driftLeaves.ts', './graphics/gpu/marshMaterial.ts', './graphics/gpu/duckweed.ts', './objects/duckweed.ts', './objects/marsh.ts', './objects/waterPlants.ts', './objects/pondBed.ts'],
       params: {
         depth: { type: 'number', default: 0.95, min: 0.05, max: 2, step: 0.01, label: '가장 깊은 곳의 물 깊이', help: '얕은 여울도 같은 비로 함께 깊어진다(m)' },
         silt: { type: 'number', default: 1, min: 0, max: 2, step: 0.01, label: '바닥의 진흙', help: '자갈 사이를 메운 진흙의 양. 0이면 자갈만 남는다' },
         algae: { type: 'number', default: 1, min: 0, max: 2, step: 0.01, label: '바닥의 이끼', help: '자갈과 진흙에 앉은 이끼의 넓이. 색은 이끼 색이 정한다' },
         plants: { type: 'number', default: 1, min: 0, max: 1, step: 0.01, label: '수초', help: '물속에서 자라는 풀의 양. 0이면 물 위의 풀과 연잎까지 없어지고 이끼 앉은 돌만 남는다' },
+        weed: { type: 'number', default: 1, min: 0, max: 2, step: 0.01, label: '개구리밥', help: '물 표면에 떠서 모여 자란 작은 잎이 덮은 넓이. 0이면 없다' },
         brightness: { type: 'number', default: 0.62, min: 0.2, max: 2.5, step: 0.01, label: '바닥 밝기' },
         reflection: { type: 'number', default: 1, min: 0, max: 1.5, step: 0.01, label: '비침의 세기' },
         leaves: { type: 'int', default: 48, min: 0, max: 64, label: '물 위의 낙엽', help: '물결에 밀리며 떠다니는 잎의 수' },

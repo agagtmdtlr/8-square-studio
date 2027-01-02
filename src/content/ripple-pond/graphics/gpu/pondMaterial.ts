@@ -3,6 +3,7 @@ import { DRIFT_COLUMNS, DRIFT_ROWS, DRIFT_STRIDE, MAX_DRIFT } from '../../object
 import { PALE, poolBlocks } from '../../objects/courtyard';
 import { KEY, POOL, WALL } from '../../objects/layout';
 import { BED_DEPTH, BED_RISE } from '../../objects/pondBed';
+import { DUCKWEED } from './duckweed';
 import { GRIT_TEXTURE } from './grit';
 import { CRACKS } from './courtyardMaterial';
 import { NEARBY_COLUMNS, NEARBY_ROWS, NEARBY_STRIDE } from './rainSplashes';
@@ -327,12 +328,13 @@ fn rwBelow(p: vec3f, r: vec3f) -> vec3f {
     let gap = min(min(hit.x - POOL_MIN.x, POOL_MAX.x - hit.x), min(hit.z - POOL_MIN.y, POOL_MAX.y - hit.z));
     // 깊은 물은 바닥을 삼키고 제 빛깔(떠다니는 티끌에 흩어진 하늘빛)을 낸다
     let haze = vec3f(0.012, 0.042, 0.04) * (1.0 - exp(-max(t - hit.y - 0.3, 0.0) * 1.1)) * material.sky;
-    color = haze + rwFloor(hit.xz, t - hit.y) * mix(0.6, 1.0, smoothstep(0.0, 0.5, gap)) * (1.0 - 0.6 * rwLeaves(hit.xz, -hit.y, 4.5)) * material.brightness;
+    color = haze + rwFloor(hit.xz, t - hit.y) * mix(0.6, 1.0, smoothstep(0.0, 0.5, gap)) * (1.0 - 0.6 * rwLeaves(hit.xz, -hit.y, 4.5)) * (1.0 - 0.6 * min(weedShare(hit.xz), 1.0)) * material.brightness;
   }
   let plant = rwPlants(p, r);
   return color * (1.0 - plant.a) + plant.rgb * material.brightness;
 }
 
+${DUCKWEED}
 // 둘레가 비친 모습. 튕긴 시선을 뒤집어 물 밑에 그려 둔 안뜰의 한 점으로 보내고, 그 점이 화면의 어디인지 찾아 읽는다.
 // 잔잔하면 이 픽셀 그대로이고, 기운 만큼 밀린다. 물 밖(테두리 위)을 읽지 않게 못 안으로 당긴다
 fn rwAbove(p: vec3f, d: vec3f) -> vec3f {
@@ -356,7 +358,10 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   let hg = rwSplashes(p.xz, fade);
   if (VIEW_HEIGHT) { return vec4f(outputFromLinear(vec3f(0.18 + hg.x * 18.0)), 1.0); }
   let chop = rwChop(p.xz, hg.w, smoothstep(0.5, 0.12, fp * 65.0 / 6.28));
-  let slope = (vec2f(hg.y, hg.z) + chop) * material.strength;
+  // 개구리밥은 물결에 실려 밀리고, 덮인 물은 잔물결이 눌린다. 빗방울이 막 지나간 자리는 잠깐 벌어진다
+  let carried = p.xz + vec2f(hg.y, hg.z) * 0.014;
+  let weed = weedDensity(carried) * (1.0 - 0.45 * clamp(hg.w, 0.0, 1.0) * smoothstep(0.1, 0.5, length(hg.yz)));
+  let slope = (vec2f(hg.y, hg.z) * (1.0 - 0.45 * weed) + chop * (1.0 - 0.8 * weed)) * material.strength;
   let n = normalize(vec3f(-slope.x, 1.0, -slope.y));
   if (VIEW_NORMAL) { return vec4f(outputFromLinear(srgbToLinear(n.xzy * vec3f(0.5, -0.5, 0.5) + 0.5)), 1.0); }
   let v = normalize(p - frame.cameraPosition);
@@ -381,6 +386,7 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   let sun = normalize(vec3f(0.15, 0.8, -0.55));
   let glint = pow(max(dot(refl, sun), 0.0), 24.0) * smoothstep(0.05, 0.35, length(slope));
   color += vec3f(0.9, 1.0, 1.0) * glint * 1.6 * material.reflection;
+  if (weed > 0.0) { color = weedOver(color, carried, slope, weed, fp, v, above); }
   return vec4f(outputFromLinear(color), 1.0);
 }
 `;
@@ -401,6 +407,8 @@ export const POND_MATERIAL: MaterialType = {
     { name: 'silt', type: 'f32', default: 1 },
     { name: 'algae', type: 'f32', default: 1 },
     { name: 'plants', type: 'f32', default: 1 },
+    /** 물 위의 개구리밥이 덮은 몫 */
+    { name: 'weed', type: 'f32', default: 1 },
     { name: 'cracks', type: 'f32', default: 1 },
     { name: 'brightness', type: 'f32', default: 0.7 },
     { name: 'reflection', type: 'f32', default: 1.0 },
@@ -427,6 +435,7 @@ export const POND_MATERIAL: MaterialType = {
     { name: 'soil' },
     { name: 'bed', sampler: { wrap: 'clamp-to-edge', filter: 'linear' } },
     { name: 'plants', sampler: { wrap: 'clamp-to-edge', filter: 'linear' } },
+    { name: 'weed', sampler: { wrap: 'clamp-to-edge', filter: 'linear' } },
   ],
   buffers: ['splashes', 'leaves'],
   /** 기술 페이지의 단계 보기 (`stages.ts`) */

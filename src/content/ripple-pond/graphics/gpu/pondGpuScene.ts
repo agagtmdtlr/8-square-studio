@@ -11,6 +11,7 @@ import { dripGeometry } from '../../objects/eaves';
 import { hardTops } from '../../objects/hardTops';
 import { KEY, POOL, WALL, YARD_SHARE } from '../../objects/layout';
 import { groundGeometry, puddleGeometry } from '../../objects/pavement';
+import { WEED_COLUMNS, WEED_ROWS, weedMap } from '../../objects/duckweed';
 import { BED_COLUMNS, BED_ROWS, bedMap } from '../../objects/pondBed';
 import { gustAt, WIND_TOWARD } from '../../objects/rainWind';
 import { outlandGeometry } from '../../objects/outland';
@@ -133,7 +134,8 @@ export class PondGpuScene {
       .setTexture('pebbleRelief', skins.pebble.surface)
       .setTexture('soil', skins.soil.color)
       .setTexture('bed', new DataTexture(bedMap(waterPlants().clumps), BED_COLUMNS, BED_ROWS, 'rgba8unorm', { label: 'pond bed' }))
-      .setTexture('plants', this.underwater.picture);
+      .setTexture('plants', this.underwater.picture)
+      .setTexture('weed', new DataTexture(weedMap(), WEED_COLUMNS, WEED_ROWS, 'rgba8unorm', { label: 'pond duckweed' }));
     const wear = (material: Material, skin: SkinName) => material.setTexture('map', skins[skin].color).setTexture('surface', skins[skin].surface).setTexture('grit', grit).set('scale', SKINS[skin].scale);
     const scans = loadPlants();
     const add = (name: string, geometry: Geometry, type: { name: string }, mirror: number, skin?: SkinName, outland = 0) => {
@@ -331,6 +333,7 @@ export class PondGpuScene {
       .set('silt', water.silt)
       .set('algae', water.algae)
       .set('plants', Math.min(water.plants, 1))
+      .set('weed', water.weed)
       .set('cracks', scenery.cracks)
       .set('brightness', water.brightness)
       .set('reflection', water.reflection)

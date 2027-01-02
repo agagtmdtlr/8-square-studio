@@ -110,6 +110,7 @@
     "panel shadow uniforms (none)": {"kind":"buffer","usage":["uniform"],"bytes":336,"count":1,"uploaded":336,"frameUpload":0},
     "pass uniforms (no shadow)": {"kind":"buffer","usage":["uniform"],"bytes":80,"count":1,"uploaded":80,"frameUpload":0},
     "pond bed": {"kind":"texture","usage":["sampled"],"format":"rgba8unorm","sizes":["200×260"],"count":1,"uploaded":208000,"frameUpload":0},
+    "pond duckweed": {"kind":"texture","usage":["sampled"],"format":"rgba8unorm","sizes":["100×130"],"count":1,"uploaded":52000,"frameUpload":0},
     "pond grit": {"kind":"texture","usage":["sampled"],"format":"rgba8unorm","sizes":["256×256"],"count":1,"uploaded":262144,"frameUpload":0},
     "pond leaves indices": {"kind":"buffer","usage":["index"],"bytes":4883328,"count":1,"uploaded":4883328,"frameUpload":0},
     "pond leaves vertices": {"kind":"buffer","usage":["vertex"],"bytes":21594960,"count":1,"uploaded":21594960,"frameUpload":0},
