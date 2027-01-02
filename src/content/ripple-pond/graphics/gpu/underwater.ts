@@ -101,7 +101,7 @@ fn fs(input: Out) -> @location(0) vec4f {
   var base = input.color.rgb;
   var glow = 0.0;
   // 밑동은 서로 가려 어둡다
-  var open = mix(0.3, 1.0, smoothstep(${(-BED_DEPTH).toFixed(2)}, -0.1, p.y / under.deep));
+  var open = mix(0.3, 1.0, smoothstep(-0.15, 0.6, input.color.a));
   if (kind > 0.5 && kind < 1.5) {
     // 물때와 이끼가 앉은 돌
     let grain = 0.5 * noise(p * 46.0) + 0.3 * noise(p * 110.0) + 0.2 * noise(p * 240.0);

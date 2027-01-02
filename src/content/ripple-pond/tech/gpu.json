@@ -143,11 +143,11 @@
     "wall falls indices": {"kind":"buffer","usage":["index"],"bytes":39936,"count":1,"uploaded":39936,"frameUpload":0},
     "wall falls vertices": {"kind":"buffer","usage":["vertex"],"bytes":210496,"count":1,"uploaded":210496,"frameUpload":0},
     "wall streams": {"kind":"texture","usage":["sampled"],"format":"rgba8unorm","sizes":["1520×1152"],"mips":11,"count":1,"uploaded":9338680,"frameUpload":0},
-    "water plants color": {"kind":"buffer","usage":["vertex"],"bytes":6098448,"count":1,"uploaded":6098448,"frameUpload":0},
-    "water plants index": {"kind":"buffer","usage":["index"],"bytes":3354704,"count":1,"uploaded":3354696,"frameUpload":0},
-    "water plants normal": {"kind":"buffer","usage":["vertex"],"bytes":4573840,"count":1,"uploaded":4573836,"frameUpload":0},
-    "water plants position": {"kind":"buffer","usage":["vertex"],"bytes":4573840,"count":1,"uploaded":4573836,"frameUpload":0},
-    "water plants uv": {"kind":"buffer","usage":["vertex"],"bytes":3049232,"count":1,"uploaded":3049224,"frameUpload":0},
+    "water plants color": {"kind":"buffer","usage":["vertex"],"bytes":5543184,"count":1,"uploaded":5543184,"frameUpload":0},
+    "water plants index": {"kind":"buffer","usage":["index"],"bytes":3213264,"count":1,"uploaded":3213252,"frameUpload":0},
+    "water plants normal": {"kind":"buffer","usage":["vertex"],"bytes":4157392,"count":1,"uploaded":4157388,"frameUpload":0},
+    "water plants position": {"kind":"buffer","usage":["vertex"],"bytes":4157392,"count":1,"uploaded":4157388,"frameUpload":0},
+    "water plants uv": {"kind":"buffer","usage":["vertex"],"bytes":2771600,"count":1,"uploaded":2771592,"frameUpload":0},
     "white": {"kind":"texture","usage":["sampled"],"format":"rgba8unorm","sizes":["1×1"],"count":1,"uploaded":4,"frameUpload":0}
   },
   "passes": [

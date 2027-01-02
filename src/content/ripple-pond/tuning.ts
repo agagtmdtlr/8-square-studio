@@ -35,7 +35,7 @@ export const POND_TUNING = defineTuning(
       label: '물과 바닥',
       files: ['./graphics/gpu/pondMaterial.ts', './graphics/gpu/underwater.ts', './graphics/gpu/driftLeaves.ts', './objects/waterPlants.ts', './objects/pondBed.ts'],
       params: {
-        depth: { type: 'number', default: 0.35, min: 0.05, max: 2, step: 0.01, label: '물 깊이', help: '밑바닥이 얼마나 아래로 보이는가' },
+        depth: { type: 'number', default: 0.95, min: 0.05, max: 2, step: 0.01, label: '가장 깊은 곳의 물 깊이', help: '얕은 여울도 같은 비로 함께 깊어진다(m)' },
         silt: { type: 'number', default: 1, min: 0, max: 2, step: 0.01, label: '바닥의 진흙', help: '자갈 사이를 메운 진흙의 양. 0이면 자갈만 남는다' },
         algae: { type: 'number', default: 1, min: 0, max: 2, step: 0.01, label: '바닥의 이끼', help: '자갈과 진흙에 앉은 이끼의 넓이. 색은 이끼 색이 정한다' },
         plants: { type: 'number', default: 1, min: 0, max: 1, step: 0.01, label: '수초', help: '물속에서 자라는 풀의 양. 0이면 이끼 앉은 돌만 남는다' },

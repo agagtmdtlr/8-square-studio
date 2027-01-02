@@ -88,6 +88,8 @@ export function waterPlants(): WaterPlants {
   const random = () => pick(++seed * 0.37, 71.3, 5.1);
   const between = (a: number, b: number) => a + (b - a) * random();
   const ground = (x: number, z: number) => bedRise(x, z) - BED_DEPTH;
+  /** 그 자리의 물 깊이 */
+  const water = (x: number, z: number) => -ground(x, z);
   const inside = (v: number, axis: 'X' | 'Z', gap: number) => Math.min(POOL[`max${axis}`] - gap, Math.max(POOL[`min${axis}`] + gap, v));
 
   // 돌: 둘레와 몇 군데에 모여 눕는다
@@ -96,7 +98,8 @@ export function waterPlants(): WaterPlants {
   for (let tries = 0; tries < 900 && stones.length < 84; tries++) {
     const [x, z] = [between(POOL.minX + 0.12, POOL.maxX - 0.12), between(POOL.minZ + 0.12, POOL.maxZ - 0.12)];
     if (0.75 * noise(x * 0.7 + 90, z * 0.7 + 90, 3) + 0.4 * ramp(1.4, 0.1, toSide(x, z)) < 0.52 + 0.2 * random()) continue;
-    const r = 0.045 + 0.12 * random() ** 2.2;
+    // 얕은 데의 돌은 물 위로 솟지 않을 만큼 작다
+    const r = Math.min(0.045 + 0.12 * random() ** 2.2, water(x, z) * 0.42);
     if (stones.some((s) => Math.hypot(s.x - x, s.z - z) < (s.r + r) * 0.9)) continue;
     stones.push({ x, z, r });
     const [turn, long, high, own] = [random() * 6.28, between(0.75, 1.3), between(0.5, 0.8), random() * 90];
@@ -135,7 +138,7 @@ export function waterPlants(): WaterPlants {
     for (let tries = 0, done = 0; tries < want * 60 && done < want; tries++) {
       const r = between(...radius);
       const [x, z] = [between(POOL.minX + 0.1, POOL.maxX - 0.1), between(POOL.minZ + 0.1, POOL.maxZ - 0.1)];
-      if (0.85 * noise(x * 0.55 + grove, z * 0.55 + grove, 4) + 0.42 * Math.max(ramp(1.6, 0.2, toSide(x, z)), ramp(0.75, 0.35, Math.min(...GROVES.map(([gx, gz]) => Math.hypot(x - gx, z - gz))))) < 0.56 + 0.16 * random()) continue;
+      if (0.85 * noise(x * 0.55 + grove, z * 0.55 + grove, 4) + 0.42 * Math.max(ramp(1.6, 0.2, toSide(x, z)), ramp(0.75, 0.35, Math.min(...GROVES.map(([gx, gz]) => Math.hypot(x - gx, z - gz))))) < 0.56 + 0.16 * random() + 0.2 * ramp(0.6, 0.85, water(x, z))) continue;
       if (clumps.some((c) => Math.hypot(c.x - x, c.z - z) < (c.radius + r) * 0.75)) continue;
       clumps.push({ x, z, radius: r });
       grow(x, z, r);
@@ -153,7 +156,8 @@ export function waterPlants(): WaterPlants {
       const d = Math.sqrt(random()) * r * 0.55;
       const root: V3 = [inside(x + Math.cos(a) * d, 'X', 0.03), 0, inside(z + Math.sin(a) * d, 'Z', 0.03)];
       root[1] = ground(root[0], root[2]) - 0.01;
-      const length = between(0.2, 0.52);
+      // 깊은 데의 잎일수록 빛을 찾아 길게 자란다
+      const length = between(0.2, 0.52) + Math.max(0, -root[1] - 0.35) * between(0.5, 1.15);
       const lean = flow + between(-0.9, 0.9);
       const way: V3 = [Math.cos(lean), 0, Math.sin(lean)];
       const top = Math.min(-SKIN - 0.01 - 0.05 * random() - root[1], length * between(0.62, 0.9));
@@ -179,7 +183,7 @@ export function waterPlants(): WaterPlants {
       const a = k * 2.4 + random();
       const out: V3 = [Math.cos(a), 0, Math.sin(a)];
       const size = r * between(0.75, 1.35);
-      const rise = Math.min(BED_DEPTH - 0.09, size * between(0.7, 1.5));
+      const rise = Math.min(Math.max(0.03, water(x, z) - 0.07), size * between(0.7, 1.5));
       const base = ground(x, z);
       const fresh = between(0.7, 1.25);
       const tint: V3 = red ? [0.19 * fresh, 0.095 * fresh, 0.035 * fresh] : [0.095 * fresh, 0.15 * fresh, 0.03 * fresh];
@@ -199,7 +203,7 @@ export function waterPlants(): WaterPlants {
       const d = Math.sqrt(random()) * r * 0.8;
       const [rx, rz] = [inside(x + Math.cos(a) * d, 'X', 0.04), inside(z + Math.sin(a) * d, 'Z', 0.04)];
       const base = ground(rx, rz);
-      const tall = Math.min(-SKIN - 0.015 - base, between(0.12, 0.32));
+      const tall = Math.min(-SKIN - 0.015 - base, between(0.12, 0.32) * (1 + Math.max(0, -base - 0.35)));
       const lean: V3 = [between(-0.3, 0.3), 1, between(-0.3, 0.3)];
       const fresh = between(0.75, 1.25);
       const stem = (t: number): V3 => [inside(rx + lean[0] * tall * t * t, 'X', 0.02), base + tall * t, inside(rz + lean[2] * tall * t * t, 'Z', 0.02)];

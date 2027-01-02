@@ -209,10 +209,11 @@ fn siltLevel(silt: f32) -> f32 {
 fn bedHeight(q: vec2f, mip: f32) -> f32 {
   let bed = bedAt(q);
   let stone = textureSampleLevel(pebbleReliefTexture, pebbleReliefSampler, q * PEBBLE, mip).z;
-  return bed.a * ${BED_RISE.toFixed(3)} + max(stone, min(siltLevel(bed.r), 1.0)) * PEBBLE_RISE;
+  return bed.a * BED_RISE + max(stone, min(siltLevel(bed.r), 1.0)) * PEBBLE_RISE;
 }
 const PEBBLE = ${SKINS.pebble.scale.toFixed(4)};
 const PEBBLE_RISE = 0.04;
+const BED_RISE = ${BED_RISE.toFixed(3)};
 
 /// 바닥에 가라앉은 낙엽: 칸마다 하나씩, (색, 덮은 몫). 네 칸짜리 격자 둘을 어긋나게 겹친다
 fn sunkenLeaf(q: vec2f, mip: f32) -> vec4f {
@@ -265,17 +266,19 @@ fn rwFloor(q: vec2f, path: f32) -> vec3f {
   base = mix(base, material.moss * mix(vec3f(0.8, 1.0, 1.0), vec3f(1.9, 1.35, 1.0), smoothstep(0.42, 0.66, gritFbm(vec3f(q * 3.0, 6.0)))) * (0.06 + 0.72 * fuzz + 0.58 * lump), green * 0.92);
   slope = mix(slope, -rise * 5.0, green * 0.8);
   open = mix(open, 0.45 + 0.8 * lump, green * 0.8);
+  // 골로 내려가는 비탈의 기울기
+  slope += (vec2f(bed.a) - vec2f(bedAt(q + vec2f(0.12, 0.0)).a, bedAt(q + vec2f(0.0, 0.12)).a)) * (BED_RISE / 0.12) * material.depth / ${BED_DEPTH.toFixed(2)};
   let n = normalize(vec3f(slope.x, 1.0, slope.y));
   let sky = mix(vec3f(0.19, 0.24, 0.24), vec3f(0.96, 1.12, 1.2), 0.5 + 0.5 * n.y);
   let sun = vec3f(0.84, 0.95, 1.0) * material.sun * max(dot(n, vec3f(${KEY.map((v) => v.toFixed(3)).join(', ')})), 0.0) * 2.0;
-  let water = exp(-path * vec3f(1.6, 0.65, 0.85));
+  let water = exp(-path * vec3f(1.9, 0.85, 1.0));
   return base * (sky + sun) * min(open, 1.0) * water * (1.0 - 0.55 * bed.b * material.plants) * material.sky * 2.1;
 }
 
 /// 물속의 돌과 수초를 따로 그려 둔 그림 (underwater.ts). 잔잔할 때 꺾여 보이는 모습이라, 물결이 시선을 더 민 만큼만 비켜 읽는다
 fn rwPlants(p: vec3f, r: vec3f) -> vec4f {
   let still = refract(normalize(p - frame.cameraPosition), vec3f(0.0, 1.0, 0.0), 0.75);
-  let push = (r.xz / max(-r.y, 0.2) - still.xz / max(-still.y, 0.2)) * material.depth * 0.6;
+  let push = (r.xz / max(-r.y, 0.2) - still.xz / max(-still.y, 0.2)) * (material.depth - bedAt(p.xz).a * BED_RISE * material.depth / ${BED_DEPTH.toFixed(2)}) * 0.6;
   let at = clamp(p.xz + push, POOL_MIN, POOL_MAX);
   let clip = frame.viewProjection * vec4f(at.x, 0.0, at.y, 1.0);
   return textureSampleLevel(plantsTexture, plantsSampler, clip.xy / max(clip.w, 1e-3) * vec2f(0.5, -0.5) + 0.5, 0.0);
@@ -288,15 +291,22 @@ fn rwBelow(p: vec3f, r: vec3f) -> vec3f {
   let side = (select(POOL_MIN, POOL_MAX, r.xz > vec2f(0.0)) - p.xz) / select(r.xz, vec2f(1e-5), abs(r.xz) < vec2f(1e-5));
   let across = max(min(side.x, side.y), 0.0);
   let most = min(down, across);
-  let squash = min(material.depth / ${BED_DEPTH.toFixed(2)}, 1.0);
+  let squash = material.depth / ${BED_DEPTH.toFixed(2)};
   let mip = clamp(log2(length(p - frame.cameraPosition)) + 1.0, 0.0, 6.0);
-  // 바닥이 솟을 수 있는 가장 높은 데부터 걸어 내려가며 자갈에 닿는 자리를 찾는다
-  var t = max(material.depth - ${(0.14 + 0.04).toFixed(2)} * squash, 0.0) / fall;
+  // 먼저 자갈을 덮은 매끈한 면까지 내려간다. 비탈이 45도를 넘지 않아, 남은 높이만큼 나아가도 면을 뚫지 않는다
+  var t = max(material.depth - (BED_RISE + PEBBLE_RISE) * squash, 0.0) / fall;
+  for (var i = 0; i < 9; i++) {
+    let q = p + r * t;
+    let left = q.y + material.depth - (bedAt(q.xz).a * BED_RISE + PEBBLE_RISE) * squash;
+    if (left < 0.004 || t >= most) { break; }
+    t += left / (fall + 0.8 * max(squash, 1.0));
+  }
+  // 거기서부터 자갈의 켜를 잘게 걸어 닿는 자리를 찾는다
   var hitBed = false;
   if (t < most) {
-    let stride = (most - t) / 12.0;
+    let stride = min(most - t, PEBBLE_RISE * squash * 2.2 / fall) / 9.0;
     var before = 1.0;
-    for (var i = 0; i < 12; i++) {
+    for (var i = 0; i < 9; i++) {
       t += stride;
       let q = p + r * t;
       let above = q.y + material.depth - bedHeight(q.xz, mip) * squash;
@@ -309,14 +319,15 @@ fn rwBelow(p: vec3f, r: vec3f) -> vec3f {
     }
   }
   var color: vec3f;
-  if (!hitBed && across < down) {
+  if (!hitBed && t >= across - 1e-4) {
     color = rwSide(p + r * across, select(select(0, 1, r.z > 0.0), select(2, 3, r.x > 0.0), side.x < side.y));
   } else {
-    if (!hitBed) { t = most; }
     let hit = p + r * t;
     // 옆면 가까운 바닥은 그늘진다. 물 위의 낙엽은 바닥에 무른 그림자를 드리운다
     let gap = min(min(hit.x - POOL_MIN.x, POOL_MAX.x - hit.x), min(hit.z - POOL_MIN.y, POOL_MAX.y - hit.z));
-    color = rwFloor(hit.xz, t - hit.y) * mix(0.6, 1.0, smoothstep(0.0, 0.5, gap)) * (1.0 - 0.6 * rwLeaves(hit.xz, -hit.y, 4.5)) * material.brightness;
+    // 깊은 물은 바닥을 삼키고 제 빛깔(떠다니는 티끌에 흩어진 하늘빛)을 낸다
+    let haze = vec3f(0.012, 0.042, 0.04) * (1.0 - exp(-max(t - hit.y - 0.3, 0.0) * 1.1)) * material.sky;
+    color = haze + rwFloor(hit.xz, t - hit.y) * mix(0.6, 1.0, smoothstep(0.0, 0.5, gap)) * (1.0 - 0.6 * rwLeaves(hit.xz, -hit.y, 4.5)) * material.brightness;
   }
   let plant = rwPlants(p, r);
   return color * (1.0 - plant.a) + plant.rgb * material.brightness;
@@ -385,7 +396,7 @@ export const POND_MATERIAL: MaterialType = {
     { name: 'strength', type: 'f32', default: 1.0 },
     /** 잔물결의 세기: 고리가 지나간 자리의 잔파도, 둘째 고리, 고리의 찌그러짐 */
     { name: 'chop', type: 'f32', default: 1.0 },
-    { name: 'depth', type: 'f32', default: 0.35 },
+    { name: 'depth', type: 'f32', default: 0.95 },
     /** 진흙, 물속 이끼, 수초의 양 */
     { name: 'silt', type: 'f32', default: 1 },
     { name: 'algae', type: 'f32', default: 1 },

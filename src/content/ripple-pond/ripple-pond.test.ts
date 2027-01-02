@@ -18,7 +18,7 @@ import { pondMix, rainLoop } from './sound/pondSound';
 import { SEEP_CELL, SEEP_ROWS, SEEP_WIDTH, wallWater } from './objects/wallWater';
 import { KIND } from './objects/kinds';
 import { leafDrips } from './objects/leafDrips';
-import { BED_COLUMNS, BED_DEPTH, BED_RISE, BED_ROWS, bedMap, bedRise } from './objects/pondBed';
+import { BED_COLUMNS, BED_DEPTH, BED_RISE, BED_ROWS, bedMap, bedRise, toSide } from './objects/pondBed';
 import { MOSS_SHARE, mossTufts } from './objects/stoneMoss';
 import { waterPlants } from './objects/waterPlants';
 import { POND_TUNING, TUNED } from './tuning';
@@ -364,6 +364,18 @@ describe('빗방울 못', () => {
         expect(bedRise(x, z)).toBeLessThanOrEqual(BED_RISE);
       }
     }
+    // 깊은 골과 얕은 여울이 함께 있고, 셰이더가 면을 뚫지 않을 만큼만 가파르다 (`rwBelow`)
+    const depths: number[] = [];
+    let steep = 0;
+    for (let x = POOL.minX + 0.1; x < POOL.maxX; x += 0.1) {
+      for (let z = POOL.minZ + 0.1; z < POOL.maxZ; z += 0.1) {
+        if (toSide(x, z) > 0.3) depths.push(BED_DEPTH - bedRise(x, z));
+        steep = Math.max(steep, Math.hypot(bedRise(x + 0.05, z) - bedRise(x, z), bedRise(x, z + 0.05) - bedRise(x, z)) / 0.05);
+      }
+    }
+    expect(depths.filter((d) => d < 0.25).length / depths.length).toBeGreaterThan(0.2);
+    expect(depths.filter((d) => d > 0.7).length / depths.length).toBeGreaterThan(0.1);
+    expect(steep).toBeLessThan(1);
     const p = geometry.attribute('position').array;
     let high = -Infinity;
     let out = 0;
