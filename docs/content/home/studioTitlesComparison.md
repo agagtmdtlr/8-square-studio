@@ -4,7 +4,7 @@
 
 2027-01-02에 메인 페이지 Web Works 구역에서 작품마다 붙은 제목을 숨긴 앞뒤를 견준 기록이다 (2027-01-02 사용자 요청). 지금의 구조는 [studio.md](studio.md) "아래 구역"에 있다. 형식은 [docs/README.md](../../README.md) "전후 비교 기록"을 따른다.
 
-- **전:** `cb24d0a6`. **후:** PR_LINK.
+- **전:** `cb24d0a6`. **후:** [PR 440](https://github.com/agagtmdtlr/8-square-studio/pull/440).
 
 ## 무엇이 달라졌나
 
