@@ -97,7 +97,7 @@ fn sheltered(p: vec3f) -> f32 {
   return smoothstep(1.75, 1.45, abs(p.x)) * smoothstep(6.0, 6.35, p.z) * step(p.y, 2.94);
 }
 
-const CROWNS = array<vec4f, ${TREES.length}>(${TREES.map((t) => `vec4f(${f(t.x)}, ${f(t.crown)}, ${f(t.z)}, ${f(t.radius)})`).join(', ')});
+const CROWNS = array<vec4f, ${TREES.length}>(${TREES.map((t) => `vec4f(${f(t.x + (t.lean?.[0] ?? 0))}, ${f(t.crown)}, ${f(t.z + (t.lean?.[1] ?? 0))}, ${f(t.radius)})`).join(', ')});
 
 /// 튕긴 시선이 만나는 안뜰: 담, 나무, 흐린 하늘. 거칠수록 경계가 흐리다
 fn surroundings(p: vec3f, d: vec3f, rough: f32) -> vec3f {
@@ -134,6 +134,9 @@ struct Scan {
 /// 나뭇결이 누운 축 (0 x, 1 y, 2 z)과 그림을 잘게 펴는 몫. 부르기 전에 고친다
 var<private> grainAxis: i32 = 1;
 var<private> finer: f32 = 1.0;
+/// 줄기가 누운 각과 눕는 축 (0 x, 2 z). 껍질의 결을 그만큼 돌려 붙인다
+var<private> tilt: f32 = 0.0;
+var<private> tiltAxis: i32 = 0;
 
 /// 면이 보는 축에서 그림을 바로 펴 붙인다 (비스듬한 면은 세 축을 섞는다)
 /// 그림의 높이만큼 안으로 파인 면을 시선이 뚫고 들어가 만나는 자리를 읽고 (Parallax Occlusion Mapping), 거기서 빛 쪽으로 가려졌는지 본다
@@ -156,6 +159,16 @@ fn scanAt(p: vec3f, n: vec3f, dx: vec3f, dy: vec3f) -> Scan {
     if (i == 1) { b = vec3f(0.0, 0.0, 1.0); }
     if (grainAxis == 0 && i != 0) { t = b; b = vec3f(1.0, 0.0, 0.0); }
     if (grainAxis == 2 && i == 0) { t = vec3f(0.0, 1.0, 0.0); b = vec3f(0.0, 0.0, 1.0); }
+    if (tilt != 0.0) {
+      let lying = select(vec3f(0.0, 0.0, 1.0), vec3f(1.0, 0.0, 0.0), tiltAxis == 0);
+      if (i == 1) {
+        t = lying.zyx;
+        b = lying;
+      } else if (i != tiltAxis) {
+        t = lying * cos(tilt) - vec3f(0.0, sin(tilt), 0.0);
+        b = lying * sin(tilt) + vec3f(0.0, cos(tilt), 0.0);
+      }
+    }
     var uv = vec2f(dot(p, t), dot(p, b)) * s;
     let gx = vec2f(dot(dx, t), dot(dx, b)) * s;
     let gy = vec2f(dot(dy, t), dot(dy, b)) * s;
@@ -330,10 +343,13 @@ struct VertexOut {
 @vertex
 fn vs(v: VertexIn) -> VertexOut {
   var out: VertexOut;
-  out.world = v.position;
+  var p = v.position;
+  // 눈앞을 지나는 잔가지는 실처럼 가늘어져 시야를 막지 않는다
+  if (abs(v.color.w - ${KIND.bark}.0) < 0.02 && material.outland < 0.5) { p -= normalize(v.normal) * 0.0042 * smoothstep(1.3, 0.5, length(p - eyeAt())); }
+  out.world = p;
   out.normal = v.normal;
   out.color = v.color;
-  out.clip = mirrored(v.position);
+  out.clip = mirrored(p);
   return out;
 }
 
@@ -346,6 +362,19 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   let kind = i32(input.color.w + 0.5);
   if (kind == ${KIND.lamp}) { return vec4f(outputFromLinear(haze(vec3f(1.0, 0.5, 0.16) * select(1.0, 0.55, material.outland > 0.5) * (0.3 + material.lamp * mix(0.45, 1.3, exp(-40.0 * (p.y - LAMP_AT.y) * (p.y - LAMP_AT.y)))), p)), 1.0); }
   grainAxis = select(select(1, 2, kind == ${KIND.woodZ}), 0, kind == ${KIND.woodX});
+  if (kind == ${KIND.bark} && input.color.w - f32(kind) < 0.02 && material.outland < 0.5) {
+    // 손가락보다 가는 잔가지는 몇 픽셀이라 껍질의 무늬와 물막을 셈하지 않는다
+    let bare = input.color.rgb * material.tint * 0.75;
+    let lit = GLOW * material.sky * material.sun * max(dot(geo, KEY), 0.0) * sunAt(p, geo, 1, 1.0) * 2.0;
+    return vec4f(outputFromLinear(haze(bare * (overcast(geo) * 0.7 + lit) + vec3f(0.48, 0.57, 0.6) * material.sky * 0.05 * max(geo.y, 0.0) * material.wet, p)), 1.0);
+  }
+  // 누운 줄기는 껍질의 결도 눕는다 (23도씩 끊어 돌리고, 바뀌는 자리는 얼룩으로 흩어 이음매를 숨긴다)
+  let bark = kind == ${KIND.bark} || kind == ${KIND.barkZ};
+  let lie = input.color.w - f32(kind);
+  if (bark && lie > 0.02) {
+    tiltAxis = select(0, 2, kind == ${KIND.barkZ});
+    tilt = (floor((lie - 0.25) * 9.0 / 0.4 + grit(p * 23.0)) + 0.01) * 0.4;
+  }
   // 구운 기와는 돌보다 결이 곱다
   if (kind == ${KIND.tile} && material.scale < 2.0) { finer = 2.6; }
   let scan = scanAt(p, geo, dx, dy);
@@ -417,8 +446,11 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
       n = normalize(mix(n, geo, moss * 0.6) - puff * 4.2 * moss * close);
     }
     dull = max(dull, moss * 0.82);
-  } else if (kind == ${KIND.bark}) {
-    base = mix(base, vec3f(0.08, 0.14, 0.035) * (0.4 + scan.height), smoothstep(0.4, 0.7, blotch + 0.25 - p.y * 0.1) * 0.6);
+  } else if (bark) {
+    // 이끼는 밑동과, 누운 줄기의 비를 맞는 등에 앉는다
+    let moss = smoothstep(0.4, 0.75, blotch + 0.25 - min(p.y, 2.5) * 0.1 + 0.4 * smoothstep(0.1, 0.8, geo.y) * step(0.02, lie) + 0.25 * (scan.height - 0.5));
+    base = mix(base, vec3f(0.07, 0.125, 0.026) * (0.3 + 0.7 * scan.height + 0.5 * grit(p * 95.0)), moss * 0.75);
+    dull = moss * 0.6;
   }
 
   var stream = Seep(0.0, 0.0, vec2f(0.0), 0.0);
@@ -477,6 +509,8 @@ fn vs(v: VertexIn) -> VertexOut {
   out.key = step / 31.0;
   out.pick = v.color.r + v.color.w;
   out.clip = mirrored(p);
+  // 좁은 버들잎은 아주 많다. 물에 비친 그림은 물결에 흔들려 번지므로 절반을 접어 둔다 (한 장의 꼭짓점은 색이 모두 같아 함께 접힌다)
+  if (material.mirror > 0.5 && v.uv.x > 3.5 && v.uv.x < 6.5 && fract(v.color.r * 173.3) > 0.5) { out.clip = vec4f(0.0, 0.0, -1.0, 1.0); }
   return out;
 }
 
@@ -503,6 +537,8 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
     inside = wide - abs(q.x) * 1.3;
     detail = vec3f(0.75 + 0.35 * smoothstep(0.0, 0.25, abs(q.x))) * (0.94 + 0.1 * sin(q.x * 31.0)) * (0.72 + 0.4 * q.y);
   }
+  // 늘어진 잎 속을 지날 때 눈앞을 가리는 잎은 얼룩으로 흩어 비킨다
+  inside -= smoothstep(0.75, 0.3, length(input.world - eyeAt()) + 0.25 * fract(input.pick * 57.3)) * step(material.mirror, 0.5) * 2.0;
   if (inside <= 0.0) { discard; }
   // 카드의 두 축을 화면 미분에서 구해, 잎 하나하나의 기울기와 접힌 골·잎맥을 얹는다
   let v = normalize(input.world - eyeAt());
@@ -526,9 +562,11 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   // 겉잎은 빛이 비쳐 밝고 노란 초록, 속잎은 짙다
   base = mix(base * vec3f(0.6, 0.72, 0.8), base * vec3f(1.6, 1.35, 1.1), smoothstep(0.35, 1.0, open));
   base *= mix(1.0, 0.8, material.wet);
+  // 몇 픽셀로 보이는 잎과 물에 비친 잎은 그늘과 물막을 거칠게 셈한다
+  let far = material.mirror > 0.5 || distance(input.world, eyeAt()) > 5.5;
   // 밝은 쪽 빛. 등진 잎도 빛은 반대쪽 면에 닿으므로 그림자는 빛을 보는 면에서 읽는다
   let facing = dot(n, KEY);
-  let sun = GLOW * material.sky * material.sun * sunAt(input.world, select(-n, n, facing > 0.0), 5, 3.0) * mix(0.4, 1.0, input.key) * relief.z;
+  let sun = GLOW * material.sky * material.sun * sunAt(input.world, select(-n, n, facing > 0.0), select(5, 2, far), 3.0) * mix(0.4, 1.0, input.key) * relief.z;
   let front = max(facing, 0.0);
   // 잎을 지나온 빛: 반대쪽 면이 받은 햇빛과 하늘빛. 빛을 마주 보면 앞으로 흩어진 몫이 더해져 환해진다
   let body = select(select(0.5, 0.75, shape > 1.5), 0.4, shape > 0.5 && shape < 1.5);
@@ -542,6 +580,14 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
   var color = base * (overcast(n) * open * (0.15 + 0.85 * open) * 1.15 + sun * front * 2.3 + lantern(input.world, n));
   color += (base + material.leaf * 0.35) * leafThrough(thick) * 1.9 * material.glow * passed * (1.0 - 0.85 * dry);
   // 젖은 잎: 물막이 하늘을 비추고 방울이 맺힌다. 마른 잎과 먼 잎은 방울을 셈하지 않는다
+  if (far) {
+    let r = reflect(v, n);
+    let sky = mix(vec3f(0.09, 0.12, 0.07), vec3f(0.48, 0.57, 0.6), smoothstep(-0.05, 0.6, r.y)) * material.sky;
+    let film = 0.78 * material.wet * mix(0.3, 1.0, smoothstep(-0.15, 0.35, soft.y));
+    let fresnel = 0.1 + 0.9 * pow(1.0 - clamp(dot(n, -v), 0.0, 1.0), 4.0);
+    color = mix(color, sky * mix(open, open * open, 0.5) * 0.75, min(fresnel * mix(0.35, 1.0, film) * 1.25, 0.9));
+    return vec4f(outputFromLinear(haze(color, input.world)), 1.0);
+  }
   color = wetLeaf(color, base, input.world, v, n, soft, across, along, q * 0.13 + input.pick, length(vec2f(length(qx), length(qy))) * 0.13, mix(open, open * open, 0.5) * 0.75, sun);
   return vec4f(outputFromLinear(haze(color, input.world)), 1.0);
 }

@@ -1,11 +1,12 @@
 import type { Geometry } from '../../../lib/geometry';
 import { createRandom } from '../../../lib/math/random';
-import { KIND } from './courtyard';
+import { barkTilt, KIND } from './kinds';
 import { Heap, noise, ramp, type V3 } from './heap';
 import { BEDS, KEY, LAMP, TREES, WALL } from './layout';
 import { floorRise } from './pavement';
 import { SPECIES, SPECIES_SCALE, type ScanSpot, type Species } from './scanPlants';
 import { soilHeight } from './soil';
+import { growWillow } from './willow';
 
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const unit = (a: V3): V3 => {
@@ -26,7 +27,7 @@ export class LeafPile extends Heap {
 /** 아래를 보는 잎의 끝 (월드 자리) */
 export type LeafTip = readonly [number, number, number];
 /** 잎 그림에서 끝이 있는 자리 (가로 -1~1, 길이의 몫) */
-const TIP: Readonly<Record<number, readonly [number, number]>> = { 0: [-0.05, 0.95], 2: [-0.09, 0.86] };
+const TIP: Readonly<Record<number, readonly [number, number]>> = { 0: [-0.05, 0.95], 1: [0, 0.96], 2: [-0.09, 0.86] };
 
 /** 식물: 잎 카드(`pond.leaf`), 줄기·가지(`pond.solid`의 껍질), 스캔한 포기를 심을 자리(`pond.plant`) */
 export interface Plants {
@@ -118,15 +119,15 @@ export function pondPlants(seed = 7): Plants {
   const tips: LeafTip[] = [];
 
   /** 밑동 `at`에서 `along`으로 자라는 카드. `facing`은 명암을 정하는 부드러운 법선, `open`은 하늘이 보이는 몫 */
-  const card = (at: V3, along: V3, facing: V3, size: number, width: number, shape: number, open: number, tint: V3, fine = 0) => {
+  const card = (at: V3, along: V3, facing: V3, size: number, width: number, shape: number, open: number, tint: V3, fine = 0, split = BEND[shape][0]) => {
     const side = unit(cross(along, add(ball(), facing, 0.6)));
     // 잎이 눕는 쪽이 겉이 되게 카드의 앞면을 고른다
     let out = unit(cross(side, along));
     if (out[0] * facing[0] + out[1] * facing[1] + out[2] * facing[2] < 0) out = [-out[0], -out[1], -out[2]];
     const base = leaves.count;
-    const [coarse, cup, droop] = BEND[shape];
+    const [, cup, droop] = BEND[shape];
     // 가까이 보이는 덤불은 더 잘게 나누고, 잎마다 물결치게 한다
-    const rows = coarse + fine * 3;
+    const rows = split + fine * 3;
     const half = 1 + fine;
     const wave = fine * 0.045 * size;
     const phase = fine ? random() * 6 : 0;
@@ -177,7 +178,7 @@ export function pondPlants(seed = 7): Plants {
       const n = add(add([0, 0, 0], x, Math.cos(a)), z, Math.sin(a));
       const r = r0 + (r1 - r0) * t;
       const ridge = r0 > 0.03 ? 1 + 0.09 * Math.sin(3 * a + t * 4) + 0.3 * (noise(Math.cos(a) * 2 + from[0] + 20, Math.sin(a) * 2 + 20, t * 9) - 0.5) : 1;
-      return { p: add(p, n, r * ridge), n, c: [0.17, 0.14, 0.1, KIND.bark] };
+      return { p: add(p, n, r * ridge), n, c: [0.17, 0.14, 0.1, KIND.bark + (r0 > 0.03 ? barkTilt(0) : 0)] };
     });
   };
 
@@ -214,7 +215,7 @@ export function pondPlants(seed = 7): Plants {
       const z = p[2] + n[2] * r;
       const sink = flare > 0.06 ? soilHeight(x, z) - soilHeight(from[0], from[2]) : 0;
       const shade = 0.75 + 0.5 * groove;
-      return { p: [x, p[1] + sink * ramp(0.4, 0, up), z], n, c: [0.17 * shade, 0.14 * shade, 0.1 * shade, KIND.bark] };
+      return { p: [x, p[1] + sink * ramp(0.4, 0, up), z], n, c: [0.17 * shade, 0.14 * shade, 0.1 * shade, KIND.bark + barkTilt(0)] };
     });
   };
 
@@ -240,12 +241,20 @@ export function pondPlants(seed = 7): Plants {
   };
 
   const hues: V3[] = [[1, 1, 1], [1.5, 1.15, 0.8], [0.8, 0.95, 1.1], [1.25, 1.2, 0.7]];
+  // 버들잎은 수가 많고 짧아 두 칸으로 나눈다
+  const narrow = (at: V3, along: V3, facing: V3, size: number, width: number, open: number, tint: V3) => card(at, along, facing, size, width, LEAF_SHAPE.blade, open, tint, 0, 2);
   TREES.forEach((tree, n) => {
+    if (tree.boughs) {
+      growWillow({ limbs, random, narrow }, tree.boughs, n, [1.3, 1.25, 0.75]);
+      return;
+    }
     const foot: V3 = [tree.x, soilHeight(tree.x, tree.z) - 0.06, tree.z];
-    const fork: V3 = [tree.x + spread(0.25), tree.crown - tree.tall * 0.75, tree.z + spread(0.2)];
+    // 서 있는 나무도 빛을 찾아 한 번 휘었다 선다
+    const sway = n * 2.1 + 0.7;
+    const fork: V3 = [tree.x + 0.3 * Math.cos(sway), tree.crown - tree.tall * 0.75, tree.z + 0.3 * Math.sin(sway)];
     const top: V3 = [tree.x + spread(0.3), tree.crown + tree.tall * 0.45, tree.z + spread(0.2)];
     const girth = 0.075 * tree.radius;
-    trunk(foot, add([(foot[0] + fork[0]) / 2, (foot[1] + fork[1]) / 2, (foot[2] + fork[2]) / 2], [spread(0.3), 0, spread(0.2)]), fork, girth * 1.5, girth, n);
+    trunk(foot, add([(foot[0] + fork[0]) / 2, (foot[1] + fork[1]) / 2, (foot[2] + fork[2]) / 2], [-0.5 * Math.cos(sway) + spread(0.15), 0, -0.5 * Math.sin(sway) + spread(0.15)]), fork, girth * 1.5, girth, n);
     limb(fork, add(fork, [spread(0.2), 0.8, spread(0.2)]), top, girth, 0.03, 12, 12);
     const heart = { at: [tree.x, tree.crown, tree.z] as V3, r: [tree.radius, tree.tall, tree.radius] as V3 };
     const hue = hues[n % hues.length];

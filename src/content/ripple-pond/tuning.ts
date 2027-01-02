@@ -48,7 +48,7 @@ export const POND_TUNING = defineTuning(
     },
     scenery: {
       label: '안뜰',
-      files: ['./graphics/gpu/courtyardMaterial.ts', './graphics/gpu/groundMaterial.ts', './graphics/gpu/mossMaterial.ts', './objects/stoneMoss.ts', './objects/layout.ts'],
+      files: ['./graphics/gpu/courtyardMaterial.ts', './graphics/gpu/groundMaterial.ts', './graphics/gpu/mossMaterial.ts', './objects/stoneMoss.ts', './objects/layout.ts', './objects/boughs.ts'],
       params: {
         sky: { type: 'number', default: 1, min: 0.2, max: 2, step: 0.01, label: '하늘 밝기', help: '흐린 하늘과 그 빛을 받는 담·잎의 밝기' },
         sun: { type: 'number', default: 0.35, min: 0, max: 3, step: 0.01, label: '구름 사이 햇빛', help: '나무와 담이 그림자를 드리우는 빛. 0이면 고르게 흐린 날' },

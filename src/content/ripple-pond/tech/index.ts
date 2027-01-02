@@ -16,6 +16,7 @@ import fineRain from '../graphics/gpu/fineRainMaterial.ts?raw';
 import burst from '../graphics/gpu/splashMaterial.ts?raw';
 import driftLeaves from '../graphics/gpu/driftLeaves.ts?raw';
 import rainMood from '../graphics/gpu/rainMood.ts?raw';
+import willow from '../objects/willow.ts?raw';
 import wallWater from '../objects/wallWater.ts?raw';
 import leafDrip from '../graphics/gpu/leafDripMaterial.ts?raw';
 import grit from '../graphics/gpu/grit.ts?raw';
@@ -39,6 +40,7 @@ const GROUND = source('src/content/ripple-pond/graphics/gpu/groundMaterial.ts', 
 const SKIN = source('src/content/ripple-pond/graphics/gpu/skins.ts', skins);
 const DRIFT = source('src/content/ripple-pond/graphics/gpu/driftLeaves.ts', driftLeaves);
 const MOOD = source('src/content/ripple-pond/graphics/gpu/rainMood.ts', rainMood);
+const WILLOW = source('src/content/ripple-pond/objects/willow.ts', willow);
 const WALL_WATER = source('src/content/ripple-pond/objects/wallWater.ts', wallWater);
 const PLANTS = source('src/content/ripple-pond/objects/plants.ts', plants);
 const LEAF_DRIP = source('src/content/ripple-pond/graphics/gpu/leafDripMaterial.ts', leafDrip);
@@ -99,9 +101,9 @@ export const ripplePondTech: TechPage = {
       title: '안뜰을 짓는다',
       where: 'CPU → GPU',
       when: '한 번',
-      text: ['담은 4.5cm 간격의 그물을 밀어 회벽의 굴곡과 그 밑에 드러난 속돌을 만들고, 돌 테두리는 이가 빠진 덩이를 하나씩 놓은 것입니다. 나무는 가지 끝마다 잎 카드를 공 모양 속까지 흩뿌리고, 카드마다 머리 겉에서 얼마나 깊은지를 재어 하늘이 보이는 몫으로 적어 둡니다. 카드는 가운데가 골이 되게 접히고 끝이 뒤로 휩니다.', '그다음 안뜰을 16cm 칸으로 나눠 칸마다 잎의 빽빽함을 쌓고, 카드마다 해 쪽과 하늘 여러 쪽으로 걸으며 막힌 만큼 빛을 줄입니다. 그래서 Shadow Map 없이도 잎이 잎에 그늘을 드리웁니다.'],
+      text: ['담은 4.5cm 간격의 그물을 밀어 회벽의 굴곡과 그 밑에 드러난 속돌을 만들고, 돌 테두리는 이가 빠진 덩이를 하나씩 놓은 것입니다. 물가로 누운 나무는 손으로 적은 몇 점을 Catmull-Rom 곡선으로 잇고, 곡선을 따라 둘레의 그물을 돌려 줄기를 만듭니다. 고리마다 앞 고리의 축을 새 방향에 맞춰 눕혀 이어받으므로 그물이 비틀리지 않습니다. 서 있는 나무는 가지 끝마다 잎 카드를 공 모양 속까지 흩뿌리고, 카드마다 머리 겉에서 얼마나 깊은지를 재어 하늘이 보이는 몫으로 적어 둡니다. 카드는 가운데가 골이 되게 접히고 끝이 뒤로 휩니다.', '그다음 안뜰을 16cm 칸으로 나눠 칸마다 잎의 빽빽함을 쌓고, 카드마다 해 쪽과 하늘 여러 쪽으로 걸으며 막힌 만큼 빛을 줄입니다. 그래서 Shadow Map 없이도 잎이 잎에 그늘을 드리웁니다.'],
       fills: ['courtyard wall vertices', 'courtyard stone vertices', 'courtyard ground vertices', 'courtyard puddle vertices', 'outland roofs vertices', 'outland leaves vertices', 'pond limbs vertices', 'pond leaves vertices'],
-      code: [{ source: PLANTS, from: 'let depth = k;', to: 'const open = Math.min(', note: '머리 안쪽일수록 하늘이 덜 보이게 합니다 (TypeScript).' }, { source: PLANTS, from: 'const through = (at: V3, d: V3): number => {', to: 'return Math.exp(', note: '빛 쪽으로 걸으며 잎의 빽빽함을 더합니다 (TypeScript).' }],
+      code: [{ source: PLANTS, from: 'let depth = k;', to: 'const open = Math.min(', note: '머리 안쪽일수록 하늘이 덜 보이게 합니다 (TypeScript).' }, { source: WILLOW, from: 'side = unit(add(side, along', to: 'return { side', note: '앞 고리의 축에서 새 방향의 몫을 빼, 줄기에 수직인 축을 이어 갑니다 (TypeScript).' }, { source: PLANTS, from: 'const through = (at: V3, d: V3): number => {', to: 'return Math.exp(', note: '빛 쪽으로 걸으며 잎의 빽빽함을 더합니다 (TypeScript).' }],
     },
     {
       title: '스캔한 재질을 올린다',

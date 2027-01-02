@@ -483,8 +483,8 @@
       "kind": "texture"
     },
     "preview/ripple-pond": {
-      "file": "132cb671814ce0a693016d93e42a9b9db70253f8b97870c8e037310fa33c662c.jpg",
-      "bytes": 164896,
+      "file": "d96e6220c94d9ddb90b13cfd7e47f8f09b0f300410e963877faba9b394c30535.jpg",
+      "bytes": 163695,
       "kind": "texture"
     },
     "preview/sausage": {
@@ -1188,18 +1188,18 @@
       "kind": "texture"
     },
     "tech/ripple-pond/above": {
-      "file": "85d2da283f7400d21f68ee05e7eb5cbeb8aaadd4517c3d70b56e79087026d2b9.webp",
-      "bytes": 568592,
+      "file": "fe3ff91b5c8f9f5c3c1e02f455b9eda48a3e3bef13cdf0609b6deb87bc4c6741.webp",
+      "bytes": 642558,
       "kind": "texture"
     },
     "tech/ripple-pond/below": {
-      "file": "ba6798188ecfc064aef5bfee956adc6e7c12cc25c2c501c9dc3e759f283622e8.webp",
-      "bytes": 371144,
+      "file": "894ceea26f1a02621dcb53098901285cd84e25b96bcc399dfef3ff7f44e367f9.webp",
+      "bytes": 372068,
       "kind": "texture"
     },
     "tech/ripple-pond/final": {
-      "file": "5e5bfc7897d4547dbfcde2548a1a2820d26afd8f18d584f3d57ad0d2baa27cb8.webp",
-      "bytes": 512538,
+      "file": "7879c939cd3580d1b5c1374efecf097f3512b31548230b171b02dd4d10919a88.webp",
+      "bytes": 530062,
       "kind": "texture"
     },
     "tech/ripple-pond/fresnel": {
@@ -1213,8 +1213,8 @@
       "kind": "texture"
     },
     "tech/ripple-pond/mixed": {
-      "file": "88a24770324776daf7a9a124abd294c79b34fab3fd74d08cb9285c48fe9e7ced.webp",
-      "bytes": 443080,
+      "file": "33ea671f8d403f07f6a215faf89a2c35ab7ecff18264cb2332c6f57f03329b15.webp",
+      "bytes": 463586,
       "kind": "texture"
     },
     "tech/ripple-pond/normal": {
@@ -1223,8 +1223,8 @@
       "kind": "texture"
     },
     "tech/ripple-pond/plain": {
-      "file": "2b0cb21de102243c51ac42a925f2a6b2b9341bf95917a4408e4d5529a38c4915.webp",
-      "bytes": 543372,
+      "file": "00a18060e37333f074ddba1dbb5c3604359c32d96cc62e1bba5a8857f20e1716.webp",
+      "bytes": 568194,
       "kind": "texture"
     },
     "tech/ripple-pond/rain": {
@@ -1233,8 +1233,8 @@
       "kind": "texture"
     },
     "tech/ripple-pond/still": {
-      "file": "1defa5bdad13155b05dc8e931dc17f38537ca3b1b6c098d8af779093e346e148.webp",
-      "bytes": 304656,
+      "file": "938e4e116a19265482b95b0ff98638a1767e3173e602d0bb69ad3ac63b3d73f7.webp",
+      "bytes": 303786,
       "kind": "texture"
     },
     "tech/sausage/bind": {
